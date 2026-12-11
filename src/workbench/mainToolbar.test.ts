@@ -39,12 +39,12 @@ describe("main toolbar layout", () => {
       right: [SEARCH_ENTRY, "build.project", "run.widget"],
     });
     // A widget added after Run lands before Search Everywhere, not after it.
-    const withAgents = [...items, item("agents.newTask", "right", 20)];
+    const withExtra = [...items, item("extra.widget", "right", 20)];
     const before = { left: ["project", VCS_WIDGET], right: ["build.project", "run.widget", SEARCH_ENTRY], hidden: [] };
-    expect(resolveToolbar(before, withAgents).right).toEqual([
+    expect(resolveToolbar(before, withExtra).right).toEqual([
       "build.project",
       "run.widget",
-      "agents.newTask",
+      "extra.widget",
       SEARCH_ENTRY,
     ]);
   });

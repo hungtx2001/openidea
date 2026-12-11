@@ -150,7 +150,7 @@ describe("the native Settings window", () => {
     windowTakeLaunch.mockResolvedValueOnce(null);
     settingsGetGlobal.mockResolvedValueOnce({
       appearance: { theme: "dark" },
-      mcpServer: { enabled: false },
+      editor: { fontSize: 14 },
     });
     projectCurrent.mockResolvedValueOnce({
       root: "/home/dev/repo",
@@ -158,10 +158,10 @@ describe("the native Settings window", () => {
       displayName: "repo",
       trusted: true,
       isGit: true,
-      settings: { appearance: { theme: "dark" }, mcpServer: { enabled: false } },
+      settings: { appearance: { theme: "dark" }, editor: { fontSize: 13, tabSize: 8 } },
     });
     windowTakeSettingsInit.mockResolvedValueOnce({
-      launch: { settingsPage: "agents.mcpServer", newProjects: false },
+      launch: { settingsPage: "editor", newProjects: false },
       remote: {
         target: { type: "ssh", config: "devbox" },
         root: "/home/dev/repo",
@@ -170,14 +170,14 @@ describe("the native Settings window", () => {
         commands: ["project_current", "settings_get_global"],
       },
       project: null,
-      globalSettings: { appearance: { theme: "dark" }, mcpServer: { enabled: true } },
+      globalSettings: { appearance: { theme: "dark" }, editor: { fontSize: 15 } },
       updates: true,
     });
 
     const dispose = activateSettingsWindow("main");
     await vi.waitFor(() => expect(useSettingsDialog.getState().pagesLoading).toBe(false));
-    await vi.waitFor(() => expect(useSettingsDialog.getState().globalBase.mcpServer.enabled).toBe(false));
-    expect(useSettingsDialog.getState().base.mcpServer.enabled).toBe(false);
+    await vi.waitFor(() => expect(useSettingsDialog.getState().globalBase.editor.fontSize).toBe(14));
+    expect(useSettingsDialog.getState().base.editor.tabSize).toBe(8);
 
     disableRemote();
     useProject.setState({ project: null, settings: null });

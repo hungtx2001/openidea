@@ -174,16 +174,6 @@ let databaseServiceImpl: DatabaseService | undefined;
 export const provideDatabaseService = (s: DatabaseService | undefined) => void (databaseServiceImpl = s);
 export const maybeDatabaseService = (): DatabaseService | undefined => databaseServiceImpl;
 
-/** Opening an agent task, provided by the Agents feature (plugins' `agents.start-task`). */
-export interface AgentsService {
-  /** The existing task's session with `prompt` in its message field, focused, not sent. */
-  openTaskWithPrompt(taskId: string, prompt: string): void;
-}
-
-let agentsServiceImpl: AgentsService | undefined;
-export const provideAgentsService = (s: AgentsService | undefined) => void (agentsServiceImpl = s);
-export const maybeAgentsService = (): AgentsService | undefined => agentsServiceImpl;
-
 export interface ServicesActionOptions {
   /** When true, returns false if no matching action is enabled (allowing global fallbacks). */
   onlyEnabled?: boolean;
@@ -198,35 +188,6 @@ let servicesActionServiceImpl: ServicesActionService | undefined;
 export const provideServicesActionService = (s: ServicesActionService | undefined) =>
   void (servicesActionServiceImpl = s);
 export const maybeServicesActionService = (): ServicesActionService | undefined => servicesActionServiceImpl;
-
-/**
- * Context a feature offers the agent composer's `@` menu (`@problems`, `@terminal`): what
- * choosing it inserts, a ``` block (`info` names its kind: `problems`, `terminal <title>`)
- * or references to files.
- */
-export type AgentContext = { kind: "block"; info: string; text: string } | { kind: "files"; paths: string[] };
-
-export interface AgentContextSource {
-  /** Typed after `@`. */
-  id: string;
-  /** English: shown through the text catalog. */
-  title: string;
-  description: string;
-  icon: string;
-  /** What to insert now; null when there is nothing (no problems, no terminal). */
-  resolve(): Promise<AgentContext | null>;
-}
-
-const agentContextSources = new Map<string, AgentContextSource>();
-
-export function registerAgentContextSource(source: AgentContextSource): () => void {
-  agentContextSources.set(source.id, source);
-  return () => {
-    if (agentContextSources.get(source.id) === source) agentContextSources.delete(source.id);
-  };
-}
-
-export const getAgentContextSources = (): AgentContextSource[] => [...agentContextSources.values()];
 
 /** The non-secret identity of a table or view selected in the Database tool window. */
 export interface DatabaseTableContext {

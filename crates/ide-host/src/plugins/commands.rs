@@ -271,13 +271,23 @@ pub fn plugin_answer_commit(plugins: &Arc<PluginHost>, request_id: String, answe
 /// caret so plugins can scope line labels without re-reading the document.
 #[command(trust = always)]
 pub async fn plugin_set_active_file(
-    plugins: &Arc<PluginHost>,
+    host: &Host,
     window: &str,
     path: Option<String>,
     #[default] editor: Option<PluginEditor>,
 ) {
-    let (plugins, window) = (plugins.clone(), window.to_owned());
-    let _ = tokio::task::spawn_blocking(move || plugins.set_active_file(&window, path, editor)).await;
+    host.editor_reports.set_focused(window, path.as_ref().map(std::path::PathBuf::from));
+    if let Some(plugins) = host.plugin_host() {
+        let (window, path) = (window.to_owned(), path.clone());
+        let _ = tokio::task::spawn_blocking(move || plugins.set_active_file(&window, path, editor)).await;
+    }
+}
+
+/// The UI reports the files its window has open (`open_editors` for plugins is per
+/// window, while windows sharing a project share its documents).
+#[command(trust = always)]
+pub async fn plugin_set_open_editors(host: &Host, window: &str, paths: Vec<ide_core::IpcPath>) {
+    host.editor_reports.set_open(window, paths.into_iter().map(ide_core::IpcPath::into_path_buf).collect());
 }
 
 /// The invoking window's reply to a plugin command request.
@@ -615,6 +625,7 @@ ide_command::domain!(
     plugin_run_log_tail,
     plugin_select_tests,
     plugin_set_active_file,
+    plugin_set_open_editors,
     plugin_set_ui_locale,
     plugin_status_items,
     plugin_syntax_decoration_languages,

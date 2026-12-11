@@ -718,7 +718,7 @@ test("New Terminal Tab in Editor shares ⌘T with Terminal tool window and route
   await settings.getByRole("button", { name: "OK", exact: true }).click();
   await expect(settings).toBeHidden();
 
-  // Open a file, the Terminal tool window, and the Agents tool window.
+  // Open a file and the Terminal tool window.
   await page.evaluate(async () => {
     const contributions = "/src/workbench/contributions.ts";
     const editor = (await import(contributions)).editorService();
@@ -726,7 +726,6 @@ test("New Terminal Tab in Editor shares ⌘T with Terminal tool window and route
     const store = "/src/workbench/toolwindows/store.ts";
     const layout = await import(store);
     layout.setToolWindowSize("bottom", 220);
-    layout.showToolWindow("agents", false);
     layout.showToolWindow("terminal", true);
   });
 
@@ -769,22 +768,12 @@ test("New Terminal Tab in Editor shares ⌘T with Terminal tool window and route
   await expect(editorArea.locator(".xterm-helper-textarea:focus")).toHaveCount(1);
   await expect(termStrip.getByRole("tab")).toHaveCount(2);
 
-  // 6) Focus in another tool window (Agents): ⌘T opens a new terminal tab in the editor area.
-  const agents = page.getByRole("region", { name: "Agents", exact: true });
-  await expect(agents).toBeVisible();
-  await agents.click({ position: { x: 24, y: 24 } });
-  await expect(agents).toBeFocused();
-  await page.keyboard.press("Meta+t");
-  await expect(editorTabs.getByRole("tab")).toHaveText(["App.tsx", "Local (3)", "Local (4)", "Local (5)"]);
-  await expect(editorArea.locator(".xterm-helper-textarea:focus")).toHaveCount(1);
-  await expect(termStrip.getByRole("tab")).toHaveCount(2);
-
-  // 7) Popup open (Find Action): ⌘T does not spawn a terminal behind the popup.
+  // 6) Popup open (Find Action): ⌘T does not spawn a terminal behind the popup.
   await page.keyboard.press("Meta+Shift+a");
   const popup = page.getByRole("dialog", { name: "Search Everywhere" });
   await expect(popup).toBeVisible();
   await page.keyboard.press("Meta+t");
-  await expect(editorTabs.getByRole("tab")).toHaveText(["App.tsx", "Local (3)", "Local (4)", "Local (5)"]);
+  await expect(editorTabs.getByRole("tab")).toHaveText(["App.tsx", "Local (3)", "Local (4)"]);
   await page.keyboard.press("Escape");
 });
 

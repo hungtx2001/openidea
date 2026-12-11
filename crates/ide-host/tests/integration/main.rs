@@ -1,12 +1,6 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-mod agent_approvals;
-mod agent_automations;
-mod agent_env_secrets;
-mod agent_mcp;
-#[cfg(unix)]
-mod agent_model_refresh;
 mod attached_excludes;
 mod binary_args;
 #[cfg(unix)]
@@ -30,8 +24,6 @@ mod java_build;
 mod jdtls_excluded_checkout;
 mod light_edit;
 mod maven_external;
-mod mcp;
-mod mcp_secrets;
 mod nav_inheritance;
 #[cfg(windows)]
 mod network_images;
@@ -41,7 +33,6 @@ mod plugin_code_semantics;
 mod plugin_commit;
 mod plugin_completion_list;
 mod plugin_completion_resolve;
-mod plugin_data_tools;
 mod plugin_database_open;
 mod plugin_dependencies;
 mod plugin_diagnostics;
@@ -90,9 +81,6 @@ mod spell_check;
 mod spell_dictionary;
 mod ssh_terminal;
 mod svn;
-// Runs the machine's commands with `sh`.
-#[cfg(unix)]
-mod swarm_machines;
 #[cfg(any(unix, windows))]
 mod terminal_images;
 mod trust;

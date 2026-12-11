@@ -118,22 +118,6 @@ export const CLIENT_SETTINGS_KEYS = [
   "vcs.commit.commitAllWhenNothingStaged",
   "vcs.commit.doubleClickOpensDiff",
   "vcs.commit.showRightMargin",
-  "agents.showContextUsage",
-  "agents.showWorkTime",
-  "agents.showUsageLimits",
-  "agents.showCost",
-  "agents.smoothText",
-  "agents.fitWindowWidth",
-  "agents.dictationButton",
-  "agents.readAloudVoice",
-  "agents.readAloudSpeed",
-  "agents.readRepliesAloud",
-  "agents.thinking",
-  "agents.toolCalls",
-  "agents.expandToolOutput",
-  "agents.sendWith",
-  "agents.whileRunning",
-  "agents.confirmTerminateOnClose",
 ] as const;
 
 export function isClientSetting(key: string): boolean {

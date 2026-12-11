@@ -58,7 +58,6 @@ export const vscodeWindows: Record<string, string[]> = {
   "project.rename": ["F2"],
   "project.delete": ["Delete"],
   "db.drop": ["Delete"],
-  "agents.deleteTasks": ["Delete"],
   "project.copyAbsolutePath": ["Alt+Shift+C"],
   "project.open": [],
   "project.openInRightSplit": ["Ctrl+Enter"],
@@ -83,10 +82,4 @@ export const vscodeWindows: Record<string, string[]> = {
   "markdown.editorOnly": [],
   "markdown.editorAndPreview": ["Ctrl+K V"],
   "markdown.previewOnly": ["Ctrl+Shift+V"],
-  // Agents (VS Code's chat: Ctrl+Shift+I)
-  "agents.newTask": ["Ctrl+Shift+I"],
-  "agents.focusInput": ["Ctrl+L"],
-  "agents.cycleEffort": ["Alt+T"],
-  "agents.showToolWindow": [],
-  "agents.sendToAgent": [],
 };

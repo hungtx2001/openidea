@@ -1,19 +1,12 @@
 import { registerActions, type ActionContext } from "@/platform/actions";
-import { agentRunSettings } from "@/platform/workflowSettings";
 import type { MenuItem } from "@/ui";
 import { toolWindowService } from "@/workbench/contributions";
-import { archivedAgentSessions } from "./agentRuns";
 import { closeStackTrace, useStackTraces } from "./stackTrace";
 import { closeSessionTab, pinSession, useRun } from "./store";
 
-/** Ids of the tabs in the Run tool window's strip: sessions (less archived agent tabs), then stack traces. */
+/** Ids of the tabs in the Run tool window's strip: sessions, then stack traces. */
 export function runTabIds(): string[] {
-  const { sessions } = useRun.getState();
-  const archived = new Set(archivedAgentSessions(sessions, agentRunSettings().tabLimit).map((s) => s.id));
-  return [
-    ...sessions.filter((s) => !archived.has(s.id)).map((s) => s.id),
-    ...useStackTraces.getState().tabs.map((t) => t.id),
-  ];
+  return [...useRun.getState().sessions.map((s) => s.id), ...useStackTraces.getState().tabs.map((t) => t.id)];
 }
 
 /** Closes a session or stack trace tab; as in IDEA, the tool window goes away with its last tab. */

@@ -27,6 +27,7 @@ mod dependencies;
 pub mod devices;
 pub(crate) mod diagnostics;
 pub mod docs;
+pub mod editor_reports;
 mod endpoints;
 mod event_paths;
 mod event_wake;
@@ -50,7 +51,6 @@ mod java_agents;
 pub mod language_features;
 mod linked_watch;
 mod market;
-mod mcp;
 pub mod navigation;
 mod network_inbox;
 mod points;
@@ -62,7 +62,6 @@ mod run_detectors;
 pub mod run_targets;
 pub mod search;
 mod semantic_tokens;
-mod skills;
 mod snippets;
 mod theme;
 mod types;
@@ -406,8 +405,6 @@ pub struct PluginHost {
     run_detectors: Arc<run_detectors::RunDetectors>,
     /// `[[contributes.javaAgents]]` of enabled plugins.
     java_agents: Arc<java_agents::JavaAgents>,
-    /// `[[contributes.skills]]` of enabled plugins.
-    skills: Arc<skills::PluginSkills>,
     /// `[[contributes.devices]]` of enabled plugins.
     devices: Arc<devices::Devices>,
     /// `[[contributes.providers]]` of enabled plugins.
@@ -442,8 +439,6 @@ pub struct PluginHost {
     announced_theme: Mutex<Option<ActiveTheme>>,
     /// [`PluginLanguages::revision`] last announced with `LanguagesChanged`.
     announced_languages: AtomicU64,
-    /// [`skills::PluginSkills::revision`] last announced to open projects.
-    announced_skills: AtomicU64,
     /// `PATH` used to resolve `process:` programs at grant time.
     path_var: RwLock<PathVar>,
     /// (plugin id, `process:` capability) → the approved program; read by the
@@ -510,19 +505,9 @@ impl PluginHost {
         let run_detectors: Arc<run_detectors::RunDetectors> = Arc::default();
         let providers: Arc<providers::Providers> = Arc::default();
         let java_agents: Arc<java_agents::JavaAgents> = Arc::default();
-        let skills: Arc<skills::PluginSkills> = Arc::default();
         let devices: Arc<devices::Devices> = Arc::default();
-        register_builtin_points(
-            &registry,
-            &ui,
-            &languages,
-            &run_detectors,
-            &java_agents,
-            &providers,
-            &skills,
-            &devices,
-        )
-        .map_err(IdeError::internal)?;
+        register_builtin_points(&registry, &ui, &languages, &run_detectors, &java_agents, &providers, &devices)
+            .map_err(IdeError::internal)?;
         let pins: Arc<RwLock<HashMap<(String, String), ProgramPin>>> = Arc::default();
         let policy_pins = pins.clone();
         languages.set_process_policy(Arc::new(move |plugin, cap| {
@@ -558,7 +543,6 @@ impl PluginHost {
             languages,
             run_detectors,
             java_agents,
-            skills,
             devices,
             providers,
             navigation: Mutex::default(),
@@ -577,7 +561,6 @@ impl PluginHost {
             fired_activations: Mutex::new(Vec::new()),
             announced_theme: Mutex::new(None),
             announced_languages: AtomicU64::new(0),
-            announced_skills: AtomicU64::new(0),
             path_var: RwLock::new(Arc::new(|| std::env::var_os("PATH"))),
             pins,
         };
@@ -3536,16 +3519,6 @@ impl PluginHost {
         let languages = self.languages.revision();
         if self.announced_languages.swap(languages, Ordering::AcqRel) != languages {
             self.emit(None, PluginEvent::LanguagesChanged);
-        }
-        let skills = self.skills.revision();
-        if self.announced_skills.swap(skills, Ordering::AcqRel) != skills
-            && let Some(workspace) = self.shared.workspace.read().clone()
-            && let Some(host) = workspace.database_host()
-        {
-            for p in host.projects() {
-                p.agents.notify_mcp_servers_changed();
-                p.sink.emit(ide_core::IdeEvent::SettingsChanged { key: "agents.skills".into() });
-            }
         }
         let active = self.active_theme();
         let mut announced = self.announced_theme.lock();

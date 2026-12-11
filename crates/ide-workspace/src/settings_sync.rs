@@ -44,8 +44,8 @@ pub fn merge_plugins(remote: Option<&str>, machine: &str, local: &PluginList) ->
 }
 
 /// Global settings that never sync: Settings Sync's own, what this machine serves or reaches
-/// (MCP server, remote development, proxy, SSH hosts, deployment servers, run targets, download
-/// mirror), the tools and shells it runs, what agents may do here, this machine's own state (the
+/// (remote development, proxy, SSH hosts, deployment servers, run targets, download
+/// mirror), the tools and shells it runs, this machine's own state (the
 /// version it last ran, Power Save Mode) and per-project or plugin-defined values. Besides these,
 /// [`is_local_key`] drops every environment, argument, command and path setting.
 const NEVER: &[&[&str]] = &[
@@ -53,7 +53,6 @@ const NEVER: &[&[&str]] = &[
     &["general", "lastRunVersion"],
     &["general", "powerSaveMode"],
     &["general", "projectName"],
-    &["mcpServer"],
     &["remoteDevelopment"],
     &["proxy"],
     &["ssh"],
@@ -63,14 +62,6 @@ const NEVER: &[&[&str]] = &[
     &["externalDiff"],
     &["tools"],
     &["languageServers"],
-    &["agentSecurity"],
-    &["agents", "defaults"],
-    &["agents", "newTaskApprovals"],
-    &["agents", "mcpServers"],
-    &["agents", "skills"],
-    &["agents", "memory"],
-    &["agents", "plugins"],
-    &["agents", "automations"],
     &["terminal", "shellPath"],
     &["toolDownloads", "githubMirror"],
     &["notifications", "systemNotifications"],
@@ -324,16 +315,14 @@ mod tests {
             "keymapOverrides": { "editor.action.x": ["Meta+/"] },
             "proxy": { "host": "proxy", "password": "p" },
             "settingsSync": { "repository": "git@example.com:me/settings.git" },
-            "agents": { "showCost": true, "mcpServers": { "x": {} } },
-            "notifications": { "systemNotifications": true, "balloons": true },
-            "general": { "lastRunVersion": "0.1.55", "confirmExit": false },
-            "mcpServer": { "enabled": true },
             "languages": { "python": {
                 "interpreter": "/usr/bin/python3",
                 "interpreters": ["~/venv/bin/python", "/opt/python"],
                 "interpreterPaths": { "C:\\Python\\python.exe": ["lib"] },
                 "docstringFormat": "google",
             } },
+            "notifications": { "systemNotifications": true, "balloons": true },
+            "general": { "lastRunVersion": "0.1.55", "confirmExit": false },
             "build": { "maven": { "home": "/opt/maven", "offline": true } },
             "vcs": { "apiToken": "t", "git": { "autoFetch": true } },
         });
@@ -343,7 +332,6 @@ mod tests {
         assert_eq!(
             clean("other", &layer),
             json!({
-                "agents": { "showCost": true },
                 "notifications": { "balloons": true },
                 "general": { "confirmExit": false },
                 "languages": { "python": { "docstringFormat": "google" } },
@@ -351,7 +339,7 @@ mod tests {
                 "vcs": { "git": { "autoFetch": true } },
             })
         );
-        let local_state = json!({ "general": { "lastRunVersion": "0.1.55" }, "agents": { "mcpServers": {} } });
+        let local_state = json!({ "general": { "lastRunVersion": "0.1.55" } });
         assert_eq!(clean("other", &local_state), json!({}));
         let storage = json!({ "openidea.macros.v1": "[]", "openidea.fileTemplates.v1.project:/p": "{}", "x": 1 });
         assert_eq!(clean("macros", &storage), json!({ "openidea.macros.v1": "[]" }));
@@ -373,7 +361,6 @@ mod tests {
             "cmake": { "profiles": [{ "name": "Debug", "cmakeArgs": ["-DX=1"] }] },
             "toolDownloads": { "githubMirror": "https://mirror.example/", "configuredRegistriesOnly": true },
             "database": { "url": "postgres://u:p@h/db", "note": "https://u:p@h/x" },
-            "agents": { "skills": { "deploy": { "allowed": true } }, "showCost": true },
             "editor": { "smartHome": true },
         });
         assert_eq!(
@@ -382,7 +369,6 @@ mod tests {
                 "terminal": { "fontSize": 13 },
                 "languages": { "java": { "completion": true } },
                 "toolDownloads": { "configuredRegistriesOnly": true },
-                "agents": { "showCost": true },
             })
         );
         assert_eq!(clean("editor", &layer), json!({ "editor": { "smartHome": true } }));

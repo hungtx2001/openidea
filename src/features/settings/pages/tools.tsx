@@ -1,7 +1,7 @@
 /**
- * Tools pages: Terminal, Actions on Save, External Tools and Agents › Chat. Consumed
- * by the terminal feature, the editor save participants, the run feature
- * (External Tools actions) and the agent task editor.
+ * Tools pages: Terminal, Actions on Save and External Tools. Consumed by the
+ * terminal feature, the editor save participants and the run feature
+ * (External Tools actions).
  */
 
 import { FontPicker } from "../components/FontPicker";
@@ -21,60 +21,20 @@ import { FormGroup, NumberInput, Row, SearchLabel, Section, Select, SettingSelec
 import { useLabelMatch, useSetting } from "../components/context";
 import { selectPage, setQuery } from "../model/staging";
 import { MirrorPrefixRow } from "./DownloadSources";
-import { ReadAloudVoice } from "./ReadAloudVoice";
-import type { OptionSpec, PageSpec } from "./spec";
+import type { PageSpec } from "./spec";
 import { BoundToggle, Grid, PageLink, TableEditor } from "./workflowControls";
 import styles from "./Workflow.module.css";
 import terminalStyles from "./TerminalSettings.module.css";
 import { tx } from "@/platform/i18n";
 import { DEFAULT_WORKFLOW, TERMINAL_MAX_FPS_OPTIONS } from "@/platform/workflowSettings";
-import { DEFAULT_SETTINGS } from "../model/schema";
 
 export const TOOLS_GROUP = "Tools";
 
-const SEND_KEY_OPTIONS = [
-  { value: "enter", label: "Enter" },
-  { value: "modEnter", label: "⌘Enter" },
-];
 const APP_TITLE_OPTIONS = [
   { value: "running", label: "When command is running" },
   { value: "always", label: "Always" },
   { value: "off", label: "Never" },
 ];
-const WHILE_RUNNING_OPTIONS = [
-  { value: "queue", label: "Queues the message for after the turn" },
-  { value: "steer", label: "Sends it into the turn" },
-];
-const READ_ALOUD_SPEED_OPTIONS = [
-  { value: "slow", label: "Slow (0.8×)" },
-  { value: "normal", label: "Normal" },
-  { value: "fast", label: "Fast (1.25×)" },
-  { value: "faster", label: "Faster (1.5×)" },
-  { value: "fastest", label: "Fastest (2×)" },
-];
-const NETWORK_RETRY_WINDOW_OPTIONS = [
-  { value: "off", label: "Off (ask to resume)" },
-  { value: "15m", label: "15 minutes" },
-  { value: "1h", label: "1 hour" },
-  { value: "4h", label: "4 hours" },
-  { value: "24h", label: "24 hours" },
-];
-const RESUME_INTERRUPTED_OPTIONS = [
-  { value: "ask", label: "Ask to resume" },
-  { value: "restart", label: "Auto-resume after IDE update or restart" },
-  { value: "window", label: "Auto-resume within recovery window" },
-  { value: "off", label: "Never auto-resume" },
-];
-const TOOL_CALL_OPTIONS = [
-  { value: "grouped", label: "Grouped by what they did" },
-  { value: "each", label: "One per line" },
-];
-const THINKING_OPTIONS = [
-  { value: "auto", label: "Open while it streams" },
-  { value: "expanded", label: "Always open" },
-  { value: "collapsed", label: "Folded" },
-];
-
 const L = WORKFLOW_LIMITS;
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
 
@@ -394,138 +354,6 @@ function TerminalFont() {
 }
 
 // ---------------------------------------------------------------------------
-// Agents › Chat
-
-function ChatTextFont() {
-  const [useUi, setUseUi] = useSetting<boolean>("agents.chatUseUiFont");
-  const [family, setFamily] = useSetting<string>("agents.chatFontFamily");
-  const [fallback, setFallback] = useSetting<string>("agents.chatFontFallback");
-  const [size, setSize] = useSetting<number>("agents.chatFontSize");
-  // With "Use interface font" the chat draws with Appearance's font: the disabled fields show it.
-  const [customUi] = useSetting<boolean>("appearance.useCustomFont");
-  const [uiFamily] = useSetting<string>("appearance.uiFontFamily");
-  const [uiFallback] = useSetting<string>("appearance.uiFontFallback");
-  const [uiSize] = useSetting<number>("appearance.uiFontSize");
-  const ui = customUi
-    ? { family: uiFamily, fallback: uiFallback, size: uiSize }
-    : {
-        family: DEFAULT_SETTINGS.appearance.uiFontFamily,
-        fallback: DEFAULT_SETTINGS.appearance.uiFontFallback,
-        size: DEFAULT_SETTINGS.appearance.uiFontSize,
-      };
-  const matched = useLabelMatch("Use interface font");
-  return (
-    <>
-      <div className={clsx(styles.inlineRow, matched && styles.matched)}>
-        <Checkbox checked={useUi} onChange={setUseUi} label={<SearchLabel text="Use interface font" />} />
-        <span className={styles.note}>
-          <T>configured in</T>{" "}
-          <PageLink page="appearance">
-            <T>Appearance</T>
-          </PageLink>
-        </span>
-      </div>
-      <div className={terminalStyles.families}>
-        <Row label="Font" stacked disabled={useUi}>
-          <FontPicker
-            value={useUi ? ui.family : family}
-            onChange={setFamily}
-            disabled={useUi}
-            label="Chat font"
-            defaultFamily={DEFAULT_SETTINGS.agents.chatFontFamily}
-          />
-        </Row>
-        <Row label="Fallback font" stacked hint="Used for characters the main font lacks." disabled={useUi}>
-          <FontPicker
-            value={useUi ? ui.fallback : fallback}
-            onChange={setFallback}
-            allowEmpty
-            disabled={useUi}
-            label="Chat fallback font"
-          />
-        </Row>
-      </div>
-      <div className={terminalStyles.metrics}>
-        <Row label="Size" disabled={useUi}>
-          <NumberInput
-            value={useUi ? ui.size : size}
-            onChange={setSize}
-            {...L.agentChatFontSize}
-            step={1}
-            unit="px"
-            disabled={useUi}
-            aria-label="Chat font size"
-          />
-        </Row>
-      </div>
-    </>
-  );
-}
-
-function ChatCodeFont() {
-  const [useDefault, setUseDefault] = useSetting<boolean>("agents.codeUseDefaultFont");
-  const [family, setFamily] = useSetting<string>("agents.codeFontFamily");
-  const [fallback, setFallback] = useSetting<string>("agents.codeFontFallback");
-  const [size, setSize] = useSetting<number>("agents.codeFontSize");
-  const matched = useLabelMatch("Use default code font");
-  const monoMatched = useLabelMatch("Show only monospaced fonts");
-  const [monoSetting, setMonoOnly] = useSetting<boolean>("editor.onlyMonospacedFonts");
-  const monoOnly = monoSetting !== false;
-  return (
-    <>
-      <div className={clsx(styles.inlineRow, matched && styles.matched)}>
-        <Checkbox checked={useDefault} onChange={setUseDefault} label={<SearchLabel text="Use default code font" />} />
-        <span className={styles.note}>JetBrains Mono</span>
-      </div>
-      <div className={terminalStyles.families}>
-        <Row label="Font" stacked disabled={useDefault}>
-          <span className={terminalStyles.fontPicker}>
-            <FontPicker
-              value={family}
-              onChange={setFamily}
-              monoOnly={monoOnly}
-              disabled={useDefault}
-              label="Chat code font"
-              defaultFamily={DEFAULT_SETTINGS.agents.codeFontFamily}
-            />
-            <span className={monoMatched ? styles.matched : undefined}>
-              <Checkbox
-                checked={monoOnly}
-                onChange={setMonoOnly}
-                disabled={useDefault}
-                label={<SearchLabel text="Show only monospaced fonts" />}
-              />
-            </span>
-          </span>
-        </Row>
-        <Row label="Fallback font" stacked hint="Used for characters the main font lacks." disabled={useDefault}>
-          <FontPicker
-            value={fallback}
-            onChange={setFallback}
-            allowEmpty
-            disabled={useDefault}
-            label="Chat code fallback font"
-          />
-        </Row>
-      </div>
-      <div className={terminalStyles.metrics}>
-        <Row label="Size" disabled={useDefault}>
-          <NumberInput
-            value={size}
-            onChange={setSize}
-            {...L.agentCodeFontSize}
-            step={1}
-            unit="px"
-            disabled={useDefault}
-            aria-label="Chat code font size"
-          />
-        </Row>
-      </div>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Actions on Save
 
 const SAVE_ACTIONS = [
@@ -826,17 +654,6 @@ function ExternalToolsEditor() {
   );
 }
 
-const dictationOptions: OptionSpec[] = import.meta.env.VITE_OPENIDEA_PHONE
-  ? []
-  : [
-      {
-        kind: "toggle",
-        key: "agents.dictationButton",
-        label: "Show the dictation button in the prompt",
-        hint: "Starts the system's dictation on macOS and Windows. Its language and shortcut are set in the system's keyboard settings.",
-      },
-    ];
-
 export const TOOLS_PAGES: PageSpec[] = [
   {
     id: "tools.database",
@@ -968,173 +785,6 @@ export const TOOLS_PAGES: PageSpec[] = [
             label: "Parameters",
             placeholder: "%1 %2 %3",
             hint: "%1 – the left file, %2 – the right file, %3 – the diff's title.",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "agents.chat",
-    title: "General",
-    group: "Agents",
-    order: 450,
-    alignFields: true,
-    keywords: [
-      "agent",
-      "general",
-      "chat",
-      "claude",
-      "codex",
-      "usage",
-      "quota",
-      "rate limit",
-      "cost",
-      "tokens",
-      "meter",
-      "send",
-      "reasoning",
-      "resume",
-      "interrupted",
-      "recovery",
-      "network",
-      "offline",
-      "width",
-      "font",
-      "voice",
-      ...(import.meta.env.VITE_OPENIDEA_PHONE ? [] : ["dictation", "microphone"]),
-      "read aloud",
-      "speech",
-      "text to speech",
-      "tts",
-    ],
-    sections: [
-      {
-        title: "Session Recovery",
-        options: [
-          {
-            kind: "select",
-            key: "agents.networkRetryWindow",
-            label: "Auto-retry window on network drop",
-            options: NETWORK_RETRY_WINDOW_OPTIONS,
-            hint: "While offline, active turns pause and automatically resume once connectivity returns within this window.",
-          },
-          {
-            kind: "select",
-            key: "agents.resumeInterrupted",
-            label: "When reopening a project with interrupted tasks",
-            options: RESUME_INTERRUPTED_OPTIONS,
-            hint: "Tasks waiting for tool permission or sharing a local checkout always ask before resuming.",
-          },
-          {
-            kind: "toggle",
-            key: "agents.confirmTerminateOnClose",
-            label: "Confirm before closing window with running agent tasks",
-          },
-        ],
-      },
-      {
-        title: "Sending",
-        options: [
-          { kind: "select", key: "agents.sendWith", label: "Send messages with", options: SEND_KEY_OPTIONS },
-          {
-            kind: "select",
-            key: "agents.whileRunning",
-            label: "While the agent works, sending",
-            options: WHILE_RUNNING_OPTIONS,
-            hint: "For the other choice, press ⌘↵ (or ⌘⇧↵ when sending with ⌘↵).",
-          },
-        ],
-      },
-      {
-        title: "Voice",
-        options: [
-          ...dictationOptions,
-          {
-            kind: "custom",
-            label: "Read Aloud voice",
-            keywords: ["voice", "speech", "text to speech", "tts", "Automatic", "Preview"],
-            component: ReadAloudVoice,
-          },
-          {
-            kind: "select",
-            key: "agents.readAloudSpeed",
-            label: "Reading speed",
-            options: READ_ALOUD_SPEED_OPTIONS,
-          },
-          {
-            kind: "toggle",
-            key: "agents.readRepliesAloud",
-            label: "Read replies aloud when they finish",
-            hint: "In the task you're looking at.",
-          },
-        ],
-      },
-      {
-        title: "Conversation",
-        options: [
-          {
-            kind: "select",
-            key: "agents.toolCalls",
-            label: "Tool calls",
-            options: TOOL_CALL_OPTIONS,
-          },
-          {
-            kind: "select",
-            key: "agents.thinking",
-            label: "Reasoning",
-            options: THINKING_OPTIONS,
-          },
-          { kind: "toggle", key: "agents.expandToolOutput", label: "Show tool output without opening it" },
-          {
-            kind: "toggle",
-            key: "agents.smoothText",
-            label: "Reveal streaming text smoothly",
-            hint: "Text appears at a steady pace instead of in bursts.",
-          },
-          {
-            kind: "toggle",
-            key: "agents.fitWindowWidth",
-            label: "Fit conversation to the window width",
-          },
-        ],
-      },
-      {
-        title: "Shown in the Task Header",
-        options: [
-          { kind: "toggle", key: "agents.showContextUsage", label: "Context window usage" },
-          {
-            kind: "toggle",
-            key: "agents.showUsageLimits",
-            label: "Usage limits",
-            hint: "5-hour and weekly limits, when the agent reports them (Claude Code).",
-          },
-          {
-            kind: "toggle",
-            key: "agents.showCost",
-            label: "Session cost",
-            hint: "As the agent reports it, at API pricing.",
-          },
-        ],
-      },
-      {
-        title: "Font",
-        options: [
-          {
-            kind: "custom",
-            label: "Use interface font",
-            keywords: ["Chat text", "Font", "Fallback font", "Size"],
-            component: ChatTextFont,
-          },
-        ],
-      },
-      {
-        title: "Code Font",
-        options: [
-          {
-            kind: "custom",
-            label: "Use default code font",
-            keywords: ["Code", "Font", "Fallback font", "Size", "Show only monospaced fonts", "monospace"],
-            component: ChatCodeFont,
           },
         ],
       },

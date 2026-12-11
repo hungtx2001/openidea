@@ -135,7 +135,7 @@ test("adds a GitHub account in Settings › Version Control › GitHub with OAut
         configuredAccount = account;
         return makeStatus();
       },
-      agent_gh_login_spawn: ({ onEvent }: { onEvent: unknown }) => {
+      github_login_spawn: ({ onEvent }: { onEvent: unknown }) => {
         loginChannel = onEvent;
         setTimeout(() => {
           window.__ipc.send(onEvent, {
@@ -250,7 +250,7 @@ test("signs in via the in-IDE GitHub CLI dialog from Pull Requests and Clone Rep
               ],
             }
           : { kind: "notLoggedIn", message: "not logged in" },
-      agent_gh_login_spawn: ({ onEvent }: { onEvent: unknown }) => {
+      github_login_spawn: ({ onEvent }: { onEvent: unknown }) => {
         loginChannel = onEvent;
         setTimeout(() => {
           window.__ipc.send(onEvent, {

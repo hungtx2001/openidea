@@ -66,7 +66,6 @@ export const intellijMacos: Record<string, string[]> = {
 
   // Find
   "find.inFile": ["Meta+F"],
-  "agents.findInConversation": ["Meta+F"],
   "find.replaceInFile": ["Meta+R"],
   "find.next": ["Meta+G"],
   "find.previous": ["Meta+Shift+G"],
@@ -529,16 +528,8 @@ export const intellijMacos: Record<string, string[]> = {
   "db.exportData": [],
   "db.editCell": [],
   "db.showToolWindow": [],
-  "agents.newTask": ["Meta+Shift+I"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
-  "agents.focusInput": ["Meta+L"],
-  "agents.cycleEffort": ["Alt+T"],
-  "agents.showToolWindow": [],
-  "agents.sendToAgent": [],
-  // Agents task list (when it has focus)
-  "agents.archiveTasks": ["Meta+Shift+E"],
-  "agents.deleteTasks": ["Delete", "Meta+Backspace"],
   // Database tool window (when the tree has focus; `db.openConsole` anywhere).
   "db.openConsole": ["Meta+Shift+L"],
   "db.newDataSource": [],

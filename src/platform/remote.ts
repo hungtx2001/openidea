@@ -91,10 +91,6 @@ async function remoteInvoke(cmd: string, args?: InvokeArgs, options?: InvokeOpti
   return value;
 }
 
-function isMcpServerSetting(key: string): boolean {
-  return key === "mcpServer" || key.startsWith("mcpServer.");
-}
-
 /**
  * Where a command of a remote window runs. Local always: opening a project (a
  * local folder; leaving the remote one) and closing it (that drops the
@@ -108,9 +104,6 @@ export function remoteRouting(cmd: string, args: InvokeArgs | undefined, served:
   if (cmd === "system_font_families") return "local";
   if (cmd === "settings_set" && isClientSetting(key)) return "local";
   if (!served.has(cmd) || cmd === "open_project" || cmd === "close_project") return "local";
-  if (cmd === "settings_set" && isMcpServerSetting(key)) {
-    return served.has("mcp_server_status") ? "remote" : "local";
-  }
   if (cmd === "settings_set" && (args as { scope?: string } | undefined)?.scope === "global") return "both";
   return "remote";
 }

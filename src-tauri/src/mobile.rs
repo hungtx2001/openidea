@@ -4,7 +4,7 @@
 //! windows (`mobile-<device>-…`) open projects on the shared [`ide_host::Host`], their
 //! events go back over the phone's connection, and it can name no other window
 //! (`rpc::serve_scoped`). A folder the desktop has open is the same project on the phone
-//! (`ide_host::ProjectViews`): its documents, agents and terminals are the desktop's own.
+//! (`ide_host::ProjectViews`): its documents and terminals are the desktop's own.
 //!
 //! A remote project the desktop is connected to opens on the phone through that connection:
 //! the phone's commands go to the same `openidea-server`, in a window of the phone's own label

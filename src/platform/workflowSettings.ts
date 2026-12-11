@@ -86,16 +86,6 @@ export interface CommitSettingsValid {
   disabledPluginChecks: string[];
   /** Double-click opens the diff (`true`), the source file (`false`), or follows the interface (`null`). */
   doubleClickOpensDiff: boolean | null;
-  /** Team conventions for Generate Commit Message with Agent, added to its prompt. */
-  agentInstructions: string;
-  /** The agent Generate Commit Message with Agent uses; empty follows the latest task's agent. */
-  agent: string;
-  /** That agent's model for commit messages; empty keeps the model the agent would use. */
-  agentModel: string;
-  /** That model's thinking level for commit messages; empty keeps the agent's. */
-  agentEffort: string;
-  /** Show the Generate Commit Message with Agent button above the commit message. */
-  agentButton: boolean;
 }
 
 export interface VcsSettingsValid {
@@ -268,19 +258,6 @@ export interface ExternalToolValid {
   openConsole: boolean;
 }
 
-export interface AgentSecurityValid {
-  allowedCommands: string[];
-  blockedCommands: string[];
-}
-
-/** Agents › IDE MCP Server: the Run tool window's agent tabs (`run_command`). */
-export interface AgentRunSettingsValid {
-  /** Finished agent tabs shown; older ones go to the archive. */
-  tabLimit: number;
-  /** Archived agent tabs kept; older ones are closed. */
-  archiveLimit: number;
-}
-
 export interface WorkflowSettings extends RemoteSettings {
   vcs: VcsSettingsValid;
   build: BuildSettingsValid;
@@ -291,7 +268,6 @@ export interface WorkflowSettings extends RemoteSettings {
   actionsOnSave: ActionsOnSaveValid;
   externalTools: ExternalToolValid[];
   externalDiff: ExternalDiffValid;
-  agentSecurity: AgentSecurityValid;
 }
 
 export const WORKFLOW_LIMITS = {
@@ -302,13 +278,9 @@ export const WORKFLOW_LIMITS = {
   bufferKb: { min: 16, max: 1_048_576 },
   tooltipDelay: { min: 0, max: 10_000 },
   terminationTimeoutMs: { min: 0, max: 600_000 },
-  agentTabLimit: { min: 0, max: 1000 },
-  agentArchiveLimit: { min: 0, max: 100_000 },
   terminalFontSize: { min: 6, max: 72 },
   terminalLineHeight: { min: 0.5, max: 3 },
   terminalColumnWidth: { min: 0.5, max: 2 },
-  agentChatFontSize: { min: 6, max: 72 },
-  agentCodeFontSize: { min: 6, max: 72 },
 } as const;
 
 export const DEFAULT_EXTERNAL_TOOL: ExternalToolValid = {
@@ -384,11 +356,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
       wrapAtMargin: false,
       disabledPluginChecks: [],
       doubleClickOpensDiff: null,
-      agentInstructions: "",
-      agent: "",
-      agentModel: "",
-      agentEffort: "",
-      agentButton: true,
     },
     confirmation: {
       onCreate: "ask",
@@ -489,10 +456,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
   actionsOnSave: { optimizeImports: false, rearrange: false, cleanup: false },
   externalTools: [],
   externalDiff: { enabled: false, path: "", parameters: "%1 %2 %3" },
-  agentSecurity: {
-    allowedCommands: [],
-    blockedCommands: ["rm -rf *", "rm -rf /", "mkfs*", "dd *", ":(){ :|:& };:", "shutdown*", "reboot*"],
-  },
   ...DEFAULT_REMOTE,
 };
 
@@ -583,11 +546,6 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
       wrapAtMargin: bool(c.wrapAtMargin, d.commit.wrapAtMargin),
       disabledPluginChecks: strings(c.disabledPluginChecks, d.commit.disabledPluginChecks),
       doubleClickOpensDiff: tri(c.doubleClickOpensDiff),
-      agentInstructions: text(c.agentInstructions, d.commit.agentInstructions),
-      agent: text(c.agent, d.commit.agent),
-      agentModel: text(c.agentModel, d.commit.agentModel),
-      agentEffort: text(c.agentEffort, d.commit.agentEffort),
-      agentButton: bool(c.agentButton, d.commit.agentButton),
     },
     confirmation: {
       onCreate: oneOf(conf.onCreate, confirm, d.confirmation.onCreate),
@@ -800,27 +758,6 @@ export function validateExternalTools(raw: unknown): ExternalToolValid[] {
   return out;
 }
 
-export function validateAgentSecurity(raw: unknown): AgentSecurityValid {
-  const v = obj(raw);
-  const d = DEFAULT_WORKFLOW.agentSecurity;
-  return {
-    allowedCommands: strings(v.allowedCommands, d.allowedCommands),
-    blockedCommands: strings(v.blockedCommands, d.blockedCommands),
-  };
-}
-
-export const DEFAULT_AGENT_RUNS: AgentRunSettingsValid = { tabLimit: 1, archiveLimit: 999 };
-
-/** From `mcpServer` (Agents › IDE MCP Server). */
-export function validateAgentRuns(raw: unknown): AgentRunSettingsValid {
-  const v = obj(raw);
-  const d = DEFAULT_AGENT_RUNS;
-  return {
-    tabLimit: num(v.agentTabLimit, d.tabLimit, WORKFLOW_LIMITS.agentTabLimit, true),
-    archiveLimit: num(v.agentArchiveLimit, d.archiveLimit, WORKFLOW_LIMITS.agentArchiveLimit, true),
-  };
-}
-
 export function validateWorkflow(raw: unknown): WorkflowSettings {
   const root = obj(raw);
   return {
@@ -833,7 +770,6 @@ export function validateWorkflow(raw: unknown): WorkflowSettings {
     actionsOnSave: validateActionsOnSave(root.actionsOnSave),
     externalTools: validateExternalTools(root.externalTools),
     externalDiff: validateExternalDiff(root.externalDiff),
-    agentSecurity: validateAgentSecurity(root.agentSecurity),
     ...validateRemote(root),
   };
 }
@@ -916,14 +852,3 @@ export const EXTERNAL_TOOL_MACROS: ReadonlyArray<{ name: string; description: st
   { name: "$SelectedText$", description: "Text selected in the editor" },
   { name: "$Prompt$", description: "Asks for a value when the tool runs" },
 ];
-
-/** Agents › IDE MCP Server limits on the Run tool window's agent tabs. */
-export function agentRunSettings(): AgentRunSettingsValid {
-  return validateAgentRuns(obj(useProject.getState().settings).mcpServer);
-}
-
-/** React hook over {@link agentRunSettings}. */
-export function useAgentRunSettings(): AgentRunSettingsValid {
-  const raw = useProject((p) => obj(p.settings).mcpServer);
-  return validateAgentRuns(raw);
-}

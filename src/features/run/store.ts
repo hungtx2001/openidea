@@ -92,7 +92,6 @@ import { compoundChildren, uniqueName } from "./configs";
 import { remoteLabel, startWithRemedies } from "./remote";
 import { TerminalOutput } from "./terminalOutput";
 import { typeFor, typeForConfig } from "./types";
-import { agentName } from "./agentConfig";
 import { loadRunTemplates } from "./runTemplates";
 import { startedServer } from "@/platform/serverPort";
 import { isTomcatStartupLine, tomcatBrowserUrl } from "./tomcat";
@@ -1012,14 +1011,10 @@ export function sessionsOf(config: RunConfig, sessions = useRun.getState().sessi
 /**
  * The finished tab a run of `config` takes the place of, as IDEA reuses run content: not a
  * pinned one; that of the same configuration first, then the selected one, then the first.
- * Agents' commands keep to their own tabs.
  */
 function reusableTab(sessions: readonly RunSession[], active: string | null, config: RunConfig) {
   const free = sessions.filter((s) => !isLive(s) && !s.pinned && !s.backgroundCheck && !claimedTabs.has(s.id));
-  const same = free.find((s) => s.config.id === config.id);
-  if (same || agentName(config) !== null) return same;
-  const others = free.filter((s) => agentName(s.config) === null);
-  return others.find((s) => s.id === active) ?? others[0];
+  return free.find((s) => s.config.id === config.id) ?? free.find((s) => s.id === active) ?? free[0];
 }
 
 /** Tabs a starting run is about to take: runs started together (compounds, reruns of several packages) must not take the same one. */
@@ -2166,17 +2161,11 @@ export async function closeSessionTab(sessionId: string): Promise<boolean> {
   return true;
 }
 
-/**
- * Removes a session's tab (stopping its process). An agent tab's closing is told to the MCP
- * server for the agent unless `agentTabClosed` is false (the archive dropping its oldest).
- */
-export function closeSession(sessionId: string, options: { agentTabClosed?: boolean } = {}) {
+/** Removes a session's tab (stopping its process). */
+export function closeSession(sessionId: string) {
   const session = getSession(sessionId);
   if (!session) return;
   if (isLive(session)) void stopSession(sessionId);
-  const agent = agentName(session.config);
-  if (agent !== null && options.agentTabClosed !== false && isTauri())
-    void call(commands.mcpAgentRunClosed(agent)).catch(() => {});
   const rt = runtimes.get(sessionId);
   if (rt) cancelFlush(rt);
   runtimes.delete(sessionId);

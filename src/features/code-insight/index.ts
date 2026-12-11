@@ -6,18 +6,12 @@
 import { alsoInDiff } from "@/editor/lsp/lsp";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
-import {
-  registerAgentContextSource,
-  registerMenuGroup,
-  registerOverlay,
-  registerStatusItem,
-  registerToolWindow,
-} from "@/workbench/contributions";
+import { registerMenuGroup, registerOverlay, registerStatusItem, registerToolWindow } from "@/workbench/contributions";
 import { getContext } from "@/platform/context";
 import { formatMessage, tx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { showContextMenu } from "@/ui/Menu";
-import { clearProblems, installProblemsEvents, problemsReport, useProblems } from "./problemsStore";
+import { clearProblems, installProblemsEvents, useProblems } from "./problemsStore";
 import { installProblemDecorations } from "./decorations";
 import { ProblemsTabs, ProblemsView, useProblemsHeaderMenu } from "./ProblemsView";
 import { UsagesTabs, UsagesView, canExportUsages, exportUsagesToTextFile, useUsagesHeaderMenu } from "./UsagesView";
@@ -36,7 +30,6 @@ import { HierarchyTabs, HierarchyView } from "./HierarchyView";
 import { resetHierarchy, showHierarchy } from "./hierarchy";
 import { installServerEvents, linterCovers } from "./servers";
 import { ServerStatus } from "./ServerStatus";
-import { reportProblems } from "./problemsReport";
 import { installWorkspaceEditUndo } from "./workspaceUndo";
 
 const EDITOR_WHEN = "textEditorActive && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus";
@@ -70,18 +63,6 @@ export function activate(): () => void {
   const disposers = [
     unsubProject,
     installProblemsEvents(),
-    registerAgentContextSource({
-      id: "problems",
-      title: "Problems",
-      description: "The project's errors and warnings",
-      icon: "problems",
-      resolve: async () => {
-        const root = useProject.getState().project?.root;
-        const text = root ? problemsReport(useProblems.getState().map, root) : null;
-        return text ? { kind: "block", info: "problems", text } : null;
-      },
-    }),
-    reportProblems(),
     installProblemDecorations(),
     installServerEvents(),
     // WebStorm's editor popup offers Fix ESLint / Stylelint Problems wherever that linter lints the file.

@@ -5,7 +5,7 @@
 //! * `openidea-server --attach <project_path>` connects to the daemon (spawning it detached in a
 //!   new session if none is listening) and bridges its own stdin / stdout to the Unix socket.
 //!   Closing the desktop window ends the SSH / WSL / `docker exec` attach relay while the daemon
-//!   — and its index, language servers, terminals, runs and agent sessions — keeps running.
+//!   — and its index, language servers, terminals and runs — keeps running.
 //!   Earlier versions ran a daemon per project: one still serving `<project_path>` is retired
 //!   first, as another build's daemon is.
 //! * `openidea-server --daemon <socket_path> <build>` is the process `--attach` starts.
@@ -439,7 +439,6 @@ pub async fn serve(
         }
     };
 
-    host.automations.start(&host);
     let idle_policy = idle_policy();
     let mut check = tokio::time::interval(Duration::from_secs(idle_policy.override_seconds.unwrap_or(5).min(5)));
     let mut idle = None;
@@ -448,11 +447,9 @@ pub async fn serve(
     let result = loop {
         tokio::select! {
             _ = shutdown.cancelled() => {
-                host.set_agent_shutdown_reason(ide_agent::AgentShutdownReason::BackendStop);
                 break Ok(());
             }
             _ = terminate.recv() => {
-                host.set_agent_shutdown_reason(ide_agent::AgentShutdownReason::BackendUpgrade);
                 break Ok(());
             }
             accepted = listener.accept() => {
@@ -475,7 +472,6 @@ pub async fn serve(
                     if busy {
                         let _ = stream.write_u8(BUSY).await;
                     } else if stream.write_u8(RETIRING).await.is_ok() {
-                        host.set_agent_shutdown_reason(ide_agent::AgentShutdownReason::BackendUpgrade);
                         retiring = Some(stream);
                         break Ok(());
                     }
@@ -570,11 +566,7 @@ fn has_live_work(host: &Host) -> bool {
     !host.terminals.list().is_empty()
         || host.processes.has_live_runs()
         || !host.debugger.sessions(None).is_empty()
-        || host.automations.keeps_remote_daemon_alive(host)
-        || host
-            .projects()
-            .iter()
-            .any(|project| project.agents.has_live_work() || project.documents.has_unsaved_changes())
+        || host.projects().iter().any(|project| project.documents.has_unsaved_changes())
 }
 
 #[cfg(test)]

@@ -299,7 +299,6 @@ pub async fn settings_export(
     path: PathBuf,
     storage: std::collections::BTreeMap<String, String>,
 ) -> IdeResult<()> {
-    ide_host::ops::agent::move_user_mcp_values(&state.host);
     state.global_settings.export_bundle(&path, storage)
 }
 
@@ -325,7 +324,6 @@ pub async fn settings_import(window: Window, state: State<'_, AppState>, path: P
 /// After the global settings file was replaced: every window and service re-reads it. Returns
 /// the calling window's effective settings.
 fn global_settings_replaced(window: &Window, state: &AppState) -> Settings {
-    ide_host::ops::agent::move_user_mcp_values(&state.host);
     for project in state.projects() {
         let effective = project.settings.reload();
         project
@@ -335,7 +333,6 @@ fn global_settings_replaced(window: &Window, state: &AppState) -> Settings {
         tauri::async_runtime::spawn(async move { lsp.reconfigure().await });
     }
     crate::commands::ssh::apply_ssh_settings(state);
-    state.host.mcp.apply(&state.host);
     state.host.apply_proxy();
     state.host.apply_git_executable();
     state.updates.wake.notify_one();

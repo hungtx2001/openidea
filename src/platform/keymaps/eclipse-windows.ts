@@ -9,8 +9,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "editor.copyPathWithLineNumber": [],
   "editor.copyAbsolutePathWithLineNumber": [],
   ...intellijWindows,
-  "agents.focusInput": ["Ctrl+L"],
-  "agents.cycleEffort": ["Alt+T"],
   // $Undo / $Redo stay unbound as in the parent keymap: the focused editor or view handles them.
   "code.autoIndentLines": ["Ctrl+I"],
   "navigate.back": ["Alt+Left", "Button4"],
@@ -36,7 +34,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "debug.jumpToSource": ["F12", "Shift+Ctrl+E"],
   "diff.jumpToSource": ["F12", "Shift+Ctrl+E"],
   "find.popup.openResult": ["F12", "Shift+Ctrl+E"],
-  "agents.archiveTasks": [],
   "editor.codeBlockEnd": ["Ctrl+]"],
   "code.deleteLine": ["Ctrl+D"],
   "code.deleteToLineEnd": ["Shift+Ctrl+Delete"],

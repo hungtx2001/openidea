@@ -74,7 +74,6 @@ pub fn register_builtin_points(
     run_detectors: &Arc<super::run_detectors::RunDetectors>,
     java_agents: &Arc<super::java_agents::JavaAgents>,
     providers: &Arc<super::providers::Providers>,
-    skills: &Arc<super::skills::PluginSkills>,
     devices: &Arc<super::devices::Devices>,
 ) -> Result<(), String> {
     registry.register(Arc::new(UiPoint::new(COMMANDS, ui.clone(), command)))?;
@@ -83,7 +82,6 @@ pub fn register_builtin_points(
     registry.register(Arc::new(UiPoint::new(super::icons::POINT_ID, ui.clone(), super::icons::icon_theme)))?;
     registry.register(Arc::new(super::run_detectors::RunDetectorsPoint::new(run_detectors.clone())))?;
     registry.register(Arc::new(super::java_agents::JavaAgentsPoint::new(java_agents.clone())))?;
-    registry.register(Arc::new(super::skills::SkillsPoint::new(skills.clone())))?;
     registry.register(Arc::new(super::devices::DevicesPoint::new(devices.clone())))?;
     registry.register(Arc::new(super::navigation::IndexersPoint))?;
     registry.register(Arc::new(super::providers::ProvidersPoint::new(providers.clone())))?;
@@ -96,7 +94,6 @@ pub fn register_builtin_points(
         super::execution::configurations_declaration,
     )))?;
     registry.register(Arc::new(UiPoint::new("snippets", ui.clone(), super::snippets::declaration)))?;
-    registry.register(Arc::new(UiPoint::new(super::mcp::POINT, ui.clone(), super::mcp::declaration)))?;
     use super::ui_points as p;
     registry.register(Arc::new(UiPoint::new(p::MENUS, ui.clone(), p::menu)))?;
     registry.register(Arc::new(UiPoint::new(p::KEYMAPS, ui.clone(), p::keymap)))?;
@@ -133,7 +130,6 @@ mod tests {
         register_builtin_points(
             &registry,
             &ui,
-            &Arc::default(),
             &Arc::default(),
             &Arc::default(),
             &Arc::default(),
@@ -188,7 +184,6 @@ mod tests {
         register_builtin_points(
             &registry,
             &ui,
-            &Arc::default(),
             &Arc::default(),
             &Arc::default(),
             &Arc::default(),

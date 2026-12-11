@@ -4,7 +4,6 @@
  * a disposer. The editor provides the editor service; app must install its launch
  * barrier before welcome can restore a remembered project.
  */
-import { activate as mcp } from "./mcp";
 import { activate as projectTrust } from "./project-trust";
 import { activate as editor } from "@/editor/core";
 import { activate as editorLsp } from "@/editor/lsp";
@@ -56,7 +55,6 @@ import { activate as jni } from "./jni";
 import { activate as database } from "./database";
 import { activate as graphql } from "./graphql";
 import { activate as deployment } from "./deployment";
-import { activate as agents } from "./agents";
 import { activate as vim } from "./vim";
 import { activate as ssh } from "./ssh";
 import { activate as lspMessages } from "./lsp-messages";
@@ -70,7 +68,6 @@ const features: Array<[string, Activate]> = [
   ["project-trust", projectTrust],
   ["editor", editor],
   ["editor-lsp", editorLsp],
-  ["mcp", mcp],
   ["app", app],
   ["whats-new", whatsNew],
   ["welcome", welcome],
@@ -120,7 +117,6 @@ const features: Array<[string, Activate]> = [
   ["database", database],
   ["graphql", graphql],
   ["deployment", deployment],
-  ["agents", agents],
   ["vim", vim],
   ["ssh", ssh],
   ["lsp-messages", lspMessages],
@@ -159,7 +155,6 @@ const PHONE_STARTUP = new Set([
   "vcs",
   "settings",
   "database",
-  "agents",
 ]);
 
 export function activateFeatures(): () => void {

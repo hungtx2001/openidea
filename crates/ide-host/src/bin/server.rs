@@ -3,7 +3,6 @@
 //! * `--stdio`: JSON-RPC over stdin/stdout for SSH / remote development clients.
 //! * `--attach <project>`: the host's persistent remote development daemon, serving `<project>`.
 //! * `--web`: HTTP + WebSocket server exposing the full OpenIDEA web interface on a configurable port.
-//! * `--mcp-stdio`: MCP stdio bridge.
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
@@ -18,7 +17,6 @@ use std::sync::{Arc, OnceLock};
 
 enum Mode {
     Stdio,
-    Scheduler,
     #[cfg(unix)]
     Daemon(PathBuf, ide_host::daemon::BuildId),
 }
@@ -30,8 +28,6 @@ usage:
   openidea-server --web [options] [<project>]
   openidea-server --stdio
   openidea-server --attach <project-path>
-  openidea-server --scheduler
-  openidea-server --mcp-stdio [--project <path>]
   openidea-server --connect <host> <port>
   openidea-server --version
 
@@ -146,13 +142,6 @@ fn parse_web_args(args: &[String]) -> Result<ParsedWebArgs, String> {
 
 fn main() {
     let raw_args: Vec<String> = std::env::args().collect();
-    if raw_args.get(1).map(String::as_str) == Some(ide_mcp::SWARM_STDIO_FLAG) {
-        std::process::exit(ide_mcp::stdio::run_swarm());
-    }
-    if let Some(project) = ide_mcp::stdio_request(&raw_args) {
-        let base = server_home();
-        std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&base.join("data")), project));
-    }
     let args: Vec<String> = raw_args.into_iter().skip(1).collect();
     if args.iter().any(|a| a == "--version") {
         println!("openidea-server {} (protocol {})", env!("CARGO_PKG_VERSION"), rpc::PROTOCOL_VERSION);
@@ -238,7 +227,6 @@ fn main() {
         }
         #[cfg(not(unix))]
         [flag, _] if flag == "--attach" => Mode::Stdio,
-        _ if args.iter().any(|a| a == "--scheduler") => Mode::Scheduler,
         _ if args.iter().any(|a| a == "--stdio") => Mode::Stdio,
         _ => {
             print_usage();
@@ -314,71 +302,12 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
                 // The client answers no svn prompts here: svn runs non-interactively.
                 .with_subversion(false),
             );
-            start_mcp(&host, &base);
             let plugins = start_plugins(&plugins_data, &host, peer.clone());
             inherit_trust(&host);
             tracing::info!("openidea-server {} ready", env!("CARGO_PKG_VERSION"));
             let dispatcher = build_dispatcher(&plugins, plugin_languages);
             rpc::serve(host.clone(), dispatcher, peer, tokio::io::stdin(), tokio::io::stdout()).await;
             shutdown_all(&host, plugins.as_ref()).await;
-            0
-        }
-        Mode::Scheduler => {
-            let host = Arc::new(Host::new(HostConfig {
-                config_dir,
-                local_data_dir: data_dir.clone(),
-                data_dir,
-                languages,
-                syntax: Arc::default(),
-                sink_for: Box::new(|_| Arc::new(ide_core::NullSink)),
-                owner: |w| w,
-                runtime: tokio::runtime::Handle::current(),
-                project_environment: true,
-            }));
-            start_mcp(&host, &base);
-            inherit_trust(&host);
-            host.automations.set_headless_worker_mode(true);
-            host.automations.start(&host);
-            tracing::info!("openidea-server {} headless scheduler started", env!("CARGO_PKG_VERSION"));
-            let mut idle_ticks = 0u32;
-            let mut check = tokio::time::interval(std::time::Duration::from_secs(5));
-            #[cfg(unix)]
-            let mut terminate =
-                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM listener");
-            loop {
-                #[cfg(unix)]
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => break,
-                    _ = terminate.recv() => break,
-                    _ = check.tick() => {}
-                }
-                #[cfg(not(unix))]
-                tokio::select! {
-                    _ = tokio::signal::ctrl_c() => break,
-                    _ = check.tick() => {}
-                }
-                let service_enabled = ide_workspace::SettingsStore::load(&host.config_dir, None)
-                    .effective()
-                    .agents
-                    .automations
-                    .auto_start_service;
-                let running = host.automations.has_running_runs();
-                if host.automations.worker_stop_requested() || !service_enabled {
-                    if !running {
-                        tracing::info!("headless scheduler login service disabled; exiting");
-                        break;
-                    }
-                } else if host.automations.has_enabled_schedules() || running {
-                    idle_ticks = 0;
-                } else {
-                    idle_ticks += 1;
-                    if idle_ticks >= 3 {
-                        tracing::info!("no enabled automations remain; headless scheduler exiting");
-                        break;
-                    }
-                }
-            }
-            shutdown_all(&host, None).await;
             0
         }
         #[cfg(unix)]
@@ -403,7 +332,6 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
                 // The client answers no svn prompts here: svn runs non-interactively.
                 .with_subversion(false),
             );
-            start_mcp(&host, &base);
             let plugins = start_plugins(&plugins_data, &host, clients.clone());
             inherit_trust(&host);
             tracing::info!("openidea-server {} daemon ready at {}", env!("CARGO_PKG_VERSION"), socket.display());
@@ -489,12 +417,6 @@ fn add_daemon_commands(
     }
 }
 
-fn start_mcp(host: &Arc<Host>, base: &std::path::Path) {
-    host.mcp.set_stdio_link(base.join("bin").join("openidea-server"));
-    host.mcp_background.serve_none();
-    host.mcp.apply(host);
-}
-
 fn start_plugins<P: rpc::PeerHandle>(
     plugins_data: &std::path::Path,
     host: &Arc<Host>,
@@ -534,7 +456,6 @@ fn build_dispatcher(plugins: &Option<Arc<RemotePlugins>>, plugin_languages: Arc<
 }
 
 async fn shutdown_all(host: &Host, plugins: Option<&Arc<RemotePlugins>>) {
-    host.mcp.stop(host);
     if let Some(plugins) = plugins {
         plugins.host().shutdown();
     }

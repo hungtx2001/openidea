@@ -88,7 +88,7 @@ test("the Center group is centred in the main toolbar", async ({ workbench: page
             left: [],
             center: ["project"],
             right: ["action:navigate.searchEverywhere"],
-            hidden: ["agents.newTask"],
+            hidden: [],
           },
         },
       },
@@ -146,7 +146,7 @@ test("the project colour gradient follows the Project widget", async ({ workbenc
     left: [],
     center: ["project"],
     right: ["action:navigate.searchEverywhere"],
-    hidden: ["agents.newTask"],
+    hidden: [],
   });
   for (const width of [1400, 900]) {
     await page.setViewportSize({ width, height: 700 });
@@ -163,7 +163,7 @@ test("the project colour gradient follows the Project widget", async ({ workbenc
     left: [],
     center: [],
     right: ["action:navigate.searchEverywhere"],
-    hidden: ["project", "agents.newTask"],
+    hidden: ["project"],
   });
   await expect(icon).toHaveCount(0);
   await expect.poll(anchor).toBe("");

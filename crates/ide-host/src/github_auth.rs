@@ -9,7 +9,6 @@
 //! resolve its token into [`ide_core::project_env`] (for both `project.root` and `.worktrees`).
 
 use crate::Project;
-use ide_agent::GhAuthAccount;
 use ide_core::cli_process::{CliTool, Decoding};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -25,6 +24,14 @@ const GH_TOOL: CliTool = CliTool::new("gh", Decoding::Utf8Lossy);
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(5);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+
+/// An authenticated `github.com` account stored in GitHub CLI (`gh`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GhAuthAccount {
+    pub login: String,
+    pub active: bool,
+}
 
 /// GitHub CLI accounts available on this machine and which one applies to the project.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -59,6 +66,111 @@ pub(crate) fn is_valid_github_login(login: &str) -> bool {
 
 fn find_gh_executable() -> Option<PathBuf> {
     ide_core::tool_path::find_gh_executable()
+}
+
+/// Returns `(gh_installed, authenticated_accounts)` for `github.com` from `gh auth status`,
+/// ignoring ambient token environment variables so keyring accounts remain visible.
+fn gh_authenticated_accounts() -> (bool, Vec<GhAuthAccount>) {
+    let Some(program) = find_gh_executable() else {
+        return (false, Vec::new());
+    };
+    let run_gh = |args: &[&str]| -> Option<std::process::Output> {
+        let mut command = Command::new(&program);
+        ide_core::process::prepare(&mut command);
+        command
+            .args(args)
+            .envs(ide_core::process::shell_env())
+            .env("GH_PROMPT_DISABLED", "1")
+            .env("GH_NO_UPDATE_NOTIFIER", "1")
+            .env("NO_COLOR", "1");
+        for name in AMBIENT_GH_VARS {
+            command.env_remove(name);
+        }
+        command.output().ok()
+    };
+    if let Some(output) = run_gh(&["auth", "status", "--json", "hosts"]) {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if let Some(accounts) = parse_gh_auth_status_json(&stdout) {
+            return (true, accounts);
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if !stderr.contains("unknown flag: --json") {
+            return (true, Vec::new());
+        }
+    }
+    let fallback = run_gh(&["auth", "status", "--hostname", "github.com"])
+        .map(|out| format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+        .map(|text| parse_gh_auth_status_text(&text))
+        .unwrap_or_default();
+    (true, fallback)
+}
+
+fn parse_gh_auth_status_json(text: &str) -> Option<Vec<GhAuthAccount>> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Entry {
+        #[serde(default)]
+        state: Option<String>,
+        #[serde(default)]
+        active: bool,
+        #[serde(default)]
+        login: String,
+        #[serde(default)]
+        token_source: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Response {
+        #[serde(default)]
+        hosts: std::collections::BTreeMap<String, Vec<Entry>>,
+    }
+    let parsed: Response = serde_json::from_str(text.trim()).ok()?;
+    let mut accounts: Vec<GhAuthAccount> = Vec::new();
+    if let Some(entries) = parsed.hosts.get("github.com") {
+        for entry in entries {
+            let login = entry.login.trim();
+            if login.is_empty() {
+                continue;
+            }
+            if entry.state.as_deref().is_some_and(|s| s != "success") {
+                continue;
+            }
+            // Tokens from the environment (`GH_TOKEN`, `GITHUB_TOKEN`, …) are not keyring accounts.
+            if entry.token_source.as_deref().is_some_and(|source| source.ends_with("_TOKEN") || source == "env") {
+                continue;
+            }
+            if let Some(existing) = accounts.iter_mut().find(|a| a.login == login) {
+                existing.active |= entry.active;
+            } else {
+                accounts.push(GhAuthAccount { login: login.to_owned(), active: entry.active });
+            }
+        }
+    }
+    Some(accounts)
+}
+
+fn parse_gh_auth_status_text(text: &str) -> Vec<GhAuthAccount> {
+    let mut accounts: Vec<GhAuthAccount> = Vec::new();
+    let mut current: Option<usize> = None;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some((_, rest)) = trimmed.split_once("Logged in to github.com account ") {
+            let login = rest.split_whitespace().next().unwrap_or("").trim();
+            current = None;
+            if !login.is_empty() && !rest.contains("_TOKEN") {
+                if let Some(idx) = accounts.iter().position(|a| a.login == login) {
+                    current = Some(idx);
+                } else {
+                    accounts.push(GhAuthAccount { login: login.to_owned(), active: false });
+                    current = Some(accounts.len() - 1);
+                }
+            }
+        } else if trimmed.starts_with("- Active account: true")
+            && let Some(idx) = current
+        {
+            accounts[idx].active = true;
+        }
+    }
+    accounts
 }
 
 fn clean_gh_command(program: &Path, args: &[&str]) -> Command {
@@ -213,7 +325,7 @@ fn auto_detect_account(program: &Path, accounts: &[GhAuthAccount], owner: &str, 
 /// Resolves global status when no project is open.
 pub fn global_status(configured_account: String) -> GhProjectAccountStatus {
     let configured_account = configured_account.trim().to_owned();
-    let (gh_installed, accounts) = ide_agent::gh_authenticated_accounts();
+    let (gh_installed, accounts) = gh_authenticated_accounts();
     let effective_account = if !configured_account.is_empty() {
         accounts.iter().any(|a| a.login == configured_account).then(|| configured_account.clone())
     } else {
@@ -252,7 +364,7 @@ pub fn project_status(project: &Project) -> GhProjectAccountStatus {
     let Some(program) = find_gh_executable() else {
         return GhProjectAccountStatus { configured_account, ..GhProjectAccountStatus::default() };
     };
-    let (gh_installed, accounts) = ide_agent::gh_authenticated_accounts();
+    let (gh_installed, accounts) = gh_authenticated_accounts();
     let active_login = accounts.iter().find(|a| a.active).or_else(|| accounts.first()).map(|a| a.login.clone());
 
     let effective_account = if !configured_account.is_empty() {
@@ -273,17 +385,11 @@ pub fn project_status(project: &Project) -> GhProjectAccountStatus {
 }
 
 fn set_project_token(project: &Project, token: Option<String>) {
-    let os_tok = token.map(std::ffi::OsString::from);
-    let changed_root = ide_core::project_env::set_github_token(&project.root, os_tok.clone());
-    let changed_wt = ide_core::project_env::set_github_token(project.agents.worktrees_dir(), os_tok);
-    if changed_root || changed_wt {
-        project.agents.notify_mcp_servers_changed();
-    }
+    ide_core::project_env::set_github_token(&project.root, token.map(std::ffi::OsString::from));
 }
 
 pub fn clear_project_env(project: &Project) {
     ide_core::project_env::remove_all(&project.root);
-    ide_core::project_env::remove_all(project.agents.worktrees_dir());
 }
 
 #[cfg(test)]

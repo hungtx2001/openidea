@@ -121,7 +121,6 @@ export const vscodeMacos: Record<string, string[]> = {
 
   // Find
   "find.inFile": ["Meta+F"],
-  "agents.findInConversation": ["Meta+F"],
   "find.replaceInFile": ["Meta+Alt+F"],
   "find.next": ["Meta+G"],
   "find.previous": ["Meta+Shift+G"],
@@ -575,15 +574,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "find.popup.previousResult": ["Meta+Shift+G"],
   "find.popup.openResult": [],
   "find.popup.recentSearches": ["Alt+Down"],
-  // Agents (VS Code's chat: ⇧⌘I)
-  "agents.newTask": ["Meta+Shift+I"],
-  "agents.focusInput": ["Meta+L"],
-  "agents.cycleEffort": ["Alt+T"],
-  "agents.showToolWindow": [],
-  "agents.sendToAgent": [],
-  // Agents task list (when it has focus)
-  "agents.archiveTasks": ["Meta+Shift+E"],
-  "agents.deleteTasks": ["Meta+Backspace"],
   // Python Console: VS Code's Shift+Enter would shadow typing in Python files, so unbound.
   "python.console.executeSelection": [],
   // Search fields (find bar, Find in Files): last, so they win over editor keys while one is focused.

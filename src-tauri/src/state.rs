@@ -126,10 +126,6 @@ impl AppState {
             .with_subversion(true)
             .with_global_sink(global_sink.clone()),
         );
-        let announce = global_sink.clone();
-        host.set_background_projects_observer(Arc::new(move || announce.emit(IdeEvent::McpBackgroundProjectsChanged)));
-        host.start_background_sweeper();
-        host.automations.start(&host);
         let askpass = start_askpass(&app);
         if let Some(server) = &askpass {
             // An encrypted SSH key's passphrase is asked for in the same dialog as `ssh`'s.
@@ -209,13 +205,9 @@ impl AppState {
     /// Called on the event-loop thread (window destruction, the `close_project`
     /// command), so it must not wait for the project's workers to shut down.
     pub fn close_project(&self, window: &str) {
-        self.close_project_with(window, ide_agent::AgentShutdownReason::WindowClose);
-    }
-
-    pub fn close_project_with(&self, window: &str, reason: ide_agent::AgentShutdownReason) {
         crate::system_notifications::clear_window(window);
         self.remote_dev.disconnect(window);
-        self.host.close_project_detached_with(window, reason);
+        self.host.close_project_detached(window);
     }
 }
 

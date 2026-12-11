@@ -54,14 +54,12 @@ ide-run.workspace = true
 ide-sdk.workspace = true
 ide-profiler.workspace = true
 ide-http.workspace = true
-ide-agent.workspace = true
 ide-db.workspace = true
 ide-web.workspace = true
 ide-ssh.workspace = true
 ide-remote.workspace = true
 ide-host.workspace = true
 ide-command.workspace = true
-ide-mcp.workspace = true
 ide-jsonrpc.workspace = true
 ide-pair.workspace = true
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }

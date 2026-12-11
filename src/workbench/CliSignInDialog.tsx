@@ -1,12 +1,11 @@
 /**
- * Interactive sign-in dialog for coding agents (`copilot login`, `codex login`, `claude`, …)
- * and GitHub CLI (`gh auth login`), backed by an IDE-managed PTY (`agent_login_spawn` /
- * `agent_gh_login_spawn`) and a lazily loaded embedded terminal widget.
+ * Interactive `gh auth login` in an IDE-managed PTY (`github_login_spawn`), shown in a
+ * lazily loaded embedded terminal widget.
  */
 import { Channel } from "@tauri-apps/api/core";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import type { AgentLoginEvent, TerminalId } from "@/bindings";
+import type { GhLoginEvent, TerminalId } from "@/bindings";
 import { appendLoginOutput, parseDeviceCodePrompt, type DeviceCodePrompt } from "@/platform/deviceCode";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
@@ -17,33 +16,14 @@ import { Button, Dialog, Spinner, T, copyText, selectableText } from "@/ui";
 import { embeddedTerminal, type EmbeddedTerminal } from "@/workbench/contributions";
 import styles from "./CliSignInDialog.module.css";
 
-export type SignInTarget = { kind: "agent"; id: string; name: string } | { kind: "gh" };
-
-export interface SignInSpawner {
-  loginSpawn?(id: string, cols: number, rows: number, onEvent: (e: AgentLoginEvent) => void): Promise<TerminalId>;
-  ghLoginSpawn?(cols: number, rows: number, onEvent: (e: AgentLoginEvent) => void): Promise<TerminalId>;
-}
-
-async function defaultLoginSpawn(
-  id: string,
-  cols: number,
-  rows: number,
-  onEvent: (e: AgentLoginEvent) => void,
-): Promise<TerminalId> {
-  const channel = new Channel<AgentLoginEvent>();
-  channel.onmessage = onEvent;
-  const info = await call(commands.agentLoginSpawn(id, cols, rows, channel));
-  return info.id;
-}
-
 async function defaultGhLoginSpawn(
   cols: number,
   rows: number,
-  onEvent: (e: AgentLoginEvent) => void,
+  onEvent: (e: GhLoginEvent) => void,
 ): Promise<TerminalId> {
-  const channel = new Channel<AgentLoginEvent>();
+  const channel = new Channel<GhLoginEvent>();
   channel.onmessage = onEvent;
-  const info = await call(commands.agentGhLoginSpawn(cols, rows, channel));
+  const info = await call(commands.githubLoginSpawn(cols, rows, channel));
   return info.id;
 }
 
@@ -76,17 +56,7 @@ function formatVerificationUrl(rawUrl: string): string {
   }
 }
 
-export function CliSignInDialog({
-  target,
-  spawner,
-  onClose,
-  onCompleted,
-}: {
-  target: SignInTarget;
-  spawner?: SignInSpawner;
-  onClose: () => void;
-  onCompleted: () => void;
-}) {
+export function CliSignInDialog({ onClose, onCompleted }: { onClose: () => void; onCompleted: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ptyIdRef = useRef<TerminalId | null>(null);
   const enqueueWriteRef = useRef<(data: string) => void>(() => {});
@@ -95,9 +65,9 @@ export function CliSignInDialog({
   const devicePromptRef = useRef<DeviceCodePrompt | null>(null);
   const sentEnterCodesRef = useRef<Set<string>>(new Set());
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const callbacksRef = useRef({ onClose, onCompleted, spawner });
+  const callbacksRef = useRef({ onClose, onCompleted });
   useEffect(() => {
-    callbacksRef.current = { onClose, onCompleted, spawner };
+    callbacksRef.current = { onClose, onCompleted };
   });
 
   useEffect(
@@ -112,9 +82,6 @@ export function CliSignInDialog({
   const [error, setError] = useState<string | null>(null);
   const [devicePrompt, setDevicePrompt] = useState<DeviceCodePrompt | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  const targetKind = target.kind;
-  const agentId = target.kind === "agent" ? target.id : "";
 
   useEffect(() => {
     const el = hostRef.current;
@@ -201,7 +168,7 @@ export function CliSignInDialog({
         return;
       }
 
-      const onEvent = (event: AgentLoginEvent) => {
+      const onEvent = (event: GhLoginEvent) => {
         if (disposed) return;
         if (event.type === "output") {
           if (term) term.write(event.data);
@@ -230,11 +197,7 @@ export function CliSignInDialog({
       };
 
       try {
-        const custom = callbacksRef.current.spawner;
-        const ptyId =
-          targetKind === "gh"
-            ? await (custom?.ghLoginSpawn ?? defaultGhLoginSpawn)(pendingSize.cols, pendingSize.rows, onEvent)
-            : await (custom?.loginSpawn ?? defaultLoginSpawn)(agentId, pendingSize.cols, pendingSize.rows, onEvent);
+        const ptyId = await defaultGhLoginSpawn(pendingSize.cols, pendingSize.rows, onEvent);
         if (disposed) {
           void commands.termKill(ptyId).catch(() => {});
           return;
@@ -254,10 +217,10 @@ export function CliSignInDialog({
       killPty();
       term?.dispose();
     };
-  }, [agentId, attempt, targetKind]);
+  }, [attempt]);
 
   const running = exitCode === null && !error;
-  const title = target.kind === "gh" ? tx("Sign In to GitHub CLI") : tx`Sign In to ${target.name}`;
+  const title = tx("Sign In to GitHub CLI");
 
   const markCopied = (code: string) => {
     setCopiedCode(code);

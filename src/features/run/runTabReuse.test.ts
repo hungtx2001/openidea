@@ -63,13 +63,6 @@ it("opens a new tab when every finished tab is pinned, pinned when the setting a
   expect(tabs()).toEqual(["a:a*", expect.stringMatching(/^run\d+:a\*$/)]);
 });
 
-it("keeps an agent's commands out of other tabs", async () => {
-  const agent = { ...config("agent:build"), params: { "mcp.agentRun": "build" } } as RunConfig;
-  useRun.setState({ sessions: [finished("a")], activeSession: "a" });
-  await startRun(agent, undefined, undefined, { prepared: true });
-  expect(useRun.getState().sessions).toHaveLength(2);
-});
-
 it("gives runs started together their own tabs", async () => {
   useRun.setState({ sessions: [finished("a"), finished("b")], activeSession: "a" });
   await Promise.all([

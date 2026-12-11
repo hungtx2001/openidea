@@ -147,7 +147,6 @@ export function GithubSettingsPage() {
       </section>
       {signingIn && (
         <CliSignInDialog
-          target={{ kind: "gh" }}
           onClose={() => setSigningIn(false)}
           onCompleted={() => void refreshAfterGithubSignIn(prevLoginsRef.current)}
         />

@@ -302,8 +302,11 @@ pub trait HostApi: Send + Sync {
     ) -> Result<(), HostError> {
         Err(HostError::Failed("Maven execution is unavailable on this host".into()))
     }
-    /// Stdio argv only; no URL or bearer token.
-    fn mcp_stdio_command(&self, client: &str) -> Option<Vec<String>>;
+    /// Stdio argv only; no URL or bearer token. A host without the built-in MCP server
+    /// has no bridge to start.
+    fn mcp_stdio_command(&self, _client: &str) -> Option<Vec<String>> {
+        None
+    }
     /// What other plugins contributed to `point`, as (plugin id, JSON). Only the
     /// plugin that declares the point may read it.
     fn extension_contributions(&self, point: &str) -> Result<Vec<(String, String)>, HostError>;
@@ -444,18 +447,29 @@ pub trait HostApi: Send + Sync {
     /// Replace all `(path, icon)` entries of a tree decoration set at once (API 1.8).
     fn file_icon_decorations(&self, set: &str, items: Vec<(PathBuf, String)>) -> Result<(), HostError>;
     /// Fork a recorded native agent session into a new task in the invoking
-    /// window's project, returning the new task id (API 1.18).
-    fn fork_agent_session(&self, client: &str, agent: &str, session_id: &str, cwd: &Path) -> Result<String, HostError>;
+    /// window's project, returning the new task id (API 1.18). A host without the
+    /// built-in coding agents cannot continue a session.
+    fn fork_agent_session(
+        &self,
+        _client: &str,
+        _agent: &str,
+        _session_id: &str,
+        _cwd: &Path,
+    ) -> Result<String, HostError> {
+        Err(HostError::Failed("agent tasks are unavailable on this host".into()))
+    }
     /// Start a new agent task in the invoking window's project, unsent, and open it in
     /// the Agents window for the user to review and send (API 1.21). `fork` (session id,
     /// cwd) continues a recorded native session exactly like `fork_agent_session`.
     fn start_agent_task(
         &self,
-        client: &str,
-        provider: &str,
-        prompt: &str,
-        fork: Option<(&str, &Path)>,
-    ) -> Result<String, HostError>;
+        _client: &str,
+        _provider: &str,
+        _prompt: &str,
+        _fork: Option<(&str, &Path)>,
+    ) -> Result<String, HostError> {
+        Err(HostError::Failed("agent tasks are unavailable on this host".into()))
+    }
     /// Trusted repository history.
     fn vcs_log(
         &self,

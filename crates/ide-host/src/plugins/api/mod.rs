@@ -58,7 +58,7 @@ pub trait PluginWorkspace: Send + Sync {
         Err(HostError::NotFound("run configuration unavailable".into()))
     }
 
-    /// Window-owned reports shared with the MCP tools.
+    /// The project's open documents.
     fn open_editors(&self, _client: &str) -> Result<Vec<ide_plugin::OpenEditor>, HostError> {
         Ok(Vec::new())
     }
@@ -77,29 +77,6 @@ pub trait PluginWorkspace: Send + Sync {
     fn problems(&self, _client: &str, _path: Option<&Path>) -> Result<Vec<ide_plugin::FileProblems>, HostError> {
         Ok(Vec::new())
     }
-    /// Fork a recorded native agent session into a new task in the invoking
-    /// window's project, returning the new task id (API 1.18).
-    fn fork_agent_session(
-        &self,
-        _client: &str,
-        _agent: &str,
-        _session_id: &str,
-        _cwd: &Path,
-    ) -> Result<String, HostError> {
-        Err(HostError::Failed("agent fork unavailable".into()))
-    }
-    /// Start a new agent task in the invoking window's project, unsent, and open it in
-    /// the Agents window for the user to review and send (API 1.21).
-    fn start_agent_task(
-        &self,
-        _client: &str,
-        _provider: &str,
-        _prompt: &str,
-        _fork: Option<(&str, &Path)>,
-    ) -> Result<String, HostError> {
-        Err(HostError::Failed("agent task unavailable".into()))
-    }
-
     /// Roots of the open projects.
     fn projects(&self) -> Vec<PathBuf>;
     /// Roots of the workspace members attached to the project at `root` (a
@@ -2045,12 +2022,6 @@ impl HostApi for PluginApi {
     ) -> Result<(), HostError> {
         self.connect_database(root, client, id, cancel, timeout)
     }
-    fn mcp_stdio_command(&self, client: &str) -> Option<Vec<String>> {
-        let host = self.shared.workspace()?.database_host()?;
-        let root = host.project(client).ok()?.root.clone();
-        host.mcp_executable.read().as_ref().map(|exe| ide_mcp::stdio_command(exe, &root))
-    }
-
     fn extension_contributions(&self, point: &str) -> Result<Vec<(String, String)>, HostError> {
         self.require_api("extension points", 5)?;
         match self.shared.registry.point_owner(point) {
@@ -2464,29 +2435,6 @@ impl HostApi for PluginApi {
     }
     fn file_icon_decorations(&self, set: &str, items: Vec<(PathBuf, String)>) -> Result<(), HostError> {
         self.set_file_icon_decorations(set, items)
-    }
-    fn fork_agent_session(&self, client: &str, agent: &str, session_id: &str, cwd: &Path) -> Result<String, HostError> {
-        self.shared
-            .workspace()
-            .ok_or_else(|| HostError::NotFound("window project".into()))?
-            .fork_agent_session(client, agent, session_id, cwd)
-    }
-    fn start_agent_task(
-        &self,
-        client: &str,
-        provider: &str,
-        prompt: &str,
-        fork: Option<(&str, &Path)>,
-    ) -> Result<String, HostError> {
-        let task_id = self
-            .shared
-            .workspace()
-            .ok_or_else(|| HostError::NotFound("window project".into()))?
-            .start_agent_task(client, provider, prompt, fork)?;
-        self.shared
-            .sink
-            .emit(Some(client), PluginEvent::OpenAgentTask { task_id: task_id.clone(), prompt: prompt.to_owned() });
-        Ok(task_id)
     }
     fn console_rules(&self, rules: Vec<ide_plugin::ConsoleRule>) -> Result<(), HostError> {
         let rules = super::console_rules::normalize(rules).map_err(HostError::Invalid)?;

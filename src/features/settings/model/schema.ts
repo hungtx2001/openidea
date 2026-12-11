@@ -4,20 +4,13 @@
  * so `validateSettings` never throws — anything unknown or malformed falls
  * back to the default (mirrors `ide-core::settings` defaults).
  */
-import { DEFAULT_AGENT_SETTINGS } from "@/platform/agentSettings";
 import { DEFAULT_FILE_COLORS, validateFileColors, type FileColorSettings } from "@/platform/fileColors";
 import { validateScopes, type NamedScope } from "@/platform/scopes";
 import { validateCMake, validateToolchains, type ToolchainValid } from "@/platform/cmakeSettings";
 import { SUPPORTED_LOCALES, type Locale } from "@/platform/i18n";
 import { DEFAULT_IGNORED_NAMES } from "@/platform/ignoredNames";
 import { validateFileTypeOverrides, validateFileTypes, type FileTypeAssociations } from "@/platform/fileTypes";
-import type {
-  AgentSettings,
-  JsonSchemaMapping,
-  LanguageServerSettings,
-  Settings,
-  SwarmMachineSettings,
-} from "@/platform/ipc";
+import type { JsonSchemaMapping, LanguageServerSettings, Settings } from "@/platform/ipc";
 import {
   DEFAULT_LANGUAGES,
   DEFAULT_PROJECT_STRUCTURE,
@@ -27,13 +20,7 @@ import {
   type ProjectStructureValid,
 } from "@/platform/languageSettings";
 import { EDITOR_EXTRA_DEFAULTS, validateEditorExtras, type EditorExtras } from "@/platform/editorSettings";
-import {
-  DEFAULT_AGENT_RUNS,
-  DEFAULT_WORKFLOW,
-  validateAgentRuns,
-  validateWorkflow,
-  type WorkflowSettings,
-} from "@/platform/workflowSettings";
+import { DEFAULT_WORKFLOW, validateWorkflow, type WorkflowSettings } from "@/platform/workflowSettings";
 import { DEFAULT_INSPECTIONS, validateInspections, type InspectionSettingsValid } from "@/platform/inspections";
 import { DEFAULT_PROXY, validateProxy, type ProxySettingsValid } from "@/platform/proxySettings";
 import {
@@ -49,16 +36,6 @@ import {
 } from "./behaviorSchema";
 import { isThemeChoiceId, type ThemeChoiceId } from "@/platform/themes";
 import { DEFAULT_REMOTE_IDLE_MINUTES, validRemoteIdleMinutes } from "@/platform/remoteIdle";
-
-/** Agents › IDE MCP Server › Port: its default (`ide-core::settings::DEFAULT_MCP_PORT`) and range. */
-export const DEFAULT_MCP_PORT = 26371;
-export const MCP_PORT_LIMITS = { min: 1, max: 65535 };
-/** Agents › IDE MCP Server › Background projects: the idle minutes (0 = never unload) and the project limit. */
-export const MCP_BACKGROUND_IDLE_LIMITS = { min: 0, max: 1440 };
-export const MCP_BACKGROUND_PROJECT_LIMITS = { min: 1, max: 32 };
-export const MCP_BACKGROUND_MODES = ["off", "trusted", "listed"] as const;
-/** Agents › IDE MCP Server › Listen address: its default (`ide-core::settings::DEFAULT_MCP_ADDRESS`). */
-export const DEFAULT_MCP_ADDRESS = "127.0.0.1";
 
 /** A built-in theme, a plugin's (`plugin:<id>/<theme>`) or the legacy `"system"`. */
 export type ThemeId = ThemeChoiceId | "system";
@@ -167,32 +144,6 @@ export interface ValidSettings extends WorkflowSettings {
   tools: Record<string, { path: string }>;
   /** Settings › Language Servers, by server name (as the backend sends them). */
   languageServers: Record<string, LanguageServerEntry>;
-  /** Tools › Agents › Chat: the meters in an agent task's header. */
-  agents: Required<AgentSettings>;
-  /** Agents › IDE MCP Server (global). */
-  mcpServer: {
-    enabled: boolean;
-    runWithoutConfirmation: boolean;
-    agentTabLimit: number;
-    agentArchiveLimit: number;
-    /** The IP address to listen on (`127.0.0.1`: this computer only); the backend checks it. */
-    address: string;
-    /** Listen on `port` in every run rather than a free port each time. */
-    fixedPort: boolean;
-    port: number;
-    /** Keep the bearer token across runs rather than make a new one each run. */
-    fixedToken: boolean;
-    /** Which folders without an open window the server still serves. */
-    backgroundProjects: (typeof MCP_BACKGROUND_MODES)[number];
-    /** The folders `listed` serves (and `trusted` serves even when untrusted). */
-    backgroundProjectPaths: string[];
-    /** Minutes a background project may sit idle before it unloads; 0 keeps it until the IDE quits. */
-    backgroundIdleMinutes: number;
-    /** Background projects loaded at once. */
-    backgroundProjectLimit: number;
-    /** Exposed IDE Tools turned off: neither listed to clients nor run. */
-    disabledTools: string[];
-  };
 }
 
 /** One `languageServers.<name>` entry; every field optional, like in settings.toml. */
@@ -296,22 +247,6 @@ export const DEFAULT_SETTINGS: ValidSettings = {
   spelling: { ideWords: [], projectWords: [], customDictionaries: [], defaultDictionary: "" },
   tools: {},
   languageServers: {},
-  agents: DEFAULT_AGENT_SETTINGS,
-  mcpServer: {
-    enabled: false,
-    runWithoutConfirmation: false,
-    agentTabLimit: DEFAULT_AGENT_RUNS.tabLimit,
-    agentArchiveLimit: DEFAULT_AGENT_RUNS.archiveLimit,
-    address: DEFAULT_MCP_ADDRESS,
-    fixedPort: true,
-    port: DEFAULT_MCP_PORT,
-    fixedToken: false,
-    backgroundProjects: "off",
-    backgroundProjectPaths: [],
-    backgroundIdleMinutes: 30,
-    backgroundProjectLimit: 8,
-    disabledTools: [],
-  },
   ...DEFAULT_WORKFLOW,
 };
 
@@ -331,124 +266,6 @@ type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const str = (v: unknown, d: string) => (typeof v === "string" && v.trim() ? v : d);
-const stringMap = (v: unknown): Record<string, string> =>
-  Object.fromEntries(Object.entries(obj(v)).filter((e): e is [string, string] => typeof e[1] === "string"));
-
-/** Agent id → option id → value, keeping only string values. */
-function agentDefaults(v: unknown): Record<string, Record<string, string>> {
-  return Object.fromEntries(Object.entries(obj(v)).map(([agent, options]) => [agent, stringMap(options)]));
-}
-
-function agentMcpServers(v: unknown): Required<AgentSettings>["mcpServers"] {
-  const out: Required<AgentSettings>["mcpServers"] = {};
-  for (const [name, raw] of Object.entries(obj(v))) {
-    if (!name.trim()) continue;
-    const s = obj(raw);
-    const transport = oneOf(s.transport, ["stdio", "http", "sse"] as const, "stdio");
-    const enabled = bool(s.enabled, true);
-    const command = typeof s.command === "string" && s.command.trim() ? s.command.trim() : null;
-    const args = stringList(s.args);
-    const env = stringMap(s.env);
-    const url = typeof s.url === "string" && s.url.trim() ? s.url.trim() : null;
-    const headers = stringMap(s.headers);
-    const agents = stringList(s.agents);
-    const registryName = typeof s.registryName === "string" && s.registryName.trim() ? s.registryName.trim() : null;
-    const registryUrl = typeof s.registryUrl === "string" && s.registryUrl.trim() ? s.registryUrl.trim() : null;
-    out[name] = {
-      transport,
-      enabled,
-      ...(command ? { command } : {}),
-      ...(args.length ? { args } : {}),
-      ...(Object.keys(env).length ? { env } : {}),
-      ...(url ? { url } : {}),
-      ...(Object.keys(headers).length ? { headers } : {}),
-      ...(agents.length ? { agents } : {}),
-      ...(registryName ? { registryName } : {}),
-      ...(registryUrl ? { registryUrl } : {}),
-    };
-  }
-  return out;
-}
-
-function agentSkillPolicies(v: unknown): Required<AgentSettings>["skills"] {
-  const out: Required<AgentSettings>["skills"] = {};
-  for (const [name, raw] of Object.entries(obj(v))) {
-    if (!name.trim()) continue;
-    out[name] = { mode: oneOf(obj(raw).mode, ["auto", "slashOnly", "off"] as const, "auto") };
-  }
-  return out;
-}
-
-function agentMemorySettings(v: unknown): Required<AgentSettings>["memory"] {
-  const m = obj(v);
-  const autoModes = ["inherit", "readWrite", "readOnly", "off"] as const;
-  const providers: NonNullable<Required<AgentSettings>["memory"]["providers"]> = {};
-  for (const [id, raw] of Object.entries(obj(m.providers))) {
-    if (!id.trim()) continue;
-    providers[id] = { autoMemory: oneOf(obj(raw).autoMemory, autoModes, "inherit") };
-  }
-  return { providers };
-}
-
-function agentPluginSettings(v: unknown): Required<AgentSettings>["plugins"] {
-  const p = obj(v);
-  const marketplaces = stringList(p.marketplaces);
-  const entries: NonNullable<Required<AgentSettings>["plugins"]["entries"]> = {};
-  for (const [id, raw] of Object.entries(obj(p.entries))) {
-    if (!id.trim()) continue;
-    const r = obj(raw);
-    const config = stringMap(r.config);
-    entries[id] = {
-      ...(Object.keys(config).length ? { config } : {}),
-    };
-  }
-  return {
-    marketplaces,
-    entries,
-  };
-}
-
-function agentAutomationSettings(v: unknown): Required<Required<AgentSettings>["automations"]> {
-  const a = obj(v);
-  const d = DEFAULT_SETTINGS.agents.automations;
-  return {
-    autoStartService: bool(a.autoStartService, d.autoStartService ?? false),
-    keepAliveInBackground: bool(a.keepAliveInBackground, d.keepAliveInBackground ?? true),
-    keepRemoteDaemonAlive: bool(a.keepRemoteDaemonAlive, d.keepRemoteDaemonAlive ?? true),
-    preventSleep: oneOf(a.preventSleep, ["ac", "always", "never"] as const, d.preventSleep ?? "ac"),
-    misfirePolicy: oneOf(a.misfirePolicy, ["runOnce", "skip"] as const, d.misfirePolicy ?? "runOnce"),
-    autoCleanWorktrees: bool(a.autoCleanWorktrees, d.autoCleanWorktrees ?? true),
-    maxDirtyWorktrees: num(a.maxDirtyWorktrees, d.maxDirtyWorktrees ?? 5, { min: 1, max: 50 }, true),
-  };
-}
-
-function agentSwarmSettings(v: unknown): Required<Required<AgentSettings>["swarm"]> {
-  const a = obj(v);
-  const machines: Record<string, SwarmMachineSettings> = {};
-  for (const [name, raw] of Object.entries(obj(a.machines))) {
-    const m = obj(raw);
-    const remoteRepoPath =
-      typeof m.remoteRepoPath === "string" && m.remoteRepoPath.trim() ? m.remoteRepoPath.trim() : undefined;
-    machines[name] = {
-      enabled: bool(m.enabled, name === "local"),
-      parallel: num(m.parallel, 4, { min: 1, max: 32 }, true),
-      ...(Array.isArray(m.excludedAgents)
-        ? { excludedAgents: m.excludedAgents.filter((x): x is string => typeof x === "string") }
-        : {}),
-      ...(remoteRepoPath ? { remoteRepoPath } : {}),
-    };
-  }
-  const memberModels: Record<string, string> = {};
-  for (const [agent, model] of Object.entries(obj(a.memberModels))) {
-    if (typeof model === "string" && model.trim()) memberModels[agent] = model.trim();
-  }
-  const memberEfforts: Record<string, string> = {};
-  for (const [agent, effort] of Object.entries(obj(a.memberEfforts))) {
-    if (typeof effort === "string" && effort.trim()) memberEfforts[agent] = effort.trim();
-  }
-  return { machines, memberModels, memberEfforts };
-}
-
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], d: T): T =>
   typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : d;
 const num = (v: unknown, d: number, { min, max }: { min: number; max: number }, int = false) => {
@@ -472,7 +289,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
   const a = obj(root.appearance);
   const e = obj(root.editor);
   const f = obj(root.files);
-  const agents = obj(root.agents);
   const overrides = bindingMap(root.keymapOverrides);
   const customKeymaps: Record<string, CustomKeymapSettings> = {};
   for (const [id, raw] of Object.entries(obj(root.customKeymaps))) {
@@ -585,84 +401,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
     languageServers: Object.fromEntries(
       Object.entries(obj(root.languageServers)).map(([name, ls]) => [name, obj(ls) as LanguageServerEntry]),
     ),
-    agents: {
-      showContextUsage: bool(agents.showContextUsage, d.agents.showContextUsage),
-      showWorkTime: bool(agents.showWorkTime, d.agents.showWorkTime),
-      showUsageLimits: bool(agents.showUsageLimits, d.agents.showUsageLimits),
-      showCost: bool(agents.showCost, d.agents.showCost),
-      smoothText: bool(agents.smoothText, d.agents.smoothText),
-      fitWindowWidth: bool(agents.fitWindowWidth, d.agents.fitWindowWidth),
-      dictationButton: bool(agents.dictationButton, d.agents.dictationButton),
-      readAloudVoice: str(agents.readAloudVoice, d.agents.readAloudVoice),
-      readAloudSpeed: oneOf(
-        agents.readAloudSpeed,
-        ["slow", "normal", "fast", "faster", "fastest"] as const,
-        d.agents.readAloudSpeed,
-      ),
-      readRepliesAloud: bool(agents.readRepliesAloud, d.agents.readRepliesAloud),
-      chatUseUiFont: bool(agents.chatUseUiFont, d.agents.chatUseUiFont),
-      chatFontFamily: str(agents.chatFontFamily, d.agents.chatFontFamily),
-      chatFontFallback: str(agents.chatFontFallback, d.agents.chatFontFallback),
-      chatFontSize: num(agents.chatFontSize, d.agents.chatFontSize, LIMITS.fontSize, true),
-      codeUseDefaultFont: bool(agents.codeUseDefaultFont, d.agents.codeUseDefaultFont),
-      codeFontFamily: str(agents.codeFontFamily, d.agents.codeFontFamily),
-      codeFontFallback: str(agents.codeFontFallback, d.agents.codeFontFallback),
-      codeFontSize: num(agents.codeFontSize, d.agents.codeFontSize, LIMITS.fontSize, true),
-      thinking: oneOf(agents.thinking, ["auto", "expanded", "collapsed"] as const, d.agents.thinking),
-      toolCalls: oneOf(agents.toolCalls, ["grouped", "each"] as const, d.agents.toolCalls),
-      expandToolOutput: bool(agents.expandToolOutput, d.agents.expandToolOutput),
-      sendWith: oneOf(agents.sendWith, ["enter", "modEnter"] as const, d.agents.sendWith),
-      whileRunning: oneOf(agents.whileRunning, ["queue", "steer"] as const, d.agents.whileRunning),
-      newTaskApprovals: oneOf(agents.newTaskApprovals, ["bypass", "ask"] as const, d.agents.newTaskApprovals),
-      networkRetryWindow: oneOf(
-        agents.networkRetryWindow,
-        ["off", "15m", "1h", "4h", "24h"] as const,
-        d.agents.networkRetryWindow,
-      ),
-      resumeInterrupted: oneOf(
-        agents.resumeInterrupted,
-        ["ask", "restart", "window", "off"] as const,
-        d.agents.resumeInterrupted,
-      ),
-      confirmTerminateOnClose: bool(agents.confirmTerminateOnClose, d.agents.confirmTerminateOnClose),
-      defaults: agentDefaults(agents.defaults),
-      mcpServers: agentMcpServers(agents.mcpServers),
-      mcpRegistryUrl: typeof agents.mcpRegistryUrl === "string" ? agents.mcpRegistryUrl.trim() : "",
-      skills: agentSkillPolicies(agents.skills),
-      memory: agentMemorySettings(agents.memory),
-      plugins: agentPluginSettings(agents.plugins),
-      automations: agentAutomationSettings(agents.automations),
-      swarm: agentSwarmSettings(agents.swarm),
-    },
-    mcpServer: {
-      enabled: bool(obj(root.mcpServer).enabled, d.mcpServer.enabled),
-      runWithoutConfirmation: bool(obj(root.mcpServer).runWithoutConfirmation, d.mcpServer.runWithoutConfirmation),
-      agentTabLimit: validateAgentRuns(root.mcpServer).tabLimit,
-      agentArchiveLimit: validateAgentRuns(root.mcpServer).archiveLimit,
-      address: str(obj(root.mcpServer).address, d.mcpServer.address).trim(),
-      fixedPort: bool(obj(root.mcpServer).fixedPort, d.mcpServer.fixedPort),
-      port: num(obj(root.mcpServer).port, d.mcpServer.port, MCP_PORT_LIMITS, true),
-      fixedToken: bool(obj(root.mcpServer).fixedToken, d.mcpServer.fixedToken),
-      backgroundProjects: oneOf(
-        obj(root.mcpServer).backgroundProjects,
-        MCP_BACKGROUND_MODES,
-        d.mcpServer.backgroundProjects,
-      ),
-      backgroundProjectPaths: [...new Set(stringList(obj(root.mcpServer).backgroundProjectPaths))],
-      disabledTools: [...new Set(stringList(obj(root.mcpServer).disabledTools))],
-      backgroundIdleMinutes: num(
-        obj(root.mcpServer).backgroundIdleMinutes,
-        d.mcpServer.backgroundIdleMinutes,
-        MCP_BACKGROUND_IDLE_LIMITS,
-        true,
-      ),
-      backgroundProjectLimit: num(
-        obj(root.mcpServer).backgroundProjectLimit,
-        d.mcpServer.backgroundProjectLimit,
-        MCP_BACKGROUND_PROJECT_LIMITS,
-        true,
-      ),
-    },
     ...validateWorkflow(root),
   };
 }

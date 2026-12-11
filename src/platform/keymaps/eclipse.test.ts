@@ -32,7 +32,7 @@ const owners = (km: Record<string, string[]>, key: string) =>
 // parent collisions are not introduced by this preset; new pairs must be reviewed here.
 const shared = [
   ["navigate.gotoClass", "terminal.new"],
-  ["navigate.gotoLine", "agents.focusInput", "vcs.log.focusTextFilter"],
+  ["navigate.gotoLine", "vcs.log.focusTextFilter"],
   ["navigate.recentLocations", "project.open", "debug.jumpToSource", "diff.jumpToSource", "find.popup.openResult"],
   [
     "navigate.declaration",
@@ -44,7 +44,7 @@ const shared = [
   ],
   ["navigate.typeHierarchy", "db.editData"],
   ["navigate.fileStructure", "db.goToColumn"],
-  ["find.replaceInFile", "agents.findInConversation", "vcs.log.goToRef"],
+  ["find.replaceInFile", "vcs.log.goToRef"],
   ["find.next", "find.popup.nextResult"],
   ["navigate.toggleBookmark", "vcs.log.toggleBookmark"],
   ["navigate.toggleBookmarkWithMnemonic", "vcs.log.toggleBookmarkWithMnemonic"],

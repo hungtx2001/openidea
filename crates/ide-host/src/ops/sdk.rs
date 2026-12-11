@@ -407,12 +407,7 @@ pub async fn sdk_project_libraries(
         )
         .await;
     host.end_request(request);
-    let groups = result?;
-    if host.project(window).is_ok_and(|current| std::sync::Arc::ptr_eq(&current, &project)) {
-        host.mcp_reports
-            .set_libraries(window, groups.iter().flat_map(|g| g.roots.iter().map(|r| r.path.0.clone())).collect());
-    }
-    Ok(groups)
+    result
 }
 
 /// Looks up `names` (bare command names): `node_modules/.bin` above `near`, then the search path.

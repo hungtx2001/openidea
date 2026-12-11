@@ -4,10 +4,9 @@ import { useProject } from "@/platform/project";
 import { PageContext } from "../components/context";
 import { DEFAULT_SETTINGS } from "../model/schema";
 import { openSettings } from "../model/staging";
-import { MCP_SERVER_PAGE } from "../pages/mcpServer";
 import { BEHAVIOR_PAGES } from "../pages/behavior";
 import { OptionsPage } from "../pages/OptionsPage";
-import { optionLabels, pageLabels } from "../pages/registry";
+import { pageLabels } from "../pages/registry";
 import type { PageSpec } from "../pages/spec";
 
 afterEach(cleanup);
@@ -86,13 +85,6 @@ describe("dependent options of a checkbox", () => {
     renderPage(false);
     expect(screen.getByRole("checkbox", { name: "Parent" })).toBeEnabled();
     expect(screen.getByRole("textbox", { name: "Line height" })).toBeEnabled();
-  });
-
-  it("put the fixed MCP port under its checkbox and keep it in both search indexes", () => {
-    const fixedPort = MCP_SERVER_PAGE.sections!.flatMap((s) => s.options).find((o) => o.label === "Use a fixed port");
-    expect(fixedPort).toMatchObject({ kind: "toggle", children: [{ key: "mcpServer.port", label: "Port" }] });
-    expect(pageLabels(MCP_SERVER_PAGE.id)).toContain("Port");
-    expect(optionLabels(MCP_SERVER_PAGE.id)).toContain("Port");
   });
 
   it("adjusts project color strength via slider and disables it when toolbar project colors are off", () => {

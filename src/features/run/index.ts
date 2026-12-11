@@ -11,7 +11,7 @@ import { projectFolder, useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
 import { isSameOrInside } from "@/platform/paths";
-import { agentRunSettings, onWorkflowSettingsChange } from "@/platform/workflowSettings";
+import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import { showContextMenu, lazyComponent, lazyWhen, type MenuItem } from "@/ui";
 import {
   SERVICES_WINDOW,
@@ -151,7 +151,6 @@ import {
 } from "./store";
 import { rerunFailedConfigs } from "./testing/rerun";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
-import { startAgentRun, trimAgentArchive, type AgentRunRequest } from "./agentRuns";
 import { selectedTarget } from "./sessionTargets";
 import { onDevice } from "./devices";
 import { tx } from "@/platform/i18n";
@@ -1150,31 +1149,6 @@ export function activate(): () => void {
         },
       },
       {
-        id: "run.agentStart",
-        title: "Run Agent Command",
-        description:
-          "Runs `{ name, command, cwd, env }` from the MCP server's `run_command` in the agent tab `name`; throws when it did not start.",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: ({ arg }) => startAgentRun(arg as AgentRunRequest),
-      },
-      {
-        id: "run.mcpStart",
-        title: "Run Configuration for an Agent",
-        description:
-          "Starts the configuration the MCP server's `execute_run_configuration` prepared (before launch tasks done) in a Run tool window tab; throws when it did not start.",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          const session = await startRun(arg as import("@/bindings").RunConfig, undefined, undefined, {
-            prepared: true,
-          });
-          if (!session || session.status === "failed") throw new Error("The run did not start");
-        },
-      },
-      {
         id: "run.pluginStart",
         title: "Run Plugin Configuration",
         category: "Run",
@@ -1415,11 +1389,6 @@ export function activate(): () => void {
       };
     })(),
     useFlutterRunApps.subscribe(() => setContext("run.flutterHotReloadable", !!hotReloadSession())),
-    // Agent tabs (`run_command`): the archive keeps at most Settings' number of them.
-    useRun.subscribe((s, prev) => {
-      if (s.sessions !== prev.sessions) trimAgentArchive();
-    }),
-    onWorkflowSettingsChange(() => agentRunSettings(), trimAgentArchive),
     (() => {
       let prevLocation = projectLocation(useProject.getState().project?.root);
       return useProject.subscribe((s, prev) => {

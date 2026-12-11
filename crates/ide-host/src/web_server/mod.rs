@@ -256,10 +256,6 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         runtime: tokio::runtime::Handle::current(),
         project_environment: true,
     }));
-    host.mcp.set_stdio_link(base.join("bin").join("openidea-server"));
-    host.mcp_background.serve_none();
-    host.mcp.apply(&host);
-
     if let Some(root) = std::env::var_os(crate::trust::TRUSTED_ROOT_ENV)
         && let Err(e) = host.trust.inherit(Path::new(&root))
     {
@@ -336,7 +332,6 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
                 }
             }
         }
-        host.mcp.stop(&host);
         if tokio::time::timeout(Duration::from_secs(10), host.shutdown()).await.is_err() {
             tracing::warn!("language servers did not shut down in time");
         }

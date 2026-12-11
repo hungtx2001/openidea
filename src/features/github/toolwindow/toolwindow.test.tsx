@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
   },
 }));
 
-import type { AgentLoginEvent } from "@/bindings";
+import type { GhLoginEvent } from "@/bindings";
 import { getAction, registerAction } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import * as ipc from "@/platform/ipc";
@@ -263,8 +263,8 @@ describe("tool window", () => {
     }));
     vi.spyOn(ipc.commands, "termResize").mockResolvedValue({ status: "ok", data: null } as never);
     vi.spyOn(ipc.commands, "termKill").mockResolvedValue({ status: "ok", data: null } as never);
-    let sendEvent: ((e: AgentLoginEvent) => void) | null = null;
-    const spawnSpy = vi.spyOn(ipc.commands, "agentGhLoginSpawn").mockImplementation(async (_cols, _rows, ch) => {
+    let sendEvent: ((e: GhLoginEvent) => void) | null = null;
+    const spawnSpy = vi.spyOn(ipc.commands, "githubLoginSpawn").mockImplementation(async (_cols, _rows, ch) => {
       sendEvent = (event) => ch.onmessage?.(event);
       return { status: "ok", data: { id: 21, pid: 333, title: "gh" } };
     });
@@ -312,7 +312,7 @@ describe("tool window", () => {
     }));
     vi.spyOn(ipc.commands, "termResize").mockResolvedValue({ status: "ok", data: null } as never);
     vi.spyOn(ipc.commands, "termKill").mockResolvedValue({ status: "ok", data: null } as never);
-    const spawnSpy = vi.spyOn(ipc.commands, "agentGhLoginSpawn").mockResolvedValue({
+    const spawnSpy = vi.spyOn(ipc.commands, "githubLoginSpawn").mockResolvedValue({
       status: "ok",
       data: { id: 22, pid: 334, title: "gh" },
     });

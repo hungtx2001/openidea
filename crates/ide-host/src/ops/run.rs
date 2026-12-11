@@ -407,31 +407,13 @@ pub async fn run_start(
         config.extras.params.contains_key("__pluginJavaDebug") || config.extras.params.contains_key("__pluginDebug");
     let user_owner = if operation.is_none() { crate::plugins::plugin_run_config_owner(&config)? } else { None };
     let user_config_snap = user_owner.as_ref().map(|_| config.clone());
-    let mut config = config;
     let project = host.project(window)?;
-    let agent = host.mcp_agent_runs.launch(&project.root, window, &mut config)?;
     let cancel = request.map(|id| host.begin_request(id)).unwrap_or_default();
-    let on_output = match &agent {
-        Some(agent) => agent.wrap_output(on_output),
-        None => on_output,
-    };
-    // `execute_run_configuration` asked the Run tool window to start it.
-    let mcp = crate::mcp::run::configs::config_run_launch(&config);
-    let on_output = match &mcp {
-        Some(mcp) => mcp.wrap_output(on_output),
-        None => on_output,
-    };
     let (on_output, plugin_output) = match host.plugin_host().filter(|_| project.require_trust().is_ok()) {
         Some(plugins) => plugins.wrap_run_output(window, &config.id, on_output),
         None => (on_output, None),
     };
-    let result = start_inner(host, window, config, on_output, agent.as_ref(), &cancel).await;
-    if let Some(agent) = &agent {
-        agent.started(&result);
-    }
-    if let Some(mcp) = &mcp {
-        mcp.started(&result);
-    }
+    let result = start_inner(host, window, config, on_output, &cancel).await;
     if let Some(plugin_output) = &plugin_output {
         plugin_output.started(&result);
     }
@@ -453,7 +435,6 @@ async fn start_inner(
     window: &str,
     mut config: RunConfig,
     on_output: Emit<OutputChunk>,
-    agent: Option<&crate::mcp::run::agent::Launch>,
     cancel: &ide_core::CancellationToken,
 ) -> IdeResult<RunInfo> {
     if cancel.is_cancelled() {
@@ -482,9 +463,6 @@ async fn start_inner(
         direct_stop = plugins.authorize_run_config(&project.root, &owner, &mut config)?;
         sink = plugins.user_run_exit_sink(window, &owner, &config, sink);
         plugin_authorized = true;
-    }
-    if let Some(agent) = agent {
-        sink = agent.wrap_sink(sink);
     }
     if config.command.is_empty() {
         return Err(IdeError::invalid("run configuration has no command"));
@@ -998,7 +976,6 @@ pub fn run_stop(host: &Host, window: &str, id: RunId) -> IdeResult<()> {
     if let Some(plugins) = host.plugin_host() {
         plugins.run_operation_stopped(id);
     }
-    host.mcp_agent_runs.stopping(id);
     let settings = match host.project(window) {
         Ok(p) => p.settings.effective(),
         Err(_) => host.global_settings.effective(),
@@ -1012,9 +989,7 @@ pub fn run_stop(host: &Host, window: &str, id: RunId) -> IdeResult<()> {
 
 #[command(trust = trusted)]
 pub fn run_stdin(host: &Host, id: RunId, data: String) -> IdeResult<()> {
-    // Input the user typed into a run (the agent's goes to the process directly).
     let data = data.as_str();
-    host.mcp_agent_runs.user_input(id, data);
     if host.remote.runs.contains(id) {
         return host.remote.runs.write_stdin(id, data);
     }

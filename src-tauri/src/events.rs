@@ -189,26 +189,6 @@ impl EventSink for TauriSink {
         ) {
             flash_taskbar_unless_focused(&self.app, self.window.as_deref());
         }
-        // A confirmation waits for the user: bring the window up. One for a background project
-        // shows in a window the user may be typing in, so it only asks for attention. Other
-        // requests (an agent's run, opening a file) need nothing from the user and leave the
-        // focus where it is.
-        if let IdeEvent::McpRequest { request: ide_core::event::McpUiRequest::Confirm { background, .. }, .. } = &event
-            && let Some(label) = self.window.clone()
-        {
-            if *background {
-                flash_taskbar_unless_focused(&self.app, Some(&label));
-            } else {
-                let app = self.app.clone();
-                let _ = self.app.run_on_main_thread(move || {
-                    if let Some(window) = app.get_webview_window(&label) {
-                        let _ = window.unminimize();
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    }
-                });
-            }
-        }
         let result = match &self.window {
             Some(label) => {
                 let target =
@@ -218,13 +198,8 @@ impl EventSink for TauriSink {
                         None
                     };
                 let owner = target.as_deref().unwrap_or(label);
-                let peers = if matches!(&event, IdeEvent::McpRequest { .. } | IdeEvent::McpRequestClosed { .. })
-                    || target.is_some()
-                {
-                    Vec::new()
-                } else {
-                    crate::windows::document_windows(&self.app, owner)
-                };
+                let peers =
+                    if target.is_some() { Vec::new() } else { crate::windows::document_windows(&self.app, owner) };
                 fan_out(&event, &peers, owner, |window, json| self.app.emit_str_to(window, IDE_EVENT, json))
             }
             None => {

@@ -252,93 +252,6 @@ fn persist<T: Serialize>(file: &Path, state: &T) -> IdeResult<()> {
     Ok(())
 }
 
-type McpServers = std::collections::BTreeMap<String, ide_core::settings::AgentMcpServer>;
-
-/// Workspace MCP servers (a project's `agents.mcpServers`) the user turned on in Settings, by a
-/// fingerprint of the project and the server's definition. Agents start a workspace server only
-/// while its definition is one the user turned on, so a server added or changed in the project's
-/// file stays off until then.
-pub struct McpServerApprovals {
-    file: PathBuf,
-    approved: Mutex<std::collections::BTreeSet<String>>,
-}
-
-impl McpServerApprovals {
-    pub fn load(data: &Path) -> Self {
-        let file = data.join("mcp-server-approvals.json");
-        let approved = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Self { file, approved: Mutex::new(approved) }
-    }
-
-    fn fingerprint(root: &Path, name: &str, server: &ide_core::settings::AgentMcpServer) -> String {
-        // Turning a server off and on again doesn't change what it runs.
-        let server = ide_core::settings::AgentMcpServer { enabled: true, ..server.clone() };
-        let bytes = serde_json::to_vec(&(root, name, server)).expect("MCP server serializes");
-        blake3::hash(&bytes).to_hex().to_string()
-    }
-
-    pub fn approved(&self, root: &Path, name: &str, server: &ide_core::settings::AgentMcpServer) -> bool {
-        self.approved.lock().contains(&Self::fingerprint(root, name, server))
-    }
-
-    pub fn approve(&self, root: &Path, name: &str, server: &ide_core::settings::AgentMcpServer) -> IdeResult<()> {
-        let fingerprint = Self::fingerprint(root, name, server);
-        let mut approved = self.approved.lock();
-        if approved.contains(&fingerprint) {
-            return Ok(());
-        }
-        let mut next = approved.clone();
-        next.insert(fingerprint);
-        if let Some(parent) = self.file.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let bytes = serde_json::to_vec_pretty(&next).map_err(|e| IdeError::internal(e.to_string()))?;
-        ide_vfs::write_atomic(&self.file, &bytes)?;
-        *approved = next;
-        Ok(())
-    }
-
-    /// `workspace` with the servers the user hasn't turned on switched off.
-    pub fn apply(&self, root: &Path, mut workspace: McpServers) -> McpServers {
-        for (name, server) in &mut workspace {
-            server.enabled &= self.approved(root, name, server);
-        }
-        workspace
-    }
-}
-
-/// Agent plugin capability approvals ([`ide_agent::plugins::capability_approval_key`]) the user
-/// granted on this machine. Kept out of settings: enablement lives in each harness's own
-/// configuration, and approving what a plugin runs is a per-machine decision.
-pub struct PluginCapabilityApprovals {
-    file: PathBuf,
-    approved: Mutex<std::collections::BTreeSet<String>>,
-}
-
-impl PluginCapabilityApprovals {
-    pub fn load(data: &Path) -> Self {
-        let file = data.join("agent-plugin-approvals.json");
-        let approved = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Self { file, approved: Mutex::new(approved) }
-    }
-
-    pub fn snapshot(&self) -> std::collections::BTreeSet<String> {
-        self.approved.lock().clone()
-    }
-
-    pub fn approve(&self, key: String) -> IdeResult<()> {
-        let mut approved = self.approved.lock();
-        if approved.contains(&key) {
-            return Ok(());
-        }
-        let mut next = approved.clone();
-        next.insert(key);
-        persist(&self.file, &next)?;
-        *approved = next;
-        Ok(())
-    }
-}
-
 impl crate::Host {
     pub async fn set_project_trust(&self, path: &Path, trusted: bool, folder: bool) -> IdeResult<()> {
         self.trust.decide(path, trusted, folder)?;
@@ -346,9 +259,6 @@ impl crate::Host {
     }
 
     pub async fn refresh_project_trust(&self) -> IdeResult<()> {
-        // A background project that is being opened read the trust before this decision and
-        // is not among the projects yet: once its open is over, the loop below corrects it.
-        Self::in_place(|| self.mcp_background.wait_for_open());
         for project in self.projects().into_iter().filter(|p| !p.light) {
             let trusted = self.trust.window_trusted(&project.root).unwrap_or(false);
             let roots = project.content_roots();
@@ -423,7 +333,6 @@ impl crate::Host {
                 self.environment.project_closed();
                 self.environment.direnv_closed(&project.root);
                 crate::github_auth::clear_project_env(&project);
-                project.agents.shutdown();
                 project.flutter.stop();
                 project.devtools.stop();
                 project.widget_preview.stop();
@@ -437,7 +346,6 @@ impl crate::Host {
                     .map(|(window, _)| window.clone())
                     .collect();
                 for window in windows {
-                    self.mcp_requests.withdraw(&window);
                     let requests = self.project_requests.write().remove(&window).unwrap_or_default();
                     for request in requests {
                         self.cancel_request(request);
@@ -449,9 +357,6 @@ impl crate::Host {
             crate::ops::sdk::container_python::ensure(self, &project);
             project.sink.emit(ide_core::IdeEvent::ProjectTrustChanged { root: project.root.clone().into(), trusted });
         }
-        // Trust decides which projects are served without a window. The step waits for a
-        // background open under way and reads files: not on an async worker.
-        Self::in_place(|| self.apply_background_policy());
         Ok(())
     }
 }

@@ -222,7 +222,6 @@ describe("IDEA keymap parity", () => {
     order(km, "code.moveElementLeft", "toolwindow.resizeLeft");
     order(km, "find.inFile", "vcs.log.goToRef");
     order(km, "find.next", "vcs.log.focusTextFilter");
-    order(km, "vcs.log.focusTextFilter", "agents.focusInput");
     order(km, "editor.scrollToCenter", "vcs.log.focusTextFilter");
     // Inline (text editor only) wins over New Branch.
     order(km, "vcs.newBranch", "refactor.inline");

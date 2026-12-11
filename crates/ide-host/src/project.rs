@@ -101,8 +101,6 @@ pub struct Project {
     pub http_history: Arc<ide_http::History>,
     /// Session variables from `client.global.set` in `.http` response handlers.
     pub http_globals: Arc<Mutex<std::collections::HashMap<String, String>>>,
-    /// Coding agent tasks (Agents tool window).
-    pub agents: Arc<ide_agent::AgentManager>,
     /// Native notebooks and owned kernels, scoped to this project incarnation.
     pub notebooks: Arc<crate::notebook::NotebookService>,
     /// Flutter's devices; its daemon starts when the UI first asks for them.
@@ -184,14 +182,9 @@ fn configure_vue_release(settings: &mut ide_core::settings::Settings, project_ro
 }
 
 impl Host {
-    /// The project of folder `root` when a window has it open (not LightEdit, not the MCP
-    /// server's background project, which a window takes over instead).
+    /// The project of folder `root` when a window has it open (not LightEdit).
     fn open_elsewhere(&self, root: &Path) -> Option<Arc<Project>> {
-        self.projects
-            .read()
-            .iter()
-            .find(|(w, p)| p.root == root && !p.light && !crate::mcp::BackgroundProjects::is_key(w))
-            .map(|(_, p)| p.clone())
+        self.projects.read().iter().find(|(_, p)| p.root == root && !p.light).map(|(_, p)| p.clone())
     }
 
     /// The windows of a project `window` opens, and its sink.
@@ -234,13 +227,11 @@ impl Host {
             }
             return Ok(current);
         }
-        let background = crate::mcp::BackgroundProjects::is_key(window);
         // One open of a folder at a time, whichever windows ask: the second joins the first.
-        let opening_root = (!background).then(|| self.opening(&format!("root:{}", root.display())));
-        let _opening_root = opening_root.as_ref().map(|lock| lock.lock());
+        let opening_root = self.opening(&format!("root:{}", root.display()));
+        let _opening_root = opening_root.lock();
         // A project whose last window is leaving meanwhile takes no new one: this opens anew.
-        if !background
-            && let Some(shared) = self.open_elsewhere(&root)
+        if let Some(shared) = self.open_elsewhere(&root)
             && {
                 self.close_project_detached(window);
                 shared.views.attach(window, (self.window_sink_for)(window))
@@ -262,9 +253,6 @@ impl Host {
             tracing::info!(window, root = %root.display(), windows = ?shared.views.windows(), "joined an open project");
             return Ok(shared);
         }
-        // A window takes the root over from the MCP server's background project, whose
-        // shutdown the wait below sits out; none opens until this open is over.
-        let _claim = (!background).then(|| self.mcp_background.claim(self, &root));
         self.close_project_detached(window);
         self.wait_detached_closes_for(&root);
         let (views, sink) = self.project_sink(window);
@@ -535,14 +523,7 @@ impl Host {
                 ide_sdk::php::configure_intelephense_storage(cfg, &data_dir);
                 if cfg.name == "jdtls" {
                     let (excluded_poms, build_files) = jdtls_maven_import(root, &effective);
-                    // Only the agent worktree folders that exist: another excluded folder
-                    // gives jdtls a fresh workspace, which every Java project would pay for.
-                    let mut excluded_folders: Vec<String> = AGENT_WORKTREE_DIRS
-                        .iter()
-                        .filter(|dir| root.join(dir).is_dir())
-                        .map(|dir| (*dir).to_owned())
-                        .chain(effective.project_structure.excluded.iter().cloned())
-                        .collect();
+                    let mut excluded_folders: Vec<String> = effective.project_structure.excluded.to_vec();
                     let detected = if root == window_root {
                         detected_roots.read().clone()
                     } else {
@@ -1045,14 +1026,13 @@ impl Host {
         mark("git");
         tracing::info!("opened {} in window {window} in {} ms {laps:?}", root.display(), started.elapsed().as_millis());
 
-        let (db, http_history, agents) = self.project_services(&root, &project_key, &settings, &sink);
+        let (db, http_history) = self.project_services(&root, &project_key);
         let db_sources_watch = db_sources_watch(&db, &sink, &self.runtime);
         let notebooks = crate::notebook::NotebookService::new(
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
             sink.clone(),
         );
         notebooks.set_observer(Arc::new(NotebookLspObserver(lsp.clone())));
-        ide_agent::registry::maintain(crate::ops::agent::registry_paths(self));
         let plugin_diagnostics =
             crate::plugins::diagnostics::Diagnostics::new(sink.clone(), self.runtime.clone(), &documents, &root);
         documents.add_observer(plugin_diagnostics.clone());
@@ -1103,7 +1083,6 @@ impl Host {
             db,
             http_history,
             http_globals: Arc::default(),
-            agents,
             notebooks,
             kotlin_bridge: Some(kotlin_bridge),
             phpstan: Some(phpstan),
@@ -1143,33 +1122,6 @@ impl Host {
                 weak.upgrade().map(|p| p.exclude_globs()).unwrap_or_default()
             }));
         }
-        {
-            let weak = Arc::downgrade(&project);
-            project.agents.set_security_hook(Arc::new(move || {
-                weak.upgrade().map(|p| p.settings.effective().agent_security).unwrap_or_default()
-            }));
-        }
-        {
-            let weak = Arc::downgrade(&project);
-            let trust = self.trust.clone();
-            project.agents.set_workspace_roots_hook(Arc::new(move || {
-                let Some(p) = weak.upgrade() else { return Vec::new() };
-                let mut roots = vec![p.root.clone()];
-                roots.extend(crate::mcp::trusted_attachments(&trust, &p.root));
-                roots
-            }));
-        }
-        {
-            let weak = Arc::downgrade(&project);
-            project.agents.set_git_executable_hook(Arc::new(move || weak.upgrade()?.git_executable()));
-            let weak = Arc::downgrade(&project);
-            project.agents.set_git_enabled_hook(Arc::new(move || weak.upgrade().is_some_and(|p| p.git_enabled())));
-        }
-        project.agents.set_skills_policy_hook(self.make_skills_policy_hook(
-            project.settings.clone(),
-            project.root.clone(),
-            Some(Arc::downgrade(&project.index)),
-        ));
         // Before anything starts a language server or a tool in the project; a trusted project only.
         crate::xcode_env::apply(&project);
         self.insert_project(window, project.clone());
@@ -1213,14 +1165,12 @@ impl Host {
         Ok(project)
     }
 
-    /// Database connections, HTTP Client history and coding agents of the project at `root`.
+    /// Database connections and HTTP Client history of the project at `root`.
     pub(crate) fn project_services(
         &self,
         root: &Path,
         project_key: &str,
-        settings: &Arc<SettingsStore>,
-        sink: &SharedSink,
-    ) -> (Arc<ide_db::DbManager>, Arc<ide_http::History>, Arc<ide_agent::AgentManager>) {
+    ) -> (Arc<ide_db::DbManager>, Arc<ide_http::History>) {
         let db = Arc::new(
             ide_db::DbManager::new(
                 root.to_path_buf(),
@@ -1232,196 +1182,7 @@ impl Host {
             .with_local_external_tunnels(self.local_database_tunnels),
         );
         let http_history = Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)));
-        let agents = self.automations.take_or_build_project_agents(self, root, project_key, settings, sink);
-        (db, http_history, agents)
-    }
-
-    pub(crate) fn create_agent_manager(
-        &self,
-        root: &Path,
-        project_key: &str,
-        settings: &Arc<SettingsStore>,
-        sink: &SharedSink,
-        force_git_enabled: Option<bool>,
-    ) -> Arc<ide_agent::AgentManager> {
-        let live_external =
-            self.automations.live_external_task_ids_for((project_key != "__chat_automations__").then_some(root));
-        let agents = Arc::new(ide_agent::AgentManager::new_with_live_tasks(
-            ide_agent::AgentPaths {
-                project_root: root.to_path_buf(),
-                store_dir: self.data_dir.join("agents").join(project_key),
-                worktrees_dir: agent_worktrees_dir(root, || {
-                    // Outside the app data dir: its path has spaces on macOS, which trips up build scripts.
-                    dirs::home_dir()
-                        .unwrap_or_else(|| self.data_dir.clone())
-                        .join(".openidea")
-                        .join("worktrees")
-                        .join(project_key)
-                }),
-                models_file: self.data_dir.join("agents").join("models.json"),
-                cli_dir: self.local_data_dir.join("agents").join("cli"),
-                catalogs: self.agent_catalogs.clone(),
-                custom_agents_dir: Some(self.config_dir.join("agents")),
-                home_dir: dirs::home_dir(),
-                env_secrets: Some(Arc::new(AgentEnvSecrets {
-                    secrets: self.agent_secrets.clone(),
-                    sink: sink.clone(),
-                    told: AtomicBool::new(false),
-                })),
-            },
-            self.runtime.clone(),
-            &live_external,
-        ));
-        agents.start_swarms();
-        let settings = settings.clone();
-        {
-            let settings = settings.clone();
-            agents.set_security_hook(Arc::new(move || settings.effective().agent_security));
-        }
-        {
-            let settings = settings.clone();
-            agents.set_new_task_approvals_hook(Arc::new(move || settings.effective().agents.new_task_approvals));
-        }
-        {
-            let trust = self.trust.clone();
-            agents.set_repo_trust_hook(Arc::new(move |repo_root| {
-                let _ = trust.reload();
-                trust.window_trusted(repo_root).unwrap_or(false)
-            }));
-        }
-        if project_key != "__chat_automations__" {
-            let trust = self.trust.clone();
-            agents.set_dispatch_trust_hook(Arc::new(move |proj_root, isolation| {
-                let _ = trust.reload();
-                if !trust.window_trusted(proj_root).unwrap_or(false) {
-                    return Err(format!("Paused: project {} is not trusted (Restricted Mode).", proj_root.display()));
-                }
-                if isolation == ide_agent::Isolation::Worktree
-                    && let Ok(Some(canon_repo)) = ide_agent::canonical_repo_root(proj_root)
-                    && !trust.window_trusted(&canon_repo).unwrap_or(false)
-                {
-                    return Err(format!(
-                        "Paused: Git repository {} is not trusted (trust the repository root before running worktree automations).",
-                        canon_repo.display()
-                    ));
-                }
-                Ok(())
-            }));
-        }
-        {
-            let automations = self.automations.clone();
-            let config_dir = self.config_dir.clone();
-            let data_dir = self.data_dir.clone();
-            let home_dir = self.home_dir();
-            let sink_c = sink.clone();
-            agents.set_scheduled_blocked_hook(Arc::new(move |meta, reason| {
-                automations.pause_blocked_scheduled_turn_raw(
-                    &config_dir,
-                    &data_dir,
-                    home_dir.as_deref(),
-                    Some(&sink_c),
-                    meta,
-                    reason,
-                );
-            }));
-        }
-        {
-            let settings = settings.clone();
-            agents.set_recovery_settings_hook(Arc::new(move || {
-                let effective = settings.effective();
-                (effective.agents.network_retry_window, effective.agents.resume_interrupted)
-            }));
-        }
-        if let Some(git_on) = force_git_enabled {
-            agents.set_git_enabled_hook(Arc::new(move || git_on));
-        } else {
-            let settings = settings.clone();
-            agents.set_git_enabled_hook(Arc::new(move || settings.effective().vcs.git.enabled));
-        }
-        let approvals = self.mcp_approvals.clone();
-        let secrets = self.agent_secrets.clone();
-        let root = root.to_path_buf();
-        agents.set_skills_policy_hook(self.make_skills_policy_hook(settings.clone(), root.clone(), None));
-        let mem_settings = settings.clone();
-        let mem_root = root.clone();
-        let mem_trust = self.trust.clone();
-        agents.set_memory_policy_hook(Box::new(move || {
-            let layer = |scope| mem_settings.layer(scope).agents.memory.clone();
-            let workspace_trusted = mem_trust.window_trusted(&mem_root).unwrap_or(false);
-            ide_agent::memory::MemoryPolicy {
-                user: layer(ide_workspace::settings::SettingsScope::Global),
-                workspace: layer(ide_workspace::settings::SettingsScope::Project),
-                workspace_trusted,
-                workspace_roots: crate::ops::agent::workspace_skill_roots(&mem_root),
-            }
-        }));
-        let plug_settings = settings.clone();
-        let plug_root = root.clone();
-        let plug_trust = self.trust.clone();
-        let plug_approvals = self.plugin_approvals.clone();
-        agents.set_plugins_policy_hook(Box::new(move || {
-            let layer = |scope| plug_settings.layer(scope).agents.plugins.clone();
-            let workspace_trusted = plug_trust.window_trusted(&plug_root).unwrap_or(false);
-            ide_agent::plugins::PluginsPolicy {
-                user: layer(ide_workspace::settings::SettingsScope::Global),
-                workspace: layer(ide_workspace::settings::SettingsScope::Project),
-                workspace_trusted,
-                workspace_roots: crate::ops::agent::workspace_skill_roots(&plug_root),
-                approved_capabilities: plug_approvals.snapshot(),
-            }
-        }));
-        {
-            let settings = settings.clone();
-            agents.set_machines(Arc::new(crate::swarm_machines::SshMachines::new(
-                self.ssh.clone(),
-                Box::new(move || {
-                    let s = settings.effective();
-                    (s.ssh.configs, s.agents.swarm)
-                }),
-            )));
-        }
-        agents.set_mcp_servers_hook(Box::new(move || {
-            crate::ops::agent::session_mcp_servers(&settings, &approvals, &secrets, &root)
-        }));
-        {
-            let mcp_executable = self.mcp_executable.clone();
-            agents.set_mcp_executable_hook(Box::new(move || mcp_executable.read().clone()));
-        }
-        agents
-    }
-
-    /// Builds the skill-policy hook sessions resolve against: both settings layers, current
-    /// workspace trust, plugin skill dirs, and (when a project index exists) all non-ignored
-    /// indexed `SKILL.md` files for deep monorepo discovery.
-    fn make_skills_policy_hook(
-        &self,
-        settings: Arc<SettingsStore>,
-        root: PathBuf,
-        index: Option<std::sync::Weak<ProjectIndex>>,
-    ) -> Box<ide_agent::SkillsPolicyFn> {
-        let trust = self.trust.clone();
-        let plugin_host = self.plugin_host.read().clone();
-        Box::new(move || {
-            let layer = |scope| settings.layer(scope).agents.skills.clone();
-            let workspace_trusted = trust.window_trusted(&root).unwrap_or(false);
-            let plugin_dirs = plugin_host
-                .upgrade()
-                .map(|plugins| plugins.skill_dirs(Some(&root), workspace_trusted))
-                .unwrap_or_default();
-            let indexed_skill_files = index
-                .as_ref()
-                .and_then(std::sync::Weak::upgrade)
-                .map(|idx| crate::ops::agent::indexed_skill_files(&idx))
-                .unwrap_or_default();
-            ide_agent::SkillsPolicy {
-                user: layer(ide_workspace::settings::SettingsScope::Global),
-                workspace: layer(ide_workspace::settings::SettingsScope::Project),
-                workspace_trusted,
-                workspace_roots: crate::ops::agent::workspace_skill_roots(&root),
-                plugin_dirs,
-                indexed_skill_files,
-            }
-        })
+        (db, http_history)
     }
 }
 
@@ -1490,7 +1251,7 @@ impl Host {
             }
         };
         let project_key = project_key(&dir);
-        let (db, http_history, agents) = self.project_services(&dir, &project_key, &settings, &sink);
+        let (db, http_history) = self.project_services(&dir, &project_key);
         let notebooks = crate::notebook::NotebookService::new(
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
             sink.clone(),
@@ -1544,7 +1305,6 @@ impl Host {
             db,
             http_history,
             http_globals: Arc::default(),
-            agents,
             notebooks,
             kotlin_bridge: None,
             phpstan: None,
@@ -1680,8 +1440,8 @@ fn documents(sink: &SharedSink, languages: &Arc<LanguageRegistry>, root: Option<
     )
 }
 
-/// Data sources edited on disk outside the Database tool window (by hand, by a coding
-/// agent): connections made with the old settings close and the tree re-reads them,
+/// Data sources edited on disk outside the Database tool window (by hand or another
+/// tool): connections made with the old settings close and the tree re-reads them,
 /// without reopening the project.
 fn db_sources_watch(
     db: &Arc<ide_db::DbManager>,
@@ -2027,7 +1787,7 @@ impl Project {
     /// Settings › Version Control › Git › Path to Git executable, this project's value (its own
     /// layer over the global one); `None` when it is empty or the project is not trusted.
     /// Every git started for the project runs it: the project's repositories carry it, and work
-    /// that opens repositories of its own (agent worktrees, gh, plugins) passes it to
+    /// that opens repositories of its own (gh, plugins) passes it to
     /// [`ide_vcs::with_git_executable`].
     pub fn git_executable(&self) -> Option<PathBuf> {
         let git = self.settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());
@@ -2676,7 +2436,6 @@ fn root_globs(
 ) -> Option<Vec<String>> {
     let own = members.get(dir)?;
     let mut globs = settings.file_excludes();
-    globs.extend(agent_worktree_globs());
     globs.extend(own.iter().cloned());
     Some(globs)
 }
@@ -2975,20 +2734,6 @@ fn composer_changed<'a>(root: &Path, mut paths: impl Iterator<Item = &'a PathBuf
     paths.any(|p| *p == composer)
 }
 
-/// Where agent tasks create their worktrees: next to the project, `<parent>/<name>.worktrees`,
-/// so they sit on the project's drive and outside its tree (not indexed, watched or shown in
-/// its git status); `fallback` for a project at a filesystem root.
-fn agent_worktrees_dir(root: &Path, fallback: impl FnOnce() -> PathBuf) -> PathBuf {
-    match (root.parent(), root.file_name()) {
-        (Some(parent), Some(name)) => {
-            let mut dir = name.to_os_string();
-            dir.push(".worktrees");
-            parent.join(dir)
-        }
-        _ => fallback(),
-    }
-}
-
 pub(crate) fn unlinked_maven_poms(root: &Path, settings: &ide_core::settings::Settings) -> Vec<PathBuf> {
     ide_build::maven::UnlinkedProjects::load(root, &settings.languages.java.maven).poms().map(PathBuf::from).collect()
 }
@@ -3228,14 +2973,6 @@ fn linked_roots(root: &Path, settings: &ide_core::settings::Settings, detected: 
     ProjectRoots::compute(detected, &settings.project_structure)
 }
 
-/// Folders below a project or content root where agents put their git worktrees: copies of
-/// the project, excluded so search, indexing and navigation don't return them twice.
-const AGENT_WORKTREE_DIRS: &[&str] = &[".worktrees", ".claude/worktrees"];
-
-fn agent_worktree_globs() -> impl Iterator<Item = String> {
-    AGENT_WORKTREE_DIRS.iter().map(|dir| format!("/{dir}"))
-}
-
 /// Tells the language servers of `batch`, generated sources in excluded build output and
 /// git-ignored files included (`target/generated-sources/…`, `.svelte-kit/**`): a server
 /// that watches those globs picks up what a generator wrote without a restart.
@@ -3270,14 +3007,13 @@ fn exclude_globs(
     members: &BTreeMap<PathBuf, Vec<String>>,
 ) -> Vec<String> {
     let mut globs = settings.file_excludes();
-    globs.extend(agent_worktree_globs());
     globs.extend(linked_roots(root, settings, detected).excluded_globs());
     globs.extend(nested_member_globs(root, members));
     globs
 }
 
 /// Glob matcher for directories excluded below `root` (user `files.exclude`, Project Structure
-/// excludes, agent worktree directories, and auto-detected excluded roots/worktrees).
+/// excludes, and auto-detected excluded roots/worktrees).
 pub(crate) fn excluded_dir_matcher(root: &Path, settings: &ide_core::settings::Settings) -> globset::GlobSet {
     let detected = ide_workspace::roots::detect(root);
     let globs = exclude_globs(root, settings, &detected, &BTreeMap::new());
@@ -3320,37 +3056,6 @@ pub(crate) fn project_key(root: &Path) -> String {
         h = h.wrapping_mul(0x100000001b3);
     }
     format!("{h:016x}")
-}
-
-/// The environment values of agent files in [`crate::agent_secrets::AgentSecrets`]; the
-/// window is told (once) when they had to go to the owner-only file instead.
-struct AgentEnvSecrets {
-    secrets: Arc<crate::agent_secrets::AgentSecrets>,
-    sink: SharedSink,
-    told: AtomicBool,
-}
-
-impl ide_agent::EnvSecrets for AgentEnvSecrets {
-    fn get(&self, key: &str) -> Option<String> {
-        self.secrets.get(key)
-    }
-
-    fn set(&self, key: &str, value: &str) -> IdeResult<()> {
-        if self.secrets.set(key, value)? == crate::agent_secrets::Kept::LocalFile
-            && !self.told.swap(true, Ordering::Relaxed)
-        {
-            self.secrets.notify_kept_locally(&self.sink);
-        }
-        Ok(())
-    }
-
-    fn delete(&self, key: &str) {
-        self.secrets.delete(key);
-    }
-
-    fn keys(&self, prefix: &str) -> Vec<String> {
-        self.secrets.keys(prefix)
-    }
 }
 
 struct LspObserver(Arc<LspManager>);
@@ -4257,20 +3962,6 @@ mod clangd_database_tests {
 }
 
 #[cfg(test)]
-mod agent_worktree_tests {
-    use super::agent_worktrees_dir;
-    use std::path::{Path, PathBuf};
-
-    #[test]
-    fn agent_worktrees_sit_next_to_the_project() {
-        let fallback = || PathBuf::from("/home/me/.openidea/worktrees/key");
-        let project = Path::new("/work").join("acme-api");
-        assert_eq!(agent_worktrees_dir(&project, fallback), Path::new("/work").join("acme-api.worktrees"));
-        assert_eq!(agent_worktrees_dir(Path::new("/"), fallback), fallback());
-    }
-}
-
-#[cfg(test)]
 mod composer_tests {
     use super::{composer_changed, ts_config_changed};
     use std::path::{Path, PathBuf};
@@ -4424,15 +4115,6 @@ mod content_roots_tests {
         let own = root_globs(&settings, &members, &other).unwrap();
         assert!(own.contains(&"/gen".to_owned()) && !own.contains(&"/target".to_owned()));
         assert_eq!(root_globs(&settings, &members, &root), None, "the project folder has the project's");
-        // Agent worktree folders are excluded in each project, at its root only.
-        for globs in [&globs, &own] {
-            let matcher = ide_vfs::ExcludeMatcher::new(globs);
-            assert!(matcher.is_excluded(Path::new(".worktrees/topic/src/A.java")));
-            assert!(matcher.is_excluded(Path::new(".claude/worktrees/topic")));
-            assert!(!matcher.is_excluded(Path::new(".claude/settings.json")));
-            assert!(!matcher.is_excluded(Path::new("src/.worktrees")));
-        }
-
         // A workspace folder's own excluded folders apply in every member, as before.
         let ws = base.join("ws");
         ide_workspace::workspace::Workspace::save(&ws, "ws", vec![root.clone(), other.clone()], true).unwrap();

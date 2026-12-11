@@ -4,7 +4,7 @@
 //! On Linux (including cgroup v2 containers such as Dev Containers and Kubernetes
 //! pods) container CPU and memory quotas take precedence when narrower than the
 //! physical host, so percentages reflect the headroom actually available to builds,
-//! language servers and coding agents.
+//! language servers.
 
 use std::time::{Duration, Instant};
 

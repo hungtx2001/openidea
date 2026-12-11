@@ -116,8 +116,6 @@ pub struct Connection {
     session: Option<Arc<ide_ssh::Session>>,
     /// How to reach a dev container's ports; `None` for SSH and WSL.
     exec: Option<Arc<ide_remote::container_tunnel::Exec>>,
-    /// Marks a dev container's container as open in a window for as long as the connection lives.
-    _attached: Option<ide_host::devcontainer::AttachedContainer>,
     /// Remote ports forwarded to this machine (Ports tool window), by host (`None`: the remote
     /// host itself) and remote port.
     forwards: Mutex<Vec<(ForwardKey, Forward)>>,
@@ -217,7 +215,7 @@ impl Connection {
     /// Runs `cmd` on the server in `window`, one of the project's windows there.
     pub(crate) async fn invoke(&self, window: &str, cmd: String, args: Value) -> IdeResult<Value> {
         let call = Invoke { window: window.to_owned(), cmd, args };
-        invoke_reply(&self.peer, call, std::time::Duration::from_secs(30))
+        invoke_reply(&self.peer, call)
             .await
             .map_err(|e| lost_connection_error(older_server_error(e, &self.server_version, &self.host), self))
     }
@@ -532,7 +530,7 @@ impl Handler for ClientHandler {
         match method {
             "event" => match serde_json::from_value::<EventMessage>(params) {
                 Ok(m) => {
-                    if ide_host::rpc::client_accepts(&m.event, self.trusted()) {
+                    if ide_host::rpc::client_accepts(&m.event) {
                         self.deliver(m);
                     }
                 }
@@ -887,7 +885,6 @@ pub async fn remote_connect(
     });
     let tail = crate::remote_wsl::Tail::default();
     let mut exec = None;
-    let mut attached = None;
     let (peer, session, host, title_tag) = match &target {
         RemoteTarget::Ssh { config: id } => {
             let config = state.ssh.config(id)?;
@@ -925,7 +922,6 @@ pub async fn remote_connect(
                 crate::remote_container::connect(&state, folder, config, replace, handler, &tail, &progress).await?;
             path = root;
             // The MCP tools leave this container alone while a window is open in it.
-            attached = Some(state.host.dev_containers_attached.hold(run.container()));
             exec = Some(Arc::new(run));
             let name = std::path::Path::new(folder)
                 .file_name()
@@ -1004,7 +1000,6 @@ pub async fn remote_connect(
         forwards: Mutex::new(Vec::new()),
         web_forwards: Mutex::new(Vec::new()),
         exec,
-        _attached: attached,
     });
     let _ = connection_slot.set(Arc::downgrade(&connection));
     if let RemoteTarget::DevContainer { folder, config } = &target {
@@ -1019,7 +1014,6 @@ pub async fn remote_connect(
     let _ = window.set_title(&format!("{} [{title_tag}]", project.display_name));
     crate::mobile::remote_connected(window.app_handle(), &connection);
     state.host.close_project(&label);
-    state.host.mcp_reports.set_remote(&label, std::path::PathBuf::from(&connection.root));
     if let Err(error) = crate::window_groups::ensure_merged_into_existing(window.app_handle(), &label) {
         tracing::warn!(%error, "cannot merge remote project window into existing window");
     }
@@ -1555,13 +1549,12 @@ pub fn remote_cancel_connect(window: Window, state: State<'_, AppState>) {
 #[tauri::command]
 #[specta::specta]
 pub fn remote_disconnect(window: Window, state: State<'_, AppState>) {
-    state.host.mcp_reports.remove_remote(AppState::owner_window(window.label()));
     state.remote_dev.disconnect(AppState::owner_window(window.label()));
     crate::window_groups::notify_changed(window.app_handle());
 }
 
 /// Stops this window's remote project on its `openidea-server`, terminating its terminals, runs,
-/// language servers and agent sessions, then disconnects. The server exits when it has nothing
+/// language servers, then disconnects. The server exits when it has nothing
 /// else to serve: no other window's project, and no paired phone it lets in.
 ///
 /// Returns once the daemon accepts the request: from then on it refuses every command and
@@ -1588,7 +1581,6 @@ pub async fn remote_stop_backend(window: Window, state: State<'_, AppState>) -> 
         let mut connections = state.remote_dev.windows.lock();
         if connections.get(&label).is_some_and(|current| Arc::ptr_eq(current, &c)) {
             connections.remove(&label);
-            state.host.mcp_reports.remove_remote(&label);
         }
     }
     c.peer.kill();
@@ -1639,7 +1631,7 @@ pub async fn remote_invoke(
     let mirrored = (cmd == "doc_edit").then(|| args.clone());
     let web_url = cmd == "web_url";
     let call = Invoke { window: SERVER_WINDOW.into(), cmd, args };
-    let reply = invoke_reply(&c.peer, call, std::time::Duration::from_secs(30)).await;
+    let reply = invoke_reply(&c.peer, call).await;
     // These commands finish streaming before their reply. Other commands may retain their channels.
     if let Some(id) = finite_channel {
         c.channels.lock().remove(&id);
@@ -1757,21 +1749,8 @@ fn lost_connection_error(e: IdeError, c: &Connection) -> IdeError {
     if c.peer.is_closed() { IdeError::unavailable(format!("Lost the connection to {}", c.host)) } else { e }
 }
 
-// Snapshot reads are one-shot requests; a silent host must not leave them pending forever.
-async fn invoke_reply(peer: &Peer, call: Invoke, snapshot_timeout: std::time::Duration) -> IdeResult<Value> {
-    let reply = peer.request("invoke", &call, None);
-    let timeout = match call.cmd.as_str() {
-        "agent_entries" => Some("Loading the conversation timed out. Try again."),
-        "agent_providers" => Some("Loading agents timed out. Try again."),
-        _ => None,
-    };
-    match timeout {
-        Some(message) => tokio::time::timeout(snapshot_timeout, reply)
-            .await
-            .map_err(|_| IdeError::unavailable(message))?
-            .map_err(ide_host::rpc::error_from_reply),
-        None => reply.await.map_err(ide_host::rpc::error_from_reply),
-    }
+async fn invoke_reply(peer: &Peer, call: Invoke) -> IdeResult<Value> {
+    peer.request("invoke", &call, None).await.map_err(ide_host::rpc::error_from_reply)
 }
 
 #[cfg(test)]
@@ -1863,34 +1842,6 @@ mod tests {
         assert_eq!(unversioned_server_binary(data.path(), "linux", "aarch64"), None);
     }
 
-    #[tokio::test]
-    async fn conversation_read_times_out_when_the_host_never_replies() {
-        let (client, _silent_host) = tokio::io::duplex(4096);
-        let (reader, writer) = tokio::io::split(client);
-        let peer = Peer::connect(reader, writer, Arc::new(ide_jsonrpc::NoopHandler));
-        let call = Invoke {
-            window: "main".into(),
-            cmd: "agent_entries".into(),
-            args: serde_json::json!({"task": "saved-codex-task", "subagent": null}),
-        };
-        let error = invoke_reply(&peer, call, std::time::Duration::from_millis(10)).await.unwrap_err();
-        assert_eq!(error.kind, ide_core::error::ErrorKind::Unavailable);
-        assert_eq!(error.message, "Loading the conversation timed out. Try again.");
-        peer.kill();
-    }
-
-    #[tokio::test]
-    async fn providers_read_times_out_when_the_host_never_replies() {
-        let (client, _silent_host) = tokio::io::duplex(4096);
-        let (reader, writer) = tokio::io::split(client);
-        let peer = Peer::connect(reader, writer, Arc::new(ide_jsonrpc::NoopHandler));
-        let call = Invoke { window: "main".into(), cmd: "agent_providers".into(), args: serde_json::json!({}) };
-        let error = invoke_reply(&peer, call, std::time::Duration::from_millis(10)).await.unwrap_err();
-        assert_eq!(error.kind, ide_core::error::ErrorKind::Unavailable);
-        assert_eq!(error.message, "Loading agents timed out. Try again.");
-        peer.kill();
-    }
-
     /// A server that reports its project as trusted.
     struct TrustingServer;
 
@@ -1935,7 +1886,6 @@ mod tests {
             phones: Mutex::default(),
             session: None,
             exec: None,
-            _attached: None,
             forwards: Mutex::new(Vec::new()),
             web_forwards: Mutex::new(Vec::new()),
         }

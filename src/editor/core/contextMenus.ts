@@ -11,7 +11,6 @@ import { hoverActionsAt } from "@/platform/hoverActions";
 import { call, commands } from "@/platform/ipc";
 import { formatBinding, hostBinding, shortcutLabel } from "@/platform/keymap";
 import { relativePath, useProject } from "@/platform/project";
-import { isVirtualUri } from "@/platform/virtualDocs";
 import { showContextMenu, type MenuItem } from "@/ui";
 import { gitMenuItems, menuGroupItems, useContributions, vcsMenuLabel } from "@/workbench/contributions";
 import { pasteEditorClipboard } from "./cm/clipboard";
@@ -19,7 +18,7 @@ import { documentLifecycle } from "./model/customDocuments";
 import { useDocMeta } from "./model/document";
 import type { EditorSlot } from "./model/slot";
 import { paneIds, reopenClosed, type SplitEdge, type Tab, type TabsState } from "./model/tabs";
-import { selectedLineContext, selectedLines } from "./selectedLines";
+import { selectedLineContext } from "./selectedLines";
 import { isMaximizedInSplit } from "./splitSizes";
 
 export interface TabMenuHost {
@@ -57,7 +56,6 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
     view.dispatch({ selection: EditorSelection.cursor(pos) });
   const hasSel = !view.state.selection.main.empty;
   const caretLine = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
-  const { first, last } = selectedLines(view.state);
   const hoverItems: MenuItem[] = hoverActionsAt(slot.model.doc, caretLine).map(({ plugin, action }) => ({
     label: action.label,
     verbatim: true,
@@ -113,17 +111,6 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
         { kind: "action", action: "editor.copyPathWithLineNumber" },
         { kind: "action", action: "editor.copyAbsolutePathWithLineNumber" },
         { kind: "action", action: "editor.copyReference" },
-        // A virtual document's `path` is not a file to point an agent at.
-        ...(slot.model.virtual || isVirtualUri(slot.model.path)
-          ? []
-          : ([
-              {
-                kind: "action",
-                action: "agents.copyAgentReference",
-                label: "Copy Agent Reference",
-                arg: [{ path: slot.model.path, lines: { from: first, to: last } }],
-              },
-            ] as MenuItem[])),
         // As in IDEA: only the format Rich-Text Copy doesn't already give; rich text takes one selection.
         ...(!hasSel
           ? []

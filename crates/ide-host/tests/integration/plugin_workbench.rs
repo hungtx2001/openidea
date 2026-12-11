@@ -31,7 +31,7 @@ impl Harness {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn window_editor_reports_use_document_language_dirty_state_and_focus() {
+async fn window_editor_reports_use_document_language_and_dirty_state() {
     let f = Harness::new();
     let path = f.root.join("main.rs");
     std::fs::write(&path, "fn main() {}\n").unwrap();
@@ -40,33 +40,24 @@ async fn window_editor_reports_use_document_language_dirty_state_and_focus() {
     p.documents
         .apply_edits(doc.id, &[ide_core::TextEdit { range: Range::default(), new_text: "// unsaved\n".into() }])
         .unwrap();
-    f.host.mcp_reports.set_open_editors("main", vec![path.clone()]);
-    f.host.mcp_reports.set_focused_editor(
-        "main",
-        Some(ide_host::mcp::FocusedEditor {
-            path: path.clone().into(),
-            selection: Range::default(),
-            selected_text: String::new(),
-        }),
-        true,
-    );
+    f.host.editor_reports.set_open("main", vec![path.clone()]);
+    f.host.editor_reports.set_focused("main", Some(path.clone()));
     let workspace = f.workspace();
     let editors = workspace.open_editors("main").unwrap();
     assert_eq!(editors.len(), 1);
-    assert!(editors[0].dirty && editors[0].active);
+    assert!(editors[0].active, "the window reported its focused editor");
+    assert!(editors[0].dirty);
     assert_eq!(editors[0].language, "rust");
-    assert!(workspace.open_editors("second").unwrap().is_empty());
-    // Another window on the folder shows the same buffer, unsaved edit and all.
+    assert!(workspace.open_editors("second").unwrap().is_empty(), "reports are per window");
+    // Another window on the folder reports its own editors; both show the shared buffer, unsaved edit and all.
     let second = f.host.project("second").unwrap();
     second.documents.open(&path).unwrap();
-    f.host.mcp_reports.set_open_editors("second", vec![path.clone()]);
+    f.host.editor_reports.set_open("second", vec![path.clone()]);
     assert!(workspace.open_editors("second").unwrap()[0].dirty);
     assert!(workspace.open_editors("main").unwrap()[0].dirty);
     assert!(workspace.buffer_text_in(Some("main"), &path).unwrap().contains("unsaved"));
     assert!(workspace.buffer_text_in(Some("second"), &path).unwrap().contains("unsaved"));
     assert_eq!(workspace.document_in("main", &path), workspace.document_in("second", &path));
-    f.host.mcp_reports.forget_window("main");
-    assert!(workspace.open_editors("main").unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

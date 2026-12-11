@@ -8,7 +8,6 @@ import {
   disableRemote,
   enableRemote,
   isRemoteWindow,
-  localGlobalSettings,
   remoteLocation,
   remoteRouting,
   useRemote,
@@ -35,7 +34,7 @@ const local = {
   appearance: { theme: "dark" },
   editor: { fontSize: 19, tabSize: 8 },
   terminal: { fontSize: 18, shellPath: "/local" },
-  agents: { fitWindowWidth: true, newTaskApprovals: "ask" },
+  run: { pinTabs: true },
 };
 const remote = {
   keymap: "intellij-linux",
@@ -44,7 +43,7 @@ const remote = {
   appearance: { theme: "light" },
   editor: { fontSize: 13, tabSize: 2 },
   terminal: { fontSize: 13, shellPath: "/remote" },
-  agents: { fitWindowWidth: false, newTaskApprovals: "bypass", mcpServers: { docs: { command: "npx" } } },
+  run: { pinTabs: false, env: { NODE_ENV: "test" } },
 };
 const served = new Set(["settings_get", "settings_set", "project_current"]);
 let invoke: ReturnType<typeof vi.fn>;
@@ -70,33 +69,6 @@ afterEach(() => {
 });
 
 describe("remote client settings", () => {
-  it("routes window reports through the commands advertised by the remote host", async () => {
-    enableRemote({
-      target: { kind: "ssh", config: "test" },
-      root: "/remote",
-      host: "test",
-      os: "linux",
-      commands: ["mcp_set_open_editors", "mcp_set_focused_editor", "mcp_report_problems"],
-    });
-    invoke.mockResolvedValue("null");
-    await call(commands.mcpSetOpenEditors(["/remote/a.txt"]));
-    await call(commands.mcpSetFocusedEditor(null, true));
-    const files = [{ path: "/remote/a.txt", items: [] }];
-    await call(commands.mcpReportProblems(true, files));
-    await call(commands.mcpReportProblems(false, files));
-    const reports = invoke.mock.calls.map(([cmd, args]) => [
-      cmd,
-      (args as { cmd: string }).cmd,
-      JSON.parse((args as { args: string }).args),
-    ]);
-    expect(reports).toEqual([
-      ["remote_invoke", "mcp_set_open_editors", { paths: ["/remote/a.txt"] }],
-      ["remote_invoke", "mcp_set_focused_editor", { editor: null, focused: true }],
-      ["remote_invoke", "mcp_report_problems", { reset: true, files }],
-      ["remote_invoke", "mcp_report_problems", { reset: false, files }],
-    ]);
-  });
-
   it.each([
     { gradle: { dir: "app", projects: [] }, expected: [{ dir: "app", projects: [] }] },
     {
@@ -157,11 +129,6 @@ describe("remote client settings", () => {
     "terminal.env",
     "tools.node",
     "languages.python.interpreter",
-    "agents.newTaskApprovals",
-    "agents.networkRetryWindow",
-    "agents.resumeInterrupted",
-    "agents.defaults",
-    "agents.mcpServers",
     "keymapExtra",
   ])("preserves routing for host setting %s", (key) => {
     expect(remoteRouting("settings_set", { scope: "project", key }, served)).toBe("remote");
@@ -177,34 +144,6 @@ describe("remote client settings", () => {
     expect(writes.map(([cmd, params]) => [cmd, params])).toEqual([
       ["remote_invoke", expect.objectContaining({ cmd: "settings_set", args: JSON.stringify(args) })],
     ]);
-  });
-  it("routes mcpServer settings and MCP commands to the remote host without mutating local MCP settings", async () => {
-    const withMcp = new Set([...served, "settings_get_global", "mcp_server_status", "mcp_ui_ready", "mcp_respond"]);
-    enableRemote({
-      target: { kind: "ssh", config: "test" },
-      root: "/remote",
-      host: "test",
-      os: "linux",
-      commands: [...withMcp],
-    });
-    expect(remoteRouting("settings_set", { scope: "global", key: "mcpServer.enabled", value: "true" }, withMcp)).toBe(
-      "remote",
-    );
-    expect(
-      remoteRouting("settings_set", { scope: "global", key: "mcpServer.address", value: '"0.0.0.0"' }, withMcp),
-    ).toBe("remote");
-    expect(remoteRouting("mcp_server_status", undefined, withMcp)).toBe("remote");
-    expect(remoteRouting("mcp_ui_ready", { ready: true }, withMcp)).toBe("remote");
-    expect(remoteRouting("mcp_respond", { id: 1, allow: true, error: null }, withMcp)).toBe("remote");
-
-    expect(await commands.settingsGetGlobal()).toMatchObject({
-      keymap: "my-map",
-      editor: { fontSize: 19, tabSize: 2 },
-    });
-    expect(await localGlobalSettings()).toMatchObject({
-      keymap: "my-map",
-      editor: { fontSize: 19, tabSize: 8 },
-    });
   });
   it("merges settings before publishing a newly connected project", async () => {
     disableRemote();
@@ -463,7 +402,7 @@ describe("remote client settings", () => {
       ...local,
       editor: { fontSize: 19, tabSize: 2 },
       terminal: { fontSize: 18, shellPath: "/remote" },
-      agents: { fitWindowWidth: true, newTaskApprovals: "bypass", mcpServers: { docs: { command: "npx" } } },
+      run: { pinTabs: true, env: { NODE_ENV: "test" } },
     });
     expect(invoke).toHaveBeenCalledWith("settings_get_global", {}, undefined);
   });

@@ -78,9 +78,7 @@ export function GitHubCloneSource({ url, onUrl, onClone, disabled }: CloneSource
       <T>Retry</T>
     </Button>
   );
-  const signInDialog = signingIn ? (
-    <CliSignInDialog target={{ kind: "gh" }} onClose={() => setSigningIn(false)} onCompleted={reload} />
-  ) : null;
+  const signInDialog = signingIn ? <CliSignInDialog onClose={() => setSigningIn(false)} onCompleted={reload} /> : null;
 
   if (!state)
     return (

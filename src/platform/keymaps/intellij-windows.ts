@@ -67,7 +67,6 @@ export const intellijWindows: Record<string, string[]> = {
 
   // Find
   "find.inFile": ["Ctrl+F"],
-  "agents.findInConversation": ["Ctrl+F"],
   "find.replaceInFile": ["Ctrl+R"],
   "find.next": ["F3", "Ctrl+L"],
   "find.previous": ["Shift+F3", "Ctrl+Shift+L"],
@@ -527,16 +526,8 @@ export const intellijWindows: Record<string, string[]> = {
   "db.exportData": [],
   "db.editCell": [],
   "db.showToolWindow": [],
-  "agents.newTask": ["Ctrl+Alt+Shift+I"],
-  // Git Log / File History (outside popups): before the Agents input, which yields to a panel claiming Ctrl+L.
+  // Git Log / File History (outside popups).
   "vcs.log.focusTextFilter": ["Ctrl+L"],
-  "agents.focusInput": ["Ctrl+L"],
-  "agents.cycleEffort": ["Alt+T"],
-  "agents.showToolWindow": [],
-  "agents.sendToAgent": [],
-  // Agents task list (when it has focus)
-  "agents.archiveTasks": ["Ctrl+Shift+E"],
-  "agents.deleteTasks": ["Delete"],
   // Database tool window (when the tree has focus; `db.openConsole` anywhere).
   "db.openConsole": ["Ctrl+Shift+Q"],
   "db.newDataSource": [],

@@ -102,16 +102,4 @@ describe("font sections that follow another font show the font in use", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Use editor font" }));
     expect(fields(dialog, terminal)).toEqual({ font: "JetBrains Mono", fallback: "(None)", size: "13" });
   });
-
-  it("Agents › Chat with Use interface font", async () => {
-    const dialog = await openPage("agents.chat");
-    const chat = { font: "Chat font", fallback: "Chat fallback font", size: "Chat font size" };
-    expect(fields(dialog, chat)).toEqual({
-      font: "Comic Mono, disabled",
-      fallback: "Sarasa Fixed SC, disabled",
-      size: "15, disabled",
-    });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Use interface font" }));
-    expect(fields(dialog, chat)).toEqual({ font: "Inter", fallback: "(None)", size: "13" });
-  });
 });

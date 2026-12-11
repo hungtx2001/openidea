@@ -293,33 +293,6 @@ export async function runningProcesses(): Promise<RunningProcess[]> {
   });
 }
 
-export interface RunningAgentTask {
-  id: string;
-  title: string;
-}
-
-export interface RunningAgentTasksProvider {
-  running(): RunningAgentTask[] | Promise<RunningAgentTask[]>;
-  setAutoResumeOnce(ids: string[], enabled: boolean): Promise<void>;
-}
-
-let runningAgentTasksProvider: RunningAgentTasksProvider | null = null;
-
-export function registerRunningAgentTasksProvider(p: RunningAgentTasksProvider): () => void {
-  runningAgentTasksProvider = p;
-  return () => {
-    if (runningAgentTasksProvider === p) runningAgentTasksProvider = null;
-  };
-}
-
-export async function runningAgentTasks(): Promise<RunningAgentTask[]> {
-  return (await runningAgentTasksProvider?.running()) ?? [];
-}
-
-export async function setAgentAutoResumeOnce(ids: string[], enabled: boolean): Promise<void> {
-  await runningAgentTasksProvider?.setAutoResumeOnce(ids, enabled);
-}
-
 export interface FontZoomSurfaceOptions {
   /** When true, `editor.resetFontSize` resets only this surface when focused, and leaves it untouched otherwise. */
   isolated?: boolean;

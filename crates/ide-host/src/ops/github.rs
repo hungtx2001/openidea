@@ -12,6 +12,8 @@ use ide_github::{
     CreatePullRequest, GhAccountRepos, GhApiRequest, GhAvailability, PrDiffRevisions, PrListQuery, PrReviewComment,
     PullRequestDetails, PullRequestSummary, ReviewEvent,
 };
+use serde::Serialize;
+use specta::Type;
 use std::path::{Path, PathBuf};
 
 /// The working directory of gh: the project repository `repo` names, else the project's
@@ -29,6 +31,89 @@ fn root(host: &Host, window: &str, repo: Option<PathBuf>) -> IdeResult<PathBuf> 
         },
         None => Ok(repos.primary().map_or_else(|| project.root.clone(), |r| r.root().to_path_buf())),
     }
+}
+
+/// Output and completion of an interactive GitHub CLI sign-in PTY.
+#[derive(Clone, Debug, Serialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum GhLoginEvent {
+    Output { data: String },
+    Exited { code: Option<i32> },
+}
+
+const REMOTE_SESSION_ENV_VARS: [&str; 5] =
+    ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "CODESPACES", "REMOTE_CONTAINERS"];
+
+/// Marks a sign-in PTY on a remote host so `gh` opens the browser on the user's machine.
+fn apply_remote_login_env(host: &Host, cwd: &Path, env: &mut std::collections::BTreeMap<String, String>) {
+    let has_non_empty = |env: &std::collections::BTreeMap<String, String>, key: &str| {
+        env.get(key).is_some_and(|v| !v.is_empty())
+            || ide_core::process::host_var_os_in(cwd, key).is_some_and(|v| !v.is_empty())
+    };
+    // Skip `gh`'s `termenv` OSC 11 background-color probe during interactive login (`gh auth login`
+    // renders no markdown); if an OSC 11 reply arrives late over a PTY or SSH link, `survey` aborts
+    // with `unexpected escape sequence from terminal: ['\x1b' ']']`.
+    if !has_non_empty(env, "GLAMOUR_STYLE") {
+        env.insert("GLAMOUR_STYLE".into(), "notty".into());
+    }
+    if !host.environment.is_remote() {
+        return;
+    }
+    // `openidea-server` spawns sign-in commands in a real PTY even inside WSL, dev containers,
+    // and `--web`, where `SSH_*` variables are absent: mark the session remote.
+    if !REMOTE_SESSION_ENV_VARS.iter().any(|key| has_non_empty(env, key)) {
+        env.insert("REMOTE_CONTAINERS".into(), "1".into());
+    }
+    if !has_non_empty(env, "GH_BROWSER") && !has_non_empty(env, "BROWSER") {
+        env.insert("GH_BROWSER".into(), "true".into());
+    }
+}
+
+/// Starts `gh auth login --hostname github.com` in an IDE-managed PTY (with ambient token
+/// variables cleared) and streams its output and exit code.
+#[command(trust = outside_restricted)]
+pub async fn github_login_spawn(
+    host: &Host,
+    window: &str,
+    cols: u16,
+    rows: u16,
+    on_event: Channel<GhLoginEvent>,
+) -> IdeResult<ide_terminal::TerminalInfo> {
+    host.require_trust_if_project(window)?;
+    let cwd = host
+        .project(window)
+        .map(|p| p.root.clone())
+        .unwrap_or_else(|_| dirs::home_dir().unwrap_or_else(std::env::temp_dir));
+    let cwd = if cwd.is_dir() { cwd } else { dirs::home_dir().unwrap_or_else(std::env::temp_dir) };
+    let program = ide_core::tool_path::find_gh_executable()
+        .ok_or_else(|| IdeError::unavailable("GitHub CLI (`gh`) is not installed"))?;
+    let mut env = std::collections::BTreeMap::new();
+    for key in ["GITHUB_TOKEN", "GH_TOKEN", "COPILOT_GITHUB_TOKEN"] {
+        env.insert(key.to_owned(), String::new());
+    }
+    apply_remote_login_env(host, &cwd, &mut env);
+    crate::ops::term::apply_output_rate(host, window);
+    let options = ide_terminal::TerminalOptions {
+        cwd: cwd.into(),
+        shell: Some(program.to_string_lossy().into_owned()),
+        args: vec!["auth".into(), "login".into(), "--hostname".into(), "github.com".into()],
+        env,
+        cols: if cols == 0 { 80 } else { cols },
+        rows: if rows == 0 { 20 } else { rows },
+        shell_integration: false,
+    };
+    let exit_channel = on_event.clone();
+    host.terminals.spawn_program(
+        options,
+        (format!("gh-login:{window}"), host.owner_window(window).to_owned()),
+        host.window_sink(window),
+        Box::new(move |data| {
+            let _ = on_event.send(GhLoginEvent::Output { data });
+        }),
+        Some(std::sync::Arc::new(move |code| {
+            let _ = exit_channel.send(GhLoginEvent::Exited { code });
+        })),
+    )
 }
 
 /// Emits `VcsChanged` after operations that move HEAD or refs (checkout, push).
@@ -214,6 +299,7 @@ ide_command::domain!(
     gh_pr_review,
     gh_pr_review_comments,
     gh_pr_view,
+    github_login_spawn,
 );
 
 #[cfg(test)]
@@ -245,6 +331,7 @@ mod tests {
     fn registers_github_commands_on_the_remote_rpc_dispatcher() {
         let dispatcher = Dispatcher::standard();
         assert_eq!(dispatcher.trust("gh_account_repos"), Some(TrustClass::OutsideRestricted));
+        assert_eq!(dispatcher.trust("github_login_spawn"), Some(TrustClass::OutsideRestricted));
         for name in [
             "gh_api",
             "gh_availability",

@@ -100,39 +100,6 @@ impl PluginWorkspace for HostWorkspace {
         Ok(config)
     }
 
-    fn fork_agent_session(&self, client: &str, agent: &str, session_id: &str, cwd: &Path) -> Result<String, HostError> {
-        let host = self.0.upgrade().ok_or(HostError::Cancelled)?;
-        let project = host.project(client).map_err(failed)?;
-        project.require_trust().map_err(failed)?;
-        // Scans the recorded transcripts on disk; plugin calls already run off the UI thread.
-        Ok(project.agents.fork_session(agent, session_id, cwd).map_err(failed)?.id)
-    }
-
-    fn start_agent_task(
-        &self,
-        client: &str,
-        provider: &str,
-        prompt: &str,
-        fork: Option<(&str, &Path)>,
-    ) -> Result<String, HostError> {
-        let host = self.0.upgrade().ok_or(HostError::Cancelled)?;
-        let project = host.project(client).map_err(failed)?;
-        project.require_trust().map_err(failed)?;
-        if let Some((session_id, cwd)) = fork {
-            // The fork path validates the recording and builds the invocation itself.
-            return Ok(project.agents.fork_session(provider, session_id, cwd).map_err(failed)?.id);
-        }
-        let request = ide_agent::NewAgentTask {
-            prompt: ide_agent::AgentPrompt { text: prompt.to_owned(), ..Default::default() },
-            provider: provider.to_owned(),
-            isolation: ide_agent::Isolation::Local,
-            // Unsent: the prompt only names the task; the user reviews it in the Agents window and sends.
-            idle: true,
-            ..Default::default()
-        };
-        Ok(host.runtime.block_on(project.agents.create(request)).map_err(failed)?.id)
-    }
-
     fn buffer_text_in(&self, client: Option<&str>, path: &Path) -> Option<String> {
         client
             .and_then(|w| self.0.upgrade()?.project(w).ok()?.documents.text_of(path))
@@ -147,21 +114,17 @@ impl PluginWorkspace for HostWorkspace {
     fn open_editors(&self, client: &str) -> Result<Vec<ide_plugin::OpenEditor>, HostError> {
         let host = self.0.upgrade().ok_or(HostError::Cancelled)?;
         let project = host.project(client).map_err(failed)?;
-        let active = host.mcp_reports.focused(client).map(|e| e.path.into_path_buf());
-        Ok(host
-            .mcp_reports
-            .editors(&[client.into()])
+        let crate::plugins::editor_reports::ClientEditors { open, focused } = host.editor_reports.get(client);
+        Ok(open
             .into_iter()
             .map(|path| {
+                let doc = project.documents.by_path(&path);
                 let language = project
                     .languages
                     .detect(&path, project.documents.text_of(&path).as_deref().and_then(|t| t.lines().next()));
                 ide_plugin::OpenEditor {
-                    active: active.as_ref() == Some(&path),
-                    dirty: project
-                        .documents
-                        .by_path(&path)
-                        .is_some_and(|doc| project.documents.is_dirty(doc).unwrap_or(false)),
+                    active: focused.as_ref() == Some(&path),
+                    dirty: doc.is_some_and(|doc| project.documents.is_dirty(doc).unwrap_or(false)),
                     language: language.to_string(),
                     path: to_ipc(&path),
                 }
@@ -485,10 +448,7 @@ impl PluginWorkspace for HostWorkspace {
     }
 
     fn project_windows(&self, root: &Path) -> Vec<String> {
-        let Some(host) = self.0.upgrade() else { return Vec::new() };
-        let mut windows = host.windows_for_root(root);
-        host.mcp_reports.most_recently_focused_first(&mut windows);
-        windows
+        self.0.upgrade().map(|host| host.windows_for_root(root)).unwrap_or_default()
     }
 
     fn publish_diagnostics(

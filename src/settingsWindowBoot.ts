@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import { activateSettingsPages as agentsPages } from "./features/agents/settingsPages";
 import { installLocaleSync } from "./features/app/locale";
 import { activateSettingsPages as databasePages } from "./features/database/settingsPages";
 import { activateSettingsPages as githubPages } from "./features/github/settingsPages";
@@ -16,7 +15,7 @@ import { activateSettingsPages as vimPages } from "./features/vim/settingsPages"
 import { activateList } from "./windowBoot";
 import { provideEmbeddedTerminal } from "./workbench/contributions";
 
-/** The embedded terminal of the agents' Sign In dialog, loaded on first use. */
+/** The embedded terminal, loaded on first use. */
 function embeddedTerminal(): () => void {
   provideEmbeddedTerminal(async (host, options) =>
     (await import("./features/terminal/loader"))
@@ -39,7 +38,6 @@ export function bootSettingsWindow(parent: string): ComponentType {
     ["todo", todoPages],
     ["plugins", pluginsPages],
     ["tools", toolsPages],
-    ["agents", agentsPages],
     ["terminal", embeddedTerminal],
     ["vim", vimPages],
     ["vcs", vcsPages],

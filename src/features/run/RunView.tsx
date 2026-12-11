@@ -3,10 +3,9 @@ import clsx from "clsx";
 import type { GroupImperativeHandle, Layout } from "react-resizable-panels";
 import { call, commands, isTauri, type RunConfig } from "@/platform/ipc";
 import type { RunTargetValid } from "@/platform/remoteSettings";
-import { setConsoleSoftWrap, useAgentRunSettings, useWorkflowSettings } from "@/platform/workflowSettings";
+import { setConsoleSoftWrap, useWorkflowSettings } from "@/platform/workflowSettings";
 import {
   EmptyState,
-  Icon,
   IconButton,
   Menu,
   type MenuItem,
@@ -63,8 +62,6 @@ import { isUpdatable } from "./updatePolicies";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
 import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutterHotReload";
 import { configIcon } from "./configs";
-import { agentName } from "./agentConfig";
-import { archivedAgentSessions, closeAgentArchive } from "./agentRuns";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
 import { SERVICES_WINDOW, parsePluginLogFiles, pluginOwnerFromConfig } from "@/workbench/contributions";
@@ -539,8 +536,6 @@ function sessionItems(sessions: readonly RunSession[], targets: readonly RunTarg
       verbatim: true,
       icon: sessionIcon(s),
       color: failed(s) ? "var(--danger)" : undefined,
-      // An agent's command that ended, however it ended.
-      dimmed: agentName(s.config) !== null && !isLive(s),
       closable: true,
       pinned: s.pinned,
       tooltip: outcome ? `${label} · ${outcome}` : label,
@@ -568,13 +563,10 @@ export function RunTabs() {
   const traces = useStackTraces((s) => s.tabs);
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const active = useRun((s) => s.activeSession);
-  const { tabLimit } = useAgentRunSettings();
   const current = currentTab(sessions, traces, active);
   if (!current) return null;
-  const archived = archivedAgentSessions(sessions, tabLimit);
-  const shown = archived.length ? sessions.filter((s) => !archived.includes(s)) : sessions;
   const items: TabItem[] = [
-    ...sessionItems(shown, runTargets),
+    ...sessionItems(sessions, runTargets),
     ...traces.map((t) => ({ id: t.id, label: t.title, text: t.title, closable: true, tooltip: t.title })),
   ];
   const activeId = "session" in current ? current.session.id : current.trace.id;
@@ -597,51 +589,7 @@ export function RunTabs() {
         showContextMenu(e, runTabMenu(id), { owner: e.currentTarget });
       }}
       panelIdPrefix="openidea-run"
-      trailing={archived.length > 0 && <AgentArchive sessions={archived} activeId={activeId} />}
     />
-  );
-}
-
-/** The folder of archived agent tabs at the end of the strip, with their number. */
-function AgentArchive({ sessions, activeId }: { sessions: RunSession[]; activeId: string }) {
-  const anchor = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const holdsActive = sessions.some((s) => s.id === activeId);
-  const count = sessions.length;
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        className={styles.agentArchive}
-        data-active={holdsActive || undefined}
-        aria-label={tx`Archived agent tabs: ${count}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Icon name="folder" size={14} />
-        <span className={styles.agentArchiveCount}>{tx`Archived (${count})`}</span>
-      </button>
-      <Menu
-        open={open}
-        anchor={anchor}
-        onClose={() => setOpen(false)}
-        aria-label="Archived agent tabs"
-        items={[
-          ...sessions.map((s) => ({
-            id: s.id,
-            label: s.config.name,
-            verbatim: true,
-            icon: sessionIcon(s),
-            checked: s.id === activeId,
-            run: () => useRun.setState({ activeSession: s.id }),
-          })),
-          { kind: "separator" as const },
-          { label: "Close All Archived Tabs", run: () => closeAgentArchive() },
-        ]}
-      />
-    </>
   );
 }
 

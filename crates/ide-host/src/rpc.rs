@@ -327,14 +327,7 @@ pub async fn serve_scoped<R, W, P>(
         old.kill();
     }
     p.closed().await;
-    if slot.clear(generation) {
-        // Reports belong to the disconnected desktop, even while the host shuts down.
-        for window in host.projects.read().keys() {
-            if scope.as_deref().is_none_or(|s| window.starts_with(s)) {
-                host.mcp_reports.forget_window(window);
-            }
-        }
-    }
+    slot.clear(generation);
 }
 
 /// One client of a persistent daemon. Returns its connection and its generation in `clients`;
@@ -384,20 +377,16 @@ pub fn event_sink<P: PeerHandle>(peer: Arc<P>, window: Option<String>) -> ide_co
 
 /// Whether a desktop shows an `event` notification of its server in the window. A server reports
 /// on its project; what this machine owns itself (app updates, window groups, its own connection
-/// to the server) never comes from it, and MCP UI requests are accepted only when this machine
-/// trusts the remote project (their answers route back to the server, never locally).
-pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
+/// to the server) never comes from it.
+pub fn client_accepts(event: &IdeEvent) -> bool {
     match event {
         IdeEvent::WindowGroupsChanged
-        | IdeEvent::McpBackgroundProjectsChanged
         | IdeEvent::MobileDevicesChanged
         | IdeEvent::WindowFullscreenChanged
         | IdeEvent::RemoteConnectionLost { .. }
         | IdeEvent::UpdateStatusChanged { .. }
         | IdeEvent::UpdateAvailable { .. } => false,
-        IdeEvent::McpRequest { .. } | IdeEvent::McpRequestClosed { .. } => trusted,
         IdeEvent::DbSourcesChanged
-        | IdeEvent::AutomationsChanged
         | IdeEvent::PlotAdded { .. }
         | IdeEvent::ProjectTrustChanged { .. }
         | IdeEvent::Direnv { .. }
@@ -513,7 +502,7 @@ impl DaemonClient {
             let windows = project.views.windows();
             if windows.iter().any(|w| mine(w)) {
                 for window in windows {
-                    host.close_project_detached_with(&window, ide_agent::AgentShutdownReason::BackendStop);
+                    host.close_project_detached(&window);
                 }
             }
         }
@@ -625,18 +614,10 @@ pub fn error_from_reply(e: ide_jsonrpc::RpcError) -> IdeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ide_core::event::{AskpassKind, McpUiRequest, NotifyLevel};
+    use ide_core::event::{AskpassKind, NotifyLevel};
 
     #[test]
     fn a_server_cannot_raise_desktop_prompts() {
-        let confirm = McpUiRequest::Confirm {
-            client: "agent".into(),
-            tool: "run".into(),
-            subject: "rm -rf".into(),
-            project: "/srv/app".into(),
-            detail: None,
-            background: false,
-        };
         let update = ide_core::updates::UpdateInfo {
             version: "9.9.9".into(),
             current_version: "0.1.0".into(),
@@ -644,8 +625,6 @@ mod tests {
             date: None,
         };
         for event in [
-            IdeEvent::McpRequest { id: 1, request: confirm.clone() },
-            IdeEvent::McpRequestClosed { id: 1 },
             IdeEvent::UpdateAvailable { update: update.clone() },
             IdeEvent::UpdateStatusChanged {
                 status: ide_core::updates::UpdateStatus { last_checked: None, checking: true },
@@ -653,11 +632,8 @@ mod tests {
             IdeEvent::WindowGroupsChanged,
             IdeEvent::WindowFullscreenChanged,
         ] {
-            assert!(!client_accepts(&event, false), "{event:?}");
+            assert!(!client_accepts(&event), "{event:?}");
         }
-        // Even for a trusted remote project, desktop-owned events stay blocked while remote MCP prompts pass.
-        assert!(client_accepts(&IdeEvent::McpRequest { id: 1, request: confirm }, true));
-        assert!(client_accepts(&IdeEvent::McpRequestClosed { id: 1 }, true));
         for event in [
             IdeEvent::UpdateAvailable { update },
             IdeEvent::UpdateStatusChanged {
@@ -665,10 +641,9 @@ mod tests {
             },
             IdeEvent::WindowGroupsChanged,
             IdeEvent::WindowFullscreenChanged,
-            IdeEvent::McpBackgroundProjectsChanged,
             IdeEvent::MobileDevicesChanged,
         ] {
-            assert!(!client_accepts(&event, true), "{event:?}");
+            assert!(!client_accepts(&event), "{event:?}");
         }
     }
 
@@ -686,8 +661,7 @@ mod tests {
             IdeEvent::Askpass { id: 1, prompt: "Password".into(), kind: AskpassKind::Secret, remember: false },
             IdeEvent::ProjectTrustChanged { root: "/srv/app".into(), trusted: true },
         ] {
-            assert!(client_accepts(&event, false), "{event:?}");
-            assert!(client_accepts(&event, true), "{event:?}");
+            assert!(client_accepts(&event), "{event:?}");
         }
     }
 }

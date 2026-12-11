@@ -10,20 +10,20 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
 
 const ghAccountRepos = vi.fn();
 const toolsList = vi.fn();
-const agentGhLoginSpawn = vi.fn();
+const githubLoginSpawn = vi.fn();
 vi.mock("@/platform/ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/platform/ipc")>()),
   isTauri: () => true,
   commands: {
     ghAccountRepos: () => ghAccountRepos(),
     toolsList: () => toolsList(),
-    agentGhLoginSpawn: (cols: number, rows: number, ch: unknown) => agentGhLoginSpawn(cols, rows, ch),
+    githubLoginSpawn: (cols: number, rows: number, ch: unknown) => githubLoginSpawn(cols, rows, ch),
     termResize: () => Promise.resolve({ status: "ok", data: null }),
     termKill: () => Promise.resolve({ status: "ok", data: null }),
   },
 }));
 
-import type { AgentLoginEvent, GhAccountRepo } from "@/bindings";
+import type { GhAccountRepo, GhLoginEvent } from "@/bindings";
 import { registerAction } from "@/platform/actions";
 import { provideEmbeddedTerminal } from "@/workbench/contributions";
 import { GitHubCloneSource, matchRepos } from "./GitHubCloneSource";
@@ -44,7 +44,7 @@ afterEach(() => {
   provideEmbeddedTerminal(undefined);
   ghAccountRepos.mockReset();
   toolsList.mockReset();
-  agentGhLoginSpawn.mockReset();
+  githubLoginSpawn.mockReset();
 });
 
 describe("GitHub clone source", () => {
@@ -93,8 +93,8 @@ describe("GitHub clone source", () => {
       fit: () => {},
       dispose: () => {},
     }));
-    let sendEvent: ((e: AgentLoginEvent) => void) | null = null;
-    agentGhLoginSpawn.mockImplementation(async (_cols, _rows, ch: { onmessage?: (e: AgentLoginEvent) => void }) => {
+    let sendEvent: ((e: GhLoginEvent) => void) | null = null;
+    githubLoginSpawn.mockImplementation(async (_cols, _rows, ch: { onmessage?: (e: GhLoginEvent) => void }) => {
       sendEvent = (event) => ch.onmessage?.(event);
       return { status: "ok", data: { id: 31, pid: 444, title: "gh" } };
     });
@@ -103,7 +103,7 @@ describe("GitHub clone source", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Sign In…" }));
     expect(await screen.findByRole("dialog", { name: "Sign In to GitHub CLI" })).toBeInTheDocument();
-    await waitFor(() => expect(agentGhLoginSpawn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(githubLoginSpawn).toHaveBeenCalledTimes(1));
 
     act(() => {
       sendEvent?.({

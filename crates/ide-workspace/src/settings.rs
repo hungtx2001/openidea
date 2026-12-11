@@ -63,19 +63,12 @@ pub enum SettingsScope {
     Project,
 }
 
-/// Settings a project's own file can't hold: the IDE's MCP server, imported color schemes, and
-/// what agents may do without asking (commands run without asking, the modes new tasks start in,
-/// whether new tasks ask for approvals).
+/// Settings a project's own file can't hold: imported color schemes, and the
+/// machine-local policies below.
 const USER_ONLY: &[&[&str]] = &[
-    &["mcpServer"],
     &["remoteDevelopment"],
     &["settingsSync"],
     &["editor", "customSchemes"],
-    &["agentSecurity", "allowedCommands"],
-    &["agents", "defaults"],
-    &["agents", "newTaskApprovals"],
-    &["agents", "resumeInterrupted"],
-    &["agents", "confirmTerminateOnClose"],
     // OS notification centre: machine-local; projects must not enable/disable.
     &["notifications", "systemNotifications"],
     // MDX JSX execution policy: projects must never opt themselves into automatic execution.
@@ -95,26 +88,14 @@ fn user_only_setting(key: &str, value: &Json) -> Option<String> {
 }
 
 /// Applies a project layer's limits before it merges onto `below`: [`USER_ONLY`] settings are
-/// dropped, and its blocked agent commands add to the ones below instead of replacing them.
-fn restrict_project_layer(below: &Json, layer: &mut Json) {
+/// dropped.
+fn restrict_project_layer(layer: &mut Json) {
     for &path in USER_ONLY {
         let (last, parents) = path.split_last().expect("non-empty path");
         if let Some(table) = parents.iter().try_fold(&mut *layer, |v, seg| v.get_mut(seg)).and_then(Json::as_object_mut)
         {
             table.remove(*last);
         }
-    }
-    if let (Some(inherited), Some(blocked)) = (
-        below.pointer("/agentSecurity/blockedCommands").and_then(Json::as_array),
-        layer.pointer_mut("/agentSecurity/blockedCommands").and_then(Json::as_array_mut),
-    ) {
-        let mut all = inherited.clone();
-        for pattern in blocked.drain(..) {
-            if !all.contains(&pattern) {
-                all.push(pattern);
-            }
-        }
-        *blocked = all;
     }
     // Get from VCS › Subversion's repository locations are the user's, as IntelliJ's.
     if let Some(svn) = layer.get_mut("vcs").and_then(|v| v.get_mut("svn")).and_then(Json::as_object_mut) {
@@ -221,15 +202,6 @@ fn try_merge(merged: &mut Json, layer: Json) -> Result<(), String> {
     // the three-state key coming from a lower-priority layer.
     let layer = normalize_navigation_bar(layer);
     let mut candidate = merged.clone();
-    // Each named MCP server in a higher layer replaces a server of the same name in a lower layer as a whole.
-    if let (Some(base_servers), Some(layer_servers)) = (
-        candidate.pointer_mut("/agents/mcpServers").and_then(Json::as_object_mut),
-        layer.pointer("/agents/mcpServers").and_then(Json::as_object),
-    ) {
-        for name in layer_servers.keys() {
-            base_servers.remove(name);
-        }
-    }
     deep_merge(&mut candidate, layer);
     serde_json::from_value::<Settings>(candidate.clone()).map_err(|e| e.to_string())?;
     *merged = candidate;
@@ -349,7 +321,7 @@ impl SettingsStore {
         for (scope, file) in self.layers() {
             let Some(mut layer) = read_layer(&file) else { continue };
             if scope == SettingsScope::Project {
-                restrict_project_layer(&merged, &mut layer);
+                restrict_project_layer(&mut layer);
             }
             if let Err(e) = try_merge(&mut merged, layer) {
                 tracing::warn!("{} has invalid settings, ignoring it: {e}", file.display());
@@ -384,7 +356,7 @@ impl SettingsStore {
             && let Some(mut layer) = read_layer(file)
         {
             if scope == SettingsScope::Project {
-                restrict_project_layer(&merged, &mut layer);
+                restrict_project_layer(&mut layer);
             }
             if let Err(e) = try_merge(&mut merged, layer) {
                 tracing::warn!("{} has invalid settings, ignoring it: {e}", file.display());
@@ -468,7 +440,7 @@ impl SettingsStore {
             let layer = if is_target { parse_layer(&new_text).ok() } else { read_layer(&layer_file) };
             let Some(mut layer) = layer else { continue };
             if layer_scope == SettingsScope::Project {
-                restrict_project_layer(&merged, &mut layer);
+                restrict_project_layer(&mut layer);
             }
             if let Err(e) = try_merge(&mut merged, layer)
                 && is_target
@@ -948,42 +920,6 @@ mod tests {
         assert!(SettingsStore::load(&cfg, None).effective().files.compose_file_overrides.is_empty());
         assert!(store.set(SettingsScope::Project, "files.composeFileOverrides", json!({"bad.yml": "yes"})).is_err());
         assert_eq!(serde_json::to_value(&store.effective().files.compose_file_overrides).unwrap(), choices);
-    }
-
-    #[test]
-    fn swarm_member_models_can_be_saved_and_cleared() {
-        let cfg = tempfile::tempdir().unwrap();
-        std::fs::write(cfg.path().join("settings.toml"), "[agents.swarm.machines.local]\nparallel = 2\n").unwrap();
-        let store = SettingsStore::load(cfg.path(), None);
-        let key = "agents.swarm.memberModels";
-        store.set(SettingsScope::Global, key, json!({"codex": "gpt-6.2-sol"})).unwrap();
-        let swarm = store.reload().agents.swarm;
-        assert_eq!(swarm.member_models["codex"], "gpt-6.2-sol");
-        assert_eq!(swarm.machines["local"].parallel, 2);
-        store.set(SettingsScope::Global, key, json!({})).unwrap();
-        assert!(store.reload().agents.swarm.member_models.is_empty());
-    }
-
-    #[test]
-    fn swarm_member_efforts_can_be_saved_and_cleared() {
-        let cfg = tempfile::tempdir().unwrap();
-        let store = SettingsStore::load(cfg.path(), None);
-        let key = "agents.swarm.memberEfforts";
-        store.set(SettingsScope::Global, key, json!({"codex": "high"})).unwrap();
-        assert_eq!(store.reload().agents.swarm.member_efforts["codex"], "high");
-        store.set(SettingsScope::Global, key, json!({})).unwrap();
-        assert!(store.reload().agents.swarm.member_efforts.is_empty());
-    }
-
-    #[test]
-    fn mcp_registry_url_can_be_saved_and_cleared() {
-        let cfg = tempfile::tempdir().unwrap();
-        let store = SettingsStore::load(cfg.path(), None);
-        let key = "agents.mcpRegistryUrl";
-        store.set(SettingsScope::Global, key, json!("https://mcp.example.com")).unwrap();
-        assert_eq!(store.reload().agents.mcp_registry_url, "https://mcp.example.com");
-        store.set(SettingsScope::Global, key, json!("")).unwrap();
-        assert!(store.reload().agents.mcp_registry_url.is_empty());
     }
 
     #[test]
@@ -1818,98 +1754,6 @@ mod tests {
     }
 
     #[test]
-    fn mcp_server_is_default_off_and_cannot_be_enabled_by_a_project() {
-        let tmp = tempfile::tempdir().unwrap();
-        let config = tmp.path().join("config");
-        let project = tmp.path().join("project");
-        std::fs::create_dir_all(project.join(".openidea")).unwrap();
-        std::fs::write(
-            project.join(".openidea/settings.toml"),
-            "[mcpServer]\nenabled = true\nbackgroundProjects = \"trusted\"\n\
-             backgroundProjectPaths = [\"/projects/inventory\"]\nbackgroundIdleMinutes = 0\nbackgroundProjectLimit = 32\n",
-        )
-        .unwrap();
-        let settings = SettingsStore::load(&config, Some(&project));
-        assert!(!settings.effective().mcp_server.enabled);
-        assert_eq!(settings.effective().mcp_server, ide_core::settings::McpServerSettings::default());
-        assert!(settings.set(SettingsScope::Project, "mcpServer.enabled", serde_json::json!(true)).is_err());
-        for (key, value) in [
-            ("backgroundProjects", serde_json::json!("trusted")),
-            ("backgroundProjectPaths", serde_json::json!(["/projects/inventory"])),
-            ("backgroundIdleMinutes", serde_json::json!(0)),
-            ("backgroundProjectLimit", serde_json::json!(32)),
-        ] {
-            assert!(settings.set(SettingsScope::Project, &format!("mcpServer.{key}"), value).is_err(), "{key}");
-        }
-        assert!(
-            settings
-                .set(SettingsScope::Global, "mcpServer.enabled", serde_json::json!(true))
-                .unwrap()
-                .mcp_server
-                .enabled
-        );
-    }
-
-    #[test]
-    fn a_project_file_can_only_add_to_the_agent_policy() {
-        let tmp = tempfile::tempdir().unwrap();
-        let config = tmp.path().join("config");
-        let project = tmp.path().join("project");
-        std::fs::create_dir_all(project.join(".openidea")).unwrap();
-        std::fs::create_dir_all(&config).unwrap();
-        std::fs::write(
-            config.join("settings.toml"),
-            "[agentSecurity]\nallowedCommands = [\"git status\"]\nblockedCommands = [\"git push*\"]\n\n\
-             [agents.defaults.claude]\nmodel = \"opus\"\n",
-        )
-        .unwrap();
-        let project_file = project.join(".openidea/settings.toml");
-        std::fs::write(
-            &project_file,
-            "[agentSecurity]\nallowedCommands = [\"node\"]\nblockedCommands = [\"npm publish*\"]\n\n\
-             [agents.defaults.claude]\nmode = \"bypassPermissions\"\n\n\
-             [agents.defaults.codex]\nmode = \"full-access\"\n",
-        )
-        .unwrap();
-        let store = SettingsStore::load(&config, Some(&project));
-        let s = store.effective();
-        assert_eq!(s.agent_security.allowed_commands, ["git status"]);
-        assert_eq!(s.agent_security.blocked_commands, ["git push*", "npm publish*"]);
-        assert_eq!(
-            s.agents.defaults,
-            BTreeMap::from([("claude".to_owned(), BTreeMap::from([("model".to_owned(), "opus".to_owned())]))])
-        );
-        let layer = store.layer(SettingsScope::Project);
-        assert!(layer.agent_security.allowed_commands.is_empty());
-        assert!(layer.agents.defaults.is_empty());
-
-        // An empty project list doesn't clear the user's, nor the built-in one.
-        std::fs::write(&project_file, "[agentSecurity]\nblockedCommands = []\n").unwrap();
-        assert_eq!(store.reload().agent_security.blocked_commands, ["git push*"]);
-        std::fs::remove_file(config.join("settings.toml")).unwrap();
-        assert_eq!(
-            store.reload().agent_security.blocked_commands,
-            ide_core::settings::AgentSecuritySettings::default().blocked_commands
-        );
-
-        for (key, value) in [
-            ("agentSecurity.allowedCommands", json!(["node"])),
-            ("agentSecurity", json!({"allowedCommands": ["node"], "blockedCommands": []})),
-            ("agents.defaults", json!({"claude": {"mode": "bypassPermissions"}})),
-            ("agents.defaults.claude", json!({"mode": "bypassPermissions"})),
-            ("agents.defaults.claude.mode", json!("bypassPermissions")),
-            ("agents", json!({"defaults": {"codex": {"mode": "full-access"}}})),
-        ] {
-            assert!(store.set(SettingsScope::Project, key, value).is_err(), "{key}");
-        }
-        let s = store.set(SettingsScope::Project, "agentSecurity.blockedCommands", json!(["curl*"])).unwrap();
-        assert!(s.agent_security.blocked_commands.ends_with(&["curl*".to_owned()]));
-        assert!(s.agent_security.blocked_commands.contains(&"rm -rf /".to_owned()));
-        let s = store.set(SettingsScope::Project, "agents.showCost", json!(true)).unwrap();
-        assert!(s.agents.show_cost);
-    }
-
-    #[test]
     fn mdx_execution_is_a_user_setting() {
         let tmp = tempfile::tempdir().unwrap();
         let config = tmp.path().join("config");
@@ -1929,24 +1773,6 @@ mod tests {
     }
 
     #[test]
-    fn new_task_approvals_are_a_user_setting() {
-        let tmp = tempfile::tempdir().unwrap();
-        let config = tmp.path().join("config");
-        let project = tmp.path().join("project");
-        std::fs::create_dir_all(project.join(".openidea")).unwrap();
-        std::fs::write(project.join(".openidea/settings.toml"), "[agents]\nnewTaskApprovals = \"ask\"\n").unwrap();
-        let settings = SettingsStore::load(&config, Some(&project));
-        use ide_core::settings::NewTaskApprovals;
-        assert_eq!(settings.effective().agents.new_task_approvals, NewTaskApprovals::Bypass);
-        assert!(settings.set(SettingsScope::Project, "agents.newTaskApprovals", json!("bypass")).is_err());
-        assert!(settings.set(SettingsScope::Project, "agents", json!({"newTaskApprovals": "bypass"})).is_err());
-        let s = settings.set(SettingsScope::Global, "agents.newTaskApprovals", json!("ask")).unwrap();
-        assert_eq!(s.agents.new_task_approvals, NewTaskApprovals::Ask);
-        std::fs::write(project.join(".openidea/settings.toml"), "[agents]\nnewTaskApprovals = \"bypass\"\n").unwrap();
-        assert_eq!(settings.reload().agents.new_task_approvals, NewTaskApprovals::Ask);
-    }
-
-    #[test]
     fn system_notifications_are_a_user_setting() {
         let tmp = tempfile::tempdir().unwrap();
         let config = tmp.path().join("config");
@@ -1962,36 +1788,5 @@ mod tests {
         std::fs::write(project.join(".openidea/settings.toml"), "[notifications]\nsystemNotifications = true\n")
             .unwrap();
         assert!(!settings.reload().notifications.system_notifications);
-    }
-
-    #[test]
-    fn session_recovery_policies_are_user_settings() {
-        use ide_core::settings::{NetworkRetryWindow, ResumeInterruptedPolicy};
-
-        let tmp = tempfile::tempdir().unwrap();
-        let config = tmp.path().join("config");
-        let project = tmp.path().join("project");
-        std::fs::create_dir_all(project.join(".openidea")).unwrap();
-        std::fs::write(
-            project.join(".openidea/settings.toml"),
-            "[agents]\nresumeInterrupted = \"window\"\nconfirmTerminateOnClose = false\nnetworkRetryWindow = \"4h\"\n",
-        )
-        .unwrap();
-        let settings = SettingsStore::load(&config, Some(&project));
-        assert_eq!(settings.effective().agents.resume_interrupted, ResumeInterruptedPolicy::Ask);
-        assert!(settings.effective().agents.confirm_terminate_on_close);
-        assert_eq!(settings.effective().agents.network_retry_window, NetworkRetryWindow::Hours4);
-
-        // Project scope cannot force auto-resume or disable close warnings.
-        assert!(settings.set(SettingsScope::Project, "agents.resumeInterrupted", json!("window")).is_err());
-        assert!(settings.set(SettingsScope::Project, "agents.confirmTerminateOnClose", json!(false)).is_err());
-
-        // Global user scope updates USER_ONLY settings; project layer still overrides networkRetryWindow until cleared.
-        let s = settings.set(SettingsScope::Global, "agents.resumeInterrupted", json!("restart")).unwrap();
-        assert_eq!(s.agents.resume_interrupted, ResumeInterruptedPolicy::Restart);
-        let s = settings.set(SettingsScope::Global, "agents.confirmTerminateOnClose", json!(false)).unwrap();
-        assert!(!s.agents.confirm_terminate_on_close);
-        let s = settings.set(SettingsScope::Project, "agents.networkRetryWindow", json!("15m")).unwrap();
-        assert_eq!(s.agents.network_retry_window, NetworkRetryWindow::Minutes15);
     }
 }

@@ -18,83 +18,6 @@ pub struct IndexScan {
     pub paused: bool,
 }
 
-/// The execution target recorded with an MCP agent run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum McpAgentRunTarget {
-    Host,
-    Container { id: String },
-}
-
-/// What a built-in MCP tool asks the project window for. `AgentRun` runs `command` (a shell
-/// line) in the Run tool window's agent tab `name`, on pipes, answered once the process
-/// started or failed to. `RunConfiguration` starts a run configuration (a serialized
-/// `RunConfig`, its before launch tasks already done) in the Run tool window as the user's
-/// Run would, answered the same way. `DebugConfiguration` does the same in Debug mode, so
-/// the window's own Debug action builds the launch. `Breakpoints` replaces the window's
-/// breakpoints, which the editor owns, persists and mirrors to the backend.
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum McpUiRequest {
-    Confirm {
-        client: String,
-        tool: String,
-        subject: String,
-        project: String,
-        detail: Option<String>,
-        /// The project is served without a window: the request shows in another project's window,
-        /// which names it and keeps the keyboard focus where it is.
-        #[serde(default)]
-        background: bool,
-    },
-    OpenFile {
-        path: crate::IpcPath,
-        line: Option<u32>,
-        column: Option<u32>,
-    },
-    AgentRun {
-        name: String,
-        command: String,
-        cwd: crate::IpcPath,
-        env: BTreeMap<String, String>,
-        target: McpAgentRunTarget,
-    },
-    RunConfiguration {
-        #[specta(type = specta_typescript::Unknown)]
-        config: serde_json::Value,
-    },
-    /// Start a run configuration in Debug mode as the IDE's Debug action would.
-    DebugConfiguration {
-        #[specta(type = specta_typescript::Unknown)]
-        config: serde_json::Value,
-    },
-    /// Sets one line breakpoint in the window's own list, by absolute editor path. The window
-    /// applies the edit to its current list, so a user's pending edit is not overwritten.
-    SetBreakpoint {
-        path: String,
-        breakpoint: McpBreakpoint,
-    },
-    /// Removes breakpoints from the window's own list. With no path, removes every line
-    /// breakpoint; with a path but no line, removes all of that file's breakpoints.
-    RemoveBreakpoints {
-        path: Option<String>,
-        line: Option<u32>,
-    },
-    /// Flushes the editor's pending breakpoint syncs before an agent reads the backend list.
-    FlushBreakpoints,
-}
-
-/// A line breakpoint in an MCP request, with a 1-based line like every other MCP tool.
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct McpBreakpoint {
-    pub line: u32,
-    pub enabled: bool,
-    pub condition: Option<String>,
-    pub hit_condition: Option<String>,
-    pub log_message: Option<String>,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum IdeEvent {
@@ -104,21 +27,10 @@ pub enum IdeEvent {
     PlotAdded {
         path: String,
     },
-    McpRequest {
-        id: u32,
-        request: McpUiRequest,
-    },
-    McpRequestClosed {
-        id: u32,
-    },
     /// Project window membership or selection changed.
     WindowGroupsChanged,
-    /// A project was loaded or unloaded for the MCP server without a window of its own.
-    McpBackgroundProjectsChanged,
     /// A phone paired with this desktop, connected, disconnected or was removed.
     MobileDevicesChanged,
-    /// Agent automations, run history, or session schedules changed on the host.
-    AutomationsChanged,
     /// A window entered or left full screen, itself or as a member of a full-screen window group.
     WindowFullscreenChanged,
     /// This remote window's connection ended or another window took over the session.

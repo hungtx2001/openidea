@@ -388,23 +388,12 @@ async fn api14_remote_calls_keep_browser_listeners_and_secrets_on_the_desktop() 
     let run = |command: &str, arg: Option<&str>| json!({ "pluginId": "api14", "commandId": command, "arg": arg, "editor": null });
     let remote_file = project.join("remote.txt");
     std::fs::write(&remote_file, "remote text").unwrap();
-    invoke(&peer, "mcp_set_open_editors", json!({"paths": [remote_file]})).await.unwrap();
-    invoke(&peer, "mcp_set_focused_editor", json!({"editor": {"path": remote_file, "selection": {"start": {"line": 0, "col": 0}, "end": {"line": 0, "col": 0}}, "selectedText": ""}, "focused": true})).await.unwrap();
-    let editors = invoke(&peer, "plugin_run_command", run("open-editors", None)).await.unwrap();
-    assert!(editors.as_str().unwrap().contains("remote.txt"));
-    assert!(editors.as_str().unwrap().contains("active: true"));
     let problems = invoke(&peer, "plugin_run_command", run("problems", None)).await.unwrap();
     assert_eq!(problems.as_str(), Some("[]"));
     let other_file = project.join("other.txt");
     std::fs::write(&other_file, "other text").unwrap();
     let outside_file = tmp.path().join("outside.txt");
     std::fs::write(&outside_file, "outside").unwrap();
-    let problem = |path: &Path, message: &str| {
-        json!({"path": path, "items": [{
-            "range": {"start": {"line": 0, "col": 1}, "end": {"line": 0, "col": 3}},
-            "severity": "warning", "message": message, "source": "remote-check", "code": null
-        }]})
-    };
     let publish = |path: &Path, source: &str, message: Option<&str>| {
         let items = message
             .map(|message| Diagnostic {
@@ -425,14 +414,6 @@ async fn api14_remote_calls_keep_browser_listeners_and_secrets_on_the_desktop() 
             items,
         });
     };
-    let files = json!([
-        problem(&remote_file, "remote warning"),
-        problem(&other_file, "other warning"),
-        problem(&outside_file, "outside warning")
-    ]);
-    invoke(&peer, "mcp_report_problems", json!({"reset": true, "files": files})).await.unwrap();
-    // UI reports are not the source of the plugin's host-owned snapshot.
-    assert_eq!(invoke(&peer, "plugin_run_command", run("problems", None)).await.unwrap(), json!("[]"));
     publish(&remote_file, "remote-check", Some("remote warning"));
     publish(&other_file, "remote-check", Some("other warning"));
     publish(&outside_file, "remote-check", Some("outside warning"));
@@ -452,7 +433,6 @@ async fn api14_remote_calls_keep_browser_listeners_and_secrets_on_the_desktop() 
     }
     assert_eq!(invoke(&peer, "plugin_run_command", run("problems", Some("missing.txt"))).await.unwrap(), json!("[]"));
     publish(&remote_file, "second-check", Some("second warning"));
-    invoke(&peer, "mcp_report_problems", json!({"reset": true, "files": []})).await.unwrap();
     let problems = invoke(&peer, "plugin_run_command", run("problems", None)).await.unwrap();
     assert!(problems.as_str().unwrap().contains("remote warning"));
     assert!(problems.as_str().unwrap().contains("second warning"));

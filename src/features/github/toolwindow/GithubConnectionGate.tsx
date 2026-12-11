@@ -26,7 +26,6 @@ export function useGhSignIn() {
   };
   const dialog = open ? (
     <CliSignInDialog
-      target={{ kind: "gh" }}
       onClose={() => setOpen(false)}
       onCompleted={() => {
         const beforeRev = useGhProjectAccount.getState().revision;
