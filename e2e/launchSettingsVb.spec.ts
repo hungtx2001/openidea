@@ -33,7 +33,6 @@ test("a profile in My Project runs the Visual Basic project's configuration", as
         env: {},
         detected: true,
         isTest: false,
-        debugAdapter: "netcoredbg",
         params,
       },
     ];
@@ -44,6 +43,5 @@ test("a profile in My Project runs the Visual Basic project's configuration", as
   const run = page.getByRole("menuitem", { name: /Run 'Vb App: web'/ });
   await expect(run).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/vb-launch-settings-gutter.png`, animations: "disabled" });
-  await expect(page.getByRole("menuitem", { name: /Debug 'Vb App: web'/ })).toBeVisible();
   expect(await ipcCalls(page, "run_configs")).not.toHaveLength(0);
 });

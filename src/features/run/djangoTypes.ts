@@ -60,7 +60,6 @@ export const djangoTestType: RunConfigTypeContribution = {
   icon: "file-python",
   description: "Run Django tests with manage.py test",
   defaults: { command: "python3" },
-  debugAdapter: "debugpy",
   fields: [
     interpreterField,
     {

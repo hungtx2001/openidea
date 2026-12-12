@@ -3,7 +3,7 @@
 //! and links what they depend on (CocoaPods, Tuist, a SwiftPM workspace), so its schemes and theirs
 //! are built through it, even when it has no schemes of its own.
 
-use super::{ConfigExt, config};
+use super::config;
 use crate::RunConfig;
 use crate::xcode::{XcodeScheme, schemes};
 use std::path::Path;
@@ -41,8 +41,7 @@ fn scheme_config(scheme: &XcodeScheme, container: &str) -> RunConfig {
         args.extend(["-configuration", configuration]);
     }
     let mut c =
-        config(format!("xcode:run:{container}:{}", scheme.name), scheme.name.clone(), "xcode", "xcodebuild", &args)
-            .debug("lldb-dap");
+        config(format!("xcode:run:{container}:{}", scheme.name), scheme.name.clone(), "xcode", "xcodebuild", &args);
     let params = &mut c.extras.params;
     params.insert("container".into(), container.to_owned());
     params.insert("scheme".into(), scheme.name.clone());
@@ -87,7 +86,6 @@ mod tests {
 
         let app = &out[0];
         assert_eq!((app.kind.as_str(), app.command.as_str()), ("xcode", "xcodebuild"));
-        assert_eq!(app.debug_adapter.as_deref(), Some("lldb-dap"));
         assert_eq!(app.args, ["-workspace", "App.xcworkspace", "-scheme", "App", "-configuration", "Staging"]);
         assert_eq!(app.extras.params["container"], "App.xcworkspace");
         assert_eq!(app.extras.params["configuration"], "Staging");

@@ -22,7 +22,6 @@ import styles from "./Run.module.css";
 const NO_CONFIGS: readonly RunConfig[] = [];
 
 type TomcatTab = "server" | "deployment" | "logs" | "startup";
-type StartupRunnerId = "run" | "debug";
 
 interface TomcatServerProfile {
   id: string;
@@ -110,7 +109,6 @@ export function TomcatSettings({
   const [artifacts, setArtifacts] = useState<WebArtifact[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [startupRunner, setStartupRunner] = useState<StartupRunnerId>("run");
   const [selectedEnvIdx, setSelectedEnvIdx] = useState<number>(0);
   const [beforeLaunchOpen, setBeforeLaunchOpen] = useState(true);
   const [selectedDeploymentIdx, setSelectedDeploymentIdx] = useState(0);
@@ -131,7 +129,7 @@ export function TomcatSettings({
     const { config } = latest.current;
     const nextParams = { ...(config.params ?? {}) };
     for (const [k, v] of Object.entries(patch)) {
-      if (v || k === "startupEnvRun" || k === "startupEnvDebug") nextParams[k] = v;
+      if (v || k === "startupEnvRun") nextParams[k] = v;
       else delete nextParams[k];
     }
     publish({
@@ -300,8 +298,7 @@ export function TomcatSettings({
     ? `${home.replace(/\/+$/, "")}/bin/${windows ? "catalina.bat" : "catalina.sh"} stop`
     : "bin/catalina.sh stop";
 
-  const debugPort = config.params?.debugPort ?? "";
-  const envParamKey = startupRunner === "debug" ? "startupEnvDebug" : "startupEnvRun";
+  const envParamKey = "startupEnvRun";
   const rawEnvForRunner = config.params?.[envParamKey] ?? config.params?.startupEnv ?? "";
   const envRows = rawEnvForRunner
     .split("\n")
@@ -828,13 +825,8 @@ export function TomcatSettings({
         {activeTab === "startup" && (
           <div className={styles.tomcatSection}>
             <div className={styles.tomcatRunnerList} role="listbox" aria-label={tx("Startup runners")}>
-              {(
-                [
-                  ["run", "run", "Run"],
-                  ["debug", "debug", "Debug"],
-                ] as const
-              ).map(([id, icon, label]) => {
-                const sel = startupRunner === id;
+              {([["run", "run", "Run"]] as const).map(([id, icon, label]) => {
+                const sel = id === "run";
                 return (
                   <button
                     key={id}
@@ -842,7 +834,7 @@ export function TomcatSettings({
                     role="option"
                     aria-selected={sel}
                     className={clsx(styles.editItem, sel && styles.editItemSelected)}
-                    onClick={() => setStartupRunner(id)}
+                    onClick={() => {}}
                   >
                     <Icon name={icon} size={13} className={styles.chooserIcon} />
                     <span className={styles.chooserName}>
@@ -1034,25 +1026,6 @@ export function TomcatSettings({
                 </div>
               )}
             </div>
-
-            {startupRunner === "debug" && (
-              <div className={styles.tomcatDebugConnectionSection}>
-                <div className={styles.tomcatDebugPortRow}>
-                  <span className={styles.tomcatDebugLabel}>
-                    <T>Port:</T>
-                  </span>
-                  <div className={styles.tomcatDebugPortInput}>
-                    <Input
-                      mono
-                      aria-label="Debug port"
-                      value={debugPort}
-                      placeholder="Automatic"
-                      onChange={(e) => setParams({ debugPort: e.target.value })}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 

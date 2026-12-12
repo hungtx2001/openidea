@@ -24,7 +24,6 @@ const config = (args: string[]): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: "dart",
 });
 
 describe("Flutter run configurations", () => {

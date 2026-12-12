@@ -6,17 +6,7 @@ import { onEditorEvent } from "@/editor/api";
 import { call, commands } from "@/platform/ipc";
 import { isSameOrInside } from "@/platform/paths";
 import { useProject } from "@/platform/project";
-import { useDebugRunSessions } from "@/workbench/contributions";
-import {
-  baseConfigOf,
-  isLive,
-  isTabLaunching,
-  liveDebugSessions,
-  rerunConfig,
-  startRun,
-  useRun,
-  type RunSession,
-} from "./store";
+import { baseConfigOf, isLive, isTabLaunching, rerunConfig, startRun, useRun, type RunSession } from "./store";
 
 /** IDEA's "Set AutoTest Delay": 1–10 seconds, 3 by default. */
 export const AUTO_TEST_DELAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -52,23 +42,18 @@ function blocked(session: RunSession): boolean {
   if (busy(session)) return true;
   const config = rerunConfig(session);
   if (config.allowParallel) return false;
-  return (
-    useRun.getState().sessions.some((s) => s.config.id === config.id && busy(s)) ||
-    liveDebugSessions(config.id).length > 0
-  );
+  return useRun.getState().sessions.some((s) => s.config.id === config.id && busy(s));
 }
 
-/** Resolves once `done` holds, checked after every change of the runs and debug sessions. */
+/** Resolves once `done` holds, checked after every change of the runs. */
 function until(done: () => boolean): Promise<void> {
   return new Promise((resolve) => {
     const check = () => {
       if (!done()) return;
       offRuns();
-      offDebug();
       resolve();
     };
     const offRuns = useRun.subscribe(check);
-    const offDebug = useDebugRunSessions.subscribe(check);
   });
 }
 

@@ -410,7 +410,6 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
         | IdeEvent::TerminalOpened { .. }
         | IdeEvent::TerminalExited { .. }
         | IdeEvent::RunExited { .. }
-        | IdeEvent::Debug { .. }
         | IdeEvent::Notify { .. }
         | IdeEvent::SettingsChanged { .. }
         | IdeEvent::ProjectRootsChanged { .. }

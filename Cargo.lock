@@ -3984,56 +3984,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ide-coverage"
-version = "0.1.59"
-dependencies = [
- "dunce",
- "ide-core",
- "ide-run",
- "quick-xml 0.42.0",
- "serde",
- "serde_json",
- "specta",
- "tempfile",
-]
-
-[[package]]
-name = "ide-dap"
-version = "0.1.59"
-dependencies = [
- "base64 0.22.1",
- "dirs 6.0.0",
- "flate2",
- "futures",
- "ide-core",
- "ide-heap",
- "ide-http",
- "ide-jdwp",
- "ide-jsonrpc",
- "ide-jvm-attach",
- "ide-jvm-inspect",
- "ide-language",
- "ide-run",
- "libc",
- "memchr",
- "parking_lot 0.12.5",
- "percent-encoding",
- "portable-pty",
- "reqwest",
- "serde",
- "serde_json",
- "specta",
- "tempfile",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "tracing-subscriber",
- "tree-sitter",
- "tree-sitter-java",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "ide-docker"
 version = "0.1.59"
 dependencies = [
@@ -4098,25 +4048,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ide-heap"
-version = "0.1.59"
-dependencies = [
- "criterion",
- "ide-core",
- "ide-heap",
- "libc",
- "memmap2",
- "proptest",
- "serde",
- "serde_json",
- "specta",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
-]
-
-[[package]]
 name = "ide-host"
 version = "0.1.59"
 dependencies = [
@@ -4137,17 +4068,12 @@ dependencies = [
  "ide-build",
  "ide-command",
  "ide-core",
- "ide-coverage",
- "ide-dap",
  "ide-docker",
  "ide-flutter",
  "ide-github",
- "ide-heap",
  "ide-http",
  "ide-index",
  "ide-jsonrpc",
- "ide-jvm-attach",
- "ide-jvm-inspect",
  "ide-language",
  "ide-lsp",
  "ide-pair",
@@ -4158,7 +4084,6 @@ dependencies = [
  "ide-search",
  "ide-spell",
  "ide-ssh",
- "ide-streams",
  "ide-svn",
  "ide-syntax",
  "ide-terminal",
@@ -4236,18 +4161,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ide-jdwp"
-version = "0.1.59"
-dependencies = [
- "ide-jvm-inspect",
- "proptest",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "ide-jsonrpc"
 version = "0.1.59"
 dependencies = [
@@ -4261,26 +4174,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
-]
-
-[[package]]
-name = "ide-jvm-attach"
-version = "0.1.59"
-dependencies = [
- "libc",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ide-jvm-inspect"
-version = "0.1.59"
-dependencies = [
- "futures",
- "serde",
- "serde_json",
- "specta",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4355,7 +4248,6 @@ dependencies = [
  "globset",
  "ide-core",
  "ide-jsonrpc",
- "ide-jvm-inspect",
  "ide-language",
  "ide-sdk",
  "ide-text",
@@ -4389,20 +4281,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ide-profiler"
-version = "0.1.59"
-dependencies = [
- "ide-core",
- "ide-jvm-attach",
- "ide-run",
- "serde",
- "serde_json",
- "specta",
- "tempfile",
  "tracing",
 ]
 
@@ -4553,19 +4431,6 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "uuid",
-]
-
-[[package]]
-name = "ide-streams"
-version = "0.1.59"
-dependencies = [
- "ide-core",
- "ide-language",
- "ide-syntax",
- "serde",
- "serde_json",
- "specta",
- "tree-sitter",
 ]
 
 [[package]]
@@ -6748,7 +6613,6 @@ dependencies = [
  "ide-clipboard",
  "ide-command",
  "ide-core",
- "ide-dap",
  "ide-docker",
  "ide-drag-out",
  "ide-fonts",
@@ -6757,7 +6621,6 @@ dependencies = [
  "ide-jsonrpc",
  "ide-language",
  "ide-pair",
- "ide-profiler",
  "ide-remote",
  "ide-run",
  "ide-sdk",

@@ -25,7 +25,6 @@ function cfg(over: Partial<RunConfig>): RunConfig {
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
     ...over,
   };
 }
@@ -206,14 +205,14 @@ describe("scriptMenuItems", () => {
 
   it("uses the package lockfile for an undetected script", async () => {
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }, { label: "Debug 'pnpm run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }]);
     expect(commands.fsReadDir).toHaveBeenCalledWith("/project/");
   });
 
   it("uses the configured Node.js package manager for an undetected script", async () => {
     useProject.setState({ settings: { languages: { node: { packageManager: "npm" } } } as never });
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'npm run new'" }, { label: "Debug 'npm run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'npm run new'" }]);
   });
 
   it("inherits the backend's workspace manager from a sibling script", async () => {
@@ -223,7 +222,7 @@ describe("scriptMenuItems", () => {
       "/project/packages/web/package.json",
       '{"packageManager":"pnpm@9"}',
     );
-    expect(items).toMatchObject([{ label: "Run 'yarn run new'" }, { label: "Debug 'yarn run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'yarn run new'" }]);
     expect(commands.fsReadDir).not.toHaveBeenCalled();
   });
 
@@ -232,26 +231,26 @@ describe("scriptMenuItems", () => {
       configs: [cfg({ command: "yarn", cwd: "other" }), cfg({ command: "echo", cwd: null })],
     });
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }, { label: "Debug 'pnpm run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }]);
   });
 
   it("uses root detection for a workspace member's first script", async () => {
     vi.mocked(commands.fsReadText).mockResolvedValue({ status: "ok", data: '{"packageManager":"yarn@4"}' });
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/packages/web/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'yarn run new'" }, { label: "Debug 'yarn run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'yarn run new'" }]);
     expect(commands.fsReadDir).toHaveBeenCalledWith("/project/");
   });
 
   it("uses local detection for a polyglot package without a root manifest", async () => {
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/web/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }, { label: "Debug 'pnpm run new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'pnpm run new'" }]);
     expect(commands.fsReadDir).toHaveBeenCalledWith("/project/web/");
   });
 
   it("preserves a matching user configuration", async () => {
     store.useRun.setState({ configs: [cfg({ id: "npm:new", name: "Custom new", command: "custom" })] });
     const items = await scriptMenuItems({ name: "new", line: 0 }, "/project/package.json", "{}");
-    expect(items).toMatchObject([{ label: "Run 'Custom new'" }, { label: "Debug 'Custom new'" }]);
+    expect(items).toMatchObject([{ label: "Run 'Custom new'" }]);
     expect(commands.fsReadDir).not.toHaveBeenCalled();
   });
 
@@ -273,7 +272,6 @@ describe("scriptMenuItems", () => {
       await vi.waitFor(() =>
         expect(show).toHaveBeenCalledWith(expect.anything(), [
           expect.objectContaining({ label: "Run 'pnpm run dev'" }),
-          expect.objectContaining({ label: "Debug 'pnpm run dev'" }),
         ]),
       );
     } finally {

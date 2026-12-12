@@ -380,7 +380,6 @@ export function typedConfig(
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
     params,
     ...(cmd?.stop ? { stopCommand: cmd.stop } : {}),
   };

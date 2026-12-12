@@ -290,7 +290,6 @@ export function newConfig(configs: readonly RunConfig[]): RunConfig {
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
 }
 
@@ -328,7 +327,7 @@ export function validateConfig(config: RunConfig, all: readonly RunConfig[] = []
       errors.compound = "Some configurations no longer exist";
   } else {
     const type = useRunConfigTypes.getState().types.get(config.kind);
-    if (!config.command.trim() && !type?.debugOnly && !type?.commandOptional) errors.command = "Command is required";
+    if (!config.command.trim() && !type?.commandOptional) errors.command = "Command is required";
   }
   for (const t of config.beforeLaunch ?? []) {
     if (

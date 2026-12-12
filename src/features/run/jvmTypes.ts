@@ -13,7 +13,6 @@ import type { RunConfigTypeContribution, RunConfigTypeField } from "@/workbench/
 import { formatArgs, parseArgs } from "./configs";
 import { commandName } from "./commandName";
 import { isGradleTestTask } from "./gradleModuleTests";
-import { updatePolicyDefaults, updatePolicyFields } from "./updatePolicies";
 
 /** Whether this window's commands run on Windows: the remote server's OS in a remote window, else the desktop's. */
 export const isWindows = () => hostOs() === "windows";
@@ -80,17 +79,6 @@ const jreField: RunConfigTypeField = {
 };
 
 /**
- * JetBrains Runtime's `-XX:+AllowEnhancedClassRedefinition` for Debug, so Reload Changed Classes can add or
- * remove methods and fields. The host adds it only on JetBrains Runtime (other JVMs refuse to start with it).
- */
-const enhancedRedefinitionField: RunConfigTypeField = {
-  key: "enhancedClassRedefinition",
-  label: "Enhanced class redefinition",
-  control: "checkbox",
-  hint: "When debugging on JetBrains Runtime, Reload Changed Classes can also add or remove methods and fields",
-};
-
-/**
  * IDEA's "Shorten command line". Auto keeps the command line unless it is too long for the OS, then
  * uses an @argfile (Java 9+) or a JAR manifest. With a JAR manifest on Java 8, `classpath*:` scans of
  * a package root (Spring's resource patterns) don't see the jars it lists.
@@ -133,8 +121,7 @@ function jvmApplicationType(spring: boolean): RunConfigTypeContribution {
     label: spring ? "Spring Boot" : "Application",
     icon: spring ? "spring-boot" : "class",
     description: spring ? "Run a Spring Boot application" : "Run a Java main class",
-    defaults: { classpath: CLASSPATH, ...(spring ? updatePolicyDefaults : {}) },
-    debugAdapter: "java-debug",
+    defaults: { classpath: CLASSPATH },
     fields: [
       {
         key: "mainClass",
@@ -147,9 +134,7 @@ function jvmApplicationType(spring: boolean): RunConfigTypeContribution {
       vmOptionsField(),
       { key: "programArgs", label: "Program arguments", control: "arguments", mono: true },
       ...(spring ? [profilesField("Comma separated; passed as --spring.profiles.active")] : []),
-      ...(spring ? updatePolicyFields(false) : []),
       jreField,
-      enhancedRedefinitionField,
       moduleField,
       shortenCommandLineField,
       {
@@ -215,7 +200,6 @@ export const jarApplicationType: RunConfigTypeContribution = {
   label: "JAR Application",
   icon: "file-binary",
   description: "Run an executable JAR",
-  debugAdapter: "java-debug",
   fields: [
     { key: "jarPath", label: "Path to JAR", mono: true, required: true, browse: "file" },
     vmOptionsField(),

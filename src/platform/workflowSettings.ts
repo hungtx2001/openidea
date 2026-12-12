@@ -8,7 +8,6 @@ import type {
   FetchTagsMode,
   GitAnnotateMovement,
   GitSaveChangesPolicy,
-  HotSwapPolicy,
   StashDiffTarget,
 } from "@/bindings";
 import { call, commands } from "./ipc";
@@ -146,28 +145,6 @@ export interface ConsoleSettingsValid {
   logColors: LogLevelColorsValid;
 }
 
-export interface DebuggerSettingsValid {
-  showOnBreakpoint: boolean;
-  focusAppOnBreakpoint: boolean;
-  hideOnTermination: boolean;
-  variablesOnBreakpoint: boolean;
-  breakpointsAnyFile: boolean;
-  runToCursorInlay: boolean;
-  inlineValues: boolean;
-  sortValues: boolean;
-  liveWatches: boolean;
-  valueTooltip: boolean;
-  valueTooltipOnSelection: boolean;
-  valueTooltipDelay: number;
-  skipLibraryCode: boolean;
-  debugServerPage: boolean;
-  flutterHotReloadOnSave: boolean;
-  hotSwapAfterCompile: HotSwapPolicy;
-  builtInServerPort: number;
-  python: { attachSubprocess: boolean; gevent: boolean };
-  cpp: { gdbExecutable: string; lldbDapExecutable: string };
-}
-
 export interface RunSettingsValid {
   defaultTarget: string;
   confirmRerun: boolean;
@@ -259,7 +236,6 @@ export interface WorkflowSettings extends RemoteSettings {
   vcs: VcsSettingsValid;
   build: BuildSettingsValid;
   console: ConsoleSettingsValid;
-  debugger: DebuggerSettingsValid;
   run: RunSettingsValid;
   terminal: TerminalSettingsValid;
   actionsOnSave: ActionsOnSaveValid;
@@ -389,27 +365,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
       debug: "var(--ansi-cyan)",
       trace: "var(--ansi-magenta)",
     },
-  },
-  debugger: {
-    showOnBreakpoint: true,
-    focusAppOnBreakpoint: false,
-    hideOnTermination: false,
-    variablesOnBreakpoint: true,
-    breakpointsAnyFile: false,
-    runToCursorInlay: true,
-    inlineValues: true,
-    sortValues: false,
-    liveWatches: false,
-    valueTooltip: true,
-    valueTooltipOnSelection: true,
-    valueTooltipDelay: 700,
-    skipLibraryCode: true,
-    debugServerPage: false,
-    flutterHotReloadOnSave: true,
-    hotSwapAfterCompile: "ask",
-    builtInServerPort: 63342,
-    cpp: { gdbExecutable: "", lldbDapExecutable: "" },
-    python: { attachSubprocess: true, gevent: false },
   },
   run: {
     defaultTarget: "",
@@ -615,40 +570,6 @@ export function validateConsole(raw: unknown): ConsoleSettingsValid {
   };
 }
 
-export function validateDebugger(raw: unknown): DebuggerSettingsValid {
-  const d = DEFAULT_WORKFLOW.debugger;
-  const v = obj(raw);
-  const py = obj(v.python);
-  const cpp = obj(v.cpp);
-  return {
-    showOnBreakpoint: bool(v.showOnBreakpoint, d.showOnBreakpoint),
-    focusAppOnBreakpoint: bool(v.focusAppOnBreakpoint, d.focusAppOnBreakpoint),
-    hideOnTermination: bool(v.hideOnTermination, d.hideOnTermination),
-    variablesOnBreakpoint: bool(v.variablesOnBreakpoint, d.variablesOnBreakpoint),
-    breakpointsAnyFile: bool(v.breakpointsAnyFile, d.breakpointsAnyFile),
-    runToCursorInlay: bool(v.runToCursorInlay, d.runToCursorInlay),
-    inlineValues: bool(v.inlineValues, d.inlineValues),
-    sortValues: bool(v.sortValues, d.sortValues),
-    liveWatches: bool(v.liveWatches, d.liveWatches),
-    valueTooltip: bool(v.valueTooltip, d.valueTooltip),
-    valueTooltipOnSelection: bool(v.valueTooltipOnSelection, d.valueTooltipOnSelection),
-    valueTooltipDelay: num(v.valueTooltipDelay, d.valueTooltipDelay, WORKFLOW_LIMITS.tooltipDelay, true),
-    skipLibraryCode: bool(v.skipLibraryCode, d.skipLibraryCode),
-    debugServerPage: bool(v.debugServerPage, d.debugServerPage),
-    flutterHotReloadOnSave: bool(v.flutterHotReloadOnSave, d.flutterHotReloadOnSave),
-    hotSwapAfterCompile: oneOf(v.hotSwapAfterCompile, ["ask", "always", "never"] as const, d.hotSwapAfterCompile),
-    builtInServerPort: num(v.builtInServerPort, d.builtInServerPort, { min: 1024, max: 65535 }, true),
-    python: {
-      attachSubprocess: bool(py.attachSubprocess, d.python.attachSubprocess),
-      gevent: bool(py.gevent, d.python.gevent),
-    },
-    cpp: {
-      gdbExecutable: text(cpp.gdbExecutable, d.cpp.gdbExecutable),
-      lldbDapExecutable: text(cpp.lldbDapExecutable, d.cpp.lldbDapExecutable),
-    },
-  };
-}
-
 export function validateRun(raw: unknown): RunSettingsValid {
   const d = DEFAULT_WORKFLOW.run;
   const v = obj(raw);
@@ -757,7 +678,6 @@ export function validateWorkflow(raw: unknown): WorkflowSettings {
     vcs: validateVcs(root.vcs),
     build: validateBuild(root.build),
     console: validateConsole(root.console),
-    debugger: validateDebugger(root.debugger),
     run: validateRun(root.run),
     terminal: validateTerminal(root.terminal),
     actionsOnSave: validateActionsOnSave(root.actionsOnSave),

@@ -16,7 +16,7 @@ import {
   type RemoteSession,
 } from "@/platform/ipc";
 import { useRemote } from "@/platform/remote";
-import { formatBytes, formatMs, formatPercent, formatSize } from "@/features/perf/format";
+import { formatBytes, formatMs, formatPercent, formatSize } from "./format";
 import {
   formatCompactCpuLimit,
   formatCompactMemoryLimit,

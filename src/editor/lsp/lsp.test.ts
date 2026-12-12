@@ -3,10 +3,10 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { _addEditor, _removeEditor, documentSynced, type EditorDocContext } from "@/editor/api";
 
-let tauri = true;
+const tauri = vi.hoisted(() => ({ value: true }));
 vi.mock("@/platform/ipc", async (orig) => {
   const actual = await orig<typeof import("@/platform/ipc")>();
-  return { ...actual, isTauri: () => tauri };
+  return { ...actual, isTauri: () => tauri.value };
 });
 
 const { lspRequest, reportLspError } = await import("./lsp");
@@ -31,7 +31,7 @@ describe("lspRequest", () => {
   });
 
   it("outside Tauri, goes through an installed command route only", async () => {
-    tauri = false;
+    tauri.value = false;
     try {
       const run = vi.fn(async () => ({ status: "ok" as const, data: 2 }));
       await expect(lspRequest(run)).rejects.toMatchObject({ kind: "unavailable" });
@@ -40,7 +40,7 @@ describe("lspRequest", () => {
       expect(await lspRequest(run)).toBe(2);
     } finally {
       setInvokeRoute(null);
-      tauri = true;
+      tauri.value = true;
     }
   });
 });

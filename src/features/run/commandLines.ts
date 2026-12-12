@@ -131,7 +131,6 @@ export function commandLineConfig(
     env,
     detected: false,
     isTest: false,
-    debugAdapter: "debugpy",
   };
 }
 

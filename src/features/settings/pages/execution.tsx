@@ -1,7 +1,6 @@
 /**
- * Build, Execution, Deployment pages: Gradle, Maven, Console, Debugger (+ Data Views,
- * Stepping), Python Debugger and Run/Debug. Consumed by the run and debugger
- * features (and `ide-run` for encoding / termination timeout).
+ * Build, Execution, Deployment pages: Gradle, Maven, Console and Run/Debug.
+ * Consumed by the run feature (and `ide-run` for encoding / termination timeout).
  */
 import { useEffect } from "react";
 import { WORKFLOW_LIMITS } from "@/platform/workflowSettings";
@@ -9,14 +8,12 @@ import { useSettingsPageFocus } from "@/workbench/contributions";
 import { isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import type { SelectOption } from "@/ui";
-import { ColorSwatches, FormGroup, GlobListEditor, Row, SettingNumber, Toggle } from "../components/Form";
+import { ColorSwatches, FormGroup, GlobListEditor, Row, Toggle } from "../components/Form";
 import { usePageContext, useSetting } from "../components/context";
-import { PathInput } from "../languages/PathInput";
 import { useSettingsDialog } from "../model/staging";
 import { lazyPage } from "./lazyPage";
 import type { PageSpec } from "./spec";
 import { ToggleNumber } from "./workflowControls";
-import dataViewStyles from "./DebuggerDataViews.module.css";
 
 const CMakeProfiles = lazyPage("build.cmake", () => import("./cmake").then((m) => m.CMakeProfiles));
 const Toolchains = lazyPage("build.toolchains", () => import("./toolchains").then((m) => m.Toolchains));
@@ -26,35 +23,6 @@ const MavenPage = lazyPage("build.maven", () => import("../languages/LanguagePag
 export const BUILD_GROUP = "Build, Execution, Deployment";
 
 const L = WORKFLOW_LIMITS;
-
-const gdbLabel = "GDB executable";
-const lldbDapLabel = "LLDB DAP executable";
-
-function GdbExecutable() {
-  return (
-    <PathInput
-      k="debugger.cpp.gdbExecutable"
-      label={gdbLabel}
-      title={gdbLabel}
-      placeholder="Auto"
-      hint="Requires GDB 14 or newer. Leave blank for automatic discovery."
-      file
-    />
-  );
-}
-
-function LldbDapExecutable() {
-  return (
-    <PathInput
-      k="debugger.cpp.lldbDapExecutable"
-      label={lldbDapLabel}
-      title={lldbDapLabel}
-      placeholder="Auto"
-      hint="Leave blank for automatic discovery."
-      file
-    />
-  );
-}
 
 export const CONSOLE_ENCODINGS: SelectOption[] = [
   "UTF-8",
@@ -166,25 +134,6 @@ function LogLevelRow({ level, label }: { level: (typeof LOG_LEVELS)[number]["lev
   );
 }
 
-const tooltipHint = "Hovering a variable while suspended evaluates it in the selected frame.";
-
-function ValueTooltipRow() {
-  const [enabled, setEnabled] = useSetting<boolean>("debugger.valueTooltip");
-  return (
-    <div className={dataViewStyles.hover}>
-      <Toggle label="Show value tooltip on mouse hover" checked={enabled} onChange={setEnabled} hint={tooltipHint} />
-      <SettingNumber
-        k="debugger.valueTooltipDelay"
-        label="Value tooltip delay (ms)"
-        {...L.tooltipDelay}
-        integer
-        step={100}
-        disabled={!enabled}
-      />
-    </div>
-  );
-}
-
 const BUILD_WINDOW_WHEN = [
   { value: "always", label: "Always" },
   { value: "onError", label: "Only on errors" },
@@ -262,7 +211,7 @@ export const EXECUTION_PAGES: PageSpec[] = [
     title: "Toolchains",
     group: BUILD_GROUP,
     order: 356.5,
-    keywords: ["MinGW", "MSYS2", "compiler", "gcc", "clang", "make", "ninja", "gdb", "debugger", "CMake", "C++"],
+    keywords: ["MinGW", "MSYS2", "compiler", "gcc", "clang", "make", "ninja", "CMake", "C++"],
     component: Toolchains,
   },
   {
@@ -297,7 +246,7 @@ export const EXECUTION_PAGES: PageSpec[] = [
     defaultScope: "project",
     title: "Maven",
     group: BUILD_GROUP,
-    // IntelliJ IDEA: Build Tools › Maven, before Console / Debugger.
+    // IntelliJ IDEA: Build Tools › Maven, before Console.
     order: 359,
     keywords: [
       "Delegate IDE build/run actions to Maven",
@@ -359,189 +308,6 @@ export const EXECUTION_PAGES: PageSpec[] = [
             label: "Colour log lines by level",
             keywords: ["rainbow", "severity", "log level", "ANSI"],
             component: LogLevelColors,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "build.debugger",
-    title: "Debugger",
-    group: BUILD_GROUP,
-    order: 361,
-    projectScope: true,
-    keywords: [
-      "debug",
-      "breakpoint",
-      "hotswap",
-      "hot swap",
-      "reload classes",
-      "recompile",
-      "built-in server",
-      "port",
-      "http",
-    ],
-    sections: [
-      {
-        options: [
-          { kind: "toggle", key: "debugger.showOnBreakpoint", label: "Show debug window on breakpoint hit" },
-          { kind: "toggle", key: "debugger.focusAppOnBreakpoint", label: "Focus application on breakpoint" },
-          { kind: "toggle", key: "debugger.hideOnTermination", label: "Hide debug window on process termination" },
-        ],
-      },
-      {
-        title: "HotSwap",
-        options: [
-          {
-            kind: "select",
-            key: "debugger.hotSwapAfterCompile",
-            label: "Reload classes after compilation",
-            options: [
-              { value: "always", label: "Always" },
-              { value: "ask", label: "Ask" },
-              { value: "never", label: "Never" },
-            ],
-            hint: "Reload changed classes into running Java debug sessions after Build Project, Build Module, or Recompile succeeds, and after saving a Java file while debugging with java-analyzer.",
-          },
-        ],
-      },
-      {
-        title: "JavaScript",
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.debugServerPage",
-            label: "Debug a dev server's page in the browser",
-            hint: "Debugging a script that starts Vite, Next.js or another dev server also opens its page in Chrome or Edge with the debugger attached.",
-          },
-        ],
-      },
-      {
-        title: "Flutter",
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.flutterHotReloadOnSave",
-            label: "Hot reload on save",
-            hint: "Saving a Dart file of a running Flutter debug session reloads the app, unless the file has errors.",
-          },
-        ],
-      },
-      {
-        title: "Breakpoints",
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.breakpointsAnyFile",
-            label: "Allow placing breakpoints in any file",
-            hint: "Otherwise line breakpoints can only be set in files of languages that have a debugger.",
-          },
-          {
-            kind: "toggle",
-            key: "debugger.runToCursorInlay",
-            label: "Show inlay Run to Cursor popup",
-          },
-        ],
-      },
-      {
-        title: "Built-in Server",
-        options: [
-          {
-            kind: "number",
-            key: "debugger.builtInServerPort",
-            label: "Port",
-            min: 1024,
-            max: 65535,
-            hint: "Starting loopback port for the built-in server (falls back to consecutive ports if already in use).",
-          },
-        ],
-      },
-      {
-        title: "C/C++",
-        options: [
-          { kind: "custom", label: gdbLabel, component: GdbExecutable },
-          { kind: "custom", label: lldbDapLabel, component: LldbDapExecutable },
-        ],
-      },
-    ],
-  },
-  {
-    id: "build.debugger.dataViews",
-    title: "Data Views",
-    order: 0,
-    projectScope: true,
-    keywords: ["variables", "inline", "tooltip"],
-    sections: [
-      {
-        options: [
-          { kind: "toggle", key: "debugger.sortValues", label: "Sort values alphabetically" },
-          {
-            kind: "toggle",
-            key: "debugger.liveWatches",
-            label: "Evaluate watches while the program runs",
-            hint: "Where the debugger can do it without suspending (JavaScript). A watch with side effects runs again on each refresh.",
-          },
-        ],
-      },
-      {
-        title: "Editor",
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.inlineValues",
-            label: "Show values inline",
-            hint: "Values of local variables are shown after the lines that use them while suspended.",
-          },
-          {
-            kind: "custom",
-            label: "Show value tooltip on mouse hover",
-            keywords: ["Value tooltip delay (ms)", tooltipHint],
-            component: ValueTooltipRow,
-          },
-          { kind: "toggle", key: "debugger.valueTooltipOnSelection", label: "Show value tooltip on code selection" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "build.debugger.stepping",
-    title: "Stepping",
-    order: 1,
-    projectScope: true,
-    keywords: ["step into", "library", "just my code"],
-    sections: [
-      {
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.skipLibraryCode",
-            label: "Do not step into library scripts",
-            hint: "Python: only your code (justMyCode). JavaScript: skips node_modules and Node.js internals. .NET: Just My Code; turned off, symbols for NuGet packages and the framework are downloaded from the Microsoft and NuGet symbol servers.",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "build.pythonDebugger",
-    title: "Python Debugger",
-    group: BUILD_GROUP,
-    order: 362,
-    projectScope: true,
-    keywords: ["debugpy", "python", "gevent", "subprocess"],
-    sections: [
-      {
-        options: [
-          {
-            kind: "toggle",
-            key: "debugger.python.attachSubprocess",
-            label: "Attach to subprocess automatically while debugging",
-          },
-          {
-            kind: "toggle",
-            key: "debugger.python.gevent",
-            label: "Gevent compatible",
-            hint: "Enable when debugging code that uses gevent monkey-patching.",
           },
         ],
       },

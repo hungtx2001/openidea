@@ -72,7 +72,7 @@ mod tests {
         {
             let mut config: RunConfig = serde_json::from_value(serde_json::json!({
                 "id":"run", "name":"run", "kind":kind, "command":"tool", "args":[], "cwd":null,
-                "env":{}, "detected":false, "isTest":false, "debugAdapter":null, "params":params
+                "env":{}, "detected":false, "isTest":false, "params":params
             }))
             .unwrap();
             rebase(&mut config, temp.path(), None);
@@ -102,7 +102,7 @@ mod tests {
         ] {
             let mut config: RunConfig = serde_json::from_value(serde_json::json!({
                 "id":"run", "name":"run", "kind":kind, "command":"tool", "args":["unchanged"], "cwd":null,
-                "env":{}, "detected":true, "isTest":false, "debugAdapter":null,
+                "env":{}, "detected":true, "isTest":false,
                 "module":"app", "params":params, "envFiles":[".env"], "stdinFile":"input.txt", "outputFile":"out/result.txt"
             })).unwrap();
             rebase(&mut config, &member, None);

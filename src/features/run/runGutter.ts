@@ -1,6 +1,6 @@
 /**
  * Gutter ▶ icons next to runnable declarations (`fn main`, tests, test suites)
- * with a Run / Debug popup, as in IntelliJ (no code lenses).
+ * with a Run popup, as in IntelliJ (no code lenses).
  * Targets are detected with cheap per-line regexes, recomputed (debounced) after
  * edits and mapped through changes in between.
  */
@@ -12,17 +12,8 @@ import { useProject } from "@/platform/project";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { shortcutLabel } from "@/platform/keymap";
 import { gutterIconMarkup, showContextMenu, type MenuItem } from "@/ui";
-import { notifications, runExecutors } from "@/workbench/contributions";
-import {
-  canDebugProduced,
-  choiceItems,
-  executeContext,
-  fuzzItems,
-  launchProduced,
-  modifyContext,
-  produceResolved,
-  projectContext,
-} from "./contextRun";
+import { notifications } from "@/workbench/contributions";
+import { choiceItems, fuzzItems, launchProduced, modifyContext, produceResolved, projectContext } from "./contextRun";
 import { loadGoModules } from "./goModules";
 import { onServerSettled } from "@/editor/lsp/availability";
 import { resolveCandidates, retryNegativeInheritedMain, unresolvedCandidates } from "./inheritedMain";
@@ -66,7 +57,7 @@ function targetInput(path: string, content: string, line: number): ContextInput 
   return { ...projectContext(), path, content, line };
 }
 
-async function launch(target: RunTarget, path: string, debug: boolean, content: string) {
+async function launch(target: RunTarget, path: string, content: string) {
   if (!useProject.getState().project?.root) return;
   if (!useRun.getState().loaded) await loadConfigs();
   const produced = await produceResolved(targetInput(path, content.slice(0, 400_000), target.line));
@@ -81,7 +72,7 @@ async function launch(target: RunTarget, path: string, debug: boolean, content: 
     return;
   }
   // IDEA: running a gutter target creates (or reuses) a temporary configuration and selects it.
-  await launchProduced(produced, debug);
+  await launchProduced(produced);
 }
 
 export function targetTitle(t: RunTarget): string {
@@ -104,11 +95,6 @@ export function targetMenuItems(target: RunTarget, path: string, content: string
   const name = p?.name ?? label(target);
   const context = { path, line: target.line, content: content.slice(0, 400_000) };
   // Several test configurations match: one entry per configuration, as IDEA's gutter does.
-  const pick = (debug: boolean): Partial<MenuItem> =>
-    choices.length > 1
-      ? { submenu: choiceItems(choices, debug).filter((i) => i.kind !== "header") }
-      : { run: () => void launch(target, path, debug, content) };
-  const debuggable = !p || canDebugProduced(p);
   const snapshots = gutterTestState(target, path) === "failed" ? snapshotFailuresAt(stateQuery(target, path)) : null;
   return [
     {
@@ -116,22 +102,10 @@ export function targetMenuItems(target: RunTarget, path: string, content: string
       preserveLabelEnd: true,
       icon: "run",
       shortcut: shortcutLabel("run.runContext"),
-      ...pick(false),
+      ...(choices.length > 1
+        ? { submenu: choiceItems(choices).filter((i) => i.kind !== "header") }
+        : { run: () => void launch(target, path, content) }),
     } as MenuItem,
-    ...(debuggable
-      ? [
-          {
-            label: tx`Debug '${name}'`,
-            preserveLabelEnd: true,
-            icon: "debug",
-            shortcut: shortcutLabel("run.debugContext"),
-            ...pick(true),
-          } as MenuItem,
-        ]
-      : []),
-    ...runExecutors()
-      .filter((e) => !!p?.config && e.supports(p.config))
-      .map((e) => ({ label: e.label(name), icon: e.icon, run: () => void executeContext(e.id, context) })),
     ...fuzzItems(input, context),
     ...(snapshots
       ? [

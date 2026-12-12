@@ -29,7 +29,7 @@ impl SyntaxTree<'_> {
 }
 
 impl StructureService {
-    /// Lends the parsed tree to `f` so analysis crates (`ide-streams`) can walk nodes; positions come out via `range`/`pos` (UTF-16).
+    /// Lends the parsed tree to `f` so analysis crates can walk nodes; positions come out via `range`/`pos` (UTF-16).
     pub fn with_tree<R>(
         &self,
         snap: &Snapshot,

@@ -26,7 +26,6 @@ const config: RunConfig = {
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
   envFiles: [".env"],
 };
 

@@ -803,7 +803,6 @@ mod tests {
         let razor = reg.get(&LanguageId::new("razor")).unwrap();
         assert_eq!(razor.ui_mode.as_deref(), Some("Razor"));
         assert_eq!(razor.block_comment, Some(("@*".to_owned(), "*@".to_owned())));
-        assert!(razor.debugger.is_some(), "breakpoints go into views");
         // One instance per project serves both: the server keys instances by name and root,
         // and the first file opened decides its configuration.
         let csharp = reg.get(&LanguageId::new("csharp")).unwrap();
@@ -1391,8 +1390,6 @@ mod tests {
         assert_eq!(detect("shop/templates/shop/product_list.html"), "django-html");
         assert_eq!(detect("shop/templates/shop/email/order.txt"), "django-html");
         assert_eq!(detect("pages/promo.html"), "html");
-        // No `[debugger]` of its own: `find_config` would take it for debugpy instead of Python's.
-        assert!(reg.get(&LanguageId::new("django-html")).unwrap().debugger.is_none());
     }
 
     /// #4061: the project root is canonical; a template reached under another
@@ -1460,14 +1457,6 @@ mod tests {
             for ls in &cfg.language_servers {
                 assert!(!ls.command.is_empty() && ls.install_hint.is_some(), "{name}: {} incomplete", ls.name);
                 if let Some(addr) = &ls.connect {
-                    assert!(addr.parse::<std::net::SocketAddr>().is_ok(), "{name}: bad connect address {addr}");
-                }
-            }
-            if let Some(d) = &cfg.debugger {
-                assert!(matches!(d.transport.as_str(), "stdio" | "tcp"), "{name}: bad transport");
-                assert!(d.install_hint.is_some(), "{name}: debugger without install hint");
-                if let Some(addr) = &d.connect {
-                    assert_eq!(d.transport, "tcp", "{name}: `connect` needs the tcp transport");
                     assert!(addr.parse::<std::net::SocketAddr>().is_ok(), "{name}: bad connect address {addr}");
                 }
             }
@@ -1679,10 +1668,6 @@ mod tests {
         assert_eq!(ls.connect.as_deref(), Some("127.0.0.1:6005"));
         assert_eq!(ls.root_markers, ["project.godot"]);
         assert!(ls.args.iter().any(|a| a == "${port}") && ls.args.iter().any(|a| a == "${root}"));
-        let dbg = gd.debugger.as_ref().unwrap();
-        assert_eq!((dbg.adapter.as_str(), dbg.transport.as_str()), ("godot", "tcp"));
-        assert_eq!(dbg.connect.as_deref(), Some("127.0.0.1:6006"));
-        assert!(dbg.args.iter().any(|a| a == "--dap-port"));
         let res = reg.get(&LanguageId::new("godot-resource")).unwrap();
         assert_eq!(res.line_comment.as_deref(), Some(";"));
     }

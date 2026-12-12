@@ -799,7 +799,6 @@ export const FORWARDABLE_ACTIONS: ReadonlySet<string> = new Set([
   "toolwindow.git",
   "toolwindow.commit",
   "toolwindow.run",
-  "toolwindow.debug",
   "toolwindow.hideActive",
   "toolwindow.hideAll",
   "toolwindow.hideSide",

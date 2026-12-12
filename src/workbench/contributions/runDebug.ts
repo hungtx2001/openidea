@@ -1,69 +1,8 @@
 import type { JavaBuildFollower } from "@/platform/javaLaunch";
-import type { ComponentType, ReactNode } from "react";
-import type { BuildKind, RequestId, RunConfig, RunId } from "@/bindings";
+import type { ComponentType } from "react";
+import type { BuildKind, RequestId, RunConfig } from "@/bindings";
 import { notifyEach } from "@/platform/listeners";
 import { create } from "zustand";
-
-// ---------------------------------------------------------------------------
-// Run executors beside Run and Debug (IDEA's "Run with Coverage", "Profile"),
-// contributed by features and offered by features/run: the run widget's ⋮
-// menu, the gutter ▶ popup and the context menus' "More Run/Debug".
-
-/** What an executor launches for a configuration, and what happens once it exits. */
-export interface ExecutorLaunch {
-  /** Launched instead of the configuration (the Run tab still shows the configuration). */
-  launch: RunConfig;
-  /** The process exited (not called when it failed to start). */
-  finished(result: { exitCode: number | null; stopped: boolean }): void;
-  /**
-   * The user stopped the run: called before the stop signal, which waits for it (at most
-   * `BEFORE_STOP_TIMEOUT_MS`). A second Stop does not wait.
-   */
-  beforeStop?(runId: RunId): Promise<void>;
-}
-
-export interface RunExecutorContribution {
-  /** `coverage`, `profiler`. */
-  id: string;
-  /** Menu label for a configuration or context, e.g. `Run 'tests' with Coverage`. */
-  label(name: string): string;
-  icon: string;
-  /** Action that runs the selected configuration with this executor (shortcut shown in menus). */
-  action: string;
-  /** Lower first. */
-  order?: number;
-  /** Cheap check whether this executor can run `config` (the menu shows it only then). */
-  supports(config: RunConfig): boolean;
-  /** Plans the launch; null when it can't run (the executor has said why). */
-  prepare(config: RunConfig): Promise<ExecutorLaunch | null>;
-  /**
-   * The launch starts under the debugger (a plugin's "Debug with …"): no Run before-launch
-   * pass of its own, and `finished` / `beforeStop` are not called.
-   */
-  debug?: boolean;
-  /** `prepare` handles a configuration on a run target itself (no container check before it). */
-  checksTarget?: boolean;
-}
-
-export const useRunExecutors = create<{ executors: Map<string, RunExecutorContribution> }>(() => ({
-  executors: new Map(),
-}));
-
-export function registerRunExecutor(executor: RunExecutorContribution): () => void {
-  useRunExecutors.setState((s) => ({ executors: new Map(s.executors).set(executor.id, executor) }));
-  return () =>
-    useRunExecutors.setState((s) => {
-      if (s.executors.get(executor.id) !== executor) return s;
-      const executors = new Map(s.executors);
-      executors.delete(executor.id);
-      return { executors };
-    });
-}
-
-/** Registered executors, in order. */
-export function runExecutors(map = useRunExecutors.getState().executors): RunExecutorContribution[] {
-  return [...map.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
-}
 
 // ---------------------------------------------------------------------------
 // Run configuration types (IDEA's "Add New Configuration" list), contributed by
@@ -160,7 +99,7 @@ export interface RunConfigTypeContribution {
   /** Adjusts what is launched right before it starts (e.g. the environment selecting a Docker daemon). */
   prepareLaunch?(
     config: RunConfig,
-    options?: { mode?: "run" | "debug"; report?: (text: string, kind?: "system" | "stderr") => void },
+    options?: { report?: (text: string, kind?: "system" | "stderr") => void },
   ): Promise<RunConfig>;
   /**
    * Called once the run's process ended with `code`. Docker uses it for what outlives the
@@ -174,13 +113,6 @@ export interface RunConfigTypeContribution {
    * import's ignored settings.
    */
   prepareImport?(config: RunConfig): Promise<{ config: RunConfig; unmapped?: string[] }>;
-  /**
-   * Only Debug applies: the configuration attaches a debugger and launches no process
-   * (Remote JVM Debug, Go Remote). `commandLine` returns null.
-   */
-  debugOnly?: boolean;
-  /** `RunConfig.debugAdapter` of a new configuration. */
-  debugAdapter?: string;
 }
 
 export const useRunConfigTypes = create<{ types: Map<string, RunConfigTypeContribution> }>(() => ({
@@ -276,83 +208,6 @@ export function runAnythingProviderList(): RunAnythingProvider[] {
   );
 }
 
-/** Live debugger roots exposed to the run toolbar without coupling feature stores. */
-export interface DebugRunSession {
-  id: number;
-  configId: string | null;
-  name: string;
-  startedAt: number;
-  /** Set while the session shuts down after Stop. */
-  status?: "starting" | "running" | "paused" | "stopping" | "terminated";
-  paused: boolean;
-  rerun: (() => void) | null;
-  stop: () => void;
-  resume: () => void;
-}
-
-/** Configured debugger roots retained by the debugger, including finished output. */
-export interface DebugServiceSession {
-  id: number;
-  config: RunConfig;
-  startedAt: number;
-  status: "starting" | "running" | "paused" | "stopping" | "terminated";
-  processId: number | null;
-  /** The debuggee's HTTP port announced on its console (not the JDWP attach port), if known. */
-  httpPort?: number;
-  /** Its servlet context path on that port, when the console reported one. */
-  httpPath?: string;
-  rerun: (() => void) | null;
-  /** Rerun without opening the Debug tool window (the Services panel debugs in place). */
-  rerunInPlace?: (() => void) | null;
-  stop: (options?: { stopProcess?: boolean }) => Promise<void>;
-  show: () => void;
-}
-
-export const useDebugRunSessions = create<{
-  sessions: DebugRunSession[];
-  serviceSessions: DebugServiceSession[];
-  Console: ComponentType<{ sessionId: number }> | null;
-  /** The whole debugger of a session (Services shows it in place); `console` replaces its Console tab. */
-  View: ComponentType<{ sessionId: number; console?: ReactNode }> | null;
-}>(() => ({ sessions: [], serviceSessions: [], Console: null, View: null }));
-
-export interface DebugExtraTab {
-  id: string;
-  label: string;
-  render: () => ReactNode;
-}
-
-export interface DebugSessionExtension {
-  consoleLabel?: string;
-  consolePane?: (fallback?: ReactNode) => ReactNode;
-  extraTabs: DebugExtraTab[];
-}
-
-export type DebugSessionExtensionProvider = (
-  config: RunConfig,
-  processId: RunId | null,
-) => DebugSessionExtension | null;
-
-export const useDebugSessionExtensions = create<{
-  providers: ReadonlyMap<string, DebugSessionExtensionProvider>;
-}>(() => ({ providers: new Map() }));
-
-export function registerDebugSessionExtension(kind: string, provider: DebugSessionExtensionProvider): () => void {
-  useDebugSessionExtensions.setState((s) => {
-    const providers = new Map(s.providers);
-    providers.set(kind, provider);
-    return { providers };
-  });
-  return () => {
-    useDebugSessionExtensions.setState((s) => {
-      if (s.providers.get(kind) !== provider) return s;
-      const providers = new Map(s.providers);
-      providers.delete(kind);
-      return { providers };
-    });
-  };
-}
-
 export interface BuildCompletedEvent {
   kind: "compileFile" | BuildKind;
   file: string | null;
@@ -370,7 +225,7 @@ export function onBuildCompleted(listener: (event: BuildCompletedEvent) => void)
   };
 }
 
-/** Publishes a successful build completion to listeners (debugger HotSwap, server deployment sync…). */
+/** Publishes a successful build completion to listeners (server deployment sync…). */
 export function notifyBuildCompleted(event: BuildCompletedEvent): void {
   notifyEach(buildCompletedListeners, (listener) => listener(event), "build completed");
 }

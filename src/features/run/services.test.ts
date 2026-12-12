@@ -29,12 +29,7 @@ import {
 } from "./services";
 import { KIND_OPTIONS, categoryOf } from "./configs";
 import { startedServer } from "@/platform/serverPort";
-import {
-  registerRunConfigType,
-  registerRunExecutor,
-  useDebugRunSessions,
-  type DebugServiceSession,
-} from "@/workbench/contributions";
+import { registerRunConfigType } from "@/workbench/contributions";
 import { useRun, type RunSession } from "./store";
 
 const { startRun, stopServiceSessions, openUrl, showContextMenu } = vi.hoisted(() => ({
@@ -56,7 +51,6 @@ vi.mock("@/ui", async (importOriginal) => ({ ...(await importOriginal<typeof imp
 let disposeActions: () => void;
 beforeEach(() => {
   disposeActions = registerRunServiceActions();
-  useDebugRunSessions.setState({ serviceSessions: [] });
   openUrl.mockReset();
   showContextMenu.mockReset();
 });
@@ -72,7 +66,6 @@ const config = (id: string, kind: string): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 
 const session = (
@@ -98,78 +91,6 @@ describe("run configurations in Services", () => {
   const test = config("test", "cargo");
   const dev = config("dev", "npm");
   const scratch = config("context:file", "python");
-
-  it.each(["spring-boot", "node", "python", "go", "cargo"])(
-    "shows configured %s debug roots without a Run session",
-    (kind) => {
-      const c = config("debug-app", kind);
-      const d: DebugServiceSession = {
-        id: 1,
-        config: c,
-        status: "running",
-        processId: null,
-        startedAt: 2,
-        stop: async () => {},
-        rerun: null,
-        show: () => {},
-      };
-      const build = (status: DebugServiceSession["status"]) => runServiceItems([c], [], [kind], {}, [{ ...d, status }]);
-      expect(build("running")[0]?.children?.[0]).toMatchObject({
-        key: "run:config:debug-app",
-        detail: "Debugging",
-        icon: "debug",
-        dim: false,
-      });
-      expect(build("paused")[0]?.children?.[0]?.detail).toBe("Suspended");
-      expect(build("terminated")[0]?.children?.[0]).toMatchObject({ detail: "Finished", dim: true });
-    },
-  );
-
-  it("does not reuse an old Run port for a new direct debug launch or double-count an attachment", () => {
-    const c = config("app", "spring-boot");
-    const r = session("run", c, "finished", 1, { runId: 7, httpPort: 8080 });
-    const d: DebugServiceSession = {
-      id: 1,
-      config: c,
-      status: "running",
-      processId: null,
-      startedAt: 2,
-      stop: async () => {},
-      rerun: null,
-      show: () => {},
-    };
-    const direct = runServiceItems([c], [r], ["spring-boot"], {}, [d]);
-    expect(direct[0]?.detail).toBe("1 running");
-    expect(direct[0]?.children?.[0]?.detail).toBe("Debugging");
-    const attached = runServiceItems([c], [{ ...r, status: "running" }], ["spring-boot"], {}, [{ ...d, processId: 7 }]);
-    expect(attached[0]?.detail).toBe("1 running");
-    expect(attached[0]?.children).toHaveLength(1);
-    expect(attached[0]?.children?.[0]?.detail).toBe(":8080/");
-  });
-
-  it("shows the app port of a direct debug session like for Run", () => {
-    const c = config("app", "spring-boot");
-    const d: DebugServiceSession = {
-      id: 1,
-      config: c,
-      status: "running",
-      processId: null,
-      startedAt: 2,
-      httpPort: 8080,
-      stop: async () => {},
-      rerun: null,
-      show: () => {},
-    };
-    expect(runServiceItems([c], [], ["spring-boot"], {}, [d])[0]?.children?.[0]).toMatchObject({
-      detail: ":8080/",
-      icon: "debug",
-      dim: false,
-    });
-    // A paused debugger still wins over the announced port.
-    expect(runServiceItems([c], [], ["spring-boot"], {}, [{ ...d, status: "paused" }])[0]?.children?.[0]?.detail).toBe(
-      "Suspended",
-    );
-  });
 
   it("applies display order to detected and saved configurations of every language", () => {
     const configs = [
@@ -203,7 +124,7 @@ describe("run configurations in Services", () => {
     expect(configs).toEqual([first, second, fresh]);
   });
 
-  it("groups configurations by their folders first, as Run/Debug Configurations does", () => {
+  it("groups configurations by their folders first, as Run Configurations does", () => {
     const kind = "spring-boot";
     const gateway = { ...config("gateway", kind), folder: "Infra" };
     const auth = { ...config("auth", kind), folder: "Infra" };
@@ -328,12 +249,12 @@ describe("sessions of types not added", () => {
 
   it("drops a deleted configuration once its run has ended (#1497)", () => {
     const removed = (id: string) => id === "dev";
-    const ended = runServiceItems([], [session("s1", dev, "finished", 1)], ["npm"], {}, [], removed);
+    const ended = runServiceItems([], [session("s1", dev, "finished", 1)], ["npm"], {}, removed);
     expect(ended[0]!.children).toEqual([]);
-    const live = runServiceItems([], [session("s1", dev, "running", 1)], ["npm"], {}, [], removed);
+    const live = runServiceItems([], [session("s1", dev, "running", 1)], ["npm"], {}, removed);
     expect(live[0]!.children!.map((c) => [c.label, c.detail])).toEqual([["dev", "Running"]]);
     // Never a saved configuration (a build task, an external tool): its finished run stays.
-    const adHoc = runServiceItems([], [session("s2", scratch, "finished", 1)], ["python"], {}, [], removed);
+    const adHoc = runServiceItems([], [session("s2", scratch, "finished", 1)], ["python"], {}, removed);
     expect(adHoc[0]!.children!.map((c) => c.key)).toEqual(["run:config:context:file"]);
   });
 });
@@ -371,22 +292,14 @@ describe("hidden configurations", () => {
 
   it("hides a configuration even while it runs", () => {
     const hidden = { "spring-boot": ["a"] };
-    const stopped = runServiceItems([a, b], [], ["spring-boot"], {}, [], () => false, hidden);
+    const stopped = runServiceItems([a, b], [], ["spring-boot"], {}, () => false, hidden);
     expect(stopped[0]!.children!.map((c) => c.key)).toEqual(["run:config:b"]);
-    const running = runServiceItems(
-      [a, b],
-      [session("s1", a, "running", 1)],
-      ["spring-boot"],
-      {},
-      [],
-      () => false,
-      hidden,
-    );
+    const running = runServiceItems([a, b], [session("s1", a, "running", 1)], ["spring-boot"], {}, () => false, hidden);
     expect(running[0]!.children!.map((c) => c.key)).toEqual(["run:config:b"]);
   });
 
   it("keeps an added type's group whose configurations are all hidden", () => {
-    const items = runServiceItems([a], [], ["spring-boot"], {}, [], () => false, { "spring-boot": ["a"] });
+    const items = runServiceItems([a], [], ["spring-boot"], {}, () => false, { "spring-boot": ["a"] });
     expect(items).toHaveLength(1);
     expect(items[0]!.children).toEqual([]);
   });
@@ -420,7 +333,6 @@ describe("running service count (the Services badge)", () => {
     localStorage.clear();
     useProject.setState({ project: { root: "/badge" } as never });
     useRun.setState({ configs: [], sessions: [] });
-    useDebugRunSessions.setState({ serviceSessions: [] });
     addType("npm");
   });
   afterEach(() => useProject.setState({ project: null }));
@@ -436,7 +348,7 @@ describe("running service count (the Services badge)", () => {
     expect(runningServiceCount()).toBeNull();
   });
 
-  it("leaves out removed types and Docker kinds, and counts a live debugger", () => {
+  it("leaves out removed types and Docker kinds", () => {
     removeType("spring-boot");
     const compose = config("compose", "docker-compose");
     useRun.setState({
@@ -448,24 +360,11 @@ describe("running service count (the Services badge)", () => {
       ],
     });
     expect(runningServiceCount()).toBe(1);
-    const debugged: DebugServiceSession = {
-      id: 1,
-      config: app,
-      status: "running",
-      processId: null,
-      startedAt: 4,
-      stop: async () => {},
-      rerun: null,
-      show: () => {},
-    };
-    // The removed type only counts after it is added back.
-    useDebugRunSessions.setState({ serviceSessions: [debugged] });
-    expect(runningServiceCount()).toBe(1);
     addType("spring-boot");
     expect(runningServiceCount()).toBe(2);
   });
 
-  it("describes a configuration node to other features and offers its executors", () => {
+  it("describes a configuration node to other features", () => {
     useRun.setState({ configs: [dev], sessions: [session("s1", dev, "running", 1)] });
     const node = { key: "run:config:dev", label: "dev", icon: "" };
     expect(runServiceProvider.context!(node)).toEqual({
@@ -477,19 +376,6 @@ describe("running service count (the Services badge)", () => {
       runConfigurationId: "dev",
     });
     expect(runServiceProvider.context!({ key: `run:type:${dev.kind}`, label: "", icon: "" })).toBeNull();
-    const off = registerRunExecutor({
-      id: "probe",
-      label: (name) => `Probe '${name}'`,
-      icon: "run",
-      action: "probe.run",
-      supports: (c) => c.id === "dev",
-      prepare: async () => null,
-    });
-    const labels = runServiceProvider.menu!(node).flatMap((e) =>
-      e.kind === "separator" || e.kind === "header" || e.kind === "action" ? [] : [e.label],
-    );
-    expect(labels).toContain("Probe 'dev'");
-    off();
   });
 
   it("does not count a configuration removed from the window while it runs", () => {
@@ -756,38 +642,11 @@ describe("group batch actions", () => {
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  it("opens the known group URL and offers a named choice for several web apps", async () => {
+  it("opens the known group URL of a running web application", async () => {
     const a = config("a", "spring-boot");
-    const b = config("b", "spring-boot");
-    useRun.setState({ configs: [a, b], sessions: [session("s1", a, "running", 1, { httpPort: 8123 })] });
+    useRun.setState({ configs: [a], sessions: [session("s1", a, "running", 1, { httpPort: 8123 })] });
     await action("open-browser").run();
     expect(openUrl).toHaveBeenCalledWith("http://localhost:8123");
-    openUrl.mockClear();
-    useDebugRunSessions.setState({
-      serviceSessions: [
-        {
-          id: 1,
-          config: b,
-          status: "running",
-          processId: null,
-          startedAt: 2,
-          httpPort: 8456,
-          httpPath: "/b",
-          stop: async () => {},
-          rerun: null,
-          show: () => {},
-        },
-      ],
-    });
-    await action("open-browser").run();
-    expect(openUrl).not.toHaveBeenCalled();
-    const choices = showContextMenu.mock.calls[0]![1];
-    expect(choices.map((c: { label: string }) => c.label)).toEqual([
-      "a — http://localhost:8123",
-      "b — http://localhost:8456/b/",
-    ]);
-    choices[1].run();
-    expect(openUrl).toHaveBeenCalledWith("http://localhost:8456/b/");
   });
 });
 
@@ -945,7 +804,7 @@ describe("default Tomcat Services placement", () => {
     expect(readTypes("/tomcat-proj")).toEqual(["spring-boot", "tomcat"]);
   });
 
-  it("attaches shortcut labels to Run, Rerun, Debug and Stop menu and toolbar actions", () => {
+  it("attaches shortcut labels to Run, Rerun and Stop menu and toolbar actions", () => {
     const app = config("app", "spring-boot");
     useRun.setState({ configs: [app], sessions: [] });
 
@@ -953,12 +812,10 @@ describe("default Tomcat Services placement", () => {
     const idleActions = runServiceProvider.actions!(idleItem);
     const idleMenu = runServiceProvider.menu!(idleItem);
     expect(idleActions.find((a) => a.id === "run")?.shortcut).toBe(shortcutLabel("run.run"));
-    expect(idleActions.find((a) => a.id === "debug")?.shortcut).toBe(shortcutLabel("run.debug"));
     expect(idleActions.find((a) => a.id === "stop")?.shortcut).toBe(shortcutLabel("run.stop"));
     const menuItem = (items: MenuItem[], label: string) =>
       items.find((i): i is Extract<MenuItem, { label: string }> => "label" in i && i.label === label);
     expect(menuItem(idleMenu, "Run")).toMatchObject({ shortcut: shortcutLabel("run.run") });
-    expect(menuItem(idleMenu, "Debug")).toMatchObject({ shortcut: shortcutLabel("run.debug") });
     expect(menuItem(idleMenu, "Stop")).toMatchObject({ shortcut: shortcutLabel("run.stop") });
 
     useRun.setState({ sessions: [session("s1", app, "running", 1)] });

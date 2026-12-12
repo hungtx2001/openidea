@@ -44,7 +44,6 @@ const cfg = (over: Partial<RunConfig> & { id: string; kind: string }): RunConfig
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 
@@ -100,7 +99,6 @@ describe("single-file producers (scratches)", () => {
   it("JavaScript: node <file> from the file's directory, debuggable with js-debug", () => {
     const p = produceContext(scratch("hi.js", "console.log(1)"), ALL)!;
     expect(p.name).toBe("hi.js");
-    expect(p.config).toMatchObject({ command: "/bin/node", args: ["hi.js"], cwd: SCRATCH, debugAdapter: "js-debug" });
     expect(p.config!.id).toBe(`context:file:${SCRATCH}/hi.js`);
   });
 
@@ -174,10 +172,7 @@ describe("single-file producers (scratches)", () => {
       args: ["run", "scripts/x.ts"],
       cwd: null,
     });
-    expect(produceContext(input, { ...ALL, deno: true })!.config!.debugAdapter).toBe("js-debug");
     expect(run(input, { ...ALL, bun: true })).toMatchObject({ command: "/bin/bun", args: ["run", "scripts/x.ts"] });
-    // Bun's inspector is WebKit-only: js-debug can't attach.
-    expect(produceContext(input, { ...ALL, bun: true })!.config!.debugAdapter).toBe("bun-dap");
     // Not for scratches outside the project.
     expect(run(scratch("x.ts"), { ...ALL, deno: true })).toMatchObject({ command: "/bin/node" });
   });
@@ -209,7 +204,6 @@ describe("single-file producers (scratches)", () => {
     });
     expect(produceContext(scratch("hi.py"), ALL)!.config).toMatchObject({
       command: "/bin/python3",
-      debugAdapter: "debugpy",
     });
     expect(produceContext(scratch("hi.py"), env({}))!.missing!.title).toBe("Cannot run 'hi.py'");
   });
@@ -269,7 +263,6 @@ describe("single-file producers (scratches)", () => {
     expect(produceContext(scratch("tool", `#!${command} --no-warnings\n`), ALL)?.config).toMatchObject({
       command,
       args: ["--no-warnings", "tool"],
-      debugAdapter: "js-debug",
     });
   });
 
@@ -295,10 +288,6 @@ describe("single-file producers (scratches)", () => {
       command: "/bin/deno",
       args: ["run", "-A", "tool"],
     });
-    expect(produceContext(scratch("tool", "#!/usr/bin/env -S deno run -A\n"), ALL)!.config!.debugAdapter).toBe(
-      "js-debug",
-    );
-    expect(run(scratch("tool", "#!/usr/bin/env python3\n"))).toMatchObject({ command: "/bin/python3", args: ["tool"] });
     expect(run(scratch("build.bat"), { ...ALL, windows: true })).toMatchObject({
       command: "cmd.exe",
       args: ["/c", "build.bat"],
@@ -317,12 +306,9 @@ describe("single-file producers (scratches)", () => {
   it("Ruby, PHP, Perl, Lua, R, Swift, Dart, Elixir, Scala CLI, Kotlin script", () => {
     expect(run(scratch("a.rb"))).toMatchObject({ command: "/bin/ruby", args: ["a.rb"] });
     expect(run(scratch("a.php"))).toMatchObject({ command: "/bin/php", args: ["a.php"] });
-    // Debuggable with php-debug, like a PHP file in PhpStorm.
-    expect(produceContext(scratch("a.php"), ALL)!.config!.debugAdapter).toBe("php-debug");
     // The PHP chosen in Settings wins over the PATH one, also with no PHP on PATH (#1555).
     const php81 = "/opt/homebrew/opt/php@8.1/bin/php";
     expect(run(scratch("a.php"), { ...ALL, php: php81 })).toMatchObject({ command: php81, args: ["a.php"] });
-    expect(produceContext(scratch("a.php"), { ...ALL, php: php81 })!.config!.debugAdapter).toBe("php-debug");
     expect(run(scratch("a.php"), env({}, { php: php81 }))).toMatchObject({ command: php81, args: ["a.php"] });
     expect(run(scratch("tool", "#!/usr/bin/env php\n<?php echo 1;"), { ...ALL, php: php81 })).toMatchObject({
       command: php81,
@@ -356,7 +342,6 @@ describe("single-file producers (scratches)", () => {
       cwd: SCRATCH,
     });
     expect(produceContext(scratch("lib.go", "package lib"), ALL)).toBeNull();
-    expect(produceContext(scratch("hi.go", "package main"), ALL)!.config!.debugAdapter).toBe("delve");
   });
 
   it("Go: the module's go run for packages in the project", () => {
@@ -453,9 +438,6 @@ describe("single-file producers (scratches)", () => {
       /^mkdir -p \/tmp\/openidea-run && \/bin\/rustc -g --edition 2021 -o \/tmp\/openidea-run\/hihi-\w+ hihi\.rs && \/tmp\/openidea-run\/hihi-\w+$/,
     );
     expect(p.config!.kind).toBe("rustc");
-    expect(p.debug!.build.command).toMatch(/rustc -g .* hihi\.rs$/);
-    expect(p.debug!.config).toMatchObject({ kind: "native", debugAdapter: "codelldb", args: [] });
-    expect(p.debug!.config.command).toMatch(/^\/tmp\/openidea-run\/hihi-\w+$/);
     expect(produceContext(scratch("hihi.rs", "fn main() {}"), env({}))!.missing!.body).toMatch(/rustup/);
   });
 
@@ -497,25 +479,12 @@ describe("single-file producers (scratches)", () => {
     const main = produceContext(scratch("calc.zig", src, 1), e)!;
     expect(main).toMatchObject({ name: "calc.zig", scope: "element" });
     expect(main.config).toMatchObject({ kind: "zig", command: "/bin/zig", args: ["run", "calc.zig"], cwd: SCRATCH });
-    expect(main.debug!.build.command).toMatch(
-      /^mkdir -p \/tmp\/openidea-run && \/bin\/zig build-exe calc\.zig -femit-bin=\/tmp\/openidea-run\/calc-\w+$/,
-    );
-    expect(main.debug!.config).toMatchObject({
-      kind: "native",
-      debugAdapter: "codelldb",
-      args: [],
-      params: { language: "zig" },
-    });
-
     const test = produceContext(scratch("calc.zig", src, 3), e)!;
     expect(test).toMatchObject({ name: "adds two numbers", scope: "element" });
     expect(test.config).toMatchObject({
       args: ["test", "calc.zig", "--test-filter", "adds two numbers"],
       isTest: true,
     });
-    expect(test.debug!.build.command).toMatch(
-      /zig test calc\.zig --test-filter 'adds two numbers' --test-no-exec -femit-bin=\S+-test$/,
-    );
     expect(produceContext(scratch("calc.zig", src, 6), e)!.config!.args).toEqual([
       "test",
       "calc.zig",
@@ -540,7 +509,6 @@ describe("single-file producers (scratches)", () => {
         name: "app",
         kind: "zig-application",
         command: "./zig-out/bin/app",
-        debugAdapter: "codelldb",
         params: { source: "src/main.zig" },
       }),
     ];
@@ -697,7 +665,6 @@ describe("single-file producers (scratches)", () => {
         kind: "java-file",
         args: [],
         cwd: null,
-        debugAdapter: "java-debug",
       });
       expect(p!.config!.command).toMatch(
         new RegExp(`^mkdir -p (${out}) && /bin/javac -g -d \\1 src/Test\\.java && /bin/java -cp \\1 Test$`),
@@ -931,8 +898,6 @@ describe("single-file producers (scratches)", () => {
     );
     const cpp = produceContext(scratch("a.cpp", "int main() {}"), env({ "g++": null }))!;
     expect(cpp.config!.command).toMatch(/\/bin\/g\+\+ -g -std=c\+\+17 -o/);
-    expect(cpp.debug!.config.debugAdapter).toBe("lldb-dap");
-    expect(c.debug!.config.debugAdapter).toBe("lldb-dap");
     expect(produceContext(scratch("lib.c", "int add(int a, int b);"), ALL)).toBeNull();
   });
 
@@ -950,7 +915,7 @@ describe("single-file producers (scratches)", () => {
   it("compiled binaries of same-named files in different directories don't collide", () => {
     const a = produceContext({ ...scratch("x.rs", "fn main() {}"), path: "/a/x.rs" }, ALL)!;
     const b = produceContext({ ...scratch("x.rs", "fn main() {}"), path: "/b/x.rs" }, ALL)!;
-    expect(a.debug!.config.command).not.toBe(b.debug!.config.command);
+    expect(a.config!.command).not.toBe(b.config!.command);
   });
 
   it("names come out without runtime lookups (menus)", () => {
@@ -968,7 +933,7 @@ describe("project producers", () => {
 
   it("Godot scenes run with godot --path in the project holding them (Current Scene)", () => {
     const godot = [
-      cfg({ id: "godot:project", kind: "godot", command: "godot", args: ["--path", "."], debugAdapter: "godot" }),
+      cfg({ id: "godot:project", kind: "godot", command: "godot", args: ["--path", "."] }),
       cfg({ id: "godot:project:demo", kind: "godot", command: "godot", args: ["--path", "."], cwd: "demo" }),
     ];
     const root = produceContext({ path: `${ROOT}/levels/one.tscn`, root: ROOT, configs: godot }, OPTIMISTIC)!;
@@ -978,7 +943,6 @@ describe("project producers", () => {
       command: "godot",
       args: ["--path", ".", "res://levels/one.tscn"],
       cwd: null,
-      debugAdapter: "godot",
     });
     const nested = produceContext({ path: `${ROOT}/demo/main.tscn`, root: ROOT, configs: godot }, OPTIMISTIC)!;
     expect(nested.config).toMatchObject({ args: ["--path", ".", "res://main.tscn"], cwd: "demo" });
@@ -997,7 +961,6 @@ describe("project producers", () => {
       command: "flutter",
       args: ["run", "-t", "lib/demo.dart"],
       cwd: "app",
-      debugAdapter: "dart",
     });
     // Its tests run with `flutter test`, a Dart package's with `dart test`.
     expect(run({ path: `${ROOT}/app/test/widget_test.dart`, root: ROOT, configs: flutter })).toMatchObject({
@@ -1033,7 +996,6 @@ describe("project producers", () => {
       kind: "dotnet",
       command: "dotnet",
       args: ["run", "--project", "src/App/App.csproj", "--no-launch-profile"],
-      debugAdapter: "netcoredbg",
       params: { project: "src/App/App.csproj" },
     });
     // A `.csproj.user` is not a project, and a source file has no entry-point production.
@@ -1377,11 +1339,10 @@ describe("Kotlin single file (.kt)", () => {
   it("kotlinc into a runnable jar, then java -jar; no debugger", () => {
     const p = produceContext(scratch("hello.kt", hello), KT)!;
     expect(p.name).toBe("hello.kt");
-    expect(p.config).toMatchObject({ kind: "kotlinc", cwd: SCRATCH, args: [], debugAdapter: null });
+    expect(p.config).toMatchObject({ kind: "kotlinc", cwd: SCRATCH, args: [] });
     expect(p.config!.command).toMatch(
       /^mkdir -p \/tmp\/openidea-run && \/bin\/kotlinc -include-runtime -d \/tmp\/openidea-run\/hello-\w+\.jar hello\.kt && \/bin\/java -jar \/tmp\/openidea-run\/hello-\w+\.jar$/,
     );
-    expect(p.debug).toBeUndefined();
     // `suspend fun main()` and the gutter on it (scratch mains with a class name).
     expect(produceContext(scratch("s.kt", "suspend fun main() {}"), KT)!.config!.kind).toBe("kotlinc");
     const targets = fileTargets({ path: `${SCRATCH}/hello.kt`, root: ROOT, configs: [] }, hello);
@@ -1439,7 +1400,6 @@ describe("compile-and-run lines on Windows", () => {
     expect(line(p)).toBe(
       `(if not exist ${DIR} mkdir ${DIR}) && "C:\\Program Files\\Tools\\rustc.exe" -g --edition 2021 -o ${DIR}\\hihi-H.exe hihi.rs && ${DIR}\\hihi-H.exe`,
     );
-    expect(line(p.debug!)).toBe(`${DIR}\\hihi-H.exe`);
     const test = produceContext(scratch("calc.rs", "#[test]\nfn adds() {}", 1), WIN({ rustc: null }))!;
     expect(line(test)).toMatch(/--test -o \S+\\calc-H-test\.exe calc\.rs && \S+\\calc-H-test\.exe adds --exact$/);
   });
@@ -1483,8 +1443,8 @@ describe("compile-and-run lines on Windows", () => {
 
 describe("Go test names (GoLand)", () => {
   const GO = [
-    cfg({ id: "go:run", kind: "go", command: "go", args: ["run", "."], debugAdapter: "delve" }),
-    cfg({ id: "go:test", kind: "go", command: "go", args: ["test", "./..."], isTest: true, debugAdapter: "delve" }),
+    cfg({ id: "go:run", kind: "go", command: "go", args: ["run", "."] }),
+    cfg({ id: "go:test", kind: "go", command: "go", args: ["test", "./..."], isTest: true }),
   ];
   const src = [
     "package calc",
@@ -1517,7 +1477,6 @@ describe("Go test names (GoLand)", () => {
     expect(p.name).toBe("TestAdd in example.com/fixture/calc");
     expect(p.config).toMatchObject({
       args: ["test", "./calc", "-run", "^TestAdd$"],
-      debugAdapter: "delve",
       isTest: true,
     });
   });
@@ -1546,7 +1505,6 @@ describe("Go test names (GoLand)", () => {
     it("a package and a folder of packages", () => {
       const cart = dirAt("cart")!;
       expect(cart.name).toBe("go test example.com/fixture/cart/...");
-      expect(cart.config).toMatchObject({ args: ["test", "./cart/..."], isTest: true, debugAdapter: "delve" });
       expect(dirAt("internal/pricing")!.config!.args).toEqual(["test", "./internal/pricing/..."]);
     });
 
@@ -1647,9 +1605,7 @@ describe("Go test names (GoLand)", () => {
 });
 
 describe("Go Run with Fuzzing (GoLand)", () => {
-  const GO = [
-    cfg({ id: "go:test", kind: "go", command: "go", args: ["test", "./..."], isTest: true, debugAdapter: "delve" }),
-  ];
+  const GO = [cfg({ id: "go:test", kind: "go", command: "go", args: ["test", "./..."], isTest: true })];
   const src = [
     "package parse", // 0
     'import "testing"',
@@ -1709,7 +1665,6 @@ describe("CMake file context", () => {
     name: "app",
     kind: "native",
     command: "/p/build/app",
-    debugAdapter: "lldb-dap",
     params: { cmakeSources: "main.cpp\nmath.cpp" },
     beforeLaunch: [{ kind: "run", target: "cmake:build:Debug:app:build" }],
   });

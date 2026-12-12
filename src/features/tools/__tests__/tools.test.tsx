@@ -210,8 +210,6 @@ describe("tools store", () => {
       "JavaScript",
       "TypeScript",
       "Python",
-      "C++",
-      "C",
       "Go",
       "Rust",
       "Kotlin",
@@ -219,21 +217,18 @@ describe("tools store", () => {
       "Zig",
     ]);
     const go = langs.find((l) => l.name === "Go")!;
-    expect(go.tools.map((t) => t.name)).toEqual(["gopls", "delve"]);
+    expect(go.tools.map((t) => t.name)).toEqual(["gopls"]);
     expect(go.state).toBe("none");
-    expect(go.missing.map((t) => t.name)).toEqual(["gopls", "delve"]);
+    expect(go.missing.map((t) => t.name)).toEqual(["gopls"]);
     // One installed server is enough; the missing alternative isn't offered.
     expect(langs.find((l) => l.name === "TypeScript")).toMatchObject({
       state: "ready",
       missing: [],
     });
-    // Rust has its server; only the debugger is missing.
-    expect(langs.find((l) => l.name === "Rust")!.missing.map((t) => t.name)).toEqual(["codelldb"]);
     // The first installable of interchangeable servers.
     expect(langs.find((l) => l.name === "Python")!.missing.map((t) => t.name)).toEqual(["basedpyright"]);
 
-    expect(filterLanguages(langs, "dlv", false).map((l) => l.name)).toEqual(["Go"]);
-    expect(filterLanguages(langs, "codelldb", false).map((l) => l.name)).toEqual(["C++", "C", "Rust"]);
+    expect(filterLanguages(langs, "gopls", false).map((l) => l.name)).toEqual(["Go"]);
     expect(filterLanguages(langs, "", true).map((l) => l.name)).not.toContain("TypeScript");
   });
 
@@ -602,7 +597,6 @@ describe("LanguageServersPage", () => {
     const go = await open(user, "Go");
     expect(within(go).getByText("Not set up")).toBeInTheDocument();
     expect(within(go).getByRole("list", { name: "Language Servers" })).toContainElement(toolItem("gopls"));
-    expect(within(go).getByRole("list", { name: "Debuggers" })).toContainElement(toolItem("delve"));
     // The first tool is selected.
     expect(toolItem("gopls")).toHaveAttribute("aria-current", "true");
     expect(toolItem("gopls")).toHaveTextContent("Missing");
@@ -610,27 +604,9 @@ describe("LanguageServersPage", () => {
     await user.click(within(details).getByRole("button", { name: "Install gopls" }));
     await waitFor(() => expect(toolItem("gopls")).toHaveTextContent("1.0.0 · Installed"));
     expect(toolItem("gopls")).toHaveAttribute("aria-current", "true");
-    expect(language("Go")).toHaveTextContent("1 missing");
     // The install log can be shown afterwards.
     await user.click(screen.getByRole("button", { name: "Show install log" }));
     expect(screen.getByLabelText("gopls install log")).toHaveTextContent("Installing gopls");
-  });
-
-  it("cancels an install from its progress row when the display name differs from the tool name", async () => {
-    const user = userEvent.setup();
-    backend.stepMs = 50;
-    renderPage();
-    await open(user, "Go");
-    await user.click(toolItem("delve"));
-    const details = screen.getByLabelText("Delve (Go debugger) details");
-    await user.click(
-      within(details).getByRole("button", {
-        name: "Install Delve (Go debugger)",
-      }),
-    );
-    await user.click(within(details).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(useTools.getState().logs["delve"]?.error).toBe("Cancelled"));
-    expect(toolItem("delve")).toHaveTextContent("Missing");
   });
 
   it("offers an update when a newer version of an installed tool is out", async () => {
@@ -653,7 +629,7 @@ describe("LanguageServersPage", () => {
     const user = userEvent.setup();
     renderPage();
     const go = await open(user, "Go");
-    await user.click(within(go).getByRole("button", { name: "Install Missing (2)" }));
+    await user.click(within(go).getByRole("button", { name: "Install Missing (1)" }));
     await waitFor(() => expect(within(screen.getByLabelText("Go tools")).getByText("Ready")).toBeInTheDocument());
     expect(language("Go")).not.toHaveTextContent("missing");
   });
@@ -683,18 +659,6 @@ describe("LanguageServersPage", () => {
     expect(language("Python")).toHaveAttribute("aria-current", "true");
     expect(screen.getByLabelText("Python tools")).toContainElement(toolItem("pyrefly"));
     expect(focusConsume).toHaveBeenCalled();
-  });
-
-  it("jumps to a missing tool from the language's banner", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    const rust = await open(user, "Rust");
-    await user.click(
-      within(within(rust).getByRole("note")).getByRole("button", {
-        name: /CodeLLDB/i,
-      }),
-    );
-    expect(toolItem("codelldb")).toHaveAttribute("aria-current", "true");
   });
 
   it("explains why a tool cannot be installed", async () => {
@@ -732,14 +696,6 @@ describe("LanguageServersPage", () => {
         name: "Install golangci-lint-langserver",
       }),
     ).toHaveTextContent(/^Install$/);
-  });
-
-  it("notes the other languages a shared tool serves", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await open(user, "Rust");
-    await user.click(toolItem("codelldb"));
-    expect(screen.getByLabelText("CodeLLDB details")).toHaveTextContent("Also used for C, C++");
   });
 
   it("stages and clears a custom path", async () => {

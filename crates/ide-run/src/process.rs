@@ -1667,7 +1667,6 @@ mod tests {
             env,
             detected: true,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         }
@@ -1728,7 +1727,6 @@ mod tests {
             env,
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         };

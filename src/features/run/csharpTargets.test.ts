@@ -16,7 +16,6 @@ const config = (project: string): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 const source = `namespace Demo.Tests;
 public class Calculator {

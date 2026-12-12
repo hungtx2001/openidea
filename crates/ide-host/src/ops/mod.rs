@@ -7,8 +7,6 @@ pub mod assembly;
 pub mod bdd;
 pub mod build;
 pub mod bytes;
-pub mod coverage;
-pub mod debug;
 pub mod dependencies;
 pub mod deploy;
 pub mod devcontainer;
@@ -18,7 +16,6 @@ pub mod env;
 pub mod flutter;
 pub mod fs;
 pub mod github;
-pub mod heap;
 pub mod history;
 pub mod host_metrics;
 pub mod ios;
@@ -41,11 +38,9 @@ pub mod search;
 pub mod settings_sync;
 pub mod spell;
 pub mod ssh;
-pub mod stream_trace;
 pub mod svn;
 pub mod syntax;
 pub mod term;
-pub mod thread_dump;
 pub mod tools;
 pub mod vcs;
 pub mod xcode_bsp;
@@ -87,8 +82,6 @@ ide_command::domains!(
     assembly: crate::ops::assembly,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
-    coverage: crate::ops::coverage,
-    debug: crate::ops::debug,
     dependencies: crate::ops::dependencies,
     deploy: crate::ops::deploy,
     doc: crate::ops::doc,
@@ -98,7 +91,6 @@ ide_command::domains!(
     flutter: crate::ops::flutter,
     fs: crate::ops::fs,
     github: crate::ops::github,
-    heap: crate::ops::heap,
     history: crate::ops::history,
     host_metrics: crate::ops::host_metrics,
     ios: crate::ops::ios,
@@ -120,10 +112,8 @@ ide_command::domains!(
     spell: crate::ops::spell,
     ssh: crate::ops::ssh,
     svn: crate::ops::svn,
-    stream_trace: crate::ops::stream_trace,
     syntax: crate::ops::syntax,
     term: crate::ops::term,
-    thread_dump: crate::ops::thread_dump,
     tools: crate::ops::tools,
     vcs: crate::ops::vcs,
     vcs_commands: crate::ops::vcs::commands,

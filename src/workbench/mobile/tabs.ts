@@ -24,7 +24,6 @@ const DEFAULT_RANK: readonly TabSlot[] = [
   "tool:terminal",
   "tool:run",
   "tool:problems",
-  "tool:debug",
   "tool:find",
   "tool:services",
   "tool:structure",

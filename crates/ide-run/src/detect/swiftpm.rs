@@ -4,7 +4,7 @@
 //! compile and run the manifest, and detection never runs the project's build code.
 
 use super::zig::{call_body, code_only, string_at};
-use super::{ConfigExt, config, read};
+use super::{config, read};
 use crate::{BeforeLaunchTask, RunConfig};
 use std::path::Path;
 
@@ -17,8 +17,7 @@ pub(super) fn detect(dir: &Path, out: &mut Vec<RunConfig>) {
             "swiftpm",
             "swift",
             &["run", "--skip-build", &product],
-        )
-        .debug("lldb-dap");
+        );
         c.extras.before_launch.push(BeforeLaunchTask {
             kind: "command".into(),
             target: format!("swift build --product {product}"),
@@ -109,7 +108,6 @@ let package = Package(
         assert_eq!(ids, ["swiftpm:run:greet", "swiftpm:run:tool", "swiftpm:run:Legacy"]);
         let greet = &out[0];
         assert_eq!((greet.command.as_str(), greet.args.join(" ").as_str()), ("swift", "run --skip-build greet"));
-        assert_eq!(greet.debug_adapter.as_deref(), Some("lldb-dap"));
         assert_eq!(greet.extras.before_launch[0].kind, "command");
         assert_eq!(greet.extras.before_launch[0].target, "swift build --product greet");
         let program = greet.extras.params.get("program").unwrap();

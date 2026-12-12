@@ -302,10 +302,6 @@ pub const SIMULATOR_PARAM: &str = "simulator";
 /// The result bundle an `xcodebuild test` launch writes, when the caller reads it afterwards.
 pub const RESULT_BUNDLE_PARAM: &str = "resultBundle";
 
-/// Set (to anything but empty) by Debug: the app is launched suspended
-/// (`simctl launch --wait-for-debugger`) until the debugger attaches to the pid simctl prints.
-pub const WAIT_FOR_DEBUGGER_PARAM: &str = "waitForDebugger";
-
 /// The [`SIMULATOR_PARAM`] value that runs a multiplatform app on the Mac.
 pub const MAC: &str = "macos";
 
@@ -417,22 +413,13 @@ fn sh_quote(s: &str) -> String {
 /// Simulator app with DeviceHub), install, then launch with the app's output on the console.
 /// The app's arguments follow the script as `$@`. `simctl` passes SIGTERM on to the app but not
 /// the SIGINT a Stop sends, so the script turns that into a SIGTERM. A SIGTERM the app never acts
-/// on (a debugger held it) would leave `simctl` waiting for it forever, and the simulator would
+/// on would leave `simctl` waiting for it forever, and the simulator would
 /// keep the next launch or test waiting too: after 3 s the app is terminated through the
-/// simulator (in the background: that waits too while a debugger holds the app), and after 5 s
-/// `simctl` is killed. With `wait_for_debugger` the
-/// app stays suspended until a debugger attaches; the script prints `<bundle id>: <pid>` for it
-/// (simctl prints that line too, but holds it back until it exits when its output is a pipe).
+/// simulator (in the background), and after 5 s `simctl` is killed.
 /// `simctl` exits 0 however the app ended, so the run's exit status comes from the simulator's
 /// log, watched from the start so that it is connected by the launch ([`watch_exits`],
 /// [`report_exit`]).
-pub fn launch_script(
-    build_args: &[String],
-    udid: &str,
-    app: &Path,
-    bundle_id: &str,
-    wait_for_debugger: bool,
-) -> String {
+pub fn launch_script(build_args: &[String], udid: &str, app: &Path, bundle_id: &str) -> String {
     let build: Vec<String> = build_args.iter().map(|a| sh_quote(a)).collect();
     let (udid, app, bundle_id) = (sh_quote(udid), sh_quote(&app.to_string_lossy()), sh_quote(bundle_id));
     format!(
@@ -447,10 +434,9 @@ pub fn launch_script(
          tries=0\n\
          while [ ! -s \"$exits\" ] && [ $tries -lt 10 ]; do sleep 0.2; tries=$((tries + 1)); done\n\
          touch \"$launched\"; tracked=$(grep -cF \"Now tracking process: [app<\"{bundle_id}\"(\" \"$exits\")\n\
-         xcrun simctl launch --console-pty --terminate-running-process{wait} {udid} {bundle_id} \"$@\" &\n\
+         xcrun simctl launch --console-pty --terminate-running-process {udid} {bundle_id} \"$@\" &\n\
          launch=$!\n\
          trap 'stopped=1; kill -TERM $launch 2>/dev/null' INT TERM\n\
-         {announce}\
          wait $launch; status=$?\n\
          tries=0\n\
          while kill -0 $launch 2>/dev/null; do\n\
@@ -467,8 +453,6 @@ pub fn launch_script(
         build.join(" "),
         watch = watch_exits(&udid),
         report = report_exit(&bundle_id),
-        wait = if wait_for_debugger { " --wait-for-debugger" } else { "" },
-        announce = if wait_for_debugger { announce_suspended(&udid, &bundle_id) } else { String::new() },
     )
 }
 
@@ -524,19 +508,6 @@ fn report_exit(bundle_id: &str) -> String {
          elif [ -z \"$stopped\" ] && [ -n \"$w\" ]; then status=$((w >> 8 & 255))\n\
          fi\n\
          fi\n"
-    )
-}
-
-/// Script lines that wait for the app to show up suspended (`ps` state `T`) under its installed
-/// bundle, then print `<bundle id>: <pid>` (both already quoted for `sh`).
-fn announce_suspended(udid: &str, bundle_id: &str) -> String {
-    format!(
-        "app_dir=$(xcrun simctl get_app_container {udid} {bundle_id} app)/\n\
-         while kill -0 $launch 2>/dev/null; do\n\
-         pid=$(ps -axo pid=,stat=,command= | awk -v dir=\"$app_dir\" '$2 ~ /^T/ && index($0, dir) {{ print $1; exit }}')\n\
-         if [ -n \"$pid\" ]; then echo {bundle_id}\": $pid\"; break; fi\n\
-         sleep 0.2\n\
-         done\n"
     )
 }
 
@@ -820,11 +791,7 @@ pub fn prepare(dir: &Path, config: &mut crate::RunConfig, progress: Progress) ->
     let args = build_args(params, Some(&destination)).map_err(IdeError::invalid)?;
     let (app, bundle_id) = built_app(&settings, device.is_some()).map_err(IdeError::invalid)?;
     let app_args = crate::import::split_args(params.get("arguments").map_or("", String::as_str));
-    let wait = params.get(WAIT_FOR_DEBUGGER_PARAM).is_some_and(|v| !v.trim().is_empty());
     if let Some(device) = device {
-        if wait {
-            return Err(IdeError::unavailable("Debugging an app on a physical device is not supported yet"));
-        }
         config.command = "/bin/sh".into();
         config.args = [
             "-c".to_owned(),
@@ -841,7 +808,7 @@ pub fn prepare(dir: &Path, config: &mut crate::RunConfig, progress: Progress) ->
         return Ok(());
     }
     config.command = "/bin/sh".into();
-    config.args = ["-c".to_owned(), launch_script(&args, &udid, &app, &bundle_id, wait), "xcode-run".to_owned()]
+    config.args = ["-c".to_owned(), launch_script(&args, &udid, &app, &bundle_id), "xcode-run".to_owned()]
         .into_iter()
         .chain(app_args)
         .collect();
@@ -870,12 +837,9 @@ const MAX_CONSOLE_ERRORS: usize = 100;
 /// to its `** BUILD SUCCEEDED **` / `** BUILD FAILED **` line goes to the build log, the rest is
 /// the app's console. A failed build puts its error lines (or, without any, the log's last lines)
 /// on the console. The app's console loses `simctl`'s `<bundle id>: <pid>` lines, except the
-/// first one while a debugger waits for it ([`WAIT_FOR_DEBUGGER_PARAM`]), and the Objective-C
-/// runtime's `Class … is implemented in both` warnings.
+/// Objective-C runtime's `Class … is implemented in both` warnings.
 pub struct RunOutputSplit {
     building: bool,
-    wait_for_debugger: bool,
-    announced: bool,
     log_path: String,
     /// Unfinished lines of stdout and stderr: a build line, or the start of an app line that
     /// may still turn out to be noise.
@@ -902,11 +866,9 @@ pub struct SplitOutput {
 impl RunOutputSplit {
     /// `log_path` is where the caller writes [`SplitOutput::log`]; the console links it (a
     /// `:1` makes the console's file links take it).
-    pub fn new(log_path: &Path, wait_for_debugger: bool) -> Self {
+    pub fn new(log_path: &Path) -> Self {
         RunOutputSplit {
             building: true,
-            wait_for_debugger,
-            announced: false,
             log_path: log_path.to_string_lossy().into_owned(),
             partial: Default::default(),
             passing: [false; 2],
@@ -1067,9 +1029,7 @@ impl RunOutputSplit {
         if !is_launch_announce(line) {
             return false;
         }
-        let keep = self.wait_for_debugger && !self.announced;
-        self.announced = true;
-        !keep
+        true
     }
 }
 
@@ -1125,8 +1085,8 @@ mod tests {
     }
 
     /// Feeds `chunks` and the end of the run, returning the build log and the console.
-    fn split(wait: bool, chunks: Vec<crate::OutputChunk>) -> (String, Vec<crate::OutputChunk>) {
-        let mut split = RunOutputSplit::new(Path::new("/c/App.log"), wait);
+    fn split(chunks: Vec<crate::OutputChunk>) -> (String, Vec<crate::OutputChunk>) {
+        let mut split = RunOutputSplit::new(Path::new("/c/App.log"));
         let (mut log, mut console) = (String::new(), Vec::new());
         let mut parts: Vec<SplitOutput> = chunks.into_iter().map(|c| split.feed(c)).collect();
         parts.push(split.finish());
@@ -1139,19 +1099,16 @@ mod tests {
 
     #[test]
     fn a_successful_build_stays_in_the_log_and_the_app_console_loses_simctl_noise() {
-        let (log, console) = split(
-            false,
-            vec![
-                system("Reading the build settings of scheme App…\n"),
-                out("Command line invocation:\n    xcodebuild -scheme App build\n"),
-                err("--- xcodebuild: WARNING: Using the first of multiple matching destinations\n"),
-                out("CompileSwift normal arm64 /p/App.swift\n** BUILD SUCC"),
-                out("EEDED **\n\nhello from the app\n"),
-                err("objc[123]: Class A is implemented in both /x and /y. One of the two will be used.\n"),
-                out("com.example.App: 4242\nhalf a li"),
-                out("ne\nno newline"),
-            ],
-        );
+        let (log, console) = split(vec![
+            system("Reading the build settings of scheme App…\n"),
+            out("Command line invocation:\n    xcodebuild -scheme App build\n"),
+            err("--- xcodebuild: WARNING: Using the first of multiple matching destinations\n"),
+            out("CompileSwift normal arm64 /p/App.swift\n** BUILD SUCC"),
+            out("EEDED **\n\nhello from the app\n"),
+            err("objc[123]: Class A is implemented in both /x and /y. One of the two will be used.\n"),
+            out("com.example.App: 4242\nhalf a li"),
+            out("ne\nno newline"),
+        ]);
         assert_eq!(
             log,
             "Command line invocation:\n    xcodebuild -scheme App build\n\
@@ -1175,15 +1132,12 @@ mod tests {
 
     #[test]
     fn a_failed_build_shows_its_errors() {
-        let (log, console) = split(
-            false,
-            vec![
-                out("CompileSwift normal arm64 /p/App.swift\n"),
-                err("/p/App.swift:3:5: error: cannot find 'x' in scope\n"),
-                out("/p/App.swift:9:1: warning: unused\n** BUILD FAILED **\n"),
-                err("\nThe following build commands failed:\n\tSwiftCompile App.swift\n"),
-            ],
-        );
+        let (log, console) = split(vec![
+            out("CompileSwift normal arm64 /p/App.swift\n"),
+            err("/p/App.swift:3:5: error: cannot find 'x' in scope\n"),
+            out("/p/App.swift:9:1: warning: unused\n** BUILD FAILED **\n"),
+            err("\nThe following build commands failed:\n\tSwiftCompile App.swift\n"),
+        ]);
         assert!(
             log.ends_with("** BUILD FAILED **\n\nThe following build commands failed:\n\tSwiftCompile App.swift\n"),
             "{log}"
@@ -1203,7 +1157,7 @@ mod tests {
 
     #[test]
     fn a_build_that_stops_before_its_result_shows_its_last_lines() {
-        let (_, console) = split(false, vec![out("User defaults from command line:\n"), err("Killed: 9")]);
+        let (_, console) = split(vec![out("User defaults from command line:\n"), err("Killed: 9")]);
         assert_eq!(
             console,
             [
@@ -1212,23 +1166,19 @@ mod tests {
                 out("Build log: /c/App.log:1\n"),
             ]
         );
-        let (_, console) =
-            split(false, vec![err("xcodebuild: error: The project does not contain a scheme named \"X\".\n")]);
+        let (_, console) = split(vec![err("xcodebuild: error: The project does not contain a scheme named \"X\".\n")]);
         assert_eq!(console[1], err("xcodebuild: error: The project does not contain a scheme named \"X\".\n"));
     }
 
     #[test]
     fn only_the_exit_line_ends_the_build() {
-        let (log, console) = split(
-            false,
-            vec![
-                system("/bin/sh -c …\n"),
-                out("CompileSwift App.swift\n"),
-                system("kill-app.sh\n"),
-                err("Ld App\n** BUILD SUCCEEDED **\nhi\n"),
-                system("\nProcess finished with exit code 0\n"),
-            ],
-        );
+        let (log, console) = split(vec![
+            system("/bin/sh -c …\n"),
+            out("CompileSwift App.swift\n"),
+            system("kill-app.sh\n"),
+            err("Ld App\n** BUILD SUCCEEDED **\nhi\n"),
+            system("\nProcess finished with exit code 0\n"),
+        ]);
         assert_eq!(log, "CompileSwift App.swift\nLd App\n** BUILD SUCCEEDED **\n");
         assert_eq!(
             console,
@@ -1243,24 +1193,15 @@ mod tests {
         );
         // The exit line of a build that never got to its result line shows the build's end before it.
         let (_, console) =
-            split(false, vec![err("xcodebuild: error: no scheme\n"), system("\nProcess finished with exit code 65\n")]);
+            split(vec![err("xcodebuild: error: no scheme\n"), system("\nProcess finished with exit code 65\n")]);
         assert_eq!(console.first(), Some(&system("Build failed\n")));
         assert_eq!(console.last(), Some(&system("\nProcess finished with exit code 65\n")));
     }
 
     #[test]
     fn a_stopped_build_says_so() {
-        let (_, console) = split(false, vec![out("CompileSwift\n"), err("** BUILD INTERRUPTED **\n")]);
+        let (_, console) = split(vec![out("CompileSwift\n"), err("** BUILD INTERRUPTED **\n")]);
         assert_eq!(console, [system("Build stopped\n"), out("Build log: /c/App.log:1\n")]);
-    }
-
-    #[test]
-    fn a_debugger_keeps_the_first_launch_line() {
-        let (_, console) = split(
-            true,
-            vec![out("** BUILD SUCCEEDED **\n"), out("com.example.App: 42\nhi\n"), out("com.example.App: 42\n")],
-        );
-        assert_eq!(&console[2..], [out("com.example.App: 42\n"), out("hi\n")]);
     }
 
     #[test]
@@ -1369,7 +1310,6 @@ mod tests {
             env: Default::default(),
             detected: true,
             is_test: true,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         };
@@ -1676,7 +1616,7 @@ mod tests {
         );
         fs::write(&xcrun, body).unwrap();
         let build = ["-project".to_owned(), "My App.xcodeproj".to_owned(), "-scheme".to_owned(), "It's".to_owned()];
-        let script = launch_script(&build, "U1", Path::new("/dd/My App.app"), "dev.example.App", false);
+        let script = launch_script(&build, "U1", Path::new("/dd/My App.app"), "dev.example.App");
         let mut child = std::process::Command::new("/bin/sh")
             .args(["-c", &script, "xcode-run", "--greeting", "hi there"])
             .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
@@ -1729,7 +1669,7 @@ mod tests {
         stub("xcodebuild", "");
         stub("open", "");
         stub("xcrun", "[ \"$2\" = launch ] || exit 0\ntrap '' TERM\nwhile :; do sleep 0.05; done\n");
-        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App", false);
+        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App");
         let mut child = std::process::Command::new("/bin/sh")
             .args(["-c", &script, "xcode-run"])
             .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
@@ -1839,50 +1779,6 @@ mod tests {
         assert!(!Path::new(&json).exists(), "the launch result file is removed");
     }
 
-    /// A debug launch passes `--wait-for-debugger` and prints the pid of the suspended app (not of
-    /// a running copy, nor of a process outside its bundle) right away, while simctl keeps running.
-    #[cfg(unix)]
-    #[test]
-    fn a_debug_launch_waits_for_the_debugger_and_prints_the_apps_pid() {
-        use std::io::{BufRead, BufReader};
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let stub = |tool: &str, body: &str| {
-            let path = dir.path().join(tool);
-            fs::write(&path, format!("#!/bin/sh\n{body}")).unwrap();
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        };
-        stub("xcodebuild", "");
-        stub("open", "");
-        stub(
-            "xcrun",
-            "case \"$2\" in\n\
-             get_app_container) echo /apps/A.app ;;\n\
-             launch) echo \"$@\" > \"$LOG\"; trap 'exit 0' TERM; while :; do sleep 0.05; done ;;\n\
-             esac\n",
-        );
-        stub("ps", "printf ' 41 S /apps/A.app/A\\n 42 Ts /apps/B.app/B\\n 43 Ts /apps/A.app/A\\n'\n");
-        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App", true);
-        let log = dir.path().join("log");
-        let mut child = std::process::Command::new("/bin/sh")
-            .args(["-c", &script, "xcode-run"])
-            .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
-            .env("LOG", &log)
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
-        assert_eq!(line, "dev.example.App: 43\n");
-        assert_eq!(
-            fs::read_to_string(&log).unwrap(),
-            "simctl launch --console-pty --terminate-running-process --wait-for-debugger U1 dev.example.App\n"
-        );
-        unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
-        assert!(child.wait().unwrap().success());
-        assert!(!launch_script(&[], "U1", Path::new("/A.app"), "a.b", false).contains("--wait-for-debugger"));
-    }
-
     /// `simctl launch` exits 0 however the app ended: the run takes the app's wait status from the
     /// simulator's log instead. A crash says so and links the app's crash report, a kill is not
     /// called a crash, an exit code passes through, and without a logged status the run ends as
@@ -1922,7 +1818,7 @@ mod tests {
              exit \"$SIMCTL_STATUS\" ;;\n\
              esac\n",
         );
-        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App", false);
+        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App");
         let run = |exit_line: &str, report: &str, simctl_status: i32| {
             let _ = fs::remove_file(dir.path().join("launched"));
             for entry in fs::read_dir(&reports).unwrap() {
@@ -1996,7 +1892,7 @@ mod tests {
             "xcodebuild",
             "while [ ! -f \"$HOME/watcher\" ]; do sleep 0.02; done\ntouch \"$HOME/building\"\n[ -z \"$FAIL\" ] || exit 65\nwhile :; do sleep 0.05; done\n",
         );
-        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App", false);
+        let script = launch_script(&[], "U1", Path::new("/dd/A.app"), "dev.example.App");
         let run = |fail: &str| {
             let _ = fs::remove_file(dir.path().join("building"));
             let _ = fs::remove_file(dir.path().join("watcher"));

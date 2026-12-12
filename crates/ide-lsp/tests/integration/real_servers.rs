@@ -62,7 +62,6 @@ fn lang(id: &str, ext: &str, server: LanguageServerConfig) -> LanguageConfig {
         editing: Default::default(),
         tree_sitter: None,
         language_servers: vec![server],
-        debugger: None,
     }
 }
 
@@ -295,9 +294,6 @@ async fn kmp_lsp_java_end_to_end() {
     .await;
     let tokens = mgr.semantic_tokens(doc).await.unwrap().unwrap();
     assert!(!tokens.data.is_empty() && tokens.data.len() % 5 == 0);
-    let error = mgr.java_debug_server(&path).await.unwrap_err();
-    assert_eq!(error.kind, ide_core::error::ErrorKind::Unavailable);
-    assert!(error.message.contains("jdtls"));
     tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
 }
 

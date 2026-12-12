@@ -22,7 +22,6 @@ test("expands VM options beside the field and returns edited text to the configu
           cwd: null,
           detected: false,
           isTest: false,
-          debugAdapter: "java-debug",
         },
       ],
       editTarget: "layout:jvm",
@@ -31,7 +30,7 @@ test("expands VM options beside the field and returns edited text to the configu
     });
   }, original);
 
-  const config = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const config = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const field = config.getByRole("textbox", { name: "VM options", exact: true });
   const expanded = page.getByRole("dialog", { name: "VM options", exact: true });
   const editor = expanded.getByRole("textbox", { name: "VM options", exact: true });
@@ -89,7 +88,6 @@ async function openComposeConfigurations(page: Page) {
       cwd: null,
       detected: false,
       isTest: false,
-      debugAdapter: null,
     };
     useRun.setState({
       configs: [
@@ -108,7 +106,7 @@ test("changing Run on drops the old Compose pair but leaves siblings and the tar
   workbench: page,
 }) => {
   await openComposeConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const inherit = dialog.getByRole("checkbox", { name: "Inherit ports and run options from target" });
   const ports = dialog.getByRole("textbox", { name: "Published ports" });
   const options = dialog.getByRole("textbox", { name: "Run options" });
@@ -143,7 +141,7 @@ test("overlapping Compose host ports warn without blocking the run configuration
     window.__ipc.handlers.run_configs = () => saved;
   });
   await openComposeConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const ports = dialog.getByRole("textbox", { name: "Published ports" });
   const inherit = dialog.getByRole("checkbox", { name: "Inherit ports and run options from target" });
   const warning = dialog.getByRole("status").filter({ hasText: "is also published by" });
@@ -188,7 +186,6 @@ async function openConfigurations(page: Page, target?: string, beforeLaunch?: Be
         env: { NODE_ENV: "development" },
         detected: false,
         isTest: false,
-        debugAdapter: null,
       };
       useRun.setState({
         configs: [
@@ -208,7 +205,7 @@ async function openConfigurations(page: Page, target?: string, beforeLaunch?: Be
     },
     { target, beforeLaunch },
   );
-  await expect(page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Run Configurations", exact: true })).toBeVisible();
 }
 
 test("before-launch tasks wrap as ordered tags and keep their edit controls", async ({ workbench: page }) => {
@@ -218,7 +215,7 @@ test("before-launch tasks wrap as ordered tags and keep their edit controls", as
     { kind: "buildArtifacts" },
     { kind: "command", target: "make generate" },
   ]);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const tasks = dialog.getByRole("list", { name: "Before launch tasks", exact: true });
   const build = tasks.getByRole("button", { name: "1. Build Project", exact: true });
   const artifacts = tasks.getByRole("button", { name: "2. Build Artifacts", exact: true });
@@ -292,7 +289,6 @@ test("Tomcat can add and edit a Gradle task ahead of the default artifact build"
           env: {},
           detected: false,
           isTest: false,
-          debugAdapter: "java-debug",
           params: { tomcatHome: "/tomcat", deployment: "artifact", buildArtifact: "true" },
         },
       ],
@@ -301,7 +297,7 @@ test("Tomcat can add and edit a Gradle task ahead of the default artifact build"
       editorOpen: true,
     });
   });
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const tasks = dialog.getByRole("list", { name: "Before launch tasks", exact: true });
   await expect(tasks.getByRole("button", { name: "1. Build", exact: true })).toBeVisible();
   await tasks.getByRole("button", { name: "Add task" }).click();
@@ -327,7 +323,7 @@ test("Tomcat can add and edit a Gradle task ahead of the default artifact build"
 test("long run target names leave room for configuration names in the sidebar", async ({ workbench: page }) => {
   const target = "payments-development-shared-staging-runner-west";
   await openConfigurations(page, target);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const tree = dialog.getByRole("tree", { name: "Run configurations", exact: true });
   const row = tree.getByRole("treeitem", { name: /^Payments development server/ });
   const name = row.getByText("Payments development server", { exact: true });
@@ -348,7 +344,7 @@ test("long run target names leave room for configuration names in the sidebar", 
 test("the configuration type list scrolls below its search field in a short window", async ({ workbench: page }) => {
   await page.setViewportSize({ width: 780, height: 370 });
   await openConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   await dialog.getByRole("button", { name: "Add New Configuration", exact: true }).click();
   const chooser = page.getByRole("dialog", { name: "Add New Configuration", exact: true });
   const search = chooser.getByRole("textbox", { name: "Search configuration types" });
@@ -375,7 +371,7 @@ test("run configuration sidebar resizes with mouse and keyboard and remembers th
   workbench: page,
 }) => {
   await openConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const handle = dialog.getByRole("separator", { name: "Run configurations", exact: true });
   await expect(handle).toBeVisible();
   const sidebar = dialog.locator("#run-config-navigation");
@@ -397,7 +393,7 @@ test("run configuration sidebar resizes with mouse and keyboard and remembers th
 
 test("run configuration fields share a control column including the name", async ({ workbench: page }) => {
   await openConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const fields = ["Name", "Command", "Working directory"].map((name) =>
     dialog.getByRole("textbox", { name, exact: true }),
   );
@@ -428,7 +424,7 @@ test("on Linux, Python configuration fields stay aligned with long arguments whe
     useRun.setState({ configs: [config], selectedId: config.id, loaded: true, editorOpen: true });
   }, args);
 
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const content = dialog.locator("#run-config-content");
   const argumentField = dialog.getByRole("textbox", { name: "Arguments", exact: true });
   const fields = ["Name", "Arguments", "Working directory", "Environment variables"].map((name) =>
@@ -456,7 +452,7 @@ test("on Linux, Python configuration fields stay aligned with long arguments whe
 
 test("resizing the configuration dialog grows its panes and keeps the footer visible", async ({ workbench: page }) => {
   await openConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const content = dialog.locator("#run-config-content");
   const initial = (await content.boundingBox())!.height;
   const grip = dialog.getByRole("separator", { name: "Resize", exact: true });
@@ -481,7 +477,7 @@ test("resizing the configuration dialog grows its panes and keeps the footer vis
 
 test("configuration templates keep the form and sidebar usable", async ({ workbench: page }) => {
   await openConfigurations(page);
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   await dialog.getByRole("button", { name: "Edit configuration templates…", exact: true }).click();
   await dialog.getByRole("option", { name: "Shell Script", exact: true }).click();
   await expect(dialog.getByRole("textbox", { name: "Script path", exact: true })).toBeVisible();
@@ -500,7 +496,7 @@ test("Java, npm and Python forms fit narrow and zoomed content panes", async ({ 
       const config = newConfigOfType(typeFor(kind)!, []);
       useRun.setState({ configs: [config], selectedId: config.id, loaded: true, editorOpen: true });
     }, kind);
-    const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
     await expect(dialog).toBeVisible();
     for (const zoom of [1, 1.25]) {
       await page.evaluate((zoom) => document.documentElement.style.setProperty("zoom", String(zoom)), zoom);
@@ -526,7 +522,7 @@ test("Tomcat retains its tabbed form and an independently scrolling panel", asyn
     const config = newConfigOfType(typeFor("tomcat")!, []);
     useRun.setState({ configs: [config], selectedId: config.id, loaded: true, editorOpen: true });
   });
-  const dialog = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   await expect(dialog).toBeVisible();
   for (const tab of ["Server", "Deployment", "Logs", "Startup/Connection"]) {
     await dialog.getByRole("tab", { name: tab, exact: true }).click();

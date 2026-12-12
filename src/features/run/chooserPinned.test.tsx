@@ -24,7 +24,6 @@ const config = (id: string, kind = "npm"): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 const configs = [config("build"), config("serve"), config("App", "application")];
 
@@ -68,32 +67,6 @@ it("lists pinned configurations first, in pin order, and not again in their grou
   expect(names(buildRows(configs, "s", null, [], ["serve"]))).toEqual(["[Pinned]", "serve", "---", "edit"]);
 });
 
-it("adds and selects a Unity attach configuration without hiding other configurations", async () => {
-  useProject.setState({ project: { root: "/pinned", unity: {} } as never });
-  await loadConfigs();
-  expect(useRun.getState().configs.map((c) => c.id)).toEqual(["build", "serve", "App", "unity-editor"]);
-  expect(useRun.getState().selectedId).toBe("unity-editor");
-  await loadConfigs();
-  expect(useRun.getState().configs.filter((c) => c.kind === "unity-editor")).toHaveLength(1);
-});
-
-it("keeps a configuration whose id collides with the Unity default", async () => {
-  useProject.setState({ project: { root: "/pinned", unity: {} } as never });
-  ipc.runConfigs.mockResolvedValue({ status: "ok", data: [config("unity-editor")] });
-  await loadConfigs();
-  expect(useRun.getState().configs.map((c) => c.id)).toEqual(["unity-editor", "unity-editor-attach"]);
-  expect(useRun.getState().selectedId).toBe("unity-editor-attach");
-});
-
-it("retains a saved Unity configuration and selected configuration", async () => {
-  useProject.setState({ project: { root: "/pinned", unity: {} } as never });
-  ipc.runConfigs.mockResolvedValue({ status: "ok", data: [...configs, config("my-unity", "unity-editor")] });
-  useRun.setState({ selectedId: "serve" });
-  await loadConfigs();
-  expect(useRun.getState().configs.filter((c) => c.kind === "unity-editor")).toHaveLength(1);
-  expect(useRun.getState().selectedId).toBe("serve");
-});
-
 it("keeps pins per project across reloads", async () => {
   await loadConfigs();
   togglePinned("serve");
@@ -132,7 +105,7 @@ it("offers the configuration's executors, Edit and Delete in its actions menu, a
   fireEvent.pointerMove(screen.getByRole("option", { name: /^serve/ }));
   fireEvent.keyDown(screen.getByLabelText("Search configurations"), { key: "ArrowRight" });
   const items = screen.getAllByRole("menuitem").map((el) => el.textContent);
-  expect(items).toEqual(["Run", "Debug", "Edit…", "Pin", "Delete"]);
+  expect(items).toEqual(["Run", "Edit…", "Pin", "Delete"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Edit…" }));
   expect(useRun.getState().chooserOpen).toBe(false);
   expect(useRun.getState().selectedId).toBe("serve");
@@ -333,34 +306,18 @@ it("lists the configurations started last after the pinned ones, newest first", 
   ]);
 });
 
-it("marks a configuration recent when a run or debug session starts", async () => {
+it("marks a configuration recent when a run session starts", async () => {
   const { markRecent, trackRecentConfigurations, MAX_RECENT } = await import("./store");
-  const { useDebugRunSessions } = await import("@/workbench/contributions");
   await loadConfigs();
   const off = trackRecentConfigurations();
   const session = (id: string, startedAt: number) =>
     ({ id: `s-${id}`, config: config(id), runId: null, status: "running", startedAt }) as never;
   useRun.setState({ sessions: [session("build", 1)] });
-  useDebugRunSessions.setState({
-    sessions: [
-      {
-        id: 1,
-        configId: "App",
-        name: "App",
-        startedAt: 2,
-        paused: false,
-        rerun: null,
-        stop: () => {},
-        resume: () => {},
-      },
-    ],
-  });
-  expect(useRun.getState().recent).toEqual(["App", "build"]);
+  expect(useRun.getState().recent).toEqual(["build"]);
   // A rerun reuses the session with a new start time.
   useRun.setState({ sessions: [session("build", 3)] });
-  expect(useRun.getState().recent).toEqual(["build", "App"]);
+  expect(useRun.getState().recent[0]).toBe("build");
   off();
-  useDebugRunSessions.setState({ sessions: [] });
   for (let i = 0; i < MAX_RECENT + 2; i++) markRecent(`c${i}`);
   expect(useRun.getState().recent).toHaveLength(MAX_RECENT);
   resetRuns();

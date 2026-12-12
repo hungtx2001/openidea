@@ -24,9 +24,3 @@ args = ["stdio"]
 root-markers = ["Gemfile", ".solargraph.yml"]
 install-hint = "gem install solargraph"
 
-[debugger]
-adapter = "rdbg"
-command = "rdbg"
-args = ["-O", "--port", "${port}", "-c"]
-transport = "tcp"
-install-hint = "gem install debug"

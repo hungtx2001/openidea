@@ -1,15 +1,13 @@
 /**
  * Run targets (Settings › Run Targets): configurations with a `target` run over
- * SSH, in a Docker / Compose container or in a WSL distribution. Labels, the debug and executor guards,
- * and the connection remedies of `runStart`.
+ * SSH, in a Docker / Compose container or in a WSL distribution. Labels and the
+ * connection remedies of `runStart`.
  */
 import { useRunTargets, withRunTarget } from "@/platform/runTargetSelection";
-import { executeAction } from "@/platform/actions";
-import { tx, txTemplate } from "@/platform/i18n";
+import { tx } from "@/platform/i18n";
 import { call, commands, IpcError, type RunConfig } from "@/platform/ipc";
 import { inContainer, type RunTargetValid, type SshConfigValid } from "@/platform/remoteSettings";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { promptSecret } from "./dialogs";
 
@@ -65,93 +63,6 @@ export function containerTarget(
   if (!config) return null;
   const target = targetOf(withRunTarget(config), targets);
   return target && (inContainer(target) || target.kind === "wsl") ? target.id : null;
-}
-
-/**
- * A Python configuration, a Node.js one (a Node.js configuration or a `.js` / `.ts` file run; not
- * npm scripts, whose child processes would need js-debug's auto attach there) or a Go one, on an
- * SSH, Docker or Compose target, or a PHP one in a Docker or Compose target: debugged there
- * (`debugOnTarget`).
- */
-export function targetDebuggable(
-  config: RunConfig,
-  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
-): boolean {
-  config = withRunTarget(config);
-  const target = targetOf(config, targets);
-  if (!target) return false;
-  // Xdebug connects from the container to the debugger here; over SSH nothing forwards that way.
-  if (config.debugAdapter === "php-debug") return inContainer(target);
-  const supported =
-    config.debugAdapter === "debugpy" ||
-    (config.debugAdapter === "js-debug" && config.kind === "node") ||
-    (config.debugAdapter === "delve" && config.kind === "go");
-  return (target.kind === "ssh" || inContainer(target)) && supported;
-}
-
-/**
- * Debugging on run targets is supported for Python, Node.js and Go on SSH and container targets: tells
- * so (offering Run) and returns true when `config` can't be debugged where it runs.
- */
-export function remoteDebugBlocked(
-  config: RunConfig,
-  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
-): boolean {
-  config = withRunTarget(config);
-  if (!config.target || targetDebuggable(config, targets)) return false;
-  const target = targetName(config, targets) ?? config.target;
-  const where = targetOf(config, targets);
-  notifications().notify({
-    group: "run",
-    level: "warning",
-    key: "run.remoteDebug",
-    title:
-      where && inContainer(where)
-        ? "Only Python, Node.js, Go and PHP can be debugged in containers"
-        : where?.kind === "ssh"
-          ? "Only Python, Node.js and Go can be debugged on SSH run targets"
-          : "Debugging on run targets is not supported",
-    body: txTemplate(
-      `'${config.name}' runs on ${target}. Run it, or choose “Local machine” under “Run on” to debug it.`,
-    ),
-    actions: [
-      { label: "Run", run: () => void executeAction("run.runConfig", config.id) },
-      { label: "Edit Configuration…", run: () => void executeAction("run.editConfigs", config.id) },
-    ],
-  });
-  return true;
-}
-
-/**
- * Coverage and profiling read their results on this machine: tells so (offering
- * Run) and returns true when `config` runs in a container or a WSL distribution.
- */
-export function containerExecutorBlocked(
-  config: RunConfig,
-  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
-): boolean {
-  const target = targetOf(config, targets);
-  if (!target || !(inContainer(target) || target.kind === "wsl")) return false;
-  const where = target.name.trim() || target.id;
-  const wsl = target.kind === "wsl";
-  notifications().notify({
-    group: "run",
-    level: "warning",
-    key: "run.containerExecutor",
-    title: wsl
-      ? "Coverage and profiling are not supported on WSL"
-      : "Coverage and profiling are not supported in containers",
-    body: wsl
-      ? txTemplate(`'${config.name}' runs in WSL on ${where}. Run it, or choose “Local machine” under “Run on”.`)
-      : txTemplate(
-          `'${config.name}' runs in a container on ${where}. Run it, or choose “Local machine” under “Run on”.`,
-        ),
-    actions: [
-      { label: "Run", run: () => void executeAction("run.runConfig", config.id) },
-      { label: "Edit Configuration…", run: () => void executeAction("run.editConfigs", config.id) },
-    ],
-  });
-  return true;
 }
 
 export type StartRemedy = "trustHost" | "sshSecret" | null;

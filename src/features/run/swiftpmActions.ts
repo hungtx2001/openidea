@@ -23,7 +23,6 @@ export function swiftPackageCommand(operation: SwiftPackageOperation, path: stri
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

@@ -50,24 +50,6 @@ fn find<'a>(list: &'a [ToolInfo], name: &str) -> &'a ToolInfo {
 }
 
 #[test]
-fn unity_adapter_download_is_pinned_and_checksum_verified() {
-    let env = Env::new();
-    let tools = env.tools();
-    let spec = registry::find("unity-debug").unwrap();
-    let Method::Release { source, assets, locate } = spec.method else { panic!("expected release") };
-    // A fixed release resolves without a network request.
-    let curl = env.sys.join(if cfg!(windows) { "curl.exe" } else { "curl" });
-    fs::write(&curl, b"unused").unwrap();
-    archive::make_executable(&curl).unwrap();
-    let http = Http::new(env.sys.as_os_str()).unwrap();
-    let download = tools.resolve_release(&http, source, assets, &CancellationToken::new()).unwrap();
-    assert_eq!(download.version, "3.0.1");
-    assert!(download.url.starts_with("https://github.com/Unity-Technologies/vscode-unity-debug/releases/download/"));
-    assert_eq!(download.sha256.as_deref(), Some("4fa00660e0b52b0413726f80962e7d3d6efd41ac6cfd4df39520cae4a8ba5bd0"));
-    assert_eq!(locate, &["UnityDebug.exe"]);
-}
-
-#[test]
 fn bundled_lombok_replaces_legacy_installs_on_every_platform_without_downloads() {
     for os in [Os::Mac, Os::Linux, Os::Windows] {
         for arch in [platform::Arch::Arm64, platform::Arch::X64] {
@@ -184,7 +166,6 @@ fn everything_missing_on_an_empty_system() {
     let sass = find(&list, "some-sass-language-server");
     assert_eq!(sass.install_method.as_deref(), Some("npm"));
     assert_eq!(sass.languages, ["Sass"]);
-    assert!(find(&list, "delve").kind == ToolKind::Debugger);
 }
 
 #[test]
@@ -229,8 +210,6 @@ fn python_servers_name_uv_when_it_makes_the_virtualenv() {
         assert_eq!(tool.install_method.as_deref(), Some("uv (virtualenv)"), "{name}");
         assert!(tool.can_install, "{name}: uv alone is enough");
     }
-    // debugpy's private copy is always made by `python -m pip`.
-    assert_eq!(find(&list, "debugpy").install_method.as_deref(), Some("pip (private copy)"));
 }
 
 #[cfg(unix)]
@@ -742,23 +721,6 @@ done"#,
     assert!(!uninstall.contains("typescript"), "typescript-language-server still needs it: {uninstall}");
 }
 
-#[test]
-fn installed_bundle_is_detected_and_resolvable() {
-    let env = Env::new();
-    let tools = env.tools();
-    assert_eq!(tools.info("java-debug", &langs()).unwrap().status, ToolStatus::Missing);
-    let bin = env.root.join("java-debug/bin");
-    fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("com.microsoft.java.debug.plugin.jar"), b"PK").unwrap();
-    let info = tools.info("java-debug", &langs()).unwrap();
-    assert_eq!(info.status, ToolStatus::Installed);
-    assert_eq!(info.kind, ToolKind::Debugger);
-    assert_eq!(info.languages, ["Java"]);
-    let app_data = env.root.parent().unwrap();
-    assert_eq!(managed_bundle(app_data, "java-debug"), Some(bin.join("com.microsoft.java.debug.plugin.jar")));
-    assert_eq!(managed_bundle(app_data, "jdtls"), None, "not a bundle");
-}
-
 #[cfg(unix)]
 #[test]
 fn custom_paths_win_and_report_their_version() {
@@ -778,35 +740,6 @@ fn custom_paths_win_and_report_their_version() {
     let zls = find(&list, "zls");
     assert_eq!(zls.status, ToolStatus::Missing);
     assert!(zls.custom_error.as_deref().unwrap().contains("does not exist"));
-}
-
-#[test]
-fn a_debugger_named_like_its_server_is_listed_by_its_command() {
-    let list = Env::new().tools().list(&langs());
-    let server = find(&list, "elixir-ls");
-    assert_eq!((server.kind, server.command.as_str()), (ToolKind::LanguageServer, "elixir-ls"));
-    let debugger = find(&list, "elixir-ls-debugger");
-    assert_eq!((debugger.kind, debugger.command.as_str()), (ToolKind::Debugger, "elixir-ls-debugger"));
-    assert_eq!(debugger.languages, vec!["Elixir".to_string()]);
-}
-
-#[cfg(unix)]
-#[test]
-fn elixir_ls_needs_elixir_and_lists_its_debugger() {
-    let env = Env::new();
-    env.script(&env.sys, "curl", "exit 0");
-    let list = env.tools().list(&langs());
-    let server = find(&list, "elixir-ls");
-    assert_eq!(server.install_method.as_deref(), Some("GitHub release"));
-    assert!(!server.can_install);
-    assert!(server.unavailable_reason.as_deref().unwrap().contains("Elixir is required"));
-    let debugger = find(&list, "elixir-ls-debugger");
-    assert_eq!((debugger.kind, debugger.languages.as_slice()), (ToolKind::Debugger, ["Elixir".to_string()].as_slice()));
-
-    env.script(&env.sys, "elixir", "exit 0");
-    let list = env.tools().list(&langs());
-    assert!(find(&list, "elixir-ls").can_install);
-    assert!(find(&list, "elixir-ls-debugger").can_install);
 }
 
 #[cfg(unix)]
@@ -1099,16 +1032,6 @@ fn dotnet_tool_on_an_older_sdk_names_the_sdk_and_an_alternative_that_runs_on_it(
 }
 
 #[test]
-fn kotlin_debugger_uses_existing_release_recipe_and_language_definition() {
-    let spec = registry::find("kotlin-debug-adapter").unwrap();
-    assert!(matches!(
-        spec.method,
-        Method::Release { source: ReleaseSource::GitHub { repo: "fwcd/kotlin-debug-adapter" }, .. }
-    ));
-    assert!(langs().iter().any(|l| l.debugger.as_ref().is_some_and(|d| d.adapter == spec.name)));
-}
-
-#[test]
 fn the_installing_request_can_still_cancel_its_shared_install() {
     let owner = CancellationToken::new();
     let slot = match install_slot("taplo", &owner) {
@@ -1298,96 +1221,6 @@ esac
                 .contains("failed")
         );
     }
-}
-
-/// Installs of one tool name share a process-wide slot: tests installing debugpy take turns.
-#[cfg(unix)]
-static DEBUGPY_INSTALL: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
-
-#[cfg(unix)]
-#[test]
-fn selected_python_is_used_for_pip_and_uv_even_with_a_versioned_filename() {
-    let _guard = DEBUGPY_INSTALL.lock();
-    let env = Env::new();
-    env.script(&env.sys, "python3", "exit 99");
-    let sdk = env._tmp.path().join("python-sdk");
-    let pip_log = env._tmp.path().join("pip.log");
-    env.script(
-        &sdk,
-        "python3.14",
-        &format!(
-            r#"
-echo "$@" >> '{log}'
-[ "$1" = "-c" ] && exit 1
-while [ $# -gt 0 ]; do
-    if [ "$1" = "--target" ]; then
-        /bin/mkdir -p "$2/debugpy" "$2/debugpy-1.2.3.dist-info"
-        /usr/bin/touch "$2/debugpy/__init__.py"
-        exit 0
-    fi
-    shift
-done
-exit 1
-"#,
-            log = pip_log.display()
-        ),
-    );
-    let tools = env.tools().with_runtime(BTreeMap::from([("python".into(), sdk.join("python3.14"))]), BTreeMap::new());
-    assert_eq!(tools.python(), Some(sdk.join("python3.14")));
-    let info = tools.install("debugpy", &langs(), &CancellationToken::new(), &|_| {}).unwrap();
-    assert_eq!(info.status, ToolStatus::Installed);
-    assert_eq!(info.version.as_deref(), Some("1.2.3"));
-    assert!(fs::read_to_string(pip_log).unwrap().contains("-m pip install"));
-    let log = env._tmp.path().join("uv.log");
-    env.script(&env.sys, "uv", &format!("echo \"$@\" >> '{}'; exit 1", log.display()));
-    let _ = tools.install("ruff", &langs(), &CancellationToken::new(), &|_| {});
-    let args = fs::read_to_string(log).unwrap();
-    assert!(args.contains(&format!("--python {}", sdk.join("python3.14").display())), "{args}");
-}
-
-/// A virtualenv made by uv has no pip: debugpy's private copy is made with pip through uv.
-#[cfg(unix)]
-#[test]
-fn debugpy_installs_through_uv_when_the_selected_python_has_no_pip() {
-    let _guard = DEBUGPY_INSTALL.lock();
-    let env = Env::new();
-    let venv = env._tmp.path().join("project/.venv/bin");
-    env.script(&venv, "python", "echo \"$(basename \"$0\"): No module named pip\" >&2; exit 1");
-    let log = env._tmp.path().join("uv.log");
-    env.script(
-        &env.sys,
-        "uv",
-        &format!(
-            r#"
-echo "$@" >> '{log}'
-while [ $# -gt 0 ]; do
-    if [ "$1" = "--target" ]; then
-        /bin/mkdir -p "$2/debugpy" "$2/debugpy-1.8.0.dist-info"
-        /usr/bin/touch "$2/debugpy/__init__.py"
-        exit 0
-    fi
-    shift
-done
-exit 1
-"#,
-            log = log.display()
-        ),
-    );
-    let tools = env.tools().with_runtime(BTreeMap::from([("python".into(), venv.join("python"))]), BTreeMap::new());
-    let lines = Mutex::new(Vec::new());
-    let info = tools
-        .install("debugpy", &langs(), &CancellationToken::new(), &|e| {
-            if let InstallEvent::Line { text } = e {
-                lines.lock().push(text);
-            }
-        })
-        .unwrap();
-    assert_eq!(info.status, ToolStatus::Installed);
-    assert_eq!(info.version.as_deref(), Some("1.8.0"));
-    let args = fs::read_to_string(log).unwrap();
-    assert!(args.starts_with("tool run pip install "), "{args}");
-    assert!(args.contains("--platform any"), "{args}");
-    assert!(lines.lock().iter().any(|l| l.contains("has no pip")));
 }
 
 #[test]
@@ -1651,53 +1484,6 @@ fn an_npm_tsserver_plugin_is_installed_at_its_pinned_version_only() {
 }
 
 #[test]
-fn netcoredbg_is_installable_only_where_samsung_publishes_a_build() {
-    for (os, arch, no_build) in [
-        (Os::Mac, platform::Arch::Arm64, None),
-        (Os::Mac, platform::Arch::X64, Some("for Intel Macs")),
-        (Os::Linux, platform::Arch::X64, None),
-        (Os::Linux, platform::Arch::Arm64, None),
-        (Os::Windows, platform::Arch::X64, None),
-        (Os::Windows, platform::Arch::Arm64, Some("for Windows on ARM64")),
-    ] {
-        let env = Env::new();
-        // curl exists, so a platform with a build is installable.
-        let curl = env.sys.join(if os == Os::Windows { "curl.exe" } else { "curl" });
-        fs::write(&curl, "").unwrap();
-        #[cfg(unix)]
-        archive::make_executable(&curl).unwrap();
-        let path = std::env::join_paths([&env.sys]).unwrap();
-        let tools = Tools::with_paths(env.root.clone(), path, Platform { os, arch });
-        let info = tools.info("netcoredbg", &langs()).unwrap();
-        let reason = info.unavailable_reason.unwrap_or_default();
-        match no_build {
-            Some(platform) => {
-                assert!(!info.can_install, "{os:?} {arch:?}");
-                assert!(reason.contains(platform) && reason.contains("Build it from source"), "{reason}");
-                // Refused before anything is downloaded, so offline says the same.
-                let error = tools.install("netcoredbg", &langs(), &CancellationToken::new(), &|_| {}).unwrap_err();
-                assert_eq!(error.message, reason);
-            }
-            None => assert!(!reason.contains("netcoredbg"), "{os:?} {arch:?}: {reason}"),
-        }
-    }
-}
-
-#[test]
-fn an_intel_mac_cannot_install_an_arm64_only_release() {
-    let method = registry::find("netcoredbg").unwrap().method;
-    for (arch, buildable) in [(platform::Arch::X64, false), (platform::Arch::Arm64, true)] {
-        let env = Env::new();
-        // No curl on the fake PATH: a platform with a build asks for it, one without says so.
-        let tools = Tools::with_paths(env.root.clone(), OsString::new(), Platform { os: Os::Mac, arch });
-        let reason = tools.method_missing(method).unwrap();
-        assert_eq!(reason.contains("curl"), buildable, "{reason}");
-    }
-}
-
-/// The Rust server fallback languages use: listed with their language, installable
-/// from GitHub releases, and covered for every platform they publish a build for.
-#[test]
 fn rust_server_fallbacks_are_listed_with_their_language_and_installable() {
     let env = Env::new();
     env.script(&env.sys, "curl", "exit 0");
@@ -1740,24 +1526,4 @@ fn rust_server_release_assets_match_published_builds() {
     assert!(published("shuck", linux_arm).contains("shuck-cli-aarch64-unknown-linux-gnu.tar.xz"));
     assert!(published("shuck", linux_x64).contains("shuck-cli-x86_64-unknown-linux-gnu.tar.xz"));
     assert!(published("shuck", win_x64).contains("shuck-cli-x86_64-pc-windows-msvc.zip"));
-}
-
-#[cfg(unix)]
-#[test]
-fn netcoredbg_on_path_or_in_settings_is_used_without_a_prebuilt_release() {
-    let env = Env::new();
-    env.script(&env.sys, "netcoredbg", "echo");
-    let chosen = env.sys.join("netcoredbg");
-    let intel = Platform { os: Os::Mac, arch: platform::Arch::X64 };
-    let path = std::env::join_paths([&env.sys]).unwrap();
-    let info = Tools::with_paths(env.root.clone(), path, intel).info("netcoredbg", &langs()).unwrap();
-    assert_eq!(info.status, ToolStatus::OnPath);
-    assert_eq!(info.path, Some(chosen.clone().into()));
-
-    let info = Tools::with_paths(env.root.clone(), OsString::new(), intel)
-        .with_custom_paths([("netcoredbg".to_owned(), chosen.clone())].into())
-        .info("netcoredbg", &langs())
-        .unwrap();
-    assert_eq!(info.status, ToolStatus::Custom);
-    assert_eq!(info.path, Some(chosen.into()));
 }

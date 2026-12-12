@@ -26,7 +26,6 @@ const cfg = (command: string, args: string[], kind = "npm"): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 
 const names = (r: TestResults) => snapshotFailures(r.roots).map((n) => n.path.slice(1).join(" "));

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunConfig } from "@/platform/ipc";
 import { frameworkFor } from "./testing";
-import { jdwpLaunch } from "./javaDebug";
 import { junitCommandLine } from "./junitType";
 
 const cfg = (over: Partial<RunConfig> & { id: string; kind: string }): RunConfig => ({
@@ -12,7 +11,6 @@ const cfg = (over: Partial<RunConfig> & { id: string; kind: string }): RunConfig
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 
@@ -94,11 +92,10 @@ describe("JUnit configurations", () => {
     expect(junitCommandLine({ module: ".", testKind: "all" }, root).args).toEqual(["test"]);
   });
 
-  it("run nothing without a Maven or Gradle build, and debug and report like build runs", () => {
+  it("run nothing without a Maven or Gradle build, and report like build runs", () => {
     expect(junitCommandLine({ testKind: "all" }, []).command).toBe("");
     const line = junitCommandLine({ testKind: "class", className: "a.OrderTest" }, maven);
     const config = cfg({ id: "j", kind: "junit", isTest: true, ...line });
     expect(frameworkFor(config)).toBe("jvm");
-    expect(jdwpLaunch(config)?.args.join(" ")).toMatch(/-Dmaven\.surefire\.debug=/);
   });
 });

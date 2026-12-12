@@ -98,8 +98,7 @@ pub async fn doc_save(host: &Host, window: &str, doc: DocId) -> IdeResult<()> {
         remember_saved_encodings(&project);
         Ok(())
     })
-    .await?;
-    host.debugger.refresh_source_mirrors(host.owner_window(window)).await
+    .await
 }
 
 /// Load Changes from Disk: discards the buffer's unsaved changes and reads its file again.
@@ -121,9 +120,6 @@ pub async fn doc_autosave(host: &Host, window: &str, doc: DocId) -> IdeResult<bo
             Ok(saved)
         })
         .await?;
-    if saved {
-        host.debugger.refresh_source_mirrors(host.owner_window(window)).await?;
-    }
     Ok(saved)
 }
 
@@ -135,8 +131,7 @@ pub async fn doc_save_all(host: &Host, window: &str) -> IdeResult<()> {
         remember_saved_encodings(&project);
         saved
     })
-    .await?;
-    host.debugger.refresh_source_mirrors(host.owner_window(window)).await
+    .await
 }
 
 #[command(trust = always)]

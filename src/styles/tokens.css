@@ -69,8 +69,6 @@ html[data-os="windows"] {
   --bg-selected: #2a4371;
   --bg-selected-strong: #2e4d89;
   --bg-current-line: #1f2024;
-  --bg-debug-line: #2a5091;
-  --bg-breakpoint-line: #3b2425;
   --bg-backdrop: #26282c;
   --bg-input: #191a1c;
 
@@ -132,19 +130,6 @@ html[data-os="windows"] {
   --diff-conflict-stripe: #8f5247;
   /* diff folded-unchanged separator wave (IDEA DIFF_SEPARATOR_WAVE): follows the theme's subtle text. */
   --diff-separator-wave: var(--fg-subtle);
-
-  /* coverage (IDEA LINE_FULL / PARTIAL / NONE_COVERAGE), following the theme's status colours */
-  --coverage-covered: var(--gutter-added);
-  --coverage-partial: var(--warning);
-  --coverage-uncovered: var(--danger);
-  /* profiler flame graph: warm, low-contrast frames; search matches in the accent */
-  --flame-1: color-mix(in srgb, var(--warning) 45%, var(--bg-elev));
-  --flame-2: color-mix(in srgb, var(--warning) 32%, var(--bg-elev));
-  --flame-3: color-mix(in srgb, var(--danger) 36%, var(--bg-elev));
-  --flame-4: color-mix(in srgb, var(--danger) 26%, var(--bg-elev));
-  --flame-match: color-mix(in srgb, var(--accent) 60%, var(--bg-elev));
-  --flame-type: color-mix(in srgb, var(--accent) 30%, var(--bg-elev));
-  --flame-fg: var(--fg-strong);
 
   /* syntax (Islands Dark scheme) */
   --syn-keyword: #cf8e6d;
@@ -266,7 +251,6 @@ html[data-os="windows"] {
   --editor-error-decoration: underline wavy #fa6675;
   --editor-warning-decoration: underline wavy #f2c55c;
   --editor-warning-background: transparent;
-  --bg-breakpoint-line: #40252b;
   --fg-completion-match: #538af9;
   --bg-editor-inline: #212326;
   --bg-editor-banner: #233558;
@@ -616,8 +600,6 @@ html[data-os="windows"] {
   --bg-selected: #d0dffe;
   --bg-selected-strong: #bdd3ff;
   --bg-current-line: #f5f8fe;
-  --bg-debug-line: #d4e2ff;
-  --bg-breakpoint-line: #faeae6;
   --bg-backdrop: #e9eaee;
   --bg-input: #ffffff;
 
@@ -795,7 +777,6 @@ html[data-os="windows"] {
   --editor-error-decoration: underline wavy #f50000;
   --editor-warning-decoration: none;
   --editor-warning-background: #fcf4d4;
-  --bg-breakpoint-line: #faeae6;
   --fg-completion-match: #2f5eb9;
   --bg-editor-inline: #f7f8f9;
   --bg-editor-banner: #f7f8ff;
@@ -941,8 +922,6 @@ html[data-os="windows"] {
   --bg-selected: #1f3a73;
   --bg-selected-strong: #2a4b8f;
   --bg-current-line: #131418;
-  --bg-debug-line: #002673;
-  --bg-breakpoint-line: #3a1c1f;
   --bg-backdrop: #1a1b1e;
   --bg-input: #000000;
 
@@ -1106,7 +1085,6 @@ html[data-os="windows"] {
   --editor-error-decoration: underline wavy #ff6b78;
   --editor-warning-decoration: underline wavy #ffd36b;
   --editor-warning-background: transparent;
-  --bg-breakpoint-line: #4d1f28;
   --fg-completion-match: #8fb3ff;
   --bg-editor-inline: #1a1b1e;
   --bg-editor-banner: #1b2c52;
@@ -1379,10 +1357,8 @@ html[data-os="windows"] {
   --scrollbar-thumb: color-mix(in srgb, var(--palette-fg) 24%, transparent);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--palette-fg) 42%, transparent);
   --bg-scrim: color-mix(in srgb, var(--palette-bg) 68%, transparent);
-  --bg-debug-line: color-mix(in srgb, var(--palette-blue) 12%, var(--palette-bg));
   --bg-editor-banner: color-mix(in srgb, var(--palette-blue) 12%, var(--palette-bg));
   --bg-feedback-info: color-mix(in srgb, var(--palette-blue) 12%, var(--palette-bg));
-  --bg-breakpoint-line: color-mix(in srgb, var(--palette-red) 12%, var(--palette-bg));
   --bg-identifier-under-caret-write: color-mix(in srgb, var(--palette-red) 12%, var(--palette-bg));
   --bg-feedback-error: color-mix(in srgb, var(--palette-red) 12%, var(--palette-bg));
   --bg-feedback-warning: color-mix(in srgb, var(--palette-yellow) 12%, var(--palette-bg));
@@ -1763,10 +1739,6 @@ html[data-os="windows"] {
   --bg-search-result: #404861;
   --bg-text-search-result: #363827;
   --bg-text-search-result-current: #66731d;
-  --bg-breakpoint-line: #42372b;
-  --coverage-covered: #445956;
-  --coverage-partial: #807540;
-  --coverage-uncovered: #704b25;
 }
 :root[data-theme="light"][data-red-green]:not([data-color-theme], [data-plugin-theme]) {
   --syn-keyword: #00428c;

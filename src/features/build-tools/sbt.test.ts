@@ -23,7 +23,6 @@ const saved = (cwd: string | null, kind = "sbt"): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 
 const labels = (nodes: SbtNode[] | undefined) => nodes?.map(sbtLabel);

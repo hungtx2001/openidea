@@ -104,7 +104,6 @@ pub async fn run_application_build(
             env,
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: ide_run::RunExtras {
                 include_system_env: config.extras.include_system_env,
@@ -177,18 +176,6 @@ pub async fn run_import_configs(
 #[command(trust = always)]
 pub fn run_system_env() -> std::collections::BTreeMap<String, String> {
     ide_run::system_env()
-}
-
-/// Variables of the `.env` files a debug launch names, for the debugger to start with.
-#[command(trust = trusted)]
-pub async fn run_env_files(files: Vec<std::path::PathBuf>) -> IdeResult<std::collections::BTreeMap<String, String>> {
-    // In order (later files win): the same files a run loads, over the system environment
-    // debug adapters inherit.
-    crate::ops::blocking(move || {
-        ide_run::envfile::load(&files, &ide_run::system_env())
-            .map_err(|e| IdeError::not_found(format!("cannot read .env file: {e}")))
-    })
-    .await
 }
 
 /// Writes the Gradle init script adding `jvm_args` to the JVMs the build forks; returns its path.
@@ -492,7 +479,6 @@ async fn run_tomcat_build_inner(
             env: plan.env.clone(),
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: ide_run::RunExtras {
                 include_system_env: config.extras.include_system_env,
@@ -620,7 +606,6 @@ ide_command::domain!(
     run_dotnet_discover_tests,
     run_dotnet_resolve,
     run_xcode_test_results,
-    run_env_files,
     run_gradle_init_script,
     run_gradle_jvm_args_script,
     run_import_configs,
@@ -686,7 +671,6 @@ mod tests {
             env: Default::default(),
             detected: false,
             is_test,
-            debug_adapter: None,
             allow_parallel: false,
             extras: ide_run::RunExtras {
                 emulate_terminal: terminal,
@@ -798,7 +782,6 @@ mod tests {
                 env: Default::default(),
                 detected: false,
                 is_test: false,
-                debug_adapter: None,
                 allow_parallel: false,
                 extras: Default::default(),
             };

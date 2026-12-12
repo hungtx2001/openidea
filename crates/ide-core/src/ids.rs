@@ -34,8 +34,6 @@ id_type!(
     TerminalId,
     /// A process started from a run configuration.
     RunId,
-    /// A debug adapter session.
-    DebugSessionId,
     /// A running language server instance.
     ServerId,
     /// A long-running background task shown in the status bar.

@@ -1,24 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { JavaLaunchInfo, RunConfig, TestCaseReport } from "@/platform/ipc";
-import {
-  formatCompileErrors,
-  joinJavaArgs,
-  JDWP_AGENT,
-  jdwpListeningPort,
-  optsOutOfAttach,
-  parseJavaArgs,
-  resolveJavaCommand,
-  SERVER_LOG_VM_ARGS,
-} from "@/platform/javaLaunch";
-import { useBuildModel } from "@/platform/buildModel";
-import { usePlatform } from "@/platform/platformInfo";
+import { formatCompileErrors, parseJavaArgs, resolveJavaCommand, SERVER_LOG_VM_ARGS } from "@/platform/javaLaunch";
 import { useProject } from "@/platform/project";
 import { applicationConfig, jvmModuleDir, jvmTestConfig } from "./application";
 import { frameworkFor } from "./testing";
 import { rerunFailedConfig } from "./testing/rerun";
 import { buildRows } from "./ConfigChooser";
-import { jdwpLaunch } from "./javaDebug";
-import { DELEGATED_DEBUG } from "./gradleRun";
 import { firstTopLevelType, jvmMainCandidates, scanJvmTargets } from "./jvmTargets";
 import { adoptTemporary, applyTestReports, MAX_TEMPORARY, saveTemporary, testReportEvents, useRun } from "./store";
 import { jvmParser, TestResults } from "./testing";
@@ -32,7 +19,6 @@ const cfg = (over: Partial<RunConfig> & { id: string; kind: string }): RunConfig
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 
@@ -234,15 +220,9 @@ describe("application configurations", () => {
     expect(jvmModuleDir("services/api/src/main/java/a/App.java", [], modules)).toBe("services/api");
   });
 
-  it("adds JDWP to a script explicitly assigned the Kotlin debugger", () => {
-    const rc = cfg({ id: "kotlin-script", kind: "shell", command: "./run.sh", debugAdapter: "kotlin-debug-adapter" });
-    expect(jdwpLaunch(rc)?.env.JAVA_TOOL_OPTIONS).toContain("-agentlib:jdwp=");
-  });
-
   it("routes Kotlin facade and @file:JvmName Application configurations to Kotlin", () => {
     for (const className of ["org.example.MainKt", "org.example.CustomFacade"]) {
       expect(applicationConfig({ className }, "src/main/kotlin/Main.kt")).toMatchObject({
-        debugAdapter: "kotlin-debug-adapter",
         args: ["-cp", "${classpath}", className],
       });
     }
@@ -261,7 +241,6 @@ describe("application configurations", () => {
       command: "java",
       args: ["-cp", "${classpath}", "com.example.demo.SpringDemoApplication"],
       cwd: null,
-      debugAdapter: "java-debug",
       isTest: false,
     });
     expect(applicationConfig({ className: "a.Tool" }, "m/src/test/java/a/Tool.java")).toMatchObject({
@@ -355,7 +334,6 @@ class OrderTest {
       module: "shop",
       cwd: "shop",
       isTest: true,
-      debugAdapter: "java-debug",
     });
     expect(targetConfig(target(jupiter, "OrderTest"), rel, maven, jupiter)!.args.at(-1)).toBe("a.OrderTest");
   });
@@ -376,10 +354,9 @@ class OrderTest {
     expect(targetConfig(target(jupiter, "adds"), rel, gradle, jupiter)!.kind).toBe("gradle");
   });
 
-  it("reports through the JVM parser, debugs with a waiting agent and reruns failed tests by selector", () => {
+  it("reports through the JVM parser and reruns failed tests by selector", () => {
     const config = targetConfig(target(jupiter, "OrderTest"), rel, maven, jupiter)!;
     expect(frameworkFor(config)).toBe("jvm");
-    expect(jdwpLaunch(config)!.args).toEqual([JDWP_AGENT, ...config.args]);
     const failed = rerunFailedConfig(config, [["a.OrderTest", "adds"], ["a.OrderTest$Nested", "b"], ["a.Other"]]);
     expect((failed as RunConfig).args).toEqual([
       "-ea",
@@ -517,207 +494,6 @@ describe("java command lines", () => {
     const plain = applicationConfig({ className: "a.Main" }, "src/main/java/a/Main.java");
     const plainArgs = resolveJavaCommand(plain, info).args;
     expect(plainArgs.filter((a) => SERVER_LOG_VM_ARGS.includes(a))).toEqual([]);
-  });
-
-  it("joins arguments for java-debug and reads JDWP's port", () => {
-    expect(joinJavaArgs(["a", "b c", 'q"'])).toBe('a "b c" "q\\""');
-    expect(jdwpListeningPort("Listening for transport dt_socket at address: 50123")).toBe(50123);
-    expect(jdwpListeningPort("Listening for transport dt_socket at address: 127.0.0.1:5005")).toBe(5005);
-    expect(jdwpListeningPort("[Test worker] Listening for transport dt_socket at address: 50124")).toBe(50124);
-    expect(jdwpListeningPort("    Listening for transport dt_socket at address: 50125\r")).toBe(50125);
-    expect(jdwpListeningPort("[INFO] Listening")).toBeNull();
-  });
-});
-
-describe("debugging build tool configurations", () => {
-  it("adds a waiting JDWP agent to spring-boot:run, Surefire and Gradle", () => {
-    const boot = jdwpLaunch(cfg({ id: "b", kind: "maven", args: ["spring-boot:run"] }))!;
-    expect(boot.args[1]).toMatch(
-      /^-Dspring-boot\.run\.jvmArguments=-XX:\+StartAttachListener -agentlib:jdwp=.*suspend=y.*address=127\.0\.0\.1:0$/,
-    );
-    const merged = jdwpLaunch(
-      cfg({ id: "b", kind: "maven", args: ["spring-boot:run", "-Dspring-boot.run.jvmArguments=-Xmx1g"] }),
-    )!;
-    expect(merged.args[1]).toMatch(
-      /^-Dspring-boot\.run\.jvmArguments=-Xmx1g -XX:\+StartAttachListener -agentlib:jdwp=/,
-    );
-    const test = jdwpLaunch(cfg({ id: "t", kind: "maven", args: ["test", "-Dtest=A#b"], isTest: true }))!;
-    expect(test.args.some((a) => a.startsWith("-Dmaven.surefire.debug=-XX:+StartAttachListener -agentlib:jdwp="))).toBe(
-      true,
-    );
-    const failsafe = jdwpLaunch(cfg({ id: "v", kind: "maven", args: ["verify"] }))!;
-    for (const key of ["maven.surefire.debug", "maven.failsafe.debug"])
-      expect(failsafe.args.some((a) => a.startsWith(`-D${key}=-XX:+StartAttachListener -agentlib:jdwp=`))).toBe(true);
-    // A fork's "Listening for transport" line stays buffered until tests run — which suspend=y
-    // prevents — so a Maven test's port is pinned and attached without the line.
-    const pinned = jdwpLaunch(cfg({ id: "t2", kind: "maven", args: ["test"], isTest: true }), 50123)!;
-    expect(pinned.args.some((a) => a.includes("address=127.0.0.1:50123"))).toBe(true);
-    const pinnedFailsafe = jdwpLaunch(cfg({ id: "t3", kind: "maven", args: ["verify"], isTest: true }), 50124)!;
-    expect(
-      pinnedFailsafe.args.some((a) => a.startsWith("-Dmaven.failsafe.debug=") && a.includes("address=127.0.0.1:50124")),
-    ).toBe(true);
-    expect(jdwpLaunch(cfg({ id: "g", kind: "gradle", args: ["bootRun"] }))!.args).toContain(DELEGATED_DEBUG);
-    const gradleTest = jdwpLaunch(cfg({ id: "gt", kind: "gradle", args: ["test"], isTest: true }))!;
-    expect(gradleTest.args).toContain(DELEGATED_DEBUG);
-    expect(gradleTest.args).not.toContain("--debug-jvm");
-    expect(jdwpLaunch(cfg({ id: "p", kind: "maven", args: ["package"] }))).toBeNull();
-    expect(jdwpLaunch(cfg({ id: "n", kind: "npm", args: ["test"] }))).toBeNull();
-  });
-
-  it("debugs the Test tasks Gradle reported, whatever their name", () => {
-    const functional = cfg({ id: "ft", kind: "gradle", args: [":app:functionalTest"] });
-    // Not yet known as a Test task: every forked JVM gets the agent through an init script.
-    expect(jdwpLaunch(functional)!.args).toEqual([":app:functionalTest"]);
-    useBuildModel.setState({
-      model: {
-        maven: null,
-        sbt: [],
-        gradle: [
-          {
-            dir: "",
-            projects: [
-              {
-                path: ":app",
-                name: "app",
-                dir: "app",
-                buildFile: null,
-                tasks: [],
-                testTasks: [{ name: "functionalTest", sourceFolders: ["app/src/functionalTest/java"] }],
-              },
-            ],
-            javaVersion: null,
-            command: "gradle",
-            env: {},
-            syncedAt: 1,
-            stale: false,
-            syncError: null,
-          },
-        ],
-      },
-    } as never);
-    try {
-      expect(jdwpLaunch(functional)!.args).toEqual([":app:functionalTest", DELEGATED_DEBUG]);
-    } finally {
-      useBuildModel.setState({ model: null });
-    }
-  });
-
-  const AGENT = /-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127\.0\.0\.1:0$/;
-
-  it.each([
-    ["tomcat7:run"],
-    ["org.apache.tomcat.maven:tomcat7-maven-plugin:2.2:run"],
-    ["jetty:run"],
-    ["jetty:run-war"],
-    ["exec:java"],
-  ])("debugs Maven's own JVM for the in-process goal %s", (goal) => {
-    const out = jdwpLaunch(cfg({ id: "m", kind: "maven", args: ["clean", goal], env: { MAVEN_OPTS: "-Xmx1g" } }))!;
-    expect(out.args).toEqual(["clean", goal]);
-    expect(out.env.MAVEN_OPTS).toMatch(/^-Xmx1g -XX:\+StartAttachListener -agentlib:jdwp=/);
-    expect(out.env.MAVEN_OPTS).toMatch(AGENT);
-  });
-
-  it("honours Rebuild on a Maven debug command", () => {
-    const out = jdwpLaunch(cfg({ id: "r", kind: "maven", args: ["spring-boot:run"], buildPolicy: "rebuild" }))!;
-    expect(out.args[0]).toBe("clean");
-    expect(out.args.at(-1)).toMatch(/^-Dspring-boot\.run\.jvmArguments=-XX:\+StartAttachListener -agentlib:jdwp=/);
-  });
-
-  it("keeps plain Maven builds out of the debugger unless set to the Java debugger", () => {
-    expect(jdwpLaunch(cfg({ id: "p", kind: "maven", args: ["exec:exec"] }))).toBeNull();
-    const chosen = jdwpLaunch(cfg({ id: "p", kind: "maven", args: ["package"], debugAdapter: "java-debug" }))!;
-    expect(chosen.env.MAVEN_OPTS).toMatch(AGENT);
-  });
-
-  it.each([
-    ["shell", "C:\\apache-tomcat-9.0.98\\bin\\catalina.bat", ["run"]],
-    ["shell", "/opt/tomcat9/bin/catalina.sh", ["run"]],
-    ["program", "java", ["-jar", "app.war"]],
-  ])("starts a %s configuration set to the Java debugger with an agent in JAVA_TOOL_OPTIONS", (kind, command, args) => {
-    const rc = cfg({ id: "tomcat9", kind, command, args, debugAdapter: "java-debug" });
-    const out = jdwpLaunch(rc)!;
-    expect(out.command).toBe(command);
-    expect(out.args).toEqual(args);
-    expect(out.env.JAVA_TOOL_OPTIONS).toMatch(/^-XX:\+StartAttachListener -agentlib:jdwp=/);
-    expect(out.env.JAVA_TOOL_OPTIONS).toMatch(AGENT);
-    const merged = jdwpLaunch({ ...rc, env: { JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8" } })!;
-    expect(merged.env.JAVA_TOOL_OPTIONS).toMatch(/^-Dfile\.encoding=UTF-8 -XX:\+StartAttachListener -agentlib:jdwp=/);
-  });
-
-  it("debugs a single Java file: the agent before the file, or for java only on a javac line", () => {
-    const source = jdwpLaunch(cfg({ id: "f", kind: "java-file", command: "/bin/java", args: ["Hi.java"] }))!;
-    expect(source.args).toEqual(["-XX:+StartAttachListener", expect.stringMatching(AGENT), "Hi.java"]);
-    const line = "mkdir -p /tmp/c && /bin/javac -g -d /tmp/c Test.java && /bin/java -cp /tmp/c Test";
-    const compiled = jdwpLaunch(
-      cfg({ id: "f", kind: "java-file", command: line, env: { JDK_JAVA_OPTIONS: "-Xmx1g" } }),
-    )!;
-    expect(compiled).toMatchObject({ command: line, args: [] });
-    expect(compiled.env.JDK_JAVA_OPTIONS).toMatch(/^-Xmx1g -XX:\+StartAttachListener -agentlib:jdwp=/);
-    expect(compiled.env.JAVA_TOOL_OPTIONS).toBeUndefined();
-  });
-
-  it("adds the agent without the attach listener when the JVM runs on Windows", () => {
-    const os = usePlatform.getState().os;
-    usePlatform.setState({ os: "windows" });
-    try {
-      const script = cfg({ id: "s", kind: "shell", command: "run.cmd", debugAdapter: "java-debug" });
-      expect(jdwpLaunch(script)!.env.JAVA_TOOL_OPTIONS).toBe(JDWP_AGENT);
-      const boot = jdwpLaunch(cfg({ id: "b", kind: "maven", args: ["spring-boot:run"] }))!;
-      expect(boot.args[1]).toBe(`-Dspring-boot.run.jvmArguments=${JDWP_AGENT}`);
-      const test = jdwpLaunch(cfg({ id: "t", kind: "maven", args: ["verify"] }))!;
-      expect(test.args).toEqual([
-        "verify",
-        `-Dmaven.surefire.debug=${JDWP_AGENT}`,
-        `-Dmaven.failsafe.debug=${JDWP_AGENT}`,
-      ]);
-      const maven = jdwpLaunch(cfg({ id: "m", kind: "maven", args: ["jetty:run"] }))!;
-      expect(maven.env.MAVEN_OPTS).toBe(JDWP_AGENT);
-      const file = jdwpLaunch(cfg({ id: "f", kind: "java-file", command: "java", args: ["Hi.java"] }))!;
-      expect(file.args).toEqual([JDWP_AGENT, "Hi.java"]);
-    } finally {
-      usePlatform.setState({ os });
-    }
-  });
-
-  it("keeps the user's attach opt-out: the agent is still added, the listener is not", () => {
-    const off = "-XX:+DisableAttachMechanism";
-    const script = cfg({ id: "s", kind: "shell", command: "./run.sh", debugAdapter: "java-debug" });
-    expect(jdwpLaunch({ ...script, env: { JAVA_TOOL_OPTIONS: off } })!.env.JAVA_TOOL_OPTIONS).toBe(
-      `${off} ${JDWP_AGENT}`,
-    );
-    const maven = cfg({ id: "m", kind: "maven", args: ["jetty:run"], env: { MAVEN_OPTS: "-XX:-StartAttachListener" } });
-    expect(jdwpLaunch(maven)!.env.MAVEN_OPTS).toBe(`-XX:-StartAttachListener ${JDWP_AGENT}`);
-    const javaFile = cfg({ id: "j", kind: "java-file", command: "java", env: { JDK_JAVA_OPTIONS: off } });
-    expect(jdwpLaunch(javaFile)!.env.JDK_JAVA_OPTIONS).toBe(`${off} ${JDWP_AGENT}`);
-    const file = cfg({ id: "f", kind: "java-file", command: "java", args: [off, "Hi.java"] });
-    expect(jdwpLaunch(file)!.args).toEqual([JDWP_AGENT, off, "Hi.java"]);
-    const boot = cfg({ id: "b", kind: "maven", args: ["spring-boot:run", `-Dspring-boot.run.jvmArguments=${off}`] });
-    expect(jdwpLaunch(boot)!.args[1]).toBe(`-Dspring-boot.run.jvmArguments=${off} ${JDWP_AGENT}`);
-    const surefire = jdwpLaunch(cfg({ id: "t", kind: "maven", args: ["test", `-DargLine=${off}`] }))!;
-    expect(surefire.args).toEqual(["test", `-DargLine=${off}`, `-Dmaven.surefire.debug=${JDWP_AGENT}`]);
-    // VM options of the configuration count as well as the channel's own value.
-    const withVm = jdwpLaunch({ ...script, params: { vmOptions: off } })!;
-    expect(withVm.env.JAVA_TOOL_OPTIONS).toBe(JDWP_AGENT);
-  });
-
-  it("detects VM options that decide about the attach mechanism", () => {
-    for (const text of ["-XX:+StartAttachListener", "-XX:-StartAttachListener", "-Xmx1g -XX:+DisableAttachMechanism"])
-      expect(optsOutOfAttach(text)).toBe(true);
-    for (const text of ["", "-Xmx1g -agentlib:jdwp=transport=dt_socket"]) expect(optsOutOfAttach(text)).toBe(false);
-  });
-
-  it("leaves Application configurations and other debuggers alone", () => {
-    for (const kind of ["application", "spring-boot"])
-      expect(jdwpLaunch(cfg({ id: "a", kind, command: "java", debugAdapter: "java-debug" }))).toBeNull();
-    expect(jdwpLaunch(cfg({ id: "s", kind: "shell", command: "./run.sh", debugAdapter: "debugpy" }))).toBeNull();
-  });
-
-  it("debugs any Gradle task: the forked JVMs get the agent when the launch starts", () => {
-    const build = cfg({ id: "g", kind: "gradle", args: ["build"], debugAdapter: "java-debug" });
-    expect(jdwpLaunch(build)!.args).toEqual(["build"]);
-    // A run target has no local init script: a JavaExec task takes `--debug-jvm`.
-    const remote = { ...build, target: "docker" } as unknown as RunConfig;
-    expect(jdwpLaunch(remote)!.args).toEqual(["build", "--debug-jvm"]);
   });
 });
 

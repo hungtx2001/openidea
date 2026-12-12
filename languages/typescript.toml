@@ -146,9 +146,3 @@ root-markers = ["tailwind.config.*", "package.json#dependencies.tailwindcss", "p
 require-root-marker = true
 install-hint = "npm i -g @tailwindcss/language-server"
 
-[debugger]
-adapter = "js-debug"
-command = "js-debug-adapter"
-args = ["${port}", "127.0.0.1"]
-transport = "tcp"
-install-hint = "Install JavaScript Debugger (vscode-js-debug) in Settings › Languages & Frameworks › Language Servers"

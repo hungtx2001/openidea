@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-for (const kind of ["run", "debug", "services-run", "services-debug", "stacktrace"] as const) {
+for (const kind of ["run", "services-run", "stacktrace"] as const) {
   for (const width of [156, 220, 280, 520]) {
     test(`${kind} console controls fit ${width}px and retain their native icon size`, async ({ workbench: page }) => {
       await page.evaluate(
@@ -32,15 +32,6 @@ for (const kind of ["run", "debug", "services-run", "services-debug", "stacktrac
               session: run.useRun.getState().sessions.find((s: { id: string }) => s.id === id),
               showLifecycle: kind === "run",
             };
-          } else if (kind === "debug" || kind === "services-debug") {
-            const statePath = "/src/features/debugger/state.ts";
-            const viewPath = "/src/features/debugger/ui/DebugConsole.tsx";
-            const debug = await import(statePath);
-            const { DebugConsole, DebugServiceConsole } = await import(viewPath);
-            const session = debug.adoptSession(9_000_001, { name: "Console alignment", status: "terminated" });
-            debug.appendConsole(session.id, "stdout", text);
-            component = kind === "debug" ? DebugConsole : DebugServiceConsole;
-            props = kind === "debug" ? { session } : { sessionId: session.id };
           } else {
             const modelPath = "/src/features/run/console.ts";
             const viewPath = "/src/features/run/stackTrace.tsx";

@@ -29,7 +29,6 @@ async function stubRun(
         env: {},
         detected: false,
         isTest: false,
-        debugAdapter: null,
         ...overrides,
       };
       const h = window.__ipc.handlers;
@@ -226,7 +225,7 @@ test("the Run toolbar keeps primary actions in one row in a side dock", async ({
   await more.click();
   await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Edit Configurations…" }).click();
-  await expect(page.getByRole("dialog", { name: "Run/Debug Configurations" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Run Configurations" })).toBeVisible();
 });
 
 test("a short Run pane has room for the full toolbar above the output", async ({ workbench: page }) => {
@@ -275,7 +274,6 @@ test("Go reruns keep each package's exact failures and the original configuratio
       env: {},
       detected: false,
       isTest: true,
-      debugAdapter: "delve",
     };
     const h = window.__ipc.handlers;
     h.run_configs = () => [config];
@@ -533,7 +531,6 @@ test("CMake builds the selected target in Build before starting only the applica
       env: {},
       detected: true,
       isTest: false,
-      debugAdapter: null,
     };
     const app = {
       ...build,
@@ -542,7 +539,6 @@ test("CMake builds the selected target in Build before starting only the applica
       kind: "cmake-application",
       command: "/dev/acme-api/release/hello",
       args: [],
-      debugAdapter: "lldb-dap",
       beforeLaunch: [{ kind: "build", target: build.id }],
     };
     const h = window.__ipc.handlers;

@@ -40,7 +40,6 @@ const cfg = (over: Partial<RunConfig> & { id: string; kind: string }): RunConfig
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
   ...over,
 });
 

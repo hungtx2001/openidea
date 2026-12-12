@@ -378,10 +378,10 @@ function EditConfigsDialog() {
     }
   };
 
-  /** The dialog's Run / Debug: apply, close and launch the selected configuration. */
-  const launch = async (debug: boolean) => {
+  /** The dialog.s Run: apply, close and launch the selected configuration. */
+  const launch = async () => {
     if (!current || !(await save(true))) return;
-    void executeAction(debug ? "run.debugConfig" : "run.runConfig", current.id);
+    void executeAction("run.runConfig", current.id);
   };
 
   const rows = treeRows(draft, extraFolders, collapsed);
@@ -425,7 +425,7 @@ function EditConfigsDialog() {
     <Dialog
       open
       onClose={close}
-      title="Run/Debug Configurations"
+      title="Run Configurations"
       width={860}
       resizable="both"
       minWidth={640}
@@ -435,16 +435,9 @@ function EditConfigsDialog() {
           <Button
             icon="run"
             disabled={!current || saving || cannotLaunch || mode !== "configs"}
-            onClick={() => void launch(false)}
+            onClick={() => void launch()}
           >
             <T>Run</T>
-          </Button>
-          <Button
-            icon="debug"
-            disabled={!current || saving || cannotLaunch || mode !== "configs"}
-            onClick={() => void launch(true)}
-          >
-            <T>Debug</T>
           </Button>
           {invalid && (
             <span className={styles.footerError}>

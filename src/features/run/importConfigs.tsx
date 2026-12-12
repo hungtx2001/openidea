@@ -30,7 +30,7 @@ function missingText(source: RunImportSource): string {
   }
 }
 
-/** Find Action's "Import Run Configurations from…": opens Run/Debug Configurations, which imports. */
+/** Find Action's "Import Run Configurations from…": opens Run Configurations, which imports. */
 export async function openImport(source: RunImportSource): Promise<void> {
   const sources = await call(commands.runImportSources()).catch((): RunImportSource[] => []);
   if (!sources.includes(source)) {

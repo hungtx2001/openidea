@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { isTauri, type RunConfig, type RunId } from "@/platform/ipc";
+import { isTauri, type RunConfig } from "@/platform/ipc";
 import { formatBinding, hostBinding, shortcutLabel } from "@/platform/keymap";
 import { basename } from "@/platform/project";
 import { setConsoleSoftWrap, useWorkflowSettings } from "@/platform/workflowSettings";
 import { Icon, IconButton, SplitGroup, SplitHandle, SplitPanel, T, Tabs, type TabItem } from "@/ui";
-import { SERVICES_WINDOW, type DebugSessionExtension } from "@/workbench/contributions";
-import { showApplicationUpdate, useApplicationUpdates } from "./applicationUpdate";
+import { SERVICES_WINDOW } from "@/workbench/contributions";
 import { ConsoleView } from "./ConsoleView";
 import { openUrl, runDirectory } from "./navigate";
 import { containerTarget } from "./remote";
@@ -16,7 +15,6 @@ import {
   acceptsInput,
   clearConsole,
   closeStdin,
-  debugSession,
   isLive,
   rerunSession,
   runtime,
@@ -26,7 +24,6 @@ import {
   useRun,
   type RunSession,
 } from "./store";
-import { isJvmRun } from "./threadDump/actions";
 import { tomcatBrowserUrl, tomcatDeploymentConfigs, tomcatDeploymentUrl } from "./tomcat";
 import {
   clearTomcatDeploymentLog,
@@ -43,7 +40,6 @@ import {
   type TomcatLogKind,
   type TomcatTabId,
 } from "./tomcatSession";
-import { isUpdatable } from "./updatePolicies";
 import styles from "./TomcatSession.module.css";
 
 function sessionFailed(s: RunSession): boolean {
@@ -521,7 +517,6 @@ export function TomcatSessionPanel({
   session: RunSession;
   showLifecycle?: boolean;
 }) {
-  const updating = useApplicationUpdates((s) => s.ids.has(session.id));
   const tomcatState = useTomcatSessions((s) => s.sessions[session.id]);
   const [fallbackTab, setFallbackTab] = useState<TomcatTabId>("server");
   const activeTab = tomcatState?.activeTab ?? fallbackTab;
@@ -530,8 +525,6 @@ export function TomcatSessionPanel({
     else setFallbackTab(id);
   };
   const running = isLive(session);
-  const canUpdateApplication = isUpdatable(session.config);
-  const canDumpThreads = isJvmRun(session.config);
 
   // In the tab row, after the tabs, as IDEA puts a run tab's toolbar beside its content tabs.
   const lifecycle = showLifecycle && (
@@ -555,30 +548,6 @@ export function TomcatSessionPanel({
           disabled={!running}
           onClick={() => void stopSession(session.id)}
         />
-        <IconButton
-          icon="debug"
-          title="Debug"
-          shortcut={shortcutLabel("run.debug")}
-          onClick={() => void debugSession(session.id)}
-        />
-        {canUpdateApplication && (
-          <IconButton
-            icon="refresh"
-            title="Update Application"
-            shortcut={shortcutLabel("run.updateApplication")}
-            disabled={session.status !== "running" || updating}
-            onClick={() => showApplicationUpdate(session.id)}
-          />
-        )}
-        {canDumpThreads && (
-          <IconButton
-            icon="thread-dump"
-            title="Dump Threads"
-            action="run.dumpThreads"
-            actionArg={session.id}
-            disabled={session.status !== "running"}
-          />
-        )}
         <IconButton
           icon="web"
           title="Open in Browser"
@@ -628,83 +597,4 @@ export function TomcatSessionPanel({
       </div>
     </div>
   );
-}
-
-function useBackingTomcatSession(config: RunConfig, processId: RunId | null): RunSession {
-  const sessions = useRun((s) => s.sessions);
-  return useMemo(() => {
-    const byProcess = processId !== null ? sessions.find((s) => s.runId === processId) : undefined;
-    if (byProcess) return byProcess;
-    const byConfig = [...sessions].reverse().find((s) => s.config.id === config.id && s.config.kind === "tomcat");
-    if (byConfig) return byConfig;
-    return {
-      id: `debug:${config.id}`,
-      config,
-      runId: processId,
-      status: "running",
-      exitCode: null,
-      startedAt: 0,
-      endedAt: null,
-      stdinClosed: false,
-    };
-  }, [sessions, config, processId]);
-}
-
-function TomcatDebugServerTab({
-  config,
-  processId,
-  fallback,
-}: {
-  config: RunConfig;
-  processId: RunId | null;
-  fallback?: ReactNode;
-}) {
-  const session = useBackingTomcatSession(config, processId);
-  useRun((s) => s.versions[session.id] ?? 0);
-  if (!runtime(session.id)) return <>{fallback ?? null}</>;
-  return <TomcatServerTab session={session} occurrencesScope={SERVICES_WINDOW} />;
-}
-
-function TomcatDebugDeploymentTab({ config, processId }: { config: RunConfig; processId: RunId | null }) {
-  const session = useBackingTomcatSession(config, processId);
-  return <TomcatDeploymentTab session={session} />;
-}
-
-function TomcatDebugLogTab({
-  config,
-  processId,
-  logKind,
-}: {
-  config: RunConfig;
-  processId: RunId | null;
-  logKind: TomcatLogKind;
-}) {
-  const session = useBackingTomcatSession(config, processId);
-  return <TomcatLogTab session={session} logKind={logKind} />;
-}
-
-export function tomcatDebugExtension(config: RunConfig, processId: RunId | null): DebugSessionExtension {
-  return {
-    consoleLabel: "Server",
-    consolePane: (fallback?: ReactNode) => (
-      <TomcatDebugServerTab config={config} processId={processId} fallback={fallback} />
-    ),
-    extraTabs: [
-      {
-        id: "tomcat-deployment",
-        label: "Deployment",
-        render: () => <TomcatDebugDeploymentTab config={config} processId={processId} />,
-      },
-      {
-        id: "tomcat-localhost",
-        label: "Tomcat Localhost Log",
-        render: () => <TomcatDebugLogTab config={config} processId={processId} logKind="localhost" />,
-      },
-      {
-        id: "tomcat-catalina",
-        label: "Tomcat Catalina Log",
-        render: () => <TomcatDebugLogTab config={config} processId={processId} logKind="catalina" />,
-      },
-    ],
-  };
 }

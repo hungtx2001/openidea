@@ -22,7 +22,7 @@ import { registerFlutterBuildActions } from "./flutterBuild";
 const ok = <T>(data: T) => Promise.resolve({ status: "ok" as const, data });
 const missing = () => Promise.resolve({ status: "error" as const, error: { kind: "notFound", message: "" } });
 const flutterConfig = (id: string, cwd: string | null) =>
-  ({ id, kind: "flutter", command: "flutter", args: ["run"], cwd, debugAdapter: "dart" }) as unknown as RunConfig;
+  ({ id, kind: "flutter", command: "flutter", args: ["run"], cwd }) as unknown as RunConfig;
 const action = (id: string) => useActions.getState().actions.get(id)!;
 const ctx = {} as ActionContext;
 /** The command lines started so far: `[cwd, command, ...args]`. */

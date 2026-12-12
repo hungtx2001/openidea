@@ -67,7 +67,6 @@ export function pythonInstallConfig(
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   });
   // uv, Poetry and PDM keep their own environments (a `python` kind would swap them for the interpreter).
   const tool = (command: string, ...args: string[]) => run("shell", command, args, [command, ...args].join(" "));

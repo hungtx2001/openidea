@@ -123,6 +123,5 @@ export function shellRunConfig(line: string, cwd: string, windows: boolean): Run
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
 }

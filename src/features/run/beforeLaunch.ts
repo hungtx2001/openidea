@@ -201,7 +201,6 @@ async function runTask(
         env: {},
         detected: true,
         isTest: false,
-        debugAdapter: null,
       };
       return (await runToEnd(run, chain, show, signal)) ? null : `'${target}' failed`;
     }

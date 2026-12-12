@@ -187,7 +187,7 @@ function Toolbar({ tool, selection }: { tool: BuildTool; selection: BuildNode[] 
   const runnable = selection.filter(isRunnable);
   const config = model && nodeConfig(runnable, model);
   const runSelected = () => {
-    if (config) runConfig(config, "run", isMavenGoal(runnable[0]));
+    if (config) runConfig(config, isMavenGoal(runnable[0]));
   };
   const maven = tool === "maven";
   const projectActions: ToolbarItem[] = [
@@ -393,9 +393,9 @@ function BuildToolView({ tool }: { tool: BuildTool }) {
     [roots, expanded, getChildren],
   );
 
-  const run = (nodes: BuildNode[], mode: "run" | "debug") => {
+  const run = (nodes: BuildNode[]) => {
     const config = model && nodeConfig(nodes, model);
-    if (config) runConfig(config, mode, isMavenGoal(nodes[0]));
+    if (config) runConfig(config, isMavenGoal(nodes[0]));
   };
 
   const contextMenu = (node: BuildNode | null, keys: Set<string>, e: MouseEvent) => {
@@ -408,8 +408,7 @@ function BuildToolView({ tool }: { tool: BuildTool }) {
     if (config) {
       const mavenGoal = isMavenGoal(runnable[0]);
       items.push(
-        { label: tx`Run '${config.name}'`, icon: "run", run: () => runConfig(config, "run", mavenGoal) },
-        { label: tx`Debug '${config.name}'`, icon: "debug", run: () => runConfig(config, "debug", mavenGoal) },
+        { label: tx`Run '${config.name}'`, icon: "run", run: () => runConfig(config, mavenGoal) },
         { kind: "separator" },
       );
       if (node.kind === "runConfig")
@@ -510,7 +509,7 @@ function BuildToolView({ tool }: { tool: BuildTool }) {
               setProfile(n.profile, nextProfileChoice(n.profile, useBuild.getState().settings.maven.profiles));
               return;
             }
-            if (isRunnable(n)) run([n], "run");
+            if (isRunnable(n)) run([n]);
           }}
           onContextMenu={contextMenu}
           aria-label={tool === "maven" ? "Maven projects" : "Gradle projects"}

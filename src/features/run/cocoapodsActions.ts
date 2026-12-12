@@ -42,7 +42,6 @@ export function podCommand(operation: PodOperation, podfile: string, pod = "pod"
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

@@ -109,7 +109,7 @@ export function SbtView() {
     const items: MenuItem[] = [];
     const config = isRunnable(node) ? sbtNodeConfig(nodes.filter(isRunnable)) : null;
     if (config) {
-      items.push({ label: tx`Run '${config.name}'`, icon: "run", run: () => runConfig(config, "run") });
+      items.push({ label: tx`Run '${config.name}'`, icon: "run", run: () => runConfig(config) });
       if (node.kind === "runConfig")
         items.push({ kind: "action", action: "run.editConfigs", arg: node.config.id, label: "Edit Configuration…" });
       else items.push({ label: "Create Run Configuration…", icon: "edit", run: () => void createRunConfig(config) });
@@ -155,7 +155,7 @@ export function SbtView() {
           iconSize={16}
           title="Run sbt Task"
           disabled={!selected}
-          onClick={() => selected && runConfig(selected, "run")}
+          onClick={() => selected && runConfig(selected)}
         />
         <span className={styles.sep} />
         <IconButton icon="expand-all" size="small" iconSize={16} action="sbt.expandAll" />
@@ -174,7 +174,7 @@ export function SbtView() {
           renderNode={(n, state) => <NodeRow node={n} state={state} />}
           onActivate={(n) => {
             const config = isRunnable(n) ? sbtNodeConfig([n]) : null;
-            if (config) runConfig(config, "run");
+            if (config) runConfig(config);
           }}
           onContextMenu={contextMenu}
           aria-label="sbt projects"

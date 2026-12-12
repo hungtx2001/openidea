@@ -21,7 +21,6 @@ export const flutterType: RunConfigTypeContribution = {
   label: "Flutter",
   icon: "project-flutter",
   description: "Run a Flutter app on a device",
-  debugAdapter: "dart",
   defaults: { entry: DEFAULT_ENTRY },
   fields: [
     { key: "entry", label: "Dart entrypoint", mono: true, browse: "file", placeholder: DEFAULT_ENTRY },

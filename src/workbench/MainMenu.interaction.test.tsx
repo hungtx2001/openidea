@@ -345,9 +345,9 @@ it.each(["windows", "linux"] as const)("renders toggle and widget checks in the 
         {
           kind: "action",
           id: "view.toggleStatusBarWidget",
-          label: "Memory Indicator",
+          label: "Caret Position",
           hint: null,
-          arg: "memory",
+          arg: "caret",
           checked: false,
         },
       ],
@@ -357,7 +357,7 @@ it.each(["windows", "linux"] as const)("renders toggle and widget checks in the 
     render(<MainMenu />);
     fireEvent.click(screen.getByRole("button", { name: "Main Menu" }));
     expect(await screen.findByRole("menuitemcheckbox", { name: "Toolbar" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("menuitemcheckbox", { name: "Memory Indicator" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("menuitemcheckbox", { name: "Caret Position" })).toHaveAttribute("aria-checked", "false");
   } finally {
     off();
     usePlatform.setState(platform);

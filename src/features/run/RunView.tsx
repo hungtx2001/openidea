@@ -31,7 +31,6 @@ import {
   canUpdateSnapshots,
   clearConsole,
   closeStdin,
-  debugSession,
   failedTests,
   rerunFailed,
   rerunSession,
@@ -54,11 +53,7 @@ import { rerunFailedConfigs } from "./testing/rerun";
 import { formatDuration, frameworkFor, nodeOutput } from "./testing";
 import { TestStatusBar, TestTreeView } from "./TestTreeView";
 import { StackTracePanel, useStackTraces, type StackTraceTab } from "./stackTrace";
-import { ThreadDumpPanel } from "./threadDump/ThreadDumpPanel";
-import { isJvmRun } from "./threadDump/actions";
 import { closeRunTab, runTabMenu } from "./runTabs";
-import { showApplicationUpdate, useApplicationUpdates } from "./applicationUpdate";
-import { isUpdatable } from "./updatePolicies";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
 import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutterHotReload";
 import { configIcon } from "./configs";
@@ -94,7 +89,7 @@ export function SessionPanel({
   showLifecycle = true,
 }: {
   session: RunSession;
-  /** False in the Services detail: the window's own toolbar already offers Run/Debug/Stop for the selection. */
+  /** False in the Services detail: the window's own toolbar already offers Run/Stop for the selection. */
   showLifecycle?: boolean;
 }) {
   if (session.config.kind === "tomcat") {
@@ -104,7 +99,6 @@ export function SessionPanel({
 }
 
 function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSession; showLifecycle?: boolean }) {
-  const updating = useApplicationUpdates((s) => s.ids.has(session.id));
   const version = useRun((s) => s.versions[session.id] ?? 0);
   const rt = runtime(session.id);
   const [follow, setFollow] = useState(true);
@@ -123,15 +117,11 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
   const testOrientation = stackedTests ? "vertical" : "horizontal";
   const hasRuntime = !!rt;
   const hasTests = !!rt?.tests;
-  const canUpdateApplication = isUpdatable(session.config);
   const hasFlutterActions = supportsHotReload(session.config);
   const reloadable = canHotReload(session, useFlutterRunApps());
-  const canDumpThreads = isJvmRun(session.config);
   // Eight standard buttons with group spacing and insets, then 24 px plus gap per extra button
   // (Rerun Failed Tests in a test run, else Up / Down the Stack Trace, which overflow with the toggles).
-  const fullToolbarWidth =
-    228 +
-    26 * ((hasTests ? 1 : 2) + Number(canUpdateApplication) + Number(canDumpThreads) + 2 * Number(hasFlutterActions));
+  const fullToolbarWidth = 228 + 26 * ((hasTests ? 1 : 2) + 2 * Number(hasFlutterActions));
   useLayoutEffect(() => {
     const pane = body.current;
     if (!hasRuntime || !pane || (!showLifecycle && !hasTests)) return;
@@ -298,13 +288,6 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
               onClick={() => rerunSession(session.id)}
             />
             {!hasFlutterActions && stopButton}
-            {/* Switch the launch mode: the same configuration started under the debugger. */}
-            <IconButton
-              icon="debug"
-              title="Debug"
-              shortcut={shortcutLabel("run.debug")}
-              onClick={() => void debugSession(session.id)}
-            />
             {rt.tests && (
               <IconButton
                 icon="rerun"
@@ -315,24 +298,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
                 onClick={() => void rerunFailed(session.id)}
               />
             )}
-            {canUpdateApplication && (
-              <IconButton
-                icon="refresh"
-                title="Update Application"
-                shortcut={shortcutLabel("run.updateApplication")}
-                disabled={session.status !== "running" || updating}
-                onClick={() => showApplicationUpdate(session.id)}
-              />
-            )}
-            {canDumpThreads && (
-              <IconButton
-                icon="thread-dump"
-                title="Dump Threads"
-                action="run.dumpThreads"
-                actionArg={session.id}
-                disabled={session.status !== "running"}
-              />
-            )}
+
             {hasFlutterActions && (
               <>
                 {stopButton}
@@ -449,7 +415,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
                 canUpdateSnapshots={(ids) => canUpdateSnapshots(session.id, ids)}
                 onUpdateSnapshots={(ids) => void updateSnapshots(session.id, ids)}
                 canRunTests={(ids) => canRunSelectedTests(session.id, ids)}
-                onRunTests={(ids, debug) => void runSelectedTests(session.id, ids, debug)}
+                onRunTests={(ids) => void runSelectedTests(session.id, ids)}
                 rerunAutomatically={
                   frameworkFor(session.config) === "js"
                     ? { on: !!session.watching && running, toggle: () => toggleRerunAutomatically(session.id) }
@@ -593,8 +559,6 @@ export function RunView() {
       >
         {"session" in current ? (
           <SessionPanel key={id} session={current.session} />
-        ) : current.trace.kind === "threads" ? (
-          <ThreadDumpPanel key={id} tab={current.trace} />
         ) : (
           <StackTracePanel key={id} tab={current.trace} />
         )}

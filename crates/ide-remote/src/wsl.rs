@@ -223,7 +223,6 @@ mod tests {
             env: BTreeMap::new(),
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         }

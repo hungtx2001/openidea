@@ -27,7 +27,6 @@ const django: RunConfig = {
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: "debugpy",
 };
 const ok = <T,>(data: T) => ({ status: "ok", data });
 const result = () =>

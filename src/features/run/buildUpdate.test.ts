@@ -47,7 +47,6 @@ describe("runUpdateBuild", () => {
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
 
   it("reports build progress in background tasks while running and marks done on exit", async () => {

@@ -21,7 +21,7 @@ import { logLineColor } from "@/ui/logColors";
 import { useOccurrenceNavigator } from "@/workbench/contributions";
 import type { ConsoleLine, ConsoleModel } from "./console";
 import { findOutputLinks, type OutputLink } from "./links";
-import { debugConsoleUrl, openTarget, openUrl } from "./navigate";
+import { openTarget, openUrl } from "./navigate";
 import { segmentLine, type SegmentLink, type SegmentMark } from "./segments";
 import styles from "./Run.module.css";
 import { useConsoleSelection } from "@/ui/useConsoleSelection";
@@ -67,7 +67,7 @@ const Line = memo(
       e.preventDefault();
       if (window.getSelection()?.toString()) return;
       if (link.kind !== "url") void openTarget(link.target, cwd, true, module, container);
-      else if (!debugConsoleUrl(e, link.url)) void openUrl(link.url);
+      else void openUrl(link.url);
     };
     // A blank line is an empty row: its height comes from CSS, never from a character in the text.
     if (segments.length === 0) return null;

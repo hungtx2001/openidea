@@ -93,7 +93,6 @@ export function dotnetProjectProduction(project: string): RunConfig {
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: "netcoredbg",
     beforeLaunch: [{ kind: "dotnetBuild", target: "" }],
     params: { project },
   };
@@ -104,7 +103,6 @@ export const dotnetProjectType: RunConfigTypeContribution = {
   label: ".NET Project",
   icon: "file-csharp",
   description: "Run a .NET project with a launch profile",
-  debugAdapter: "netcoredbg",
   fields: [
     {
       key: "project",
@@ -191,7 +189,6 @@ export const dotnetTestType: RunConfigTypeContribution = {
   label: "dotnet test",
   icon: "file-csharp",
   description: "Run .NET tests",
-  debugAdapter: "netcoredbg",
   fields: [...dotnetProjectType.fields.slice(0, 2), { key: "programArgs", label: "Test arguments", mono: true }],
   commandLine(p) {
     const line = dotnetCommand({ ...p, programArgs: "" }, true);
@@ -231,11 +228,6 @@ export const dotnetTestType: RunConfigTypeContribution = {
             ];
       const boundary = extra.indexOf("--");
       extra.splice(boundary < 0 ? extra.length : boundary, 0, ...selection);
-    }
-    // Run with Coverage: VSTest options go before `--` (RunSettings), testing-platform ones at the end.
-    if (p.coverageArgs) {
-      const boundary = !p.runner || p.runner === "vstest" ? extra.indexOf("--") : -1;
-      extra.splice(boundary < 0 ? extra.length : boundary, 0, ...(JSON.parse(p.coverageArgs) as string[]));
     }
     return {
       ...line,

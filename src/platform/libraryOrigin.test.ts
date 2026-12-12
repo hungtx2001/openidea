@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emitLocalIdeEvent } from "./ipc";
-import { classFileBreakpointReason } from "./classFiles";
 import {
   invalidateLibrarySourceOriginsForJar,
-  isDecompiledLibraryStub,
   isJavaAnalyzerCachePath,
   isJavaAnalyzerStubCachePath,
   javaAnalyzerCacheFallbackPackage,
@@ -77,7 +75,7 @@ describe("libraryOrigin formatting", () => {
   });
 });
 
-describe("java-analyzer cache paths and stub breakpoint guard", () => {
+describe("java-analyzer cache paths", () => {
   const srcPath = "/Users/u/Library/Caches/java-analyzer/sources/src/0123456789abcdef/java/util/ArrayList.java";
   const stubPath = "/Users/u/Library/Caches/java-analyzer/sources/stubs/fedcba9876543210/org/demo/Bar.java";
   const siblingStub = "/Users/u/Library/Caches/java-analyzer/sources/stubs/fedcba9876543210/org/demo/Baz.java";
@@ -91,13 +89,7 @@ describe("java-analyzer cache paths and stub breakpoint guard", () => {
     expect(isJavaAnalyzerCachePath("/workspace/src/Main.java")).toBe(false);
   });
 
-  it("guards breakpoints on decompiled stubs and unlocks them once sources replace the stub in place", () => {
-    // Before sourceOrigin arrives, a file under sources/stubs/ is conservatively guarded.
-    expect(isDecompiledLibraryStub(stubPath)).toBe(true);
-    expect(classFileBreakpointReason(stubPath)).toContain("decompiled stubs");
-
-    // Once sourceOrigin reports decompiled: false (after attachSources replaced the stub in place),
-    // the exact same cache path is allowed for breakpoints.
+  it("labels a stub's container once sources replace it in place", () => {
     useLibrarySourceOrigins.setState({
       byPath: {
         [stubPath]: {
@@ -109,8 +101,6 @@ describe("java-analyzer cache paths and stub breakpoint guard", () => {
       },
       version: 1,
     });
-    expect(isDecompiledLibraryStub(stubPath)).toBe(false);
-    expect(classFileBreakpointReason(stubPath)).toBeNull();
     expect(materializedLibraryContainer(stubPath)).toBe("demo-1.0.jar › org.demo");
   });
 

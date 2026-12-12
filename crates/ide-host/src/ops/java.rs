@@ -1,4 +1,4 @@
-//! Java launch support: classpath / JDK resolution and the java-debug server (jdtls).
+//! Java launch support: classpath / JDK resolution (jdtls).
 pub(crate) mod cache;
 
 use crate::Host;
@@ -23,8 +23,6 @@ use std::path::{Path, PathBuf};
 /// A module with Kotlin / Groovy / Scala sources is built by its build system, whose class directories come first.
 /// The build streams its console, messages and progress on `on_event` while it runs; a launch
 /// whose build another launch's build joins receives that build's events.
-/// A Maven module is built by the IDE's Java build, except for a `debug` launch the language
-/// server serves: java-debug's HotSwap reloads the classes the language server compiles.
 #[allow(clippy::too_many_arguments)]
 #[command(trust = trusted)]
 pub async fn java_resolve_launch(
@@ -32,7 +30,6 @@ pub async fn java_resolve_launch(
     window: &str,
     module: PathBuf,
     test: bool,
-    debug: bool,
     policy: BuildPolicy,
     request: RequestId,
     on_event: Channel<BuildEvent>,
@@ -44,7 +41,7 @@ pub async fn java_resolve_launch(
     let events: LaunchEvents = std::sync::Arc::new(move |event| {
         let _ = on_event.send(event);
     });
-    let result = resolve_launch(host, window, module, test, debug, policy, &cancel, Some(events)).await;
+    let result = resolve_launch(host, window, module, test, policy, &cancel, Some(events)).await;
     host.end_request(request);
     result
 }
@@ -55,7 +52,6 @@ pub(crate) async fn resolve_launch(
     window: &str,
     module: PathBuf,
     test: bool,
-    debug: bool,
     policy: BuildPolicy,
     cancel: &CancellationToken,
     events: Option<LaunchEvents>,
@@ -108,11 +104,8 @@ pub(crate) async fn resolve_launch(
     if is_maven_aggregator(&scope.root, &model, &module) {
         return resolve_launch_without_jdtls(host, &project, module, scope, test, policy, cancel, events).await;
     }
-    // A Maven or Gradle module is built by the IDE's Java build ([`served_by_service`]), unless
-    // the launch debugs with java-debug, whose HotSwap reloads what jdtls compiles (ecj's
-    // classes differ from javac's: lambda names). jdtls keeps building for its diagnostics
-    // either way.
-    if served && !non_java && !debug && !needs_cleanup {
+    // A Maven or Gradle module is built by the IDE's Java build ([`served_by_service`]).
+    if served && !non_java && !needs_cleanup {
         let built = {
             let (service, data_dir, scope, model, module, cancel, events) = (
                 host.java_build.clone(),
@@ -962,30 +955,6 @@ fn use_snapshot_on(
         }
     }
     copies
-}
-
-/// The debug adapter for the JVMs of `module`: `java-debug` inside jdtls, or `java-analyzer`
-/// (`java-analyzer dap`) when jdtls doesn't serve the module and java-analyzer does.
-#[command(trust = trusted)]
-pub fn java_debug_adapter(host: &Host, window: &str, module: PathBuf) -> IdeResult<String> {
-    let project = host.project(window)?;
-    let module = project.root.join(module);
-    let lsp = &project.lsp;
-    Ok(if !lsp.java_served_by_jdtls(&module) && lsp.java_analyzer_binary(&module).is_some() {
-        ide_dap::adapter::JAVA_ANALYZER
-    } else {
-        "java-debug"
-    }
-    .to_owned())
-}
-
-/// Port of java-debug's DAP server inside the jdtls serving `module` (started on demand).
-#[command(trust = trusted)]
-pub async fn java_debug_server(host: &Host, window: &str, module: PathBuf) -> IdeResult<u16> {
-    host.require_trust(window)?;
-    let project = host.project(window)?;
-    let module = project.root.join(module);
-    project.lsp.java_debug_server(&module).await
 }
 
 /// Incremental build of the jdtls workspace serving `module` (e.g. before HotSwap).
@@ -1918,4 +1887,4 @@ fn java_string_literal(s: &str) -> String {
     out
 }
 
-ide_command::domain!(java: java_build_workspace, java_debug_adapter, java_debug_server, java_junit_runner, java_library_constants, java_resolve_launch);
+ide_command::domain!(java: java_build_workspace, java_junit_runner, java_library_constants, java_resolve_launch);

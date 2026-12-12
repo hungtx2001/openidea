@@ -267,7 +267,6 @@ async fn ssh_disconnect_keeps_terminals_runs_index_and_dirty_docs_until_shutdown
         "env": {},
         "detected": false,
         "isTest": false,
-        "debugAdapter": null,
         "stopCommand": format!("touch '{}'", down_marker.display()),
     });
     let run = invoke(

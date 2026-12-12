@@ -1,5 +1,5 @@
 /**
- * The right side of Run/Debug Configurations: the type's own fields, the
+ * The right side of Run Configurations: the type's own fields, the
  * common ones, the options added through "Modify options" (⌥M) and the
  * Before launch list.
  */
@@ -8,7 +8,7 @@ import { isJvmApplication, parseJavaArgs } from "@/platform/javaLaunch";
 import { useRunTargets, withRunTarget } from "@/platform/runTargetSelection";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
-import { commands, isTauri, type BuildPolicy, type ComposeOverride, type RunConfig } from "@/platform/ipc";
+import { isTauri, type BuildPolicy, type ComposeOverride, type RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { relativePath, useProject } from "@/platform/project";
 import { isRemoteWindow } from "@/platform/remote";
@@ -55,57 +55,6 @@ import { COMPOUND, formParams, terminalApplies, withParams } from "./types";
 import { frameworkFor } from "./testing";
 import { TomcatSettings } from "./TomcatSettings";
 import styles from "./Run.module.css";
-
-/**
- * Debug adapters with a real launch template (`debugger/launch.ts`, `debugger/java.ts`),
- * verified against small programs. Other language-configured adapters are appended by
- * `useLanguageAdapters()` with generic launch arguments; a configuration that names
- * an unlisted adapter keeps it as "(no launch template)".
- */
-const ADAPTERS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "netcoredbg", label: "netcoredbg (.NET)" },
-  { id: "java-debug", label: "java-debug (Java)" },
-  { id: "kotlin-debug-adapter", label: "kotlin-lsp or kotlin-debug-adapter (Kotlin)" },
-  { id: "debugpy", label: "debugpy (Python)" },
-  { id: "js-debug", label: "js-debug (Node.js / TypeScript)" },
-  { id: "delve", label: "Delve (Go)" },
-  { id: "codelldb", label: "CodeLLDB (Rust, C, C++)" },
-  { id: "lldb-dap", label: "lldb-dap (C, C++, Swift)" },
-  { id: "gdb", label: "GDB (C, C++)" },
-  { id: "php-debug", label: "php-debug (PHP)" },
-  { id: "rdbg", label: "rdbg (Ruby)" },
-  { id: "bun-dap", label: "bun-dap (Bun)" },
-];
-
-/**
- * Adapters that other language definitions configure (`[debugger]`, including
- * languages plugins contribute), offered after `ADAPTERS`. They get generic launch
- * arguments: the adapter itself must make sense of them.
- */
-function useLanguageAdapters(): ReadonlyArray<{ id: string; label: string }> {
-  const [adapters, setAdapters] = useState<ReadonlyArray<{ id: string; label: string }>>([]);
-  useEffect(() => {
-    let live = true;
-    Promise.resolve()
-      .then(() => commands.languages())
-      .then((languages) => {
-        const seen = new Set(ADAPTERS.map((a) => a.id));
-        const found: { id: string; label: string }[] = [];
-        for (const l of languages) {
-          const id = l.debugAdapter?.trim();
-          if (!id || seen.has(id)) continue;
-          seen.add(id);
-          found.push({ id, label: `${id} (${l.name})` });
-        }
-        if (live) setAdapters(found);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-  return adapters;
-}
 
 /** Options "Modify options" adds to the form: value fields (shown once added) and flags (chips). */
 export type OptionId =
@@ -358,7 +307,6 @@ export function ConfigForm({
   const runTargets = useRunTargets();
   const effectiveTarget = useProject(() => withRunTarget(config).target);
   const compose = runTargets.find((t) => t.id === effectiveTarget && t.kind === "compose");
-  const languageAdapters = useLanguageAdapters();
   const tx = useTx();
   const txTemplate = useTxTemplate();
   const root = useProject((s) => s.project?.root ?? null);
@@ -397,8 +345,8 @@ export function ConfigForm({
   const compound = config.kind === COMPOUND;
   const fullCustomForm = config.kind === "tomcat" || (!!type?.customForm && type.customFormLayout === "full");
   const buildPolicyApplies = (c: RunConfig) => isJvmApplication(c) || c.kind === "maven" || c.kind === "gradle";
-  // Compound and debug-only types (Remote JVM Debug) start no process of their own.
-  const noProcess = compound || !!type?.debugOnly;
+  // A compound starts no process of its own.
+  const noProcess = compound;
   const params = compound ? {} : formParams(config, type);
   const update = (patch: Partial<RunConfig>) => onChange({ ...config, ...patch });
   const setParam = (key: string, value: string) => {
@@ -447,21 +395,6 @@ export function ConfigForm({
         run: () => toggleOption(id),
       })),
   ]);
-
-  const adapterOptions: SelectOption[] = [
-    { value: "", label: "None" },
-    ...ADAPTERS.map((a) => ({ value: a.id, label: tx(a.label) })),
-    ...languageAdapters.map((a) => ({ value: a.id, label: a.label, verbatim: true })),
-  ];
-  if (
-    config.debugAdapter &&
-    !ADAPTERS.some((a) => a.id === config.debugAdapter) &&
-    !languageAdapters.some((a) => a.id === config.debugAdapter)
-  )
-    adapterOptions.push({
-      value: config.debugAdapter,
-      label: txTemplate(`${config.debugAdapter} (no launch template)`),
-    });
 
   const targetOptions: SelectOption[] = [
     { value: "__default", label: "Default run target" },
@@ -781,14 +714,6 @@ export function ConfigForm({
                   />
                 </Field>
               )}
-              <Field label="Debug adapter">
-                <Select
-                  value={config.debugAdapter ?? ""}
-                  options={adapterOptions}
-                  onChange={(v) => update({ debugAdapter: v || null })}
-                  aria-label="Debug adapter"
-                />
-              </Field>
             </>
           )}
 

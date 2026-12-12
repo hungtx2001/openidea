@@ -73,7 +73,6 @@ fn playwright_scripts_and_configs() {
     assert_eq!(site.kind, "node");
     assert_eq!(site.cwd.as_deref(), Some(Path::new("site")));
     assert_eq!(site.extras.test_runner.as_deref(), Some("playwright"));
-    assert_eq!(site.debug_adapter.as_deref(), Some("js-debug"));
 }
 
 #[test]
@@ -190,7 +189,6 @@ fn cargo_single_package() {
     assert_eq!(ids(&c), ["cargo:run:app", "cargo:test", "cargo:build"]);
     let run = find(&c, "cargo:run:app");
     assert_eq!(cmdline(run), "cargo run");
-    assert_eq!(run.debug_adapter.as_deref(), Some("codelldb"));
     assert!(find(&c, "cargo:test").is_test);
     assert_eq!(cmdline(find(&c, "cargo:test")), "cargo test");
 }
@@ -327,7 +325,6 @@ fn builds_nested_in_a_folder_of_repositories() {
     assert_eq!(cmdline(app), "java -cp ${classpath} org.dromara.DromaraApplication");
     assert_eq!(app.cwd, None);
     assert_eq!(app.extras.module.as_deref(), Some("RuoYi-Vue-Plus/ruoyi-admin"));
-    assert_eq!(app.debug_adapter.as_deref(), Some("java-debug"));
     let package = find(&c, "maven:package:RuoYi-Vue-Plus");
     assert_eq!(package.name, "RuoYi-Vue-Plus: mvn package");
     assert_eq!(cmdline(package), "mvn package");
@@ -592,7 +589,6 @@ fn go_projects() {
     assert_eq!(cmdline(find(&c, "go:run:server")), "go run ./cmd/server");
     assert_eq!(cmdline(find(&c, "go:test")), "go test ./...");
     assert!(find(&c, "go:test").is_test);
-    assert_eq!(find(&c, "go:run").debug_adapter.as_deref(), Some("delve"));
 
     let dir = project(&[("go.mod", "module x\n"), ("lib.go", "package x\n")]);
     assert_eq!(ids(&detect(dir.path())), ["go:test"]);
@@ -656,14 +652,12 @@ fn python_projects() {
     let pytest = find(&c, "pytest");
     assert_eq!(cmdline(pytest), "uv run pytest");
     assert!(pytest.is_test);
-    assert_eq!(pytest.debug_adapter.as_deref(), Some("debugpy"));
     assert_eq!(cmdline(find(&c, "python:module:mypkg")), "uv run python -m mypkg");
     assert_eq!(cmdline(find(&c, "django:runserver")), "uv run python manage.py runserver");
     let django = find(&c, "django:test");
     assert_eq!(cmdline(django), "uv run python manage.py test");
     assert_eq!(django.kind, "django-test");
     assert!(django.is_test);
-    assert_eq!(django.debug_adapter.as_deref(), Some("debugpy"));
 
     let dir = project(&[("pytest.ini", "[pytest]\n"), ("poetry.lock", "")]);
     assert_eq!(cmdline(find(&detect(dir.path()), "pytest")), "poetry run pytest");
@@ -688,7 +682,6 @@ fn flask_and_fastapi_apps() {
     assert_eq!(flask.env.get("FLASK_APP").map(String::as_str), Some("app"));
     assert_eq!(flask.env.get("FLASK_DEBUG").map(String::as_str), Some("1"));
     assert_eq!(flask.kind, "flask");
-    assert_eq!(flask.debug_adapter.as_deref(), Some("debugpy"));
 
     // `flask.Flask(…)` and a src layout.
     let dir = project(&[("requirements.txt", ""), ("src/main.py", "import flask\nserver = flask.Flask(__name__)\n")]);
@@ -730,7 +723,6 @@ fn python_unittest_projects() {
     let python = if cfg!(windows) { "python" } else { "python3" };
     assert_eq!(cmdline(unittest), format!("{python} -m unittest"));
     assert!(unittest.is_test);
-    assert_eq!(unittest.debug_adapter.as_deref(), Some("debugpy"));
     let dir = project(&[("requirements.txt", ""), ("test_app.py", UNITTEST)]);
     assert_eq!(ids(&detect(dir.path())), ["unittest"]);
     // A module that imports pytest, a `tests` folder of pytest-style tests, or Django: as before.
@@ -817,7 +809,6 @@ fn godot_projects_run_their_main_scene() {
     assert_eq!((root.name.as_str(), root.kind.as_str()), ("Godot Project", "godot"));
     assert_eq!(cmdline(root), "godot --path .");
     assert_eq!(root.cwd, None);
-    assert_eq!(root.debug_adapter.as_deref(), Some("godot"));
     let demo = find(&c, "godot:project:demo");
     assert_eq!(demo.name, "Godot Project (demo)");
     assert_eq!(demo.cwd, Some(std::path::PathBuf::from("demo").into()));
@@ -832,7 +823,6 @@ fn flutter_apps_run_their_entry_point() {
     let app = find(&c, "flutter:run");
     assert_eq!(app.kind, "flutter");
     assert_eq!(cmdline(app), "flutter run -t lib/main.dart");
-    assert_eq!(app.debug_adapter.as_deref(), Some("dart"));
     // A Flutter package has no app to start, and a Dart package no Flutter.
     assert!(detect(project(&[("pubspec.yaml", pubspec), ("lib/widgets.dart", "")]).path()).is_empty());
     assert!(detect(project(&[("pubspec.yaml", "name: tool\n"), ("lib/main.dart", "")]).path()).is_empty());
@@ -1269,7 +1259,6 @@ fn php_phpunit_project() {
     assert_eq!(cmdline(phpunit), if cfg!(windows) { "vendor/bin/phpunit.bat" } else { "vendor/bin/phpunit" });
     assert_eq!(phpunit.kind, "phpunit");
     assert!(phpunit.is_test);
-    assert_eq!(phpunit.debug_adapter.as_deref(), Some("php-debug"));
     assert!(find(&c, "composer:test").is_test);
     assert!(!find(&c, "composer:lint").is_test);
 }
@@ -1290,7 +1279,6 @@ fn php_pest_project() {
     assert_eq!(cmdline(pest), if cfg!(windows) { "vendor/bin/pest.bat" } else { "vendor/bin/pest" });
     assert_eq!(pest.kind, "phpunit");
     assert!(pest.is_test);
-    assert_eq!(pest.debug_adapter.as_deref(), Some("php-debug"));
     let dir = project(&[("composer.json", r#"{"require-dev":{"pestphp/pest":"^3"}}"#)]);
     assert_eq!(find(&detect(dir.path()), "phpunit").name, "PHPUnit");
 }
@@ -1303,7 +1291,6 @@ fn php_framework_servers() {
     assert_eq!(ids(&c), ["php:artisan-serve"]);
     let serve = find(&c, "php:artisan-serve");
     assert_eq!((serve.kind.as_str(), cmdline(serve).as_str()), ("php", "php artisan serve"));
-    assert_eq!(serve.debug_adapter.as_deref(), Some("php-debug"));
     assert!(!serve.is_test);
 
     // Symfony: the framework bundle, its console and a front controller.
@@ -1314,7 +1301,6 @@ fn php_framework_servers() {
     let serve = find(&c, "php:symfony-serve");
     assert_eq!(serve.name, "Symfony server");
     assert_eq!((serve.kind.as_str(), cmdline(serve).as_str()), ("php", "php -S 127.0.0.1:8000 -t public"));
-    assert_eq!(serve.debug_adapter.as_deref(), Some("php-debug"));
 
     // A library that uses the bundle, or a console tool without a front controller, serves nothing.
     for files in [
@@ -1395,7 +1381,6 @@ task default: :build
     assert_eq!(cmdline(find(&c, "rspec")), "bundle exec rspec");
     assert!(find(&c, "rspec").is_test);
     assert_eq!(find(&c, "rake:build").extras.folder.as_deref(), Some("Rake"));
-    assert!(c.iter().all(|c| c.debug_adapter.as_deref() == Some("rdbg")));
 }
 
 #[test]
@@ -1410,7 +1395,6 @@ fn ruby_minitest_projects_get_a_test_runner() {
         ("bundle", &["exec", "ruby", "-Ilib", "-Itest"].map(String::from)[..])
     );
     assert_eq!(m.args.last().map(String::as_str), Some("test"));
-    assert_eq!(m.debug_adapter.as_deref(), Some("rdbg"));
     // A `test` Rake task or RSpec already runs the tests.
     let dir = project(&[("Rakefile", "task :test\n"), ("test/a_test.rb", "")]);
     assert!(!ids(&detect(dir.path())).contains(&"minitest"));

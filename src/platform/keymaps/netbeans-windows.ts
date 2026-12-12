@@ -57,8 +57,6 @@ export const netbeansWindows: Record<string, string[]> = {
   "refactor.extractVariable": ["Alt+Shift+V"],
   "refactor.move": ["Ctrl+M"],
   "refactor.rename": ["Ctrl+R"],
-  "run.debug": ["Ctrl+F5"],
-  "run.debugContext": ["Ctrl+Shift+F5", "Alt+Shift+F5"],
   "run.run": ["F6"],
   "run.runContext": ["Alt+Shift+F6", "Shift+F6"],
   "run.stop": ["Shift+F5", "Ctrl+Shift+Delete"],

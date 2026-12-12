@@ -18,7 +18,6 @@ async function seedConfigurations(page: Page, mode: "select" | "run") {
         env: {},
         detected: false,
         isTest: false,
-        debugAdapter: null,
       }));
       useRun.setState({ configs, selectedId: configs[0]!.id, chooserMode: mode, chooserOpen: true, loaded: true });
     },
@@ -31,7 +30,7 @@ test("the run chooser fits a long name beside its inline actions and keeps its w
 }) => {
   await page.setViewportSize({ width: 1120, height: 680 });
   await seedConfigurations(page, "select");
-  const chooser = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const chooser = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const label = chooser.getByText(primary, { exact: true });
   await expect(label).toBeVisible();
   const width = (await chooser.boundingBox())!.width;
@@ -60,10 +59,10 @@ test("in a short window only the list scrolls, leaving the search and shortcuts 
 }) => {
   await page.setViewportSize({ width: 780, height: 280 });
   await seedConfigurations(page, "run");
-  const chooser = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const chooser = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const list = chooser.getByRole("listbox", { name: "Configurations" });
   const search = chooser.getByRole("textbox", { name: "Search configurations" });
-  const hint = chooser.getByText("Hold Shift to Debug, F4 to edit, Delete to remove", { exact: true });
+  const hint = chooser.getByText("F4 to edit, Delete to remove", { exact: true });
   await expect(search).toBeFocused();
   await expect(hint).toBeInViewport({ ratio: 1 });
   expect(await chooser.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);

@@ -13,18 +13,12 @@ pub(super) fn detect(dir: &Path, out: &mut Vec<RunConfig>) {
     let src = code_only(&src);
     out.push(config(BUILD_ID, "zig build", "zig", "zig", &["build"]));
     let roots = test_roots(&src);
-    let run_exes = run_step_exes(&src);
     for step in steps(&src) {
         // `install` is what plain `zig build` runs.
         if step == "install" || step == "uninstall" {
             continue;
         }
         let mut c = config(format!("zig:{step}"), format!("zig build {step}"), "zig", "zig", &["build", &step]);
-        // A build step that runs an executable has no debug adapter of its own; point it at the
-        // executable config, which builds first and debugs the installed binary under CodeLLDB.
-        if let Some(exe) = run_exes.iter().find(|(name, _)| name == &step) {
-            c.extras.params.insert("debugTarget".into(), format!("zig:exe:{}", exe.1));
-        }
         if step == "test" || step.starts_with("test-") || step.starts_with("test_") {
             c = c.test();
             if let Some((_, root)) = roots.iter().find(|(name, _)| *name == step) {
@@ -39,8 +33,7 @@ pub(super) fn detect(dir: &Path, out: &mut Vec<RunConfig>) {
         } else {
             format!("./zig-out/bin/{}", exe.name)
         };
-        let mut c = config(format!("zig:exe:{}", exe.name), exe.name.clone(), "zig-application", &binary, &[])
-            .debug("codelldb");
+        let mut c = config(format!("zig:exe:{}", exe.name), exe.name.clone(), "zig-application", &binary, &[]);
         c.extras.before_launch.push(BeforeLaunchTask {
             kind: "run".into(),
             target: BUILD_ID.into(),
@@ -174,37 +167,6 @@ fn executables(src: &str) -> Vec<Executable> {
     out
 }
 
-/// Variables assigned from `addExecutable` calls, mapped to the executable's name.
-fn executable_vars(src: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    for (start, _) in src.match_indices("addExecutable(") {
-        let body = call_body(src, start + "addExecutable(".len());
-        let (Some(name), Some(var)) = (add_executable_fields(body).0, assigned_var(src, start)) else { continue };
-        if !name.is_empty() && !out.iter().any(|(v, _)| v == var) {
-            out.push((var.to_owned(), name));
-        }
-    }
-    out
-}
-
-/// Variables assigned from `b.addRunArtifact(x)` calls, mapped to `x` (an executable or test).
-fn run_artifact_vars(src: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    for (start, _) in src.match_indices("addRunArtifact(") {
-        let body = call_body(src, start + "addRunArtifact(".len());
-        let arg: String = body.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-        if arg.is_empty() {
-            continue;
-        }
-        if let Some(var) = assigned_var(src, start)
-            && !out.iter().any(|(v, _)| v == var)
-        {
-            out.push((var.to_owned(), arg));
-        }
-    }
-    out
-}
-
 /// Step variables assigned from `b.step("name", …)` calls, mapped to the step's name.
 fn step_vars(src: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
@@ -214,64 +176,6 @@ fn step_vars(src: &str) -> Vec<(String, String)> {
             && !out.iter().any(|(v, _)| v == var)
         {
             out.push((var.to_owned(), name));
-        }
-    }
-    out
-}
-
-/// The argument of a `.dependOn(&…)` call: `after` starts just past its `&`. Stopping at the
-/// matching `)` keeps a later `addRunArtifact(` in a different step from being mistaken for this
-/// step's artifact.
-fn depend_arg(after: &str) -> &str {
-    let (mut depth, mut in_string, mut escaped) = (1usize, false, false);
-    for (i, c) in after.char_indices() {
-        if in_string {
-            match c {
-                _ if escaped => escaped = false,
-                '\\' => escaped = true,
-                '"' => in_string = false,
-                _ => {}
-            }
-            continue;
-        }
-        match c {
-            '"' => in_string = true,
-            '(' | '{' | '[' => depth += 1,
-            ')' | '}' | ']' => {
-                depth -= 1;
-                if depth == 0 {
-                    return &after[..i];
-                }
-            }
-            _ => {}
-        }
-    }
-    after
-}
-
-/// Steps whose `dependOn` runs an executable: `(step name, executable name)`. Both the inline
-/// (`step.dependOn(&b.addRunArtifact(exe).step)`) and the assigned form
-/// (`const cmd = b.addRunArtifact(exe); step.dependOn(&cmd.step)`) are handled.
-fn run_step_exes(src: &str) -> Vec<(String, String)> {
-    let exes = executable_vars(src);
-    let artifacts = run_artifact_vars(src);
-    let steps = step_vars(src);
-    let mut out: Vec<(String, String)> = Vec::new();
-    for (i, _) in src.match_indices(".dependOn(&") {
-        let Some(step_var) = receiver_var(src, i + 1) else { continue };
-        let Some((_, name)) = steps.iter().find(|(v, _)| v == step_var) else { continue };
-        let arg = depend_arg(&src[i + ".dependOn(&".len()..]);
-        let exe_var = if let Some(at) = arg.find("addRunArtifact(") {
-            let v = &arg[at + "addRunArtifact(".len()..];
-            v.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect::<String>()
-        } else {
-            let v: String = arg.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-            artifacts.iter().find(|(var, _)| var == &v).map(|(_, exe)| exe.clone()).unwrap_or_default()
-        };
-        if let Some((_, exe_name)) = exes.iter().find(|(var, _)| var == &exe_var)
-            && !out.iter().any(|(n, _)| n == name)
-        {
-            out.push((name.clone(), exe_name.clone()));
         }
     }
     out
@@ -464,15 +368,9 @@ pub fn build(b: *std.Build) void {
             (test.command.as_str(), test.args.as_slice()),
             ("zig", ["build".to_owned(), "test".to_owned()].as_slice())
         );
-        // The run step has no adapter of its own, but points at the executable config that does.
-        let run = out.iter().find(|c| c.id == "zig:run").unwrap();
-        assert_eq!(run.debug_adapter, None);
-        assert_eq!(run.extras.params.get("debugTarget").map(String::as_str), Some("zig:exe:app"));
-        assert!(!out.iter().find(|c| c.id == "zig:docs").unwrap().extras.params.contains_key("debugTarget"));
         let app = out.iter().find(|c| c.id == "zig:exe:app").unwrap();
         assert_eq!(app.kind, "zig-application");
         assert!(app.command.ends_with(if cfg!(windows) { "app.exe" } else { "zig-out/bin/app" }));
-        assert_eq!(app.debug_adapter.as_deref(), Some("codelldb"));
         assert_eq!(app.extras.before_launch[0].kind, "run");
         assert_eq!(app.extras.before_launch[0].target, BUILD_ID);
         assert_eq!(app.extras.params.get("source").map(String::as_str), Some("src/main.zig"));
@@ -536,11 +434,5 @@ pub fn build(b: *std.Build) void {
         std::fs::write(dir.path().join("build.zig"), ASSIGNED_RUN).unwrap();
         let mut out = Vec::new();
         detect(dir.path(), &mut out);
-        // The test step below the run step has its own inline addRunArtifact; it must not be
-        // mistaken for the run step's executable.
-        let run = out.iter().find(|c| c.id == "zig:run").unwrap();
-        assert_eq!(run.extras.params.get("debugTarget").map(String::as_str), Some("zig:exe:app"));
-        let test = out.iter().find(|c| c.id == "zig:test").unwrap();
-        assert!(!test.extras.params.contains_key("debugTarget"));
     }
 }

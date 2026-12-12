@@ -48,7 +48,6 @@ const config = {
   module: "/w/../serp/serp-project/boot/boot",
   detected: true,
   isTest: false,
-  debugAdapter: null,
 } as unknown as RunConfig;
 
 afterEach(() => {

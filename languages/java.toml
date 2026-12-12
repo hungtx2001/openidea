@@ -18,19 +18,6 @@ class Scratch {
 [rainbow-brackets]
 angle = ["TypeArguments", "TypeParameters"]
 
-# Microsoft java-debug runs inside jdtls as a bundle (`initializationOptions.bundles`,
-# added when installed); sessions start with `vscode.java.startDebugSession` and the
-# client connects to the returned port (`debugServer`).
-[debugger]
-adapter = "java-debug"
-command = "com.microsoft.java.debug.plugin.jar"
-transport = "tcp"
-install-hint = "Install Microsoft java-debug (Settings › Languages & Frameworks › Language Servers › Java Debugger)"
-# Its lazy values are toString() of objects whose class overrides it.
-resolve-lazy-variables = true
-
-# java-analyzer: a native Java server that imports Maven / Gradle builds itself and
-# also serves debugging (`java-analyzer dap`) and the run classpath without jdtls.
 [[language-servers]]
 name = "java-analyzer"
 command = "java-analyzer"

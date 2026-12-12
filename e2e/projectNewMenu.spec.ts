@@ -41,7 +41,6 @@ test("offers file templates for the selected workspace member", async ({ workben
         env: {},
         detected: true,
         isTest: false,
-        debugAdapter: null,
       },
     ];
     window.__ipc.handlers.project_roots = () => ({ folders: [] });

@@ -233,10 +233,8 @@ export function selection(ids: readonly string[]): Map<UnitTestProject, string[]
   return out;
 }
 
-export type UnitTestMode = "run" | "debug" | "coverage";
-
-/** Runs, debugs or covers the tests under `ids` (all tests without any): one run per project. */
-export async function runUnitTests(ids: readonly string[], mode: UnitTestMode): Promise<void> {
+/** Runs the tests under `ids` (all tests without any): one run per project. */
+export async function runUnitTests(ids: readonly string[]): Promise<void> {
   const { projects, results } = useUnitTests.getState();
   const chosen = ids.length ? selection(ids) : new Map(projects.map((p) => [p, null] as const));
   for (const [project, names] of chosen) {
@@ -251,11 +249,7 @@ export async function runUnitTests(ids: readonly string[], mode: UnitTestMode): 
     markRunning(results, project, names);
     useUnitTests.setState((s) => ({ version: s.version + 1 }));
     // oxlint-disable-next-line no-await-in-loop -- projects launch in order, as derived test runs do
-    if (mode === "debug") await executeAction("run.debugConfig", config);
-    // oxlint-disable-next-line no-await-in-loop -- see above
-    else if (mode === "coverage") await executeAction("run.withExecutor", { executor: "coverage", config });
-    // oxlint-disable-next-line no-await-in-loop -- see above
-    else await executeAction("run.runConfig", config);
+    await executeAction("run.runConfig", config);
   }
 }
 

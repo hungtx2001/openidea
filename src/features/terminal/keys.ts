@@ -108,7 +108,6 @@ const ALLOWED_ACTION_IDS = new Set([
   "toolwindow.bookmarks",
   "toolwindow.find",
   "toolwindow.run",
-  "toolwindow.debug",
   "toolwindow.problems",
   "toolwindow.structure",
   "toolwindow.services",

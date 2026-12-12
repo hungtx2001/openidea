@@ -370,15 +370,6 @@ function VueVersionRow() {
   );
 }
 
-/** Debug adapters: only where the executable is. */
-export function ToolSettings({ tool }: { tool: ToolInfo }) {
-  return (
-    <Section title="Executable">
-      <ExecutableRow tool={tool} pending={false} />
-    </Section>
-  );
-}
-
 /**
  * Stages a server on or off. On is the default, so only a project spells it out
  * (to win over a global "off").

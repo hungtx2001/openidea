@@ -505,7 +505,6 @@ async fn runs_a_configuration_on_a_target() {
         env: Default::default(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -518,7 +517,6 @@ async fn runs_a_configuration_on_a_target() {
         root: env.project.clone(),
         remote_root: "/home/dev/demo".into(),
         sync: None,
-        debug: None,
     };
     let info = runs.start(
         start,

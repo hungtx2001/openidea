@@ -18,7 +18,6 @@ import {
 import { followLaunchBuild, useBuildRun } from "@/features/build/store";
 import { registerLaunchBuildFollower } from "@/workbench/contributions";
 import { useTasks } from "@/workbench/tasks";
-import { jdwpLaunch } from "./javaDebug";
 import { TomcatSettings } from "./TomcatSettings";
 import { typeRows } from "./AddConfigPopup";
 import { commands, type RunConfig } from "@/platform/ipc";
@@ -169,7 +168,6 @@ describe("Tomcat Local", () => {
       buildArtifact: "true",
       openBrowser: "true",
     });
-    expect(config.debugAdapter).toBe("java-debug");
     expect(typeRows([tomcatType], "")).toEqual(expect.arrayContaining([expect.objectContaining({ label: "Servers" })]));
     expect(missingParams(config, tomcatType)).toHaveProperty("tomcatHome");
   });
@@ -191,14 +189,6 @@ describe("Tomcat Local", () => {
     config.params.contextPath = "/../app";
     expect(missingParams(config, tomcatType)).toHaveProperty("httpPort");
     expect(missingParams(config, tomcatType)).toHaveProperty("contextPath");
-  });
-  it("debugs through a Tomcat JDWP launch without treating an archive as a main program", () => {
-    const config = newConfigOfType(tomcatType, []);
-    const debug = jdwpLaunch(config)!;
-    expect(debug.command).toBe("catalina");
-    expect(debug.args).toEqual(["run"]);
-    expect(debug.params?.tomcatDebug).toBe("true");
-    expect(debug.env.JAVA_TOOL_OPTIONS).toBeUndefined();
   });
   it("shows the installation version and defaults to the project's WAR module", async () => {
     const config = newConfigOfType(tomcatType, []);
@@ -310,7 +300,8 @@ describe("Tomcat Local", () => {
     expect(screen.getByLabelText("Console output file")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Code Coverage" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Startup/Connection" }));
-    expect(screen.getByRole("option", { name: "Debug" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Run" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Debug" })).toBeNull();
     expect(screen.queryByRole("option", { name: "Run VisualGC" })).toBeNull();
     expect(screen.getByLabelText("Startup script")).toBeTruthy();
     expect(screen.getByText("Environment Variables")).toBeTruthy();
@@ -338,26 +329,6 @@ describe("Tomcat Local", () => {
     expect(params).not.toHaveProperty("tomcatBase");
     expect(params).not.toHaveProperty("tomcatLibraries");
     expect(JSON.parse(localStorage.getItem("openidea.tomcat.servers.v1")!)).toEqual([]);
-  });
-  it("keeps Debug environment overrides separate from the backend JDWP agent", () => {
-    const config = newConfigOfType(tomcatType, []);
-    const change = vi.fn();
-    render(<TomcatSettings config={config} onChange={change} />);
-    expect(screen.queryByLabelText("Browser")).toBeNull();
-    expect(screen.queryByLabelText("with JavaScript debugger")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Startup/Connection" }));
-    fireEvent.click(screen.getByRole("option", { name: "Debug" }));
-    expect(screen.queryByDisplayValue(/agentlib:jdwp/)).toBeNull();
-    fireEvent.click(
-      within(screen.getByRole("toolbar", { name: "Startup environment variables" })).getByRole("button", {
-        name: "Add",
-      }),
-    );
-    expect(change).toHaveBeenCalledWith(
-      expect.objectContaining({
-        params: expect.objectContaining({ startupEnvDebug: "VAR_1=" }),
-      }),
-    );
   });
   it.each([undefined, false, true])("inherits the tool window setting unless overridden (%s)", (override) => {
     const previous = useProject.getState().settings;
@@ -388,14 +359,7 @@ describe("updating a running Tomcat deployment", () => {
   it("compiles the selected WAR module and copies its outputs instead of rebuilding the WAR", async () => {
     const c = config({ deployment: "artifact", artifact: "maven:web/pom.xml" });
     expect(await syncTomcatOutputs(c, false)).toBe(true);
-    expect(commands.javaResolveLaunch).toHaveBeenCalledWith(
-      "web",
-      false,
-      false,
-      "make",
-      expect.anything(),
-      expect.anything(),
-    );
+    expect(commands.javaResolveLaunch).toHaveBeenCalledWith("web", false, "make", expect.anything(), expect.anything());
     expect(commands.runTomcatSync).toHaveBeenCalledWith(c, "web", ["/p/web/target/classes", "/m2/lib.jar"], false);
   });
 

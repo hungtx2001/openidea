@@ -266,7 +266,6 @@ fn prepare_plan(mut plan: compile::BuildPlan, root: &Path, settings: &Settings) 
             env: step.env.clone(),
             detected: true,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         };
@@ -452,7 +451,7 @@ pub struct ToolCheck {
 }
 
 /// Each tool of a toolchain, keyed as the toolchain's fields (`cmake`, `buildTool`, `cCompiler`,
-/// `cxxCompiler`, `debugger`).
+/// `cxxCompiler`).
 pub type ToolchainCheck = std::collections::BTreeMap<String, ToolCheck>;
 
 async fn check_tool(path: Option<std::path::PathBuf>) -> ToolCheck {
@@ -488,7 +487,7 @@ pub async fn toolchain_check(toolchain: ide_core::settings::Toolchain) -> IdeRes
             "buildTool" => tools.build_tool.clone().map(Into::into),
             "cCompiler" => tools.c_compiler.clone().map(Into::into),
             "cxxCompiler" => tools.cxx_compiler.clone().map(Into::into),
-            _ => tools.debugger.clone(),
+            _ => None,
         }
     };
     let system_path = ide_core::tool_path::search_path();
@@ -2012,7 +2011,7 @@ mod build_tool_settings_tests {
             serde_json::from_value(serde_json::json!({
                 "id":id,"name":id,"kind":"cmake","command":"custom-cmake",
                 "args":args,"cwd":"nested project","env":{"PROFILE":"release"},
-                "detected":true,"isTest":false,"debugAdapter":null
+                "detected":true,"isTest":false
             }))
             .unwrap()
         };

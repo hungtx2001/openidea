@@ -47,7 +47,6 @@ async function openUnitTests(page: Page) {
       env: {},
       detected: true,
       isTest: true,
-      debugAdapter: "netcoredbg",
       params: { project, framework: "net10.0" },
     });
     useRun.setState({
@@ -84,13 +83,11 @@ test("Unit Tests lists each project's tests before running them, from the keyboa
   await row("CartTests").click({ button: "right" });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Run 'CartTests'", exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Debug 'CartTests'" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Run 'CartTests' with Coverage" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // The toolbar's actions have their own names.
   const window = page.getByRole("region", { name: "Unit Tests", exact: true });
-  for (const name of ["Run Unit Tests", "Debug Unit Tests", "Run Unit Tests with Coverage", "Refresh Unit Tests"])
+  for (const name of ["Run Unit Tests", "Refresh Unit Tests"])
     await expect(window.getByRole("button", { name, exact: true })).toBeVisible();
 });
 

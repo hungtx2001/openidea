@@ -26,7 +26,3 @@ args = ["--background-index"]
 root-markers = ["compile_commands.json", "compile_flags.txt", ".clangd"]
 install-hint = "Install clangd (LLVM): brew install llvm"
 
-[debugger]
-adapter = "lldb-dap"
-command = "lldb-dap"
-install-hint = "Install LLVM's lldb-dap (brew install llvm), or on macOS use the one found by xcrun -f lldb-dap"

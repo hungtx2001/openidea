@@ -33,15 +33,15 @@ const owners = (km: Record<string, string[]>, key: string) =>
 const shared = [
   ["navigate.gotoClass", "terminal.new"],
   ["navigate.gotoLine", "vcs.log.focusTextFilter"],
-  ["navigate.recentLocations", "project.open", "debug.jumpToSource", "diff.jumpToSource", "find.popup.openResult"],
-  ["navigate.declaration", "project.open", "debug.jumpToSource", "diff.jumpToSource", "find.popup.openResult"],
+  ["navigate.recentLocations", "project.open", "diff.jumpToSource", "find.popup.openResult"],
+  ["navigate.declaration", "project.open", "diff.jumpToSource", "find.popup.openResult"],
   ["find.replaceInFile", "vcs.log.goToRef"],
   ["find.next", "find.popup.nextResult"],
   ["navigate.toggleBookmark", "vcs.log.toggleBookmark"],
   ["navigate.toggleBookmarkWithMnemonic", "vcs.log.toggleBookmarkWithMnemonic"],
   ["find.previous", "find.popup.previousResult"],
   ["find.usages", "project.findUsages"],
-  ["code.quickDocumentation", "debug.setValue", "vcs.changelist.edit", "vcs.shelf.rename"],
+  ["code.quickDocumentation", "vcs.changelist.edit", "vcs.shelf.rename"],
   ["code.reformat", "project.reformatCode", "vcs.reformatCommitMessage"],
   ["code.optimizeImports", "project.optimizeImports"],
   ["code.deleteLine", "project.compareWith", "vcs.showDiff", "vcs.log.changes.showDiff"],
@@ -51,9 +51,8 @@ const shared = [
   ["refactor.rename", "project.rename", "vcs.changelist.edit", "vcs.log.editMessage", "vcs.shelf.rename"],
   ["refactor.move", "project.move"],
   ["editor.closeTab", "toolwindow.closeContent"],
-  ["run.rerun", "debug.rerun", "find.rerun", "usages.rerun"],
+  ["run.rerun", "find.rerun", "usages.rerun"],
   [
-    "debug.smartStepInto",
     "github.refresh",
     "github.issue.refresh",
     "github.pullRequest.refresh",
@@ -61,7 +60,6 @@ const shared = [
     "vcs.log.refresh",
   ],
   [
-    "debug.runToCursor",
     "github.refresh",
     "github.issue.refresh",
     "github.pullRequest.refresh",
@@ -174,11 +172,9 @@ describe.each(presets)("%s", (preset, title, km, parent, mod) => {
 });
 
 it("uses the bundled Run / Debug choices rather than assuming Ctrl becomes Cmd", () => {
-  expect(normalized(eclipseWindows["run.debug"]!)).toEqual(normalized(["Alt+Shift+D", "Shift+F9"]));
   expect(normalized(eclipseWindows["run.run"]!)).toEqual(normalized(["Alt+Shift+X", "Shift+F10"]));
   expect(eclipseWindows["run.rerun"]).toEqual(["Ctrl+F11"]);
   expect(owners(eclipseWindows, "F11")).toEqual([]);
-  expect(eclipseMacos["run.debug"]).toEqual(["Meta+F11"]);
   expect(eclipseMacos["run.run"]).toEqual(["Meta+Shift+F11"]);
   expect(eclipseMacos["run.rerun"]).toEqual([]);
   expect(eclipseMacos["navigate.navigationBar"]).toEqual(["Alt+Meta+B"]);

@@ -60,7 +60,6 @@ function commandConfig(dir: string, command: string, args: string[], name = `${c
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

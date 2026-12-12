@@ -13,7 +13,6 @@ const configure = (buildDir: string, params: Record<string, string> = {}): RunCo
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   params: { buildDir, cmakeProfile: "dev", ...params },
 });
 

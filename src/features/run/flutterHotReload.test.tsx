@@ -44,7 +44,6 @@ const flutter = (args: string[] = [], extra: Partial<RunConfig> = {}): RunConfig
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: "dart",
   ...extra,
 });
 

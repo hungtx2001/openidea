@@ -26,7 +26,6 @@ const config = (id: string, kind: string, args: string[] = []): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 const configure = config("cmake:build:configure", "cmake", ["-S", ".", "-B", "build"]);
 const build = config("cmake:build:build", "cmake", ["--build", "build"]);

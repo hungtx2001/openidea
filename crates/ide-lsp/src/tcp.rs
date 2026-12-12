@@ -1,5 +1,5 @@
 //! LSP over TCP, for servers living inside another program (the Godot editor's
-//! GDScript server). Mirrors `ide-dap`'s `tcp` transport: connect to the
+//! GDScript server). Mirrors a DAP adapter's `tcp` transport: connect to the
 //! configured address when something listens there, else start the configured
 //! command (`${port}` → a free port, `${root}` → the workspace root) and connect
 //! once it accepts. The framing and session are the same as over stdio.

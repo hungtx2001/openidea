@@ -269,7 +269,7 @@ async fn serves_projects_files_documents_search_and_runs() {
 
     // A run's output streams through a channel and its exit is an event.
     let config = json!({ "id": "echo", "name": "echo", "kind": "shell", "command": "echo", "args": ["remote-hi"],
-        "cwd": null, "env": {}, "detected": false, "isTest": false, "debugAdapter": null });
+        "cwd": null, "env": {}, "detected": false, "isTest": false });
     invoke(&peer, "run_start", json!({ "config": config, "onOutput": { "$channel": 2 } })).await.unwrap();
     until("run exit", || client.events.lock().iter().any(|e| e.event_type() == "runExited")).await;
     let out: String = client

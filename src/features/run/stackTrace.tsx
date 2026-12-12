@@ -1,8 +1,8 @@
 /**
- * Code › Analyze Stack Trace or Thread Dump…: paste a trace (prefilled from
- * the clipboard) and browse it in a console whose frames link to the sources,
- * using the run console's link parser and navigation. Like IDEA, each trace
- * is a tab of the Run tool window, next to the run sessions.
+ * Code › Analyze Stack Trace…: paste a trace (prefilled from the clipboard) and
+ * browse it in a console whose frames link to the sources, using the run
+ * console's link parser and navigation. Like IDEA, each trace is a tab of the
+ * Run tool window, next to the run sessions.
  */
 import { useState } from "react";
 import { create } from "zustand";
@@ -19,8 +19,6 @@ import { useRun } from "./store";
 import styles from "./StackTrace.module.css";
 import { tx } from "@/platform/i18n";
 import { readClipboardPlainText } from "@/platform/clipboard";
-import { isThreadDump, parseThreadDump, type ThreadDump } from "./threadDump/parse";
-import { threadDumpTab, type ThreadDumpSource, type ThreadDumpTab, type VirtualSource } from "./threadDump/store";
 
 export interface TraceTab {
   kind: "trace";
@@ -29,8 +27,8 @@ export interface TraceTab {
   model: ConsoleModel;
 }
 
-/** A tab of the Run tool window that is not a run session: a stack trace or a thread dump. */
-export type StackTraceTab = TraceTab | ThreadDumpTab;
+/** A tab of the Run tool window that is not a run session: a stack trace. */
+export type StackTraceTab = TraceTab;
 
 interface StackTraceState {
   tabs: StackTraceTab[];
@@ -59,9 +57,7 @@ export function traceTitle(text: string): string {
     .map((l) => l.trim())
     .filter(Boolean);
   const head =
-    lines.find((l) => /(Exception|Error|panicked|Traceback|^Full thread dump)/.test(l) && !/^at\s/.test(l)) ??
-    lines[0] ??
-    "Stack trace";
+    lines.find((l) => /(Exception|Error|panicked|Traceback)/.test(l) && !/^at\s/.test(l)) ?? lines[0] ?? "Stack trace";
   // `java.lang.IllegalStateException: boom` → `IllegalStateException`
   const m = /^(?:Exception in thread "[^"]*"\s+)?(?:[\w$]+\.)*([\w$]+(?:Exception|Error))\b/.exec(head);
   const title = m ? m[1]! : head;
@@ -86,39 +82,11 @@ function addTrace(text: string, title: string): string {
   return openTab({ kind: "trace", id: `trace-${++seq}`, title, model });
 }
 
-function addThreads(
-  text: string,
-  title: string,
-  source: ThreadDumpSource | null,
-  dump: ThreadDump,
-  virtual: VirtualSource | null,
-): string {
-  return openTab(threadDumpTab(`trace-${++seq}`, title, text, source, dump, virtual));
-}
-
-/** Opens a pasted trace, or a pasted thread dump in the thread viewer. */
+/** Opens a pasted trace. */
 export function addStackTrace(raw: string): string | null {
   const text = normalizeTrace(raw);
   if (!text) return null;
-  const dump = isThreadDump(text) ? parseThreadDump(text) : null;
-  return dump ? addThreads(text, tx("Thread dump"), null, dump, null) : addTrace(text, traceTitle(text));
-}
-
-/** Opens a dump in the thread viewer; text that holds no thread opens as a plain trace. */
-export function addThreadDump(
-  raw: string,
-  meta: { title: string; source: ThreadDumpSource | null; virtual?: VirtualSource },
-): string {
-  const text = normalizeTrace(raw);
-  const dump = parseThreadDump(text);
-  return dump ? addThreads(text, meta.title, meta.source, dump, meta.virtual ?? null) : addTrace(text, meta.title);
-}
-
-/** Replaces a thread dump tab, e.g. with its next dump or the user's selection. */
-export function updateThreadDump(id: string, update: (tab: ThreadDumpTab) => ThreadDumpTab) {
-  useStackTraces.setState((s) => ({
-    tabs: s.tabs.map((t) => (t.id === id && t.kind === "threads" ? update(t) : t)),
-  }));
+  return addTrace(text, traceTitle(text));
 }
 
 export function closeStackTrace(id: string) {
@@ -168,7 +136,7 @@ function StackTraceDialog({ initial }: { initial: string }) {
     >
       <div className={styles.form}>
         <label className={styles.label} htmlFor="stacktrace-text">
-          <T>Put a stack trace or a complete thread dump here:</T>
+          <T>Put a stack trace here:</T>
         </label>
         <textarea
           id="stacktrace-text"
@@ -212,10 +180,10 @@ export function activateStackTrace(): () => void {
     registerActions([
       {
         id: "analyze.stackTrace",
-        title: "Analyze Stack Trace or Thread Dump…",
+        title: "Analyze Stack Trace…",
         category: "Code",
         when: "projectOpen",
-        keywords: ["stacktrace", "exception", "thread dump", "unscramble"],
+        keywords: ["stacktrace", "exception", "unscramble"],
         run: () => void openDialog(),
       },
     ]),

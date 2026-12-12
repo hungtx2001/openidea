@@ -263,7 +263,6 @@ export function npmInstallConfig(dir: string, pm: string): RunConfig {
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

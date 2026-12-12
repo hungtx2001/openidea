@@ -13,7 +13,6 @@ const config = (id: string, ports: string[]): RunConfig => ({
   cwd: null,
   isTest: false,
   detected: false,
-  debugAdapter: null,
   composeOverride: { ports, runOptions: "" },
 });
 function overlap(a: string, b: string) {

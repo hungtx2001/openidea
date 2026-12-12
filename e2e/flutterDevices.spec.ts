@@ -31,7 +31,6 @@ async function stubFlutter(page: Page, status: unknown = { kind: "ready" }, emul
         env: {},
         detected: true,
         isTest: false,
-        debugAdapter: "dart",
       };
       const h = window.__ipc.handlers;
       h.run_configs = () => [config];

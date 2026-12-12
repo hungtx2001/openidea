@@ -53,7 +53,6 @@ export function dotnetConfig(args: string[], cwd: string): RunConfig {
     env: { DOTNET_CLI_UI_LANGUAGE: "en" },
     detected: true,
     isTest: false,
-    debugAdapter: null,
     emulateTerminal: false,
   };
 }

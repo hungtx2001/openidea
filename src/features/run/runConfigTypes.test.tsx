@@ -10,10 +10,8 @@ import type { RunConfig } from "@/platform/ipc";
 import {
   provideNotificationService,
   provideToolWindowService,
-  registerRunConfigType,
   registerToolWindow,
   runConfigTypes,
-  type RunConfigTypeContribution,
   type ToolWindowService,
 } from "@/workbench/contributions";
 import { typeRows } from "./AddConfigPopup";
@@ -63,7 +61,6 @@ const cfg = (id: string, extra: Partial<RunConfig> = {}): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
   ...extra,
 });
 
@@ -233,24 +230,6 @@ describe("configuration types", () => {
     expect(changed).toHaveBeenCalledWith(expect.objectContaining({ args: expect.arrayContaining(["-B"]) }));
   });
 
-  it.each(["spring-boot", "tomcat"])("edits shared update policies in the %s form", async (kind) => {
-    const type = typeFor(kind)!;
-    const original = newConfigOfType(type, []);
-    const config =
-      kind === "spring-boot"
-        ? withParams(original, { ...original.params, mainClass: "a.Main" })
-        : withParams(original, { ...original.params, deploymentMode: "artifact", artifact: "web" });
-    const changed = vi.fn();
-    render(<ConfigForm config={config} all={[config]} type={type} errors={{}} onChange={changed} modifyRequest={0} />);
-    expect(screen.getByRole("button", { name: "On 'Update' action" }).textContent).toContain("Show chooser");
-    expect(screen.getByRole("button", { name: "On frame deactivation" }).textContent).toContain("Do nothing");
-    fireEvent.click(screen.getByRole("button", { name: "On frame deactivation" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Update resources" }));
-    expect(changed).toHaveBeenCalledWith(
-      expect.objectContaining({ params: expect.objectContaining({ onDeactivation: "resources" }) }),
-    );
-  });
-
   it("are contributed through the registry", () => {
     expect(runConfigTypes().map((t) => t.id)).toEqual(expect.arrayContaining(BUILTIN_TYPES.map((t) => t.id)));
   });
@@ -311,7 +290,6 @@ describe("configuration types", () => {
 
   it("Godot runs the main scene or a chosen one, and reads detected configurations back", () => {
     const godot = typeFor("godot")!;
-    expect(godot.debugAdapter).toBe("godot");
     const c = cfg("g", { kind: "godot" });
     expect(withParams(c, { projectDir: "game", scene: "", arguments: "" })).toMatchObject({
       command: "godot",
@@ -437,7 +415,6 @@ describe("configuration types", () => {
       command: "python3",
       args: [],
       isTest: false,
-      debugAdapter: "debugpy",
     });
     expect(missingParams(newConfigOfType(python, []), python)).toHaveProperty("script");
     expect(
@@ -473,14 +450,12 @@ describe("configuration types", () => {
 
   it("Django tests round-trip commandLine / paramsFrom and always report to the test tree", () => {
     const django = typeFor("django-test")!;
-    expect(django.debugAdapter).toBe("debugpy");
     expect(newConfigOfType(django, [])).toMatchObject({
       kind: "django-test",
       command: "python3",
       args: ["manage.py", "test"],
       env: {},
       isTest: true,
-      debugAdapter: "debugpy",
     });
     // No settings module: neither `--settings` nor DJANGO_SETTINGS_MODULE, manage.py's default applies.
     expect(django.commandLine({ command: "python3", settings: " " })).toEqual({
@@ -534,12 +509,10 @@ describe("configuration types", () => {
       command: "python3",
       args: ["-m", "flask", "run"],
       env: { FLASK_DEBUG: "1" },
-      debugAdapter: "debugpy",
     });
     expect(newConfigOfType(fastapi, [])).toMatchObject({
       kind: "fastapi",
       args: ["-m", "uvicorn", "main:app", "--reload"],
-      debugAdapter: "debugpy",
     });
     const cases: Array<{
       kind: string;
@@ -633,12 +606,10 @@ describe("configuration types", () => {
 
   it("pytest round-trips commandLine / paramsFrom and opens implicit context configs in the form", () => {
     const pytest = typeFor("pytest")!;
-    expect(pytest.debugAdapter).toBe("debugpy");
     expect(newConfigOfType(pytest, [])).toMatchObject({
       kind: "pytest",
       command: "pytest",
       args: [],
-      debugAdapter: "debugpy",
       params: { command: "pytest" },
     });
 
@@ -1009,7 +980,7 @@ describe("environment variables", () => {
   });
 });
 
-describe("Run/Debug Configurations tree", () => {
+describe("Run Configurations tree", () => {
   const configs = [
     cfg("a", { kind: "npm", folder: "Web" }),
     cfg("b", { kind: "npm" }),
@@ -1067,62 +1038,6 @@ describe("Run/Debug Configurations tree", () => {
     expect(screen.queryByLabelText("Search configuration types")).toBeNull();
     fireEvent.keyDown(tree, { key: "n", code: "KeyL", ctrlKey: true });
     expect(screen.getByLabelText("Search configuration types")).toBeTruthy();
-  });
-});
-
-describe("debug-only types (Remote JVM Debug)", () => {
-  const remote: RunConfigTypeContribution = {
-    id: "test-remote",
-    label: "Test Remote",
-    icon: "debug",
-    defaults: { port: "5005" },
-    debugOnly: true,
-    debugAdapter: "java-debug",
-    fields: [
-      {
-        key: "port",
-        label: "Port",
-        required: true,
-        validate: (v) => (/^\d+$/.test(v) ? null : "Port must be a number"),
-      },
-      { key: "agent", label: "Agent", control: "output", value: (p) => `address=*:${p.port ?? ""}` },
-    ],
-    commandLine: () => null,
-  };
-  let dispose: () => void;
-  beforeEach(() => {
-    dispose = registerRunConfigType(remote);
-  });
-  afterEach(() => dispose());
-
-  it("edit only their fields; output fields follow the form", async () => {
-    useRun.setState({ configs: [], loaded: true, editorOpen: true });
-    render(<EditConfigsOverlay />);
-    fireEvent.click(screen.getByRole("button", { name: "Add New Configuration" }));
-    fireEvent.click(await screen.findByText("Test Remote"));
-    expect((screen.getByLabelText("Agent") as HTMLTextAreaElement).value).toBe("address=*:5005");
-    fireEvent.change(screen.getByLabelText("Port"), { target: { value: "6006" } });
-    expect((screen.getByLabelText("Agent") as HTMLTextAreaElement).value).toBe("address=*:6006");
-    expect((screen.getByLabelText("Agent") as HTMLTextAreaElement).readOnly).toBe(true);
-    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
-    // No process: no working directory, environment, debug adapter or command line.
-    expect(screen.queryByLabelText("Working directory")).toBeNull();
-    expect(screen.queryByLabelText("Debug adapter")).toBeNull();
-    expect(screen.queryByText("Command line")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Port"), { target: { value: "x" } });
-    expect(screen.getByRole("alert").textContent).toBe("Port must be a number");
-    // Emptying the only field keeps the form: there is no command line to edit instead.
-    fireEvent.change(screen.getByLabelText("Port"), { target: { value: "" } });
-    expect(screen.getByRole("alert").textContent).toBe("Port is required");
-    expect(screen.queryByLabelText("Command")).toBeNull();
-  });
-
-  it("are valid without a command, get the type's adapter and are not run", async () => {
-    const c = newConfigOfType(remote, []);
-    expect(c.debugAdapter).toBe("java-debug");
-    expect(validateConfig(c, [c])).toEqual({});
-    expect(await startRun(c)).toBeNull();
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "'Unnamed' can only be debugged" }));
   });
 });
 

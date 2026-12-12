@@ -42,7 +42,6 @@ const config = (kind = "npm"): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 let dispose: () => void;
 let backend: RunConfig[];

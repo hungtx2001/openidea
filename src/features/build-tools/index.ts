@@ -440,7 +440,6 @@ export function activate(): () => void {
           const req = arg as {
             pom?: unknown;
             goals?: unknown;
-            debug?: unknown;
             name?: unknown;
             saveConfiguration?: unknown;
           } | null;
@@ -469,7 +468,7 @@ export function activate(): () => void {
           if (req.saveConfiguration === true) {
             await createRunConfig(config);
           } else {
-            runConfig(config, req.debug === true ? "debug" : "run");
+            runConfig(config);
           }
         },
       },

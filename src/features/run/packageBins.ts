@@ -201,7 +201,6 @@ export function execConfig(runner: Runner, name: string, args: readonly string[]
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: "js-debug",
   };
 }
 

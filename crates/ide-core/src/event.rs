@@ -5,10 +5,9 @@
 //! volume streams (terminal bytes, search hits, process output) do *not* use
 //! this bus; they use per-request `tauri::ipc::Channel`s.
 
-use crate::{DebugSessionId, Diagnostic, DocId, RunId, ServerId, TaskId, TerminalId, TextChange};
+use crate::{Diagnostic, DocId, RunId, ServerId, TaskId, TerminalId, TextChange};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The file-parsing pass that the user can pause or resume.
@@ -227,10 +226,6 @@ pub enum IdeEvent {
         run: RunId,
         code: Option<i32>,
     },
-    Debug {
-        session: DebugSessionId,
-        event: DebugEvent,
-    },
     Notify {
         level: NotifyLevel,
         title: String,
@@ -388,144 +383,6 @@ pub enum NotifyLevel {
     Error,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum DebugEvent {
-    /// First event of every session (only build output of a root session's
-    /// `cargo` step can precede it). `parent` is set for adapter-started child sessions.
-    Started {
-        name: String,
-        adapter: String,
-        parent: Option<DebugSessionId>,
-    },
-    Initialized,
-    Stopped {
-        thread_id: i64,
-        reason: String,
-        description: Option<String>,
-        all_threads_stopped: bool,
-    },
-    Continued {
-        thread_id: i64,
-        all_threads_continued: bool,
-    },
-    Output {
-        category: String,
-        output: String,
-    },
-    Thread {
-        thread_id: i64,
-        started: bool,
-    },
-    /// The program runs in a terminal the IDE gave it (`runInTerminal`): what is typed for it
-    /// in the debug console reaches its input.
-    ProgramInput,
-    BreakpointsChanged {
-        path: crate::IpcPath,
-    },
-    Terminated,
-    Exited {
-        code: i32,
-    },
-    /// java-debug's `hotcodereplace` event: `change_type` is `BUILD_COMPLETE` (classes
-    /// changed and can be reloaded), `STARTING`, `END`, `WARNING` or `ERROR`.
-    HotCodeReplace {
-        change_type: String,
-        message: String,
-    },
-    /// `flutter debug_adapter`'s `flutter.appStarted` event (launch and attach): the session is
-    /// a Flutter app that can take a hot reload now. The plain Dart adapter never sends it.
-    FlutterAppStarted,
-    /// The VM Service of a Flutter session's app, which DevTools connects to.
-    FlutterVmService {
-        uri: String,
-        /// The Flutter device the app runs on.
-        device: Option<String>,
-    },
-    /// Flutter's inspector selected a widget: its source, 0-based.
-    FlutterNavigate {
-        path: crate::IpcPath,
-        line: u32,
-        column: u32,
-    },
-    /// The session's capabilities changed after it started: fetch them again.
-    Capabilities,
-    /// The adapter's `invalidated` event: what it shows for `areas` (`all`, `stacks`, `threads`,
-    /// `variables`; empty means all) is stale and has to be fetched again.
-    Invalidated {
-        areas: Vec<String>,
-    },
-    JvmBackend {
-        state: JvmBackendState,
-    },
-    /// A step in the life of one request of a debugged page.
-    JsNetwork {
-        event: JsNetworkEvent,
-    },
-    /// The adapter does not report the requests of this page: there will be no `JsNetwork`.
-    JsNetworkUnavailable,
-}
-
-/// Which step of a request a [`JsNetworkEvent`] reports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum JsNetworkKind {
-    Request,
-    Response,
-    Finished,
-    Failed,
-}
-
-/// The script frame that made a request, where the browser ran it (0-based line and column).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct JsInitiator {
-    pub function: String,
-    pub url: String,
-    pub line: u32,
-    pub column: u32,
-}
-
-/// What a debugged page's browser reports about a request, reduced to what the Network view
-/// shows. Events of one request share `request_id`; each kind fills its own fields.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct JsNetworkEvent {
-    pub kind: JsNetworkKind,
-    pub request_id: String,
-    /// The browser's monotonic clock, comparable between the events of a page.
-    pub timestamp_ms: u64,
-    /// Request and response.
-    pub url: Option<String>,
-    pub method: Option<String>,
-    /// `Fetch`, `XHR`, `Script`, `Document`, …
-    pub resource_type: Option<String>,
-    pub status: Option<u16>,
-    pub mime_type: Option<String>,
-    /// The request's headers, or the response's.
-    pub headers: BTreeMap<String, String>,
-    /// Bytes received over the network, once finished.
-    pub encoded_length: Option<u64>,
-    pub error_text: Option<String>,
-    pub initiator: Option<JsInitiator>,
-}
-
-/// The backend that reads a debugged JVM's objects (instances, fields, referrers).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum JvmBackendState {
-    Ready,
-    /// Turned off for the rest of the session: the debug adapter lacks what it needs.
-    Unsupported {
-        detail: String,
-    },
-    /// The Kotlin JDWP link only forwards now; inspecting stops.
-    Degraded {
-        detail: String,
-    },
-    Closed,
-}
-
 /// Where backend crates publish [`IdeEvent`]s. Cheap to clone via `Arc`.
 pub trait EventSink: Send + Sync + 'static {
     fn emit(&self, event: IdeEvent);
@@ -544,28 +401,4 @@ pub struct NullSink;
 
 impl EventSink for NullSink {
     fn emit(&self, _: IdeEvent) {}
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn jvm_backend_events_json_shape() {
-        let degraded = DebugEvent::JvmBackend { state: JvmBackendState::Degraded { detail: "x".into() } };
-        assert_eq!(
-            serde_json::to_value(&degraded).unwrap(),
-            json!({"kind": "jvmBackend", "state": {"kind": "degraded", "detail": "x"}})
-        );
-        assert_eq!(serde_json::to_value(DebugEvent::Capabilities).unwrap(), json!({"kind": "capabilities"}));
-    }
-
-    #[test]
-    fn invalidated_event_json_shape() {
-        assert_eq!(
-            serde_json::to_value(DebugEvent::Invalidated { areas: vec!["variables".into()] }).unwrap(),
-            json!({"kind": "invalidated", "areas": ["variables"]})
-        );
-    }
 }

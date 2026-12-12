@@ -20,7 +20,6 @@ const config = (id: string, kind: string): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 function project(root: string) {
   useProject.setState({ project: { root, name: "app", trusted: true, isGit: false, settings: validateSettings({}) } });

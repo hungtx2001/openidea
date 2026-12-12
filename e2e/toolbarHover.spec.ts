@@ -26,13 +26,9 @@ for (const theme of ["light", "dark"] as const) {
       ...["Select Opened File", "Expand Selected", "Collapse All", "Options", "Hide"].map((name) =>
         project.getByRole("button", { name, exact: true }),
       ),
-      ...[
-        "Run Current File",
-        "Debug Current File",
-        "More Actions",
-        "Search Everywhere",
-        "IDE and Project Settings",
-      ].map((name) => toolbar.getByRole("button", { name, exact: true })),
+      ...["Run Current File", "More Actions", "Search Everywhere", "IDE and Project Settings"].map((name) =>
+        toolbar.getByRole("button", { name, exact: true }),
+      ),
     ];
     for (const button of buttons) {
       await page.mouse.move(700, 500);
@@ -48,7 +44,7 @@ for (const theme of ["light", "dark"] as const) {
       await button.hover({ position: { x: bounds!.width / 2, y: 1 } });
       await expect(button).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       expect(await button.boundingBox()).toEqual(bounds);
-      if (/^(Run|Debug) Current File$/.test((await button.getAttribute("aria-label")) ?? "")) {
+      if (/^Run Current File$/.test((await button.getAttribute("aria-label")) ?? "")) {
         expect(
           await button.locator("svg [fill], svg [stroke]").evaluateAll((nodes) =>
             nodes.map((node) => {

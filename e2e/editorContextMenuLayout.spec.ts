@@ -52,7 +52,7 @@ test("the editor context menu groups editing, selection search and opening actio
     });
   expect(groups).toContainEqual(["Cut", "Copy", "Paste", "Copy / Paste Special", "Column Selection Mode"]);
   expect(groups).toContainEqual(["Find in Files…", "Find Usages", "Go To"]);
-  expect(groups).toContainEqual(["Run 'summary.ts'", "Debug 'summary.ts'", "More Run/Debug"]);
+  expect(groups).toContainEqual(["Run 'summary.ts'", "More Run Options"]);
   expect(groups).toContainEqual(["Split Right", "Open In"]);
   expect(groups).toContainEqual(["Local History", "Git"]);
 

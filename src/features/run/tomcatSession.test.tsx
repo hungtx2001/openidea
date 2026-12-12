@@ -85,7 +85,6 @@ function tomcatConfig(extra: Partial<RunConfig> = {}): RunConfig {
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: "java-debug",
     params: {
       tomcatHome: "/opt/tomcat",
       deployment: "artifact",
@@ -111,7 +110,6 @@ function javaMainConfig(): RunConfig {
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: "java-debug",
   };
 }
 

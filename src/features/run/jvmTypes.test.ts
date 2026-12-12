@@ -30,9 +30,8 @@ vi.mock("@/platform/ipc", async (orig) => {
 
 const { useBuildModel } = await import("@/platform/buildModel");
 const { usePlatform } = await import("@/platform/platformInfo");
-const { parseJavaArgs, joinJavaArgs, isJvmApplication, JDWP_AGENT } = await import("@/platform/javaLaunch");
+const { parseJavaArgs, isJvmApplication } = await import("@/platform/javaLaunch");
 const { parseArgs } = await import("./configs");
-const { debugWithAgent, jdwpLaunch } = await import("./javaDebug");
 const { applicationType, jarApplicationType, gradleJvmArgs, joinPropertyArgs, springBootType } =
   await import("./jvmTypes");
 const { formParams, newConfigOfType, registerBuiltinTypes, typeFor, withParams } = await import("./types");
@@ -49,7 +48,6 @@ const cfg = (over: Partial<RunConfig>): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: "java-debug",
   ...over,
 });
 
@@ -63,7 +61,6 @@ afterEach(() => dispose());
 describe("JAR Application", () => {
   it("creates, edits and recovers a JAR configuration without a source module", () => {
     const created = newConfigOfType(jarApplicationType, []);
-    expect(created.debugAdapter).toBe("java-debug");
     const edited = withParams(created, {
       jarPath: "dist/my app.jar",
       vmOptions: '-Xmx1g --add-opens java.base/java.lang=ALL-UNNAMED -Dname="My App"',
@@ -89,9 +86,6 @@ describe("JAR Application", () => {
     expect(jarApplicationType.commandLine(recovered!)).toEqual({ command: edited.command, args: edited.args });
     expect(parseJavaArgs(edited.args).mainClass).toBeNull();
     expect(isJvmApplication(edited)).toBe(false);
-    const debug = jdwpLaunch(edited)!;
-    expect(debug.args).toEqual([JDWP_AGENT, ...edited.args]);
-    expect(debug.command).toBe(edited.command);
   });
 
   it("uses java by default and keeps Windows JRE and JAR paths", () => {
@@ -147,23 +141,12 @@ describe("Application / Spring Boot command line", () => {
     expect(parsed.programArgs).toEqual(["--server.port=8081", "two words"]);
   });
 
-  it.each([
-    ["application", applicationType],
-    ["spring-boot", springBootType],
-  ] as const)("%s offers Enhanced class redefinition for Debug without changing the Run command", (_, type) => {
-    expect(type.fields.find((f) => f.key === "enhancedClassRedefinition")).toMatchObject({ control: "checkbox" });
-    const params = { mainClass: "a.Main", classpath: "${classpath}" };
-    expect(type.commandLine({ ...params, enhancedClassRedefinition: "true" })).toEqual(type.commandLine(params));
-    expect(jarApplicationType.fields.some((f) => f.key === "enhancedClassRedefinition")).toBe(false);
-  });
-
   it("reads VM options over several lines and with quoted spaces", () => {
     const line = applicationType.commandLine({
       mainClass: "a.Main",
       vmOptions: '-Xmx1g\n-Dapp.name="My App"\n  -Dempty=""',
     });
     expect(line!.args.slice(0, 3)).toEqual(["-Xmx1g", "-Dapp.name=My App", "-Dempty="]);
-    expect(joinJavaArgs(parseJavaArgs(line!.args).vmArgs)).toBe('-Xmx1g "-Dapp.name=My App" -Dempty=');
   });
 
   it("keeps Windows paths as typed on Windows", () => {
@@ -256,7 +239,6 @@ describe("templates", () => {
     const template = cfg({ id: "template:spring-boot", params: { classpath: "${classpath}", vmOptions: "-Xmx512m" } });
     const c = newConfigOfType(springBootType, [], template);
     expect(c.kind).toBe("spring-boot");
-    expect(c.debugAdapter).toBe("java-debug");
     expect(c.params).toMatchObject({ vmOptions: "-Xmx512m" });
     expect(c.args).toEqual(["-Xmx512m", "-cp", "${classpath}"]);
   });
@@ -277,11 +259,6 @@ describe("Maven / Gradle: VM options of the forked JVM", () => {
       `-Dspring-boot.run.jvmArguments=-Ddemo.flag=on --add-opens java.base/java.lang=ALL-UNNAMED "-Dname=a b"`,
       "-Dspring-boot.run.profiles=dev",
     ]);
-    // Debugging adds the JDWP agent to the same property.
-    const debug = jdwpLaunch(cfg({ kind: "maven", command: "mvn", args: line!.args }));
-    expect(debug!.args[1]).toMatch(
-      /^-Dspring-boot\.run\.jvmArguments=-Ddemo\.flag=on .* -XX:\+StartAttachListener -agentlib:jdwp=/,
-    );
   });
 
   it("passes test goals' VM options to Surefire and nothing for other goals", () => {
@@ -330,59 +307,7 @@ describe("Maven / Gradle: VM options of the forked JVM", () => {
     const launched = await gradle().prepareLaunch!(c);
     expect(scripts).toEqual([gradleJvmArgs(params)]);
     expect(launched.args).toEqual(["--init-script", "/tmp/openidea-gradle/jvm-args-1.init.gradle", "bootRun"]);
-    // Debugging keeps them: the BootRun init script gives the forked JVM a dynamic port.
-    const debug = await gradle().prepareLaunch!(jdwpLaunch(c)!);
-    expect(debug.args).toEqual([
-      "--init-script",
-      "/tmp/openidea-gradle/jvm-args-1.init.gradle",
-      "bootRun",
-      "-Dopenidea.run.debug=true",
-    ]);
   });
-
-  describe("--debug-jvm", () => {
-    const INIT = "/tmp/openidea-gradle/jvm-args-1.init.gradle";
-    const debugLaunch = async (c: RunConfig) => {
-      started.length = 0;
-      await debugWithAgent(c);
-      return started[0]!;
-    };
-
-    it("starts the attach listener through an init script, ahead of the VM options' one", async () => {
-      scripts.length = 0;
-      // `bootRun`, `test` and Application runs get the agent from the delegated-run init script.
-      const c = withParams(cfg({ kind: "gradle" }), { tasks: "check", vmOptions: "-Xmx1g" });
-      const launch = await debugLaunch(c);
-      expect(scripts).toEqual([["-XX:+StartAttachListener"]]);
-      expect(launch.args).toEqual(["--init-script", INIT, "check", "--debug-jvm"]);
-      // The VM options' own init script is added when the run is prepared; Gradle takes several.
-      const prepared = await gradle().prepareLaunch!(launch);
-      expect(prepared.args).toEqual(["--init-script", INIT, "--init-script", INIT, "check", "--debug-jvm"]);
-    });
-
-    it("leaves the run alone when the VM options decide about the attach mechanism or on a run target", async () => {
-      scripts.length = 0;
-      const opted = withParams(cfg({ kind: "gradle" }), { tasks: "check", vmOptions: "-XX:+DisableAttachMechanism" });
-      expect((await debugLaunch(opted)).args).toEqual(["check", "--debug-jvm"]);
-      const remote = withParams(cfg({ kind: "gradle", target: "ssh-1" }), { tasks: "check" });
-      expect((await debugLaunch(remote)).args).toEqual(["check", "--debug-jvm"]);
-      expect(scripts).toEqual([]);
-    });
-
-    it("adds no attach listener when Gradle runs on Windows", async () => {
-      scripts.length = 0;
-      const os = usePlatform.getState().os;
-      usePlatform.setState({ os: "windows" });
-      try {
-        const c = withParams(cfg({ kind: "gradle" }), { tasks: "check" });
-        expect((await debugLaunch(c)).args).toEqual(["check", "--debug-jvm"]);
-        expect(scripts).toEqual([]);
-      } finally {
-        usePlatform.setState({ os });
-      }
-    });
-  });
-
   it("leaves Gradle configurations without VM options alone", async () => {
     const c = withParams(cfg({ kind: "gradle" }), { tasks: "bootRun" });
     expect(await gradle().prepareLaunch!(c)).toBe(c);

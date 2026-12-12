@@ -9,7 +9,6 @@ use specta::Type;
 #[serde(rename_all = "camelCase")]
 pub enum ToolKind {
     LanguageServer,
-    Debugger,
     /// Loaded into another tool's process, e.g. a jdtls agent.
     Plugin,
     Formatter,
@@ -121,7 +120,7 @@ impl ToolSpec {
 
 use Arch::{Arm64, X64};
 use Os::{Linux, Mac, Windows};
-use ToolKind::{Cli, Debugger, Formatter, LanguageServer, Plugin};
+use ToolKind::{Cli, Formatter, LanguageServer, Plugin};
 
 const V: Option<(&str, &[&str])> = None;
 const JAVA: &[(&str, &str)] = &[("java", "Java is required (https://adoptium.net)")];
@@ -145,29 +144,6 @@ pub const CSS_MODULES_KIT: &str = "@css-modules-kit/ts-plugin@1.4.2";
 pub const TYPESCRIPT_STYLED_PLUGIN: &str = "@styled/typescript-styled-plugin@1.1.1";
 
 pub static TOOLS: &[ToolSpec] = &[
-    ToolSpec {
-        name: "unity-debug",
-        display: "Unity Debugger",
-        kind: Debugger,
-        commands: &["unity-debug"],
-        method: Method::Release {
-            source: ReleaseSource::Fixed {
-                version: "3.0.1",
-                url: "https://github.com/Unity-Technologies/vscode-unity-debug/releases/download/Version-3.0.1/unity-debug-3.0.1.vsix",
-                sha256: "4fa00660e0b52b0413726f80962e7d3d6efd41ac6cfd4df39520cae4a8ba5bd0",
-            },
-            assets: &[any_arch(Mac, "*.vsix"), any_arch(Linux, "*.vsix"), any_arch(Windows, "*.vsix")],
-            locate: &["UnityDebug.exe"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/Unity-Technologies/vscode-unity-debug",
-        needs: if cfg!(windows) {
-            &[]
-        } else {
-            &[("mono", "Mono is required to run the Unity debugger (https://www.mono-project.com)")]
-        },
-    },
     ToolSpec {
         name: "prettier",
         display: "Prettier",
@@ -802,28 +778,6 @@ pub static TOOLS: &[ToolSpec] = &[
         needs: &[],
     },
     ToolSpec {
-        name: "delve",
-        display: "Delve (Go debugger)",
-        kind: Debugger,
-        commands: &["dlv"],
-        method: Method::Go { module: "github.com/go-delve/delve/cmd/dlv@latest" },
-        fallback: None,
-        version: Some(("dlv", &["version"])),
-        homepage: "https://github.com/go-delve/delve",
-        needs: &[],
-    },
-    ToolSpec {
-        name: "debugpy",
-        display: "debugpy (Python debugger)",
-        kind: Debugger,
-        commands: &["python3"],
-        method: Method::PipTarget { package: "debugpy", module: "debugpy" },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/microsoft/debugpy",
-        needs: &[],
-    },
-    ToolSpec {
         name: "clangd",
         display: "clangd",
         kind: LanguageServer,
@@ -972,52 +926,6 @@ pub static TOOLS: &[ToolSpec] = &[
         needs: &[],
     },
     ToolSpec {
-        name: "codelldb",
-        display: "CodeLLDB",
-        kind: Debugger,
-        commands: &["codelldb"],
-        method: Method::Release {
-            source: ReleaseSource::GitHub { repo: "vadimcn/codelldb" },
-            assets: &[
-                rule(Mac, Arm64, "codelldb-darwin-arm64.vsix"),
-                rule(Mac, Arm64, "codelldb-aarch64-darwin.vsix"),
-                rule(Mac, X64, "codelldb-darwin-x64.vsix"),
-                rule(Mac, X64, "codelldb-x86_64-darwin.vsix"),
-                rule(Linux, X64, "codelldb-linux-x64.vsix"),
-                rule(Linux, X64, "codelldb-x86_64-linux.vsix"),
-                rule(Linux, Arm64, "codelldb-linux-arm64.vsix"),
-                rule(Linux, Arm64, "codelldb-aarch64-linux.vsix"),
-                rule(Windows, X64, "codelldb-win32-x64.vsix"),
-                rule(Windows, X64, "codelldb-x86_64-windows.vsix"),
-            ],
-            locate: &["codelldb"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/vadimcn/codelldb",
-        needs: &[],
-    },
-    ToolSpec {
-        name: "js-debug",
-        display: "JavaScript Debugger (vscode-js-debug)",
-        kind: Debugger,
-        commands: &["js-debug-adapter"],
-        // The standalone DAP server; a Node script, launched through `node` by the bin wrapper.
-        method: Method::Release {
-            source: ReleaseSource::GitHub { repo: "microsoft/vscode-js-debug" },
-            assets: &[
-                any_arch(Mac, "js-debug-dap-*.tar.gz"),
-                any_arch(Linux, "js-debug-dap-*.tar.gz"),
-                any_arch(Windows, "js-debug-dap-*.tar.gz"),
-            ],
-            locate: &["dapDebugServer.js"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/microsoft/vscode-js-debug",
-        needs: &[],
-    },
-    ToolSpec {
         name: "jdtls",
         display: "Eclipse JDT Language Server",
         kind: LanguageServer,
@@ -1080,26 +988,6 @@ pub static TOOLS: &[ToolSpec] = &[
         fallback: None,
         version: ver("kmp-lsp"),
         homepage: "https://github.com/Hessesian/kmp-lsp",
-        needs: &[],
-    },
-    ToolSpec {
-        name: "java-debug",
-        display: "Java Debugger (Microsoft java-debug)",
-        kind: Debugger,
-        commands: &["com.microsoft.java.debug.plugin.jar"],
-        // The jdtls bundle from vscode-java-debug (java-debug itself is EPL-1.0).
-        method: Method::Release {
-            source: ReleaseSource::OpenVsx { namespace: "vscjava", extension: "vscode-java-debug" },
-            assets: &[
-                any_arch(Mac, "vscjava.vscode-java-debug-*.vsix"),
-                any_arch(Linux, "vscjava.vscode-java-debug-*.vsix"),
-                any_arch(Windows, "vscjava.vscode-java-debug-*.vsix"),
-            ],
-            locate: &["com.microsoft.java.debug.plugin-*.jar"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/microsoft/java-debug",
         needs: &[],
     },
     ToolSpec {
@@ -1172,21 +1060,6 @@ pub static TOOLS: &[ToolSpec] = &[
             source: ReleaseSource::GitHub { repo: "elixir-lsp/elixir-ls" },
             assets: ELIXIR_LS_ASSETS,
             locate: &["language_server.sh", "language_server.bat"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/elixir-lsp/elixir-ls",
-        needs: ELIXIR,
-    },
-    ToolSpec {
-        name: "elixir-ls-debugger",
-        display: "ElixirLS Debugger",
-        kind: Debugger,
-        commands: &["elixir-ls-debugger"],
-        method: Method::Release {
-            source: ReleaseSource::GitHub { repo: "elixir-lsp/elixir-ls" },
-            assets: ELIXIR_LS_ASSETS,
-            locate: &["debug_adapter.sh", "debug_adapter.bat"],
         },
         fallback: None,
         version: V,
@@ -1378,79 +1251,6 @@ pub static TOOLS: &[ToolSpec] = &[
         needs: JAVA,
     },
     ToolSpec {
-        name: "kotlin-debug-adapter",
-        display: "Kotlin Debug Adapter",
-        kind: Debugger,
-        commands: &["kotlin-debug-adapter"],
-        method: Method::Release {
-            source: ReleaseSource::GitHub { repo: "fwcd/kotlin-debug-adapter" },
-            assets: &[any_arch(Mac, "adapter.zip"), any_arch(Linux, "adapter.zip"), any_arch(Windows, "adapter.zip")],
-            locate: &["kotlin-debug-adapter"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/fwcd/kotlin-debug-adapter",
-        needs: JAVA,
-    },
-    ToolSpec {
-        name: "netcoredbg",
-        display: "netcoredbg (.NET debugger)",
-        kind: Debugger,
-        commands: &["netcoredbg"],
-        method: Method::Release {
-            source: ReleaseSource::GitHub { repo: "Samsung/netcoredbg" },
-            assets: &[
-                rule(Mac, Arm64, "netcoredbg-osx-arm64.zip"),
-                rule(Linux, X64, "netcoredbg-linux-amd64.tar.gz"),
-                rule(Linux, Arm64, "netcoredbg-linux-arm64.tar.gz"),
-                rule(Windows, X64, "netcoredbg-win64.zip"),
-            ],
-            locate: &["netcoredbg"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/Samsung/netcoredbg",
-        needs: &[],
-    },
-    ToolSpec {
-        name: "bash-debug",
-        display: "Bash Debug",
-        kind: Debugger,
-        commands: &["bash-debug-adapter"],
-        method: Method::Release {
-            source: ReleaseSource::OpenVsx { namespace: "rogalmic", extension: "bash-debug" },
-            assets: &[
-                any_arch(Mac, "rogalmic.bash-debug-*.vsix"),
-                any_arch(Linux, "rogalmic.bash-debug-*.vsix"),
-                any_arch(Windows, "rogalmic.bash-debug-*.vsix"),
-            ],
-            locate: &["bashDebug.js"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/rogalmic/vscode-bash-debug",
-        needs: NODE,
-    },
-    ToolSpec {
-        name: "php-debug",
-        display: "PHP Debug (Xdebug)",
-        kind: Debugger,
-        commands: &["php-debug-adapter"],
-        method: Method::Release {
-            source: ReleaseSource::OpenVsx { namespace: "xdebug", extension: "php-debug" },
-            assets: &[
-                any_arch(Mac, "xdebug.php-debug-*.vsix"),
-                any_arch(Linux, "xdebug.php-debug-*.vsix"),
-                any_arch(Windows, "xdebug.php-debug-*.vsix"),
-            ],
-            locate: &["phpDebug.js"],
-        },
-        fallback: None,
-        version: V,
-        homepage: "https://github.com/xdebug/vscode-php-debug",
-        needs: NODE,
-    },
-    ToolSpec {
         name: "ruby-lsp",
         display: "Ruby LSP (Shopify)",
         kind: LanguageServer,
@@ -1565,9 +1365,6 @@ mod tests {
         for l in &langs {
             for s in &l.language_servers {
                 known.insert((s.name.clone(), s.command.clone()));
-            }
-            if let Some(d) = &l.debugger {
-                known.insert((d.adapter.clone(), d.command.clone()));
             }
         }
         // The host selects the formatter of each file (Prettier, oxfmt, Biome or dprint) and runs its own CLIs.

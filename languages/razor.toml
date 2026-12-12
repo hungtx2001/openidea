@@ -58,9 +58,3 @@ require-root-marker = true
 install-hint = "npm i -g @tailwindcss/language-server"
 
 # Views compile into the app with their line mappings: breakpoints in their C# are hit by a
-# .NET debug configuration.
-[debugger]
-adapter = "netcoredbg"
-command = "netcoredbg"
-args = ["--interpreter=vscode"]
-install-hint = "Install netcoredbg (.NET debugger) in Settings › Languages & Frameworks › Language Servers"

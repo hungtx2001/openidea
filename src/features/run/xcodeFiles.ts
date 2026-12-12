@@ -35,7 +35,6 @@ function commandConfig(dir: string, [command, ...args]: string[], name: string):
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

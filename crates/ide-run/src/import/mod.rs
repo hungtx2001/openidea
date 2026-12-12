@@ -221,7 +221,6 @@ fn same_run(a: &RunConfig, b: &RunConfig) -> bool {
         && a.args == b.args
         && a.cwd == b.cwd
         && a.is_test == b.is_test
-        && a.debug_adapter == b.debug_adapter
         && a.env == b.env
         && a.extras.params == b.extras.params
         && a.extras.env_files == b.extras.env_files
@@ -263,7 +262,7 @@ pub(crate) fn command_name(cmd: &str) -> &str {
     name.strip_suffix(".cmd").or_else(|| name.strip_suffix(".exe")).unwrap_or(name)
 }
 
-pub(crate) fn config(name: &str, kind: &str, command: String, args: Vec<String>, debug: Option<&str>) -> RunConfig {
+pub(crate) fn config(name: &str, kind: &str, command: String, args: Vec<String>, _debug: Option<&str>) -> RunConfig {
     RunConfig {
         id: String::new(),
         name: name.to_owned(),
@@ -274,7 +273,6 @@ pub(crate) fn config(name: &str, kind: &str, command: String, args: Vec<String>,
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: debug.map(str::to_owned),
         allow_parallel: false,
         extras: crate::RunExtras::default(),
     }

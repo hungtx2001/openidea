@@ -395,7 +395,6 @@ export async function runTests(test?: string) {
     env: {},
     detected: true,
     isTest: true,
-    debugAdapter: "netcoredbg",
     params: {
       project: p.path,
       framework,

@@ -128,7 +128,6 @@ export function toolRunConfig(tool: ExternalToolValid, ctx: MacroContext, prompt
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

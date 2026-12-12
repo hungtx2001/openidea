@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const RUN: &str = include_str!("../../../../src/features/run/gradleRun.gradle");
-const BOOT: &str = include_str!("../../../../src/features/run/gradleBoot.gradle");
 const TESTS: &str = include_str!("../../../../src/features/run/gradleTests.gradle");
 
 const MAIN: &str = r#"package a;
@@ -107,7 +106,6 @@ fn run_debug_and_test_scripts_configure_each_project() {
             ("scripts/jvm.init.gradle", &jvm),
             ("scripts/encoding.init.gradle", ide_core::output_encoding::GRADLE_FILE_ENCODING_SCRIPT),
             ("scripts/run.init.gradle", RUN),
-            ("scripts/boot.init.gradle", BOOT),
             ("scripts/tests.init.gradle", TESTS),
         ],
     );

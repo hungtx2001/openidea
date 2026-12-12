@@ -34,7 +34,7 @@ import { useProject } from "@/platform/project";
 import { isRemoteWindow } from "@/platform/remote";
 import { executeAction } from "@/platform/actions";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { maybeEditorService, notifications, toolWindowService, useDebugRunSessions } from "@/workbench/contributions";
+import { maybeEditorService, notifications, toolWindowService } from "@/workbench/contributions";
 import { expireAspireDashboard, watchAspireDashboard } from "@/workbench/aspireDashboard";
 import { applyBuildPolicyToCommand } from "./buildCommand";
 import { ConsoleModel } from "./console";
@@ -93,11 +93,10 @@ import {
   onTomcatSessionExit,
   resetTomcatSessions,
 } from "./tomcatSession";
-import { gradleBootLaunch, gradleDelegation, gradleTestLaunch } from "./gradleRun";
+import { gradleDelegation, gradleTestLaunch } from "./gradleRun";
 import { openUrl } from "./navigate";
 import { tx, txPart } from "@/platform/i18n";
 import { followLaunchBuild } from "@/workbench/contributions";
-import { UNITY_CONFIG_KIND } from "./unity";
 
 /** The permanent "Current File" pseudo-configuration of the chooser (runs the active file's context). */
 export const CURRENT_FILE = "current-file";
@@ -163,17 +162,17 @@ interface SessionRuntime {
   lineListeners: Array<(text: string) => void>;
   /** Called with every line the IDE printed itself (`OutputChunk::System`). */
   systemListeners: Array<(text: string) => void>;
-  /** Called with output as shown (the Debug console of a debugger attached to this process). */
+  /** Called with output as shown. */
   outputListeners: Set<OutputListener>;
-  /** Called once the process exited (run executors: collect a coverage report…). */
+  /** Called once the process exited. */
   onExit?: (exitCode: number | null, stopped: boolean) => void;
-  /** Run executors: acts before the stop signal (see `ExecutorLaunch.beforeStop`). */
+  /** Acts before the stop signal. */
   beforeStop?: (runId: RunId) => Promise<void>;
   /** A first Stop is waiting for `beforeStop`. */
   hookPending?: boolean;
   /**
    * `runStop` was sent. Every later one is the backend's "kill" (a second `runStop` on a stopping
-   * process becomes SIGKILL, which writes no profile), so the first Stop's continuation checks it.
+   * process becomes SIGKILL), so the first Stop's continuation checks it.
    */
   stopSent?: boolean;
   /** User input typed into the console, not yet sent (IDEA: Enter sends the line). */
@@ -204,11 +203,8 @@ interface RunState {
   /** Output version per session (re-render trigger for the console). */
   versions: Record<string, number>;
   chooserOpen: boolean;
-  /**
-   * What the chooser does with a configuration: `select` it (title bar widget), or `run` /
-   * `debug` it (⌃⌥R; holding Shift swaps the executor, as IDEA).
-   */
-  chooserMode: "select" | "run" | "debug";
+  /** What the chooser does with a configuration: `select` it (title bar widget) or `run` it (⌃⌥R). */
+  chooserMode: "select" | "run";
   editorOpen: boolean;
   /** Config to preselect when the edit dialog opens. */
   editTarget: string | null;
@@ -288,22 +284,6 @@ export async function loadConfigs(): Promise<void> {
     const temps = kept.length ? await call(commands.runApplySettings(kept)).catch(() => kept) : kept;
     if (useProject.getState().project?.root !== root) return;
     const configs = [...saved, ...temps];
-    if (useProject.getState().project?.unity && !configs.some((config) => config.kind === UNITY_CONFIG_KIND)) {
-      let id = "unity-editor";
-      while (configs.some((config) => config.id === id)) id += "-attach";
-      configs.push({
-        id,
-        name: "Unity Editor",
-        kind: UNITY_CONFIG_KIND,
-        command: "",
-        args: [],
-        cwd: null,
-        env: {},
-        detected: true,
-        isTest: false,
-        debugAdapter: null,
-      });
-    }
     const cmake = configs.some(isCMakeProjectConfig);
     const available = cmake ? cmakeChooserConfigs(configs) : configs;
     const companions = cmakeCompanionBuilds(configs);
@@ -317,9 +297,7 @@ export async function loadConfigs(): Promise<void> {
     const selectedId =
       stored === CURRENT_FILE || available.some((c) => c.id === stored)
         ? stored
-        : (configs.find((config) => config.kind === UNITY_CONFIG_KIND)?.id ??
-          defaultSelection(defaults)?.id ??
-          CURRENT_FILE);
+        : (defaultSelection(defaults)?.id ?? CURRENT_FILE);
     useRun.setState({
       configs,
       temporary: temps.map((t) => t.id),
@@ -493,24 +471,14 @@ export function markRecent(id: string) {
   writeIds(RECENT_KEY, next);
 }
 
-/** Marks every configuration whose run or debug session starts (any executor, reruns included). */
+/** Marks every configuration whose run starts (any executor, reruns included). */
 export function trackRecentConfigurations(): () => void {
-  const offRun = useRun.subscribe((s, prev) => {
+  return useRun.subscribe((s, prev) => {
     if (s.sessions === prev.sessions) return;
     for (const x of s.sessions) {
       if (!prev.sessions.some((p) => p.id === x.id && p.startedAt === x.startedAt)) markRecent(x.config.id);
     }
   });
-  const offDebug = useDebugRunSessions.subscribe((s, prev) => {
-    if (s.sessions === prev.sessions) return;
-    for (const x of s.sessions) {
-      if (x.configId && !prev.sessions.some((p) => p.id === x.id)) markRecent(x.configId);
-    }
-  });
-  return () => {
-    offRun();
-    offDebug();
-  };
 }
 
 /** Whether the chooser's "Current File" is selected. */
@@ -647,7 +615,6 @@ export function adoptTemporary(config: RunConfig, select = true, mavenGoal = fal
     config = { ...config, name: uniqueName(config.name, others) };
   let temporary = [...state.temporary.filter((id) => id !== config.id), config.id];
   const busy = new Set(state.sessions.filter(isLive).map((x) => x.config.id));
-  for (const session of useDebugRunSessions.getState().sessions) if (session.configId) busy.add(session.configId);
   while (temporary.length > MAX_TEMPORARY) {
     const evict = temporary.find((id) => id !== config.id && !busy.has(id)) ?? temporary[0]!;
     temporary = temporary.filter((id) => id !== evict);
@@ -1033,8 +1000,6 @@ interface StartRunOptions {
   /** Runs before the stop signal when the user stops this run (run executors). */
   beforeStop?: (runId: RunId) => Promise<void>;
   check?: { signal: AbortSignal; own: (sessionId: string) => void };
-  /** The debugger of this run has started already and waits for the program: not another instance of it. */
-  debuggerWaiting?: boolean;
   /** A helper run (before launch build): not on the device chosen in the title bar. */
   noDevice?: boolean;
 }
@@ -1086,18 +1051,6 @@ async function startRunIn(
     await startCompound(config, options.chain, options.show);
     return null;
   }
-  // IDEA offers only Debug for Remote JVM Debug and the like: there is nothing to run.
-  if (typeFor(config.kind)?.debugOnly && !options.launch) {
-    notifications().notify({
-      group: "run",
-      level: "info",
-      key: "run.debugOnly",
-      title: `'${config.name}' can only be debugged`,
-      body: "It attaches the debugger to a process started elsewhere.",
-      actions: [{ label: "Debug", run: () => void executeAction("run.debugConfig", config.id) }],
-    });
-    return null;
-  }
   if (
     !options.launch &&
     !options.prepared &&
@@ -1114,12 +1067,11 @@ async function startRunIn(
   const others = config.allowParallel
     ? []
     : state.sessions.filter((s) => s.config.id === config.id && busy(s) && s.id !== session?.id);
-  const debugging = config.allowParallel || options.debuggerWaiting ? [] : liveDebugSessions(config.id);
-  if (others.length || debugging.length) {
+  if (others.length) {
     if (check || options.unattended) return null;
-    const instances = others.length + debugging.length + (session && busy(session) ? 1 : 0);
+    const instances = others.length + (session && busy(session) ? 1 : 0);
     if (workflowSettings().run.confirmRerun && !(await confirmRerun(config.name, instances))) return null;
-    await Promise.all([...others.map((s) => stopSession(s.id)), ...debugging.map((d) => d.stop())]);
+    await Promise.all(others.map((s) => stopSession(s.id)));
     session ??= others.find((item) => !item.backgroundCheck);
   }
   const stopping = others.map((s) => s.id);
@@ -1145,12 +1097,7 @@ async function startRunIn(
   }
 
   check?.signal.throwIfAborted();
-  if (
-    check &&
-    !config.allowParallel &&
-    (useRun.getState().sessions.some((s) => s.config.id === config.id && isLive(s)) ||
-      liveDebugSessions(config.id).length)
-  )
+  if (check && !config.allowParallel && useRun.getState().sessions.some((s) => s.config.id === config.id && isLive(s)))
     return null;
   const startedAt = Date.now();
   if (session) {
@@ -1297,7 +1244,6 @@ async function startRunIn(
         (frameworkFor(launch) === "cypress" ? typeFor("cypress")?.prepareLaunch : undefined));
     if (prepare) {
       launch = await prepare(launch, {
-        mode: "run",
         report: (text, kind = "system") => {
           enqueue(sessionId, { kind, text });
           flush(sessionId);
@@ -1313,7 +1259,7 @@ async function startRunIn(
     }
     const machine = isFlutterMachineRun(launch);
     if (machine) rt.stdout = flutterMachineOutput(sessionId, config);
-    // Debug launches read the agent's output lines, `flutter run --machine` speaks JSON: never through a terminal.
+    // Test runs and `flutter run --machine` speak JSON: never through a terminal.
     if ((options.launch || launch.isTest || machine) && launch.emulateTerminal)
       launch = { ...launch, emulateTerminal: false };
     if (launch.emulateTerminal) rt.terminal = new TerminalOutput();
@@ -1323,7 +1269,7 @@ async function startRunIn(
         ? launch
         : launch.isTest
           ? await gradleTestLaunch(withTestReporting(launch))
-          : await gradleBootLaunch(launch);
+          : launch;
     if (
       started.isTest &&
       !started.target &&
@@ -1743,15 +1689,6 @@ export async function stopSession(sessionId: string): Promise<void> {
   // a second Stop meanwhile skips the grace period and kills it.
   patchSession(sessionId, { stopped: true, status: "stopping" });
   const runId = session.runId;
-  // Xcode and .NET test debug runs attach to a child process: stopping the run also disconnects
-  // the linked debug session so a breakpoint-paused process can exit cleanly.
-  if (session.config.kind === "xcode" || session.config.kind === "dotnet-test") {
-    const disconnects = useDebugRunSessions
-      .getState()
-      .serviceSessions.filter((d) => d.processId === runId && d.status !== "terminated" && d.status !== "stopping")
-      .map((d) => d.stop({ stopProcess: false }));
-    if (disconnects.length) await Promise.allSettled(disconnects);
-  }
   const rt = runtimes.get(sessionId);
   if (rt) {
     if (rt.beforeStop && !rt.hookPending && !rt.stopSent) {
@@ -1781,64 +1718,6 @@ export async function stopSession(sessionId: string): Promise<void> {
       body: e instanceof Error ? e.message : String(e),
     });
   }
-}
-
-/** The debugger's live sessions of the configuration `configId`. */
-export function liveDebugSessions(configId: string) {
-  return useDebugRunSessions
-    .getState()
-    .serviceSessions.filter((d) => d.config.id === configId && d.status !== "terminated");
-}
-
-/**
- * Before a configuration that doesn't allow parallel runs is debugged: as in IDEA, asks before
- * stopping its running and debugged instances, then waits for their processes to exit.
- * False when the user keeps them.
- */
-export async function stopRunningInstances(config: RunConfig): Promise<boolean> {
-  if (config.allowParallel) return true;
-  const runs = useRun.getState().sessions.filter((s) => s.config.id === config.id && isLive(s));
-  const debugging = liveDebugSessions(config.id);
-  if (!runs.length && !debugging.length) return true;
-  if (workflowSettings().run.confirmRerun && !(await confirmRerun(config.name, runs.length + debugging.length)))
-    return false;
-  await Promise.all([...runs.map((s) => stopSession(s.id)), ...debugging.map((d) => d.stop())]);
-  await waitForExit(
-    runs.map((s) => s.id),
-    null,
-  );
-  return true;
-}
-
-/** Configurations whose Debug is between the click and the debugger's session. */
-const debugLaunching = new Set<string>();
-
-/**
- * Debugs `config` with `launch`, one instance at a time unless it allows parallel runs: its
- * running and debugged instances are stopped first (`stopRunningInstances`), and a Debug while
- * one is still preparing (building) is ignored.
- */
-export async function debugSingleInstance(config: RunConfig, launch: () => Promise<void>): Promise<void> {
-  if (config.allowParallel) return launch();
-  if (debugLaunching.has(config.id)) return;
-  debugLaunching.add(config.id);
-  let stopWatching = () => {};
-  let launched: Promise<void> | null = null;
-  try {
-    if (!(await stopRunningInstances(config))) return;
-    // From its session on, a further Debug asks to stop it (`stopRunningInstances`).
-    const debugging = new Promise<void>((resolve) => {
-      stopWatching = useDebugRunSessions.subscribe((s) => {
-        if (s.serviceSessions.some((d) => d.config.id === config.id && d.status !== "terminated")) resolve();
-      });
-    });
-    launched = launch();
-    await Promise.race([launched.catch(() => {}), debugging]);
-  } finally {
-    stopWatching();
-    debugLaunching.delete(config.id);
-  }
-  await launched;
 }
 
 /** Resolves once the given sessions' processes exited (or after `timeoutMs`, unless `null`). */
@@ -1900,18 +1779,6 @@ export function rerunSession(sessionId: string) {
   if (session) void startRun(rerunConfig(session), sessionId, session.baseConfig && baseConfigOf(session));
 }
 
-/**
- * "Debug": relaunches the session's configuration in debug mode — the same
- * `run.debugConfig` entry the Services view and the editor context menu use
- * (`baseConfig` keeps the original configuration for derived launches).
- */
-export function debugSession(sessionId: string, options: { show?: boolean } = {}) {
-  const session = getSession(sessionId);
-  if (!session) return;
-  const config = baseConfigOf(session);
-  void executeAction("run.debugConfig", options.show === false ? { config, show: false } : config);
-}
-
 /** Paths of the failed tests of a session's last run. */
 export function failedTests(sessionId: string): string[][] {
   const tests = runtimes.get(sessionId)?.tests;
@@ -1935,14 +1802,10 @@ export async function rerunFailed(sessionId: string): Promise<boolean> {
 }
 
 /**
- * Run / Debug the tests selected in a session's test tree (IDEA: a temporary
+ * Run the tests selected in a session's test tree (IDEA: a temporary
  * configuration for them). False when the framework can't filter tests.
  */
-export async function runSelectedTests(
-  sessionId: string,
-  nodeIds: readonly string[],
-  debug: boolean,
-): Promise<boolean> {
+export async function runSelectedTests(sessionId: string, nodeIds: readonly string[]): Promise<boolean> {
   const session = getSession(sessionId);
   const tests = runtimes.get(sessionId)?.tests;
   if (!session || !tests) return false;
@@ -1964,13 +1827,8 @@ export async function runSelectedTests(
             ...next,
             id: `context:tests:${base.id}:${index}:${paths.map((p) => p.join("/")).join("|")}`,
           });
-    if (debug) {
-      // oxlint-disable-next-line no-await-in-loop -- derived tests launch in order to keep tab order and shared run state consistent
-      await executeAction("run.debugConfig", config);
-    } else {
-      // oxlint-disable-next-line no-await-in-loop -- derived tests launch in order to keep tab order and shared run state consistent
-      await startRun(config, undefined, base);
-    }
+    // oxlint-disable-next-line no-await-in-loop -- derived tests launch in order to keep tab order and shared run state consistent
+    await startRun(config, undefined, base);
   }
   return true;
 }
@@ -2242,7 +2100,6 @@ export function openSampleConsoleSession(mode: "long" | "no-lf"): string {
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
   const session: RunSession = {
     id: `run${++sessionSeq}`,
@@ -2333,7 +2190,6 @@ export async function startSampleOutput(lines: number, perFrame: number): Promis
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
   };
   const session: RunSession = {
     id: `run${++sessionSeq}`,

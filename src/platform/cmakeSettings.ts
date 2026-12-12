@@ -23,7 +23,6 @@ export const DEFAULT_TOOLCHAIN: ToolchainValid = {
   buildTool: "",
   cCompiler: "",
   cxxCompiler: "",
-  debugger: "",
 };
 
 const TOOLCHAIN_KINDS: ToolchainKind[] = ["system", "mingw", "visualStudio"];

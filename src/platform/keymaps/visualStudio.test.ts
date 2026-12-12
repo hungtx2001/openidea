@@ -24,14 +24,9 @@ describe("Visual Studio and ReSharper keymaps", () => {
   });
 
   it("use Visual Studio's debugger and navigation keys", () => {
-    expect(visualStudioWindows["debug.resume"]).toEqual(["F5"]);
-    expect(visualStudioWindows["debug.stepOver"]).toEqual(["F10"]);
-    expect(visualStudioWindows["debug.stepInto"]).toEqual(["F11"]);
     expect(visualStudioWindows["build.buildProject"]).toEqual(["F7"]);
     expect(visualStudioWindows["navigate.declaration"]).toEqual(["F12"]);
     expect(visualStudioWindows["find.usages"]).toEqual(["Shift+F12"]);
-    // F9 toggles a breakpoint; Resume moved to F5 instead of keeping IDEA's F9.
-    expect(owners(visualStudioWindows, "F9")).toEqual(["debug.toggleBreakpoint"]);
   });
 
   it("layer ReSharper's keys over Visual Studio's", () => {
@@ -40,7 +35,6 @@ describe("Visual Studio and ReSharper keymaps", () => {
     expect(resharperWindows["code.showIntentions"]).toContain("Alt+Enter");
     expect(resharperWindows["navigate.declaration"]).toEqual(["Ctrl+B"]);
     // Inherited from Visual Studio.
-    expect(resharperWindows["debug.stepOver"]).toEqual(["F10"]);
   });
 
   it("take a key from an inherited action that has no context of its own", () => {
@@ -48,7 +42,6 @@ describe("Visual Studio and ReSharper keymaps", () => {
     expect(owners(visualStudioWindows, "Ctrl+.")).toEqual(["code.showIntentions"]);
     // Ctrl+Shift+H is Replace in Files, not Shelve Silently.
     expect(owners(resharperWindows, "Ctrl+Shift+H")).toEqual(["find.replaceInPath"]);
-    expect(owners(visualStudioMacos, "F10")).toEqual(["debug.stepOver"]);
   });
 
   it("keep the trackpad swipes for history on macOS", () => {

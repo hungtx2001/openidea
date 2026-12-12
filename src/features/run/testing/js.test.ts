@@ -13,7 +13,6 @@ const cfg = (args: string[], command = "pnpm", kind = "npm"): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 const results = (text: string) => {
   const r = new TestResults();

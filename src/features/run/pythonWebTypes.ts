@@ -65,7 +65,6 @@ export const flaskType: RunConfigTypeContribution = {
   get defaults() {
     return { command: systemPython(), debug: "true" };
   },
-  debugAdapter: "debugpy",
   fields: [
     ...interpreterFields,
     {
@@ -132,7 +131,6 @@ export const fastapiType: RunConfigTypeContribution = {
   get defaults() {
     return { command: systemPython(), app: "main:app", reload: "true" };
   },
-  debugAdapter: "debugpy",
   fields: [
     ...interpreterFields,
     {

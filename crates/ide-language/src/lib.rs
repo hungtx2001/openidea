@@ -2,7 +2,7 @@
 //!
 //! Every language is described by `languages/<id>.toml` at the repo root
 //! (embedded at build time). Tree-sitter gives zero-config outline, folding
-//! and symbol tags; LSP/DAP configs are consumed by `ide-lsp` / `ide-dap`.
+//! and symbol tags; LSP configs are consumed by `ide-lsp`.
 
 use ide_core::{LanguageId, Range, SymbolKind};
 use serde::{Deserialize, Serialize};
@@ -65,8 +65,6 @@ pub struct LanguageConfig {
     pub tree_sitter: Option<String>,
     #[serde(default)]
     pub language_servers: Vec<LanguageServerConfig>,
-    #[serde(default)]
-    pub debugger: Option<DebuggerConfig>,
     /// External formatter used when no language server can format, or selected in settings.
     #[serde(default)]
     pub formatter: Option<FormatterConfig>,
@@ -319,34 +317,6 @@ pub struct LanguageServerConfig {
     pub display_name: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct DebuggerConfig {
-    /// DAP adapter name, e.g. `codelldb`, `debugpy`, `js-debug`, `delve`.
-    pub adapter: String,
-    pub command: String,
-    #[serde(default)]
-    pub args: Vec<String>,
-    /// `stdio` or `tcp`.
-    #[serde(default = "default_transport")]
-    pub transport: String,
-    /// `tcp` only: `host:port` of an adapter running inside another program (the
-    /// Godot editor). Used when it accepts connections; otherwise `command` is started.
-    #[serde(default)]
-    pub connect: Option<String>,
-    #[serde(default)]
-    pub install_hint: Option<String>,
-    /// The adapter's lazy values (DAP `presentationHint.lazy`) are renderings such as `toString()`,
-    /// safe to compute for every value shown: they are resolved before the UI sees them, as IDEA
-    /// shows `toString()` at once. Off (getters with side effects), a value resolves when opened.
-    #[serde(default)]
-    pub resolve_lazy_variables: bool,
-}
-
-fn default_transport() -> String {
-    "stdio".into()
-}
-
 /// The UI-facing view of a language.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -358,14 +328,6 @@ pub struct LanguageInfo {
     pub line_comment: Option<String>,
     pub block_comment: Option<(String, String)>,
     pub indent: Option<IndentConfig>,
-    /// A debug adapter is configured (breakpoints make sense in these files).
-    #[serde(default)]
-    #[specta(optional)]
-    pub debuggable: bool,
-    /// The configured debug adapter (`[debugger] adapter`), offered for run configurations.
-    #[serde(default)]
-    #[specta(optional)]
-    pub debug_adapter: Option<String>,
     /// Names of the configured language servers (Settings › Inspections).
     #[serde(default)]
     #[specta(optional)]
@@ -402,8 +364,6 @@ impl From<&LanguageConfig> for LanguageInfo {
             line_comment: c.line_comment.clone(),
             block_comment: c.block_comment.clone(),
             indent: c.indent,
-            debuggable: c.debugger.is_some(),
-            debug_adapter: c.debugger.as_ref().map(|d| d.adapter.clone()),
             language_servers: c.language_servers.iter().map(|s| s.name.clone()).collect(),
             filenames: c.filenames.clone(),
             first_line: c.first_line.clone(),

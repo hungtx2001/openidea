@@ -12,7 +12,6 @@ export const phpunitType: RunConfigTypeContribution = {
   icon: "file-php",
   description: "Run PHPUnit tests",
   defaults: { command: "vendor/bin/phpunit" },
-  debugAdapter: "php-debug",
   fields: [
     {
       key: "command",

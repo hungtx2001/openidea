@@ -438,14 +438,11 @@ async fn start_inner(
             let (member_root, member_settings, fallback) = settings_for(host, &project, &mut member)?;
             let derived = Derived { root: &member_root, fallback: fallback.as_deref(), settings: &member_settings };
             let config = remote_config(&config, derived, &project.root, &super::python::paths(&project));
-            let (config, note) = if target.kind == RunTargetKind::Wsl {
-                (container::prepare_wsl(host, &project.root, target, config).await?, None)
+            let config = if target.kind == RunTargetKind::Wsl {
+                container::prepare_wsl(host, &project.root, target, config).await?
             } else {
                 container::prepare(host, &project.root, target, config).await?
             };
-            if let Some(note) = note {
-                on_output(OutputChunk::System { text: format!("{note}\n") });
-            }
             let encoding = settings.console.encoding;
             let options = StartOptions {
                 encoding: Some(encoding).filter(|e| !e.trim().is_empty()),
@@ -465,11 +462,7 @@ async fn start_inner(
             );
         }
         let out = on_output.clone();
-        let debugpy = container::ide_debugpy(&host.data_dir);
-        return host
-            .remote
-            .run(&settings, &project.root, &config, debugpy.as_deref(), sink.clone(), Box::new(move |c| out(c)))
-            .await;
+        return host.remote.run(&settings, &project.root, &config, sink.clone(), Box::new(move |c| out(c))).await;
     }
     let mut config = config;
     let (root, settings, fallback) = settings_for(host, &project, &mut config)?;
@@ -698,8 +691,7 @@ fn split_build_log(
             None
         }
     };
-    let wait = config.extras.params.get(ide_run::xcode::WAIT_FOR_DEBUGGER_PARAM).is_some_and(|v| !v.trim().is_empty());
-    let split = ide_run::xcode::RunOutputSplit::new(&path, wait);
+    let split = ide_run::xcode::RunOutputSplit::new(&path);
     let state = parking_lot::Mutex::new((split, file));
     Arc::new(move |chunk: OutputChunk| {
         let mut guard = state.lock();
@@ -937,7 +929,6 @@ mod ownership_tests {
             env: Default::default(),
             detected: false,
             is_test: true,
-            debug_adapter: None,
             allow_parallel: false,
             extras: ide_run::RunExtras { test_runner: Some("jvm".into()), ..Default::default() },
         };
@@ -979,7 +970,6 @@ mod ownership_tests {
             env: [("FOO".to_owned(), "bar".to_owned())].into(),
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         };
@@ -1330,39 +1320,6 @@ pub async fn run_container_path(
     .await
 }
 
-/// Where the debugger listens for the Xdebug of a PHP run in a container of `target`, and the
-/// folders the container mounts.
-#[derive(Clone, Debug, serde::Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ContainerXdebug {
-    /// A free port on this machine.
-    pub port: u16,
-    /// `(folder in the container, folder here)`, the project's first.
-    pub mounts: Vec<(String, ide_core::IpcPath)>,
-}
-
-/// What debugging PHP in a container of the Docker or Compose run target `target` needs before
-/// the run starts: the debugger listens first, then Xdebug connects to it.
-#[command(trust = trusted)]
-pub async fn run_container_xdebug(host: &Host, window: &str, target: String) -> IdeResult<ContainerXdebug> {
-    host.require_trust(window)?;
-    let project = host.project(window)?;
-    let settings = project.settings.effective();
-    let run_target = ide_remote::service::run_target(&settings, &target)?;
-    if !matches!(run_target.kind, RunTargetKind::Docker | RunTargetKind::Compose) {
-        return Err(IdeError::invalid(format!("Run target '{}' is not a container", run_target.name)));
-    }
-    let (root, data_dir) = (project.root.clone(), host.data_dir.clone());
-    host.blocking(move || {
-        let mounts = container::mounts(&data_dir, &root, &run_target)?;
-        Ok(ContainerXdebug {
-            port: container::free_port()?,
-            mounts: mounts.into_iter().map(|(here, there)| (there, here.into())).collect(),
-        })
-    })
-    .await
-}
-
 /// `config` for a container or WSL distribution: without what settings derived from this
 /// machine (its `PATH`, `VIRTUAL_ENV`, toolchain homes, resolved interpreter paths), which
 /// would replace the values there, and with the project's source roots on `PYTHONPATH`.
@@ -1413,7 +1370,6 @@ ide_command::domain!(
     run_close_stdin,
     run_configs,
     run_container_path,
-    run_container_xdebug,
     run_list,
     run_resize,
     run_save_configs,

@@ -18,7 +18,6 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
         status: "ok",
         data: {
           cmake: { path: "/usr/bin/cmake", version: "cmake version 3.30.0", problem: null },
-          debugger: { path: null, version: null, problem: "Not found" },
         },
       })),
       toolchainsDetect: vi.fn(async () => ({
@@ -60,7 +59,6 @@ it("shows the default System toolchain until one is saved, then adds detected to
   await act(async () => vi.advanceTimersByTimeAsync(500));
   // CLion's placeholder names what an empty field resolves to.
   expect(screen.getByLabelText("CMake")).toHaveAttribute("placeholder", "Detected: cmake");
-  expect(screen.getByLabelText("Debugger")).toHaveAttribute("placeholder", "Detect");
   vi.useRealTimers();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Detect toolchains" })));
   expect(staged()).toEqual([
@@ -87,7 +85,6 @@ it("edits, copies, orders and checks toolchains", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(500));
   expect(commands.toolchainCheck).toHaveBeenCalledWith(expect.objectContaining({ cmake: "/opt/cmake/bin/cmake" }));
   expect(screen.getByText(/cmake version 3\.30\.0/)).toBeInTheDocument();
-  expect(screen.getByText("Not found")).toBeInTheDocument();
   fireEvent.click(actions().getByRole("button", { name: "Copy" }));
   expect(staged().map((t) => t.name)).toEqual(["System", "System 2"]);
   fireEvent.click(actions().getByRole("button", { name: "Move Up" }));

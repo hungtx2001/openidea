@@ -1,6 +1,5 @@
-//! jdtls extensions used to run and debug Java: workspace build, runtime
-//! classpaths and the project's JDK (`java.project.*`), and the java-debug
-//! bundle's debug server (`vscode.java.startDebugSession`).
+//! jdtls extensions used to run Java: workspace build, runtime classpaths and
+//! the project's JDK (`java.project.*`).
 //!
 //! jdtls is started on demand for the module, so a run configuration works
 //! without a Java editor open.
@@ -24,18 +23,14 @@ const GENERATED_SOURCES: &str = "openidea.java.generatedSources";
 const METHOD_REFERENCE_DEFINITION: &str = "openidea.java.methodReferenceDefinition";
 
 pub(crate) mod configuration;
-pub(crate) mod exception_breakpoints;
-mod exception_type;
 mod extract_interface;
 mod formatter;
 mod generated;
 pub(crate) use generated::is_processor_output;
 mod hierarchy;
-pub(crate) mod jvm_inspect;
 mod move_refactoring;
 pub(crate) mod reserved_names;
 mod signature;
-pub(crate) mod stream_trace;
 pub use formatter::configure_formatter;
 /// First start imports the Maven / Gradle model, which can take minutes.
 const READY_TIMEOUT: Duration = Duration::from_secs(240);
@@ -568,11 +563,6 @@ fn missing_outputs(cp: &JavaClasspath, project_root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// `vscode.java.startDebugSession` answers the port as a number (or numeric string).
-pub fn parse_port(v: &Value) -> Option<u16> {
-    v.as_u64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())).and_then(|p| u16::try_from(p).ok())
-}
-
 /// `java.project.getSettings` → the project's VM install location, if any.
 pub fn parse_vm_location(v: &Value) -> Option<PathBuf> {
     v.get("org.eclipse.jdt.ls.core.vm.location").and_then(Value::as_str).filter(|s| !s.is_empty()).map(PathBuf::from)
@@ -613,12 +603,6 @@ fn build_file_errors(diagnostics: &[(PathBuf, lsp_types::Diagnostic)], root: &Pa
     errors.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
     let mut seen = HashSet::new();
     errors.into_iter().map(|(_, e)| e).filter(|e| seen.insert(e.clone())).collect()
-}
-
-/// The java-debug bundle is not loaded into jdtls.
-fn missing_bundle(e: &IdeError) -> bool {
-    let m = e.message.to_ascii_lowercase();
-    m.contains("no delegatecommandhandler") || m.contains("unsupported command") || m.contains("not supported")
 }
 
 /// Cancel local waits without interrupting a shared server's startup or import.
@@ -1410,37 +1394,6 @@ impl LspManager {
         // classFileContents accepts file URIs for classes outside the Java model.
         Ok(crate::uri::path_to_uri_string(path))
     }
-
-    /// Starts (or reuses) java-debug's DAP server inside jdtls and returns its port.
-    pub async fn java_debug_server(&self, path: &Path) -> IdeResult<u16> {
-        let v = self.jdtls_command(path, "vscode.java.startDebugSession", Vec::new()).await.map_err(|e| {
-            if missing_bundle(&e) {
-                IdeError::unavailable("the Java debugger (java-debug) is not loaded into jdtls")
-            } else {
-                e
-            }
-        })?;
-        // Hot code replace after each (auto-)build; errors only cost the feature.
-        let settings = json!({ "debugSupportOnDecompiledSource": "on", "hotCodeReplace": "auto", "showStaticVariables": false, "showQualifiedNames": false,
-            "showLogicalStructure": true, "showToString": true, "maxStringLength": 0,
-            // java-debug NPEs on a missing level (java.util.logging names).
-            "logLevel": "WARNING" });
-        if let Err(e) =
-            self.jdtls_command(path, "vscode.java.updateDebugSettings", vec![json!(settings.to_string())]).await
-            && e.kind != ErrorKind::Cancelled
-        {
-            tracing::debug!("vscode.java.updateDebugSettings: {e}");
-        }
-        let port = parse_port(&v)
-            .ok_or_else(|| IdeError::new(ErrorKind::Protocol, format!("unexpected debug server port: {v}")))?;
-        self.debug_servers.lock().insert(port, path.to_path_buf());
-        Ok(port)
-    }
-
-    /// The module path whose jdtls started the debug server on `port`.
-    pub fn java_debug_server_module(&self, port: u16) -> Option<PathBuf> {
-        self.debug_servers.lock().get(&port).cloned()
-    }
 }
 
 /// m2e couldn't compute a build plan because a build plugin (or one of its dependencies) doesn't
@@ -1922,7 +1875,7 @@ mod tests {
     }
 
     #[test]
-    fn debug_launch_ignores_mdep_reactor_packaging_errors() {
+    fn launch_ignores_mdep_reactor_packaging_errors() {
         let cp = JavaClasspath {
             class_paths: vec!["/p/app/target/classes".into(), "/p/library/target/classes".into()],
             ..Default::default()
@@ -2042,11 +1995,7 @@ mod tests {
     }
 
     #[test]
-    fn ports_settings_and_status() {
-        assert_eq!(parse_port(&json!(53122)), Some(53122));
-        assert_eq!(parse_port(&json!("4711")), Some(4711));
-        assert_eq!(parse_port(&json!(70000)), None);
-        assert_eq!(parse_port(&Value::Null), None);
+    fn settings_and_status() {
         let s = json!({ "org.eclipse.jdt.ls.core.vm.location": "/jdk21" });
         assert_eq!(parse_vm_location(&s), Some(PathBuf::from("/jdk21")));
         assert_eq!(parse_vm_location(&json!({})), None);
@@ -2062,8 +2011,6 @@ mod tests {
         assert!(not_imported(&IdeError::invalid(
             "Launch configuration 1793342372874 references non-existing project knowledge."
         )));
-        assert!(missing_bundle(&IdeError::invalid("No delegateCommandHandler for vscode.java.startDebugSession")));
-        assert!(!missing_bundle(&e));
     }
 
     #[test]

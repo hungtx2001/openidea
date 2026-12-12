@@ -17,7 +17,6 @@ export function goGenerateConfig(path: string, scope: "file" | "package", direct
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
     params: { useTags: "true" },
   };
 }

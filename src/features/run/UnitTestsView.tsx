@@ -17,7 +17,7 @@ import {
 import { openTarget } from "./navigate";
 import { nodeOutput, nodeStatus, type TestNode } from "./testing";
 import { StatusIcon } from "./TestTreeView";
-import { discover, locate, runUnitTests, unitTestsSelection, useUnitTests, type UnitTestMode } from "./unitTests";
+import { discover, locate, runUnitTests, unitTestsSelection, useUnitTests } from "./unitTests";
 import runStyles from "./Run.module.css";
 import styles from "./UnitTests.module.css";
 
@@ -73,7 +73,7 @@ export function UnitTestsView() {
   const leadProject = leadNode?.path.length === 1 ? byName.get(leadNode.path[0]!) : undefined;
   const output = leadProject?.error ? leadProject.error.split("\n") : leadNode ? nodeOutput(leadNode) : [];
 
-  const run = (ids: string[], mode: UnitTestMode) => void runUnitTests(ids, mode);
+  const run = (ids: string[]) => void runUnitTests(ids);
   const contextMenu = (node: TestNode | null, sel: Set<string>, e: MouseEvent) => {
     if (!node) return;
     e.preventDefault();
@@ -81,14 +81,7 @@ export function UnitTestsView() {
     const count = ids.length;
     const name = count === 1 ? node.name : tx`${count} tests`;
     const items: MenuItem[] = [
-      { label: tx`Run '${name}'`, verbatim: true, icon: "run", run: () => run(ids, "run") },
-      { label: tx`Debug '${name}'`, verbatim: true, icon: "debug", run: () => run(ids, "debug") },
-      {
-        label: tx`Run '${name}' with Coverage`,
-        verbatim: true,
-        icon: "run-coverage",
-        run: () => run(ids, "coverage"),
-      },
+      { label: tx`Run '${name}'`, verbatim: true, icon: "run", run: () => run(ids) },
       { kind: "separator" },
       {
         label: "Jump to Source",
@@ -113,14 +106,6 @@ export function UnitTestsView() {
     <div className={runStyles.testPane}>
       <Toolbar className={runStyles.testToolbar} aria-label="Unit Tests">
         <IconButton icon="run" size="small" iconSize={16} action="unitTests.run" disabled={!projects.length} />
-        <IconButton icon="debug" size="small" iconSize={16} action="unitTests.debug" disabled={!projects.length} />
-        <IconButton
-          icon="run-coverage"
-          size="small"
-          iconSize={16}
-          action="unitTests.runWithCoverage"
-          disabled={!projects.length}
-        />
         <span className={styles.separator} />
         {discovering ? (
           <IconButton icon="stop" size="small" iconSize={16} action="unitTests.stopDiscovery" />

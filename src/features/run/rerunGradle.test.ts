@@ -31,7 +31,6 @@ const rootTests: RunConfig = {
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 };
 
 beforeEach(() => {
@@ -74,7 +73,7 @@ describe("Gradle reruns after a run of the root test task", () => {
   it("running a selection from the tree does the same", async () => {
     const session = await failedRootRun();
     const beta = runtime(session.id)!.tests!.node(["com.b.BetaTest", "two"]);
-    expect(await runSelectedTests(session.id, [beta.id], false)).toBe(true);
+    expect(await runSelectedTests(session.id, [beta.id])).toBe(true);
     expect(lastArgs()).toEqual([":beta:test", "--tests", "com.b.BetaTest.two"]);
   });
 

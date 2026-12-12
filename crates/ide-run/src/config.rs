@@ -101,8 +101,6 @@ struct FileConfig {
     env: BTreeMap<String, String>,
     #[serde(default, alias = "isTest", alias = "is_test")]
     is_test: bool,
-    #[serde(alias = "debugAdapter", alias = "debug_adapter")]
-    debug_adapter: Option<String>,
     #[serde(default, alias = "allowParallel", alias = "allow_parallel")]
     allow_parallel: bool,
     #[serde(default)]
@@ -184,7 +182,6 @@ fn convert(configs: Vec<FileConfig>, local: bool) -> Vec<RunConfig> {
             env: c.env,
             detected: false,
             is_test: c.is_test,
-            debug_adapter: c.debug_adapter.filter(|d| !d.is_empty()),
             allow_parallel: c.allow_parallel,
             extras: RunExtras {
                 module: c.module,
@@ -265,9 +262,6 @@ fn to_table(c: &RunConfig) -> Table {
     }
     if c.is_test {
         t.insert("is-test", value(true));
-    }
-    if let Some(adapter) = &c.debug_adapter {
-        t.insert("debug-adapter", value(adapter));
     }
     if c.allow_parallel {
         t.insert("allow-parallel", value(true));

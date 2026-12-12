@@ -49,7 +49,6 @@ export function cleanConfig(config: RunConfig, simulator: string | null): RunCon
     env: {},
     params: { ...config.params, simulator: simulator ?? "" },
     isTest: false,
-    debugAdapter: null,
   };
 }
 

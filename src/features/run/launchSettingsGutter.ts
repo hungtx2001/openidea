@@ -1,7 +1,7 @@
 /**
  * Gutter ▶ icons on the profiles of a .NET project's `Properties/launchSettings.json`
  * (`My Project/launchSettings.json` in Visual Basic):
- * Run / Debug launch the project's configuration for that profile.
+ * Run launches the project's configuration for that profile.
  */
 import type { Extension } from "@codemirror/state";
 import type { EditorDocContext } from "@/editor/api";
@@ -97,13 +97,6 @@ async function profileMenu(entry: ScriptEntry, path: string): Promise<MenuItem[]
         saved
           ? void executeAction("run.runConfig", config.id)
           : void executeAction("run.runConfig", { config, temporary: true }),
-    },
-    {
-      label: tx`Debug '${config.name}'`,
-      preserveLabelEnd: true,
-      icon: "debug",
-      shortcut: shortcutLabel("run.debugContext"),
-      run: () => void executeAction("run.debugConfig", config),
     },
   ];
 }

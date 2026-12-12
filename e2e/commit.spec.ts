@@ -982,7 +982,6 @@ async function configureCommitTests(page: Page) {
       env: {},
       detected: false,
       isTest: false,
-      debugAdapter: null,
     };
     const handlers = window.__ipc.handlers;
     handlers.run_configs = () => [config];

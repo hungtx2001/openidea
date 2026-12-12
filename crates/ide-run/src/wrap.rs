@@ -1,4 +1,4 @@
-//! Helpers for running a configuration under another tool (coverage, profilers):
+//! Helpers for resolving a configuration's directory, tools and command line.
 //! resolving its directory and tools, and taking its command line apart.
 
 use crate::RunConfig;
@@ -281,32 +281,6 @@ pub fn go_module(dir: &Path) -> Option<(String, PathBuf)> {
     None
 }
 
-/// A new empty directory below `parent` for one run's output; all but the newest
-/// `keep` earlier ones are removed.
-pub fn new_output_dir(parent: &Path, keep: usize) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(parent)?;
-    let mut old: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(parent)?
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), e.path()))
-        .collect();
-    old.sort();
-    let excess = old.len().saturating_sub(keep);
-    for (_, dir) in old.into_iter().take(excess) {
-        let _ = std::fs::remove_dir_all(dir);
-    }
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
-    for n in 0.. {
-        let dir = parent.join(format!("{stamp}-{n}"));
-        match std::fs::create_dir(&dir) {
-            Ok(()) => return Ok(dir),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    unreachable!()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,7 +297,6 @@ mod tests {
             env: BTreeMap::new(),
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         }

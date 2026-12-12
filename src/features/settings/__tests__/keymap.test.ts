@@ -357,7 +357,7 @@ describe("keymap tree groups", () => {
       { id: "find.inFile", title: "Find…", category: "Find", run },
       { id: "edit.undo", title: "Undo", category: "Edit", run },
       { id: "file.save", title: "Save All", category: "File", run },
-      { id: "debug.stepOver", title: "Step Over", category: "Debug", run },
+      { id: "run.run", title: "Run", category: "Run", run },
       { id: "toolwindow.project", title: "Project", category: "Tool Windows", run },
       { id: "terminal.new", title: "New Terminal", category: "Terminal", run },
       { id: "plugin.hello.say", title: "Say Hello", category: "Hello", run },
@@ -383,8 +383,7 @@ describe("keymap tree groups", () => {
       "grp:Main Menu/Edit/Find",
       "find.inFile",
       "grp:Main Menu/Run",
-      "grp:Main Menu/Run/Debugging Actions",
-      "debug.stepOver",
+      "run.run",
     ]);
     expect(keys(tree[4]!)).toEqual([
       "grp:Plugins",

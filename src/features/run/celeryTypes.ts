@@ -31,7 +31,6 @@ export const celeryType: RunConfigTypeContribution = {
   get defaults() {
     return { mode: "worker", command: systemPython() };
   },
-  debugAdapter: "debugpy",
   fields: [
     {
       key: "mode",

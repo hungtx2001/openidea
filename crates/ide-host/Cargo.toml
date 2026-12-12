@@ -30,14 +30,8 @@ ide-lsp.workspace = true
 ide-vcs.workspace = true
 ide-svn.workspace = true
 ide-github.workspace = true
-ide-dap.workspace = true
-ide-heap.workspace = true
-ide-jvm-attach.workspace = true
-ide-jvm-inspect.workspace = true
-ide-streams.workspace = true
 ide-build.workspace = true
 ide-analysis.workspace = true
-ide-coverage.workspace = true
 ide-spell.workspace = true
 ide-terminal.workspace = true
 ide-run.workspace = true
@@ -81,7 +75,6 @@ quick-xml = "0.42"
 
 [dev-dependencies]
 ide-pair = { workspace = true, features = ["testing"] }
-ide-heap = { workspace = true, features = ["testing"] }
 ide-ssh = { workspace = true, features = ["testing"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", "test-util"] }
 

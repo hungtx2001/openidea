@@ -1,12 +1,11 @@
 /**
- * Running the context (IDEA's "Run '<name>'" / "Debug '<name>'" / "Modify Run
- * Configuration…"): ⌃⇧R / ⌃⇧D, the editor, project view and editor tab
- * context menus and the run gutter all go through `produceContext`, then the
- * produced configuration is adopted as the selected temporary configuration.
+ * Running the context (IDEA's "Run '<name>'" / "Modify Run Configuration…"):
+ * ⌃⇧R, the editor, project view and editor tab context menus and the run gutter
+ * all go through `produceContext`, then the produced configuration is adopted as
+ * the selected temporary configuration.
  */
 import { activeEditor } from "@/editor/api";
-import { executeAction, getAction } from "@/platform/actions";
-import { call, commands, isTauri, type RunConfig } from "@/platform/ipc";
+import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { effectiveContentRoots, validateProjectStructure } from "@/platform/languageSettings";
 import { useBuildModel } from "@/platform/buildModel";
@@ -15,7 +14,6 @@ import { showContextMenu, type MenuItem } from "@/ui";
 import {
   maybeEditorService,
   notifications,
-  runExecutors,
   type ContextMenuId,
   type MenuGroupContext,
 } from "@/workbench/contributions";
@@ -25,22 +23,17 @@ import {
   produceContext,
   produceContextChoices,
   produceDirectory,
-  produceFile,
   produceFuzz,
   scriptLanguage,
   type ContextInput,
   type Produced,
   hasRelativeImports,
 } from "./producers";
-import { runWithExecutor } from "./executors";
-import { jdwpLaunch } from "./javaDebug";
 import { scriptEntries, scriptMenuItems, type ScriptEntry } from "./npmGutter";
 import { goModulePath, loadGoModules } from "./goModules";
 import { isPythonPackage, loadPythonPackages } from "./pythonPackages";
-import { remoteDebugBlocked } from "./remote";
 import { toolEnv } from "./runtimes";
-import { adoptTemporary, debugSingleInstance, loadConfigs, modifyTemporary, startRun, useRun } from "./store";
-import { zigTargets } from "./targets";
+import { adoptTemporary, loadConfigs, modifyTemporary, startRun, useRun } from "./store";
 import { tx } from "@/platform/i18n";
 
 const CONTENT_LIMIT = 400_000;
@@ -124,110 +117,16 @@ function reportMissing(p: Produced) {
   });
 }
 
-/** Builds with `build` in the Run window; resolves whether it succeeded. */
-async function buildFirst(build: RunConfig, show?: boolean): Promise<boolean> {
-  const session = await startRun(build, undefined, undefined, { show });
-  if (!session) return false;
-  return new Promise((resolve) => {
-    const check = () => {
-      const s = useRun.getState().sessions.find((x) => x.id === session.id);
-      if (!s) return true;
-      if (s.status === "failed") return (resolve(false), true);
-      if (s.status === "finished") return (resolve(s.exitCode === 0), true);
-      return false;
-    };
-    if (check()) return;
-    const unsub = useRun.subscribe(() => {
-      if (check()) unsub();
-    });
-  });
-}
-
-/**
- * Like IDEA, Debug is offered only where a debugger can run it: a debug plan, a debug adapter, or a
- * Maven / Gradle configuration whose JVM gets a JDWP agent (a JUnit test run through Surefire).
- */
-export function canDebugProduced(p: Produced): boolean {
-  return !!(p.debug || p.config?.debugAdapter || p.missing || (p.config && jdwpLaunch(p.config)));
-}
-
-/** Runs or debugs a production (adopting it as the selected temporary configuration). */
-export async function launchProduced(p: Produced, debug: boolean, show?: boolean): Promise<void> {
+/** Runs a production (adopting it as the selected temporary configuration). */
+export async function launchProduced(p: Produced): Promise<void> {
   if (p.missing || !p.config) {
     reportMissing(p);
     return;
   }
-  const config = adoptTemporary(p.config);
-  if (!debug) {
-    await startRun(config);
-    return;
-  }
-  if (remoteDebugBlocked(config)) return;
-  const plan = p.debug;
-  if (plan) {
-    await debugSingleInstance(config, () => debugBinary(plan, config, show));
-    return;
-  }
-  await executeAction("run.debugConfig", show === false ? { config, show: false } : config);
+  await startRun(adoptTemporary(p.config));
 }
 
-/**
- * A compiled single file's debug plan: builds the binary with debug info, then debugs it as
- * `origin` (the session's configuration). The caller stops `origin`'s other instances first.
- */
-export async function debugBinary(
-  plan: NonNullable<Produced["debug"]>,
-  origin: RunConfig,
-  show?: boolean,
-): Promise<void> {
-  if (!getAction("debug.startConfig")) {
-    notifications().notify({
-      group: "run",
-      level: "warning",
-      title: "Debugger is not available",
-      key: "run-no-debugger",
-    });
-    return;
-  }
-  if (!(await buildFirst(plan.build, show))) return;
-  await executeAction("debug.startConfig", { config: plan.config, origin, show });
-}
-
-/**
- * The debug plan of a compiled single-file configuration (kinds `rustc` / `cc` / `zig`)
- * picked from the Run widget: re-produced from the source file in its id.
- */
-export async function compiledDebugPlan(config: RunConfig): Promise<Produced | null> {
-  if (config.kind !== "rustc" && config.kind !== "cc" && config.kind !== "zig") return null;
-  const m = /^context:file:(.+?)(?:#(.+))?$/.exec(config.id);
-  if (!m) return null;
-  const root = useProject.getState().project?.root ?? null;
-  const path = m[1]!.startsWith("/") || !root ? m[1]! : `${root}/${m[1]}`;
-  let content: string | undefined;
-  try {
-    content = isTauri() ? await call(commands.fsReadText(path)) : undefined;
-  } catch {
-    return null;
-  }
-  const input: ContextInput = { ...projectContext(), root, path, content };
-  const env = await toolEnv(neededTools(input), path, root, false);
-  if (m[2]) {
-    // A test: find the target by name again (targets and the id carry the unescaped name).
-    if (config.kind === "zig") {
-      const test = zigTargets(content ?? "").find((t) => t.name === m[2]);
-      return test ? produceContext({ ...input, line: test.line }, env) : null;
-    }
-    const lines = (content ?? "").split("\n");
-    const line = lines.findIndex((l) =>
-      new RegExp(`\\bfn\\s+${m[2]!.split("::").pop()}\\b|\\bmod\\s+${m[2]}\\b`).test(l),
-    );
-    return line >= 0 ? produceContext({ ...input, line }, env) : null;
-  }
-  return produceFile(input, env);
-}
-
-/** ⌃⇧R / ⌃⇧D: the innermost context at the caret of the active editor. */
-/** Reads the file when the context has no text yet (`#!` lines, `package main`, `fn main`…). */
+/** ⌃⇧R: the innermost context at the caret of the active editor; reads the file when it has no text yet (`#!` lines, `package main`, `fn main`…). */
 async function withContent<T extends ContextInput & { dir?: boolean }>(input: T): Promise<T> {
   if (input.content !== undefined || input.dir || !isTauri() || isVirtualUri(input.path)) return input;
   try {
@@ -237,7 +136,7 @@ async function withContent<T extends ContextInput & { dir?: boolean }>(input: T)
   }
 }
 
-export async function runContextAction(debug: boolean, arg?: unknown): Promise<boolean> {
+export async function runContextAction(arg?: unknown): Promise<boolean> {
   await ensureConfigs();
   const target = await withArgContent(arg);
   const input = target ?? editorInput();
@@ -248,26 +147,26 @@ export async function runContextAction(debug: boolean, arg?: unknown): Promise<b
     : produceContextChoices({ ...input, configs: useRun.getState().configs, goModule: goModulePath }, OPTIMISTIC);
   if (choices.length > 1) {
     // Several test configurations match equally well: like IDEA, let the user choose.
-    showContextMenu(chooserPoint(target === null), choiceItems(choices, debug));
+    showContextMenu(chooserPoint(target === null), choiceItems(choices));
     return true;
   }
   const p = await produceResolved(input, dir);
   if (!p) return false;
-  await launchProduced(p, debug);
+  await launchProduced(p);
   return true;
 }
 
 /** Menu entries for each of several productions: "Run '<name>'" with the configuration it derives from. */
-export function choiceItems(choices: readonly Produced[], debug: boolean): MenuItem[] {
+export function choiceItems(choices: readonly Produced[]): MenuItem[] {
   return [
-    { kind: "header", label: debug ? "Choose configuration to debug" : "Choose configuration to run" },
+    { kind: "header", label: "Choose configuration to run" },
     ...choices.map((p): MenuItem => ({
-      label: debug ? tx`Debug '${p.name}'` : tx`Run '${p.name}'`,
+      label: tx`Run '${p.name}'`,
       preserveLabelEnd: true,
       verbatim: true,
-      icon: debug ? "debug" : "run",
+      icon: "run",
       shortcut: p.detail,
-      run: () => void launchProduced(p, debug),
+      run: () => void launchProduced(p),
     })),
   ];
 }
@@ -278,36 +177,6 @@ function chooserPoint(fromEditor: boolean): { x: number; y: number } {
   const caret = editor?.view.coordsAtPos(editor.view.state.selection.main.head);
   if (caret) return { x: caret.left, y: caret.bottom + 2 };
   return { x: Math.round(window.innerWidth / 2 - 120), y: Math.round(window.innerHeight / 3) };
-}
-
-/** Runs the context with a run executor (Run with Coverage, Profile…). False when there is nothing to run. */
-export async function executeContext(executor: string, arg?: unknown): Promise<boolean> {
-  await ensureConfigs();
-  const target = await withArgContent(arg);
-  const input = target ?? editorInput();
-  if (!input) return false;
-  const p = await produceResolved(input, target?.dir ?? false);
-  if (!p) return false;
-  if (p.missing || !p.config) {
-    reportMissing(p);
-    return true;
-  }
-  await runWithExecutor(adoptTemporary(p.config), executor);
-  return true;
-}
-
-/** "Run '<name>' with Coverage", "Profile '<name>'"… for a context the executors can run. */
-export function executorItems(config: RunConfig | null | undefined, name: string, context: ContextArg): MenuItem[] {
-  if (!config) return [];
-  return runExecutors()
-    .filter((e) => e.supports(config))
-    .map((e) => ({
-      kind: "action",
-      action: "run.withExecutor",
-      arg: { executor: e.id, context },
-      label: e.label(name),
-      icon: e.icon,
-    }));
 }
 
 /** "Run '<FuzzXxx>' with Fuzzing" at a Go fuzz target: `go test -fuzz` until it is stopped or fails. */
@@ -322,7 +191,7 @@ async function fuzzContext(arg: ContextArg): Promise<void> {
   if (!input) return;
   await loadGoModules(input.root, useRun.getState().configs);
   const p = produceFuzz({ ...input, configs: useRun.getState().configs, goModule: goModulePath }, OPTIMISTIC);
-  if (p) await launchProduced(p, false);
+  if (p) await launchProduced(p);
 }
 
 export interface ContextArg {
@@ -396,20 +265,17 @@ export async function prepareMenu(_menu: ContextMenuId, ctx: MenuGroupContext): 
   peeked.set(path, { at: Date.now(), text: text.slice(0, CONTENT_LIMIT) });
 }
 
-/** Run / Debug for a `package.json` script line, through `scriptMenuItems`. */
+/** Run for a `package.json` script line, through `scriptMenuItems`. */
 function npmScriptItems(entry: ScriptEntry, path: string, content: string): MenuItem[] {
-  const run = async (debug: boolean) => {
+  const run = async () => {
     const items = await scriptMenuItems(entry, path, content);
-    const item = items[debug ? 1 : 0];
+    const item = items[0];
     if (item && "run" in item) item.run?.();
   };
-  return [
-    { label: tx`Run '${entry.name}'`, icon: "run", run: () => void run(false) },
-    { label: tx`Debug '${entry.name}'`, icon: "debug", run: () => void run(true) },
-  ];
+  return [{ label: tx`Run '${entry.name}'`, icon: "run", run: () => void run() }];
 }
 
-/** The run group of a context menu: Run / Debug '<name>', Modify Run Configuration…. */
+/** The run group of a context menu: Run '<name>', Modify Run Configuration…. */
 export function contextMenuItems(menu: ContextMenuId, ctx: MenuGroupContext): MenuItem[] {
   if (ctx.paths.length !== 1) return [];
   const path = ctx.paths[0]!;
@@ -436,15 +302,9 @@ export function contextMenuItems(menu: ContextMenuId, ctx: MenuGroupContext): Me
   const arg: ContextArg = { path, line, dir, content: dir ? undefined : input.content };
   return [
     { kind: "action", action: "run.runContext", arg, label: tx`Run '${p.name}'`, icon: "run" },
-    ...(canDebugProduced(p)
-      ? ([
-          { kind: "action", action: "run.debugContext", arg, label: tx`Debug '${p.name}'`, icon: "debug" },
-        ] as MenuItem[])
-      : []),
     {
-      label: "More Run/Debug",
+      label: "More Run Options",
       submenu: [
-        ...executorItems(p.config, p.name, arg),
         ...fuzzItems(input, arg),
         { kind: "action", action: "run.modifyContext", arg, label: "Modify Run Configuration…", icon: "edit" },
       ],

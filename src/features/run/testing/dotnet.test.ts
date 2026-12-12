@@ -19,7 +19,6 @@ const config: RunConfig = {
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
   params: {
     project: "Tests.csproj",
     framework: "net9.0",

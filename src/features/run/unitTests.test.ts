@@ -49,7 +49,6 @@ const config = (project: string, extra: Partial<RunConfig> = {}): RunConfig => (
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: "netcoredbg",
   params: { project, framework: "net10.0" },
   ...extra,
 });
@@ -151,10 +150,10 @@ describe("unit tests tree", () => {
     ]);
     expect([...selection([id("XUnit.Tests")]).values()]).toEqual([null]);
 
-    await runUnitTests([id("XUnit.Tests", "Shop.Tests", "CartTests", "Discounts")], "coverage");
+    await runUnitTests([id("XUnit.Tests", "Shop.Tests", "CartTests", "Discounts")]);
     expect(executed).toHaveLength(1);
-    expect(executed[0]!.id).toBe("run.withExecutor");
-    const launched = (executed[0]!.arg as { config: RunConfig }).config;
+    expect(executed[0]!.id).toBe("run.runConfig");
+    const launched = executed[0]!.arg as RunConfig;
     expect(launched.kind).toBe("dotnet-test");
     expect(JSON.parse(launched.params!.testMethods!)).toEqual([
       "Shop.Tests.CartTests+Discounts.TakesTenPercentFromHundred",
@@ -166,7 +165,7 @@ describe("unit tests tree", () => {
   it("keeps the last results on the nodes, also after discovering again", async () => {
     await discover();
     const { results } = useUnitTests.getState();
-    await runUnitTests([results.node(["XUnit.Tests", "Shop.Tests", "CartTests"]).id], "run");
+    await runUnitTests([results.node(["XUnit.Tests", "Shop.Tests", "CartTests"]).id]);
     const run = new TestResults();
     run.apply([
       { type: "result", path: [DLL, "Shop.Tests.CartTests", "SumsPrices"], status: "failed", durationMs: 3 },

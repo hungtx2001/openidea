@@ -121,15 +121,6 @@ export const COLOR_SCHEME_PAGES: PageSpec[] = [
   ),
   colorSchemePage(
     {
-      id: "editor.colorScheme.debugger",
-      title: "Debugger",
-      order: 3,
-      keywords: ["breakpoint", "inline values"],
-    },
-    "Debugger",
-  ),
-  colorSchemePage(
-    {
       id: "editor.colorScheme.console-colors",
       title: "Console Colors",
       order: 4,

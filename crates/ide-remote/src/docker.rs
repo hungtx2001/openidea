@@ -4,7 +4,7 @@
 //! container's. The console, stdin, Stop and test parsers then work as for any
 //! local run.
 
-use crate::target::{is_python, remote_command};
+use crate::target::remote_command;
 use ide_core::remote_settings::{RunTarget, RunTargetKind};
 use ide_core::{IdeError, IdeResult};
 use ide_run::RunConfig;
@@ -33,57 +33,6 @@ pub struct ContainerRun<'a> {
     pub name: &'a str,
     /// `--user uid:gid`; `None` keeps the image's user.
     pub user: Option<(u32, u32)>,
-    /// Runs the program for the debugger to attach: Python under debugpy, Node.js (a `js-debug`
-    /// configuration) with its inspector waiting.
-    pub debug: Option<ContainerDebug<'a>>,
-    /// A PHP debug run: the port on this machine where the debugger listens. Xdebug in the
-    /// container connects to it ([`XDEBUG_HOST`]); the program itself runs as usual.
-    pub xdebug: Option<u16>,
-}
-
-/// The name of this machine in a container. Docker Desktop resolves it; elsewhere `docker run`
-/// gets `--add-host` for it (`compose run` has no such option: the service needs it under
-/// `extra_hosts`).
-pub const XDEBUG_HOST: &str = "host.docker.internal";
-
-/// The variables that make Xdebug 3 debug every PHP process of the run (the script, PHPUnit's
-/// and Composer's children) and connect to the debugger on this machine. Variables the
-/// configuration sets itself win.
-fn xdebug_env(port: u16) -> [(&'static str, String); 3] {
-    [
-        ("XDEBUG_MODE", "debug".into()),
-        ("XDEBUG_SESSION", "1".into()),
-        ("XDEBUG_CONFIG", format!("client_host={XDEBUG_HOST} client_port={port}")),
-    ]
-}
-
-/// A debug run: the program starts under [`DEBUG_BOOTSTRAP`] (Node.js: with `--inspect-brk`),
-/// which waits for the debugger on `port` (published on this machine's loopback interface only).
-pub struct ContainerDebug<'a> {
-    pub port: u16,
-    /// Folder on this machine holding [`DEBUG_BOOTSTRAP`] as [`DEBUG_BOOTSTRAP_NAME`].
-    pub bootstrap_dir: &'a Path,
-    /// The IDE's debugpy (the folder that contains the `debugpy` package), used when
-    /// the image has none.
-    pub debugpy: Option<&'a Path>,
-}
-
-/// The script that starts a debugged program in the container: it prints a line
-/// starting with [`DEBUG_READY`] once debugpy listens, then runs the program.
-pub const DEBUG_BOOTSTRAP: &str = include_str!("openidea_debug.py");
-pub const DEBUG_BOOTSTRAP_NAME: &str = "openidea_debug.py";
-/// Where the bootstrap folder and the IDE's debugpy are mounted (read-only).
-const DEBUG_DIR: &str = "/opt/openidea/debug";
-const DEBUGPY_DIR: &str = "/opt/openidea/debugpy-lib";
-/// Start of the line the bootstrap prints when the debugger can attach.
-pub const DEBUG_READY: &str = "debugpy is waiting for the debugger on port ";
-/// Start of the line printed before a Node.js program starts for debugging on a run target,
-/// followed by the project folder there. Node prints `Debugger listening on ws://…` itself.
-pub const NODE_DEBUG_FOLDER: &str = "Starting Node.js for the debugger, project folder ";
-
-/// Whether a debug run of `config` starts Node.js with its inspector rather than debugpy.
-pub fn node_debug(config: &RunConfig) -> bool {
-    config.debug_adapter.as_deref() == Some("js-debug")
 }
 
 /// The container folder of the project when a Docker target sets none.
@@ -216,9 +165,6 @@ pub fn container_config(config: &RunConfig, run: &ContainerRun) -> IdeResult<Run
     if ide_run::is_python_kind(&config.kind) && !command.env.contains_key("PYTHONUNBUFFERED") {
         env.insert("PYTHONUNBUFFERED".into(), "1".into());
     }
-    if let Some(port) = run.xdebug {
-        env.extend(xdebug_env(port).map(|(key, value)| (key.to_owned(), value)));
-    }
     env.extend(command.env.clone());
     let pty = config.extras.emulate_terminal;
     let mut args: Vec<String> = Vec::new();
@@ -233,9 +179,6 @@ pub fn container_config(config: &RunConfig, run: &ContainerRun) -> IdeResult<Run
             }
             let root = run.root.to_string_lossy();
             args.extend(["--volume".into(), format!("{root}:{}", run.container_root)]);
-            if run.xdebug.is_some() {
-                args.extend(["--add-host".into(), format!("{XDEBUG_HOST}:host-gateway")]);
-            }
         }
         RunTargetKind::Compose => {
             if target.service.trim().is_empty() {
@@ -283,18 +226,6 @@ pub fn container_config(config: &RunConfig, run: &ContainerRun) -> IdeResult<Run
     if let Some((uid, gid)) = run.user {
         args.extend(["--user".into(), format!("{uid}:{gid}")]);
     }
-    let node = node_debug(config);
-    let go = crate::delve::go_debug(config);
-    if let Some(debug) = &run.debug {
-        let port = debug.port;
-        args.extend(["--publish".into(), format!("127.0.0.1:{port}:{port}")]);
-    }
-    if let Some(debug) = run.debug.as_ref().filter(|_| !node && !go) {
-        args.extend(["--volume".into(), format!("{}:{DEBUG_DIR}:ro", debug.bootstrap_dir.to_string_lossy())]);
-        if let Some(lib) = debug.debugpy {
-            args.extend(["--volume".into(), format!("{}:{DEBUGPY_DIR}:ro", lib.to_string_lossy())]);
-        }
-    }
     let options = options.trim();
     if !options.is_empty() {
         args.extend(ide_run::import::split_args(options));
@@ -303,34 +234,9 @@ pub fn container_config(config: &RunConfig, run: &ContainerRun) -> IdeResult<Run
         RunTargetKind::Compose => target.service.trim().to_owned(),
         _ => target.image.trim().to_owned(),
     });
-    match (command.shell_line, &run.debug) {
-        (Some(_), Some(_)) => {
-            return Err(IdeError::invalid(format!(
-                "'{}' is a shell command line: only a Python, Node.js or Go program can be debugged in a container. Set Command to the Python, Node.js or Go executable and put the script or package in Arguments",
-                config.name
-            )));
-        }
-        (Some(line), None) => args.extend(["sh".into(), "-c".into(), line]),
-        // Inside the container the inspector listens on every interface, for the published port.
-        (None, Some(debug)) if node => {
-            args.extend(node_debug_command(&command.program, &command.args, "0.0.0.0", debug.port)?)
-        }
-        // Delve too listens on every interface inside the container.
-        (None, Some(debug)) if go => {
-            args.extend(crate::delve::delve_command(&command.program, &command.args, "0.0.0.0", debug.port)?)
-        }
-        (None, Some(debug)) => {
-            let bootstrap = format!("{DEBUG_DIR}/{DEBUG_BOOTSTRAP_NAME}");
-            args.extend(debug_command(
-                &command.program,
-                &command.args,
-                target,
-                debug.port,
-                run.container_root,
-                &bootstrap,
-            )?)
-        }
-        (None, None) => {
+    match command.shell_line {
+        Some(line) => args.extend(["sh".into(), "-c".into(), line]),
+        None => {
             args.push(command.program);
             args.extend(command.args);
         }
@@ -415,111 +321,6 @@ fn probe_run_args(target: &RunTarget, root: &Path) -> IdeResult<Vec<String>> {
         }
     }
     Ok(args)
-}
-
-/// Project managers whose `run` executes in the project's environment (`uv run python …`).
-const PYTHON_RUNNERS: [&str; 6] = ["uv", "poetry", "pdm", "pipenv", "hatch", "rye"];
-
-/// Why tsx can't be debugged on a run target yet: js-debug's attach never lets the program start
-/// past tsx's loader worker.
-const TSX_UNSUPPORTED: &str = "tsx can't be debugged on a run target yet: the program does not start once the debugger attaches. For TypeScript, set the Node interpreter to node and add --experimental-strip-types to the Node options";
-
-/// `program args` (a Node.js command on a run target) with the inspector waiting for the debugger
-/// on `host:port`: `--inspect-brk` goes right after `node`, so the configuration's Node options keep
-/// applying.
-pub(crate) fn node_debug_command(program: &str, args: &[String], host: &str, port: u16) -> IdeResult<Vec<String>> {
-    let name = |s: &str| s.rsplit(['/', '\\']).next().unwrap_or(s).trim_end_matches(".exe").to_owned();
-    // `node --import tsx` registers the same loader worker (`--loader tsx` fails on its own).
-    let tsx_import = |value: &str| value == "tsx" || value.starts_with("tsx/") || value.contains("/tsx/");
-    let mut imports_tsx = false;
-    let mut i = 0;
-    while let Some(a) = args.get(i).filter(|a| a.starts_with('-')) {
-        if a == "--import" {
-            imports_tsx |= args.get(i + 1).is_some_and(|v| tsx_import(v));
-            i += 1;
-        }
-        imports_tsx |= a.strip_prefix("--import=").is_some_and(tsx_import);
-        i += 1;
-    }
-    match name(program).as_str() {
-        "node" if imports_tsx => return Err(IdeError::invalid(TSX_UNSUPPORTED)),
-        "node" => {}
-        "tsx" => return Err(IdeError::invalid(TSX_UNSUPPORTED)),
-        "npx" if args.first().is_some_and(|a| a == "tsx") => return Err(IdeError::invalid(TSX_UNSUPPORTED)),
-        _ => {
-            return Err(IdeError::invalid(format!(
-                "`{program}` can't be debugged on a run target: set the Node interpreter to node"
-            )));
-        }
-    }
-    let mut line = vec![program.to_owned(), format!("--inspect-brk={host}:{port}")];
-    line.extend(args.iter().cloned());
-    Ok(line)
-}
-
-/// The command line that runs `program args` under [`DEBUG_BOOTSTRAP`] (at `bootstrap` in the
-/// container or on the SSH host): `python [options] <bootstrap> <port> <folder> (script | -m module | -c code) args`.
-/// A console script (`pytest`) runs as a module of the interpreter next to it, or of the
-/// target's; `uv run …` and the like keep the manager in front.
-pub(crate) fn debug_command(
-    program: &str,
-    args: &[String],
-    target: &RunTarget,
-    port: u16,
-    folder: &str,
-    bootstrap: &str,
-) -> IdeResult<Vec<String>> {
-    let tool_module = |tool: &str, rest: &[String]| -> Vec<String> {
-        let module = tool.rsplit('/').next().unwrap_or(tool).to_owned();
-        [vec!["-m".to_owned(), module], rest.to_vec()].concat()
-    };
-    let (mut line, rest): (Vec<String>, Vec<String>) = if is_python(program) {
-        (vec![program.to_owned()], args.to_vec())
-    } else if PYTHON_RUNNERS.contains(&program.rsplit('/').next().unwrap_or(program))
-        && args.first().is_some_and(|a| a == "run")
-        && args.len() > 1
-    {
-        if args[1].starts_with('-') {
-            return Err(IdeError::invalid(
-                "debugging on a run target does not support runner options before the executable: use `uv run python script.py` or `uv run pytest` with options after the script or module",
-            ));
-        }
-        if is_python(&args[1]) {
-            (vec![program.to_owned(), "run".into(), args[1].clone()], args[2..].to_vec())
-        } else {
-            (vec![program.to_owned(), "run".into(), "python".into()], tool_module(&args[1], &args[2..]))
-        }
-    } else {
-        let python = match program.rfind('/') {
-            Some(i) => format!("{}python", &program[..=i]),
-            None if !target.python.trim().is_empty() => target.python.trim().to_owned(),
-            None => "python3".to_owned(),
-        };
-        (vec![python], tool_module(program, args))
-    };
-    // Interpreter options stay before the bootstrap (`-u`, `-X dev`).
-    let mut i = 0;
-    while let Some(a) = rest.get(i).filter(|a| a.starts_with('-') && *a != "-m" && *a != "-c") {
-        line.push(a.clone());
-        if matches!(a.as_str(), "-W" | "-X")
-            && let Some(value) = rest.get(i + 1)
-        {
-            line.push(value.clone());
-            i += 1;
-        }
-        i += 1;
-    }
-    let rest = &rest[i..];
-    match rest.first().map(String::as_str) {
-        None => return Err(IdeError::invalid("nothing to debug: the command names no Python script or module")),
-        Some("-m" | "-c") if rest.len() < 2 => {
-            return Err(IdeError::invalid(format!("nothing to debug: `{}` has no argument", rest[0])));
-        }
-        _ => {}
-    }
-    line.extend([bootstrap.to_owned(), port.to_string(), folder.to_owned()]);
-    line.extend(rest.iter().cloned());
-    Ok(line)
 }
 
 /// `word` for this machine's shell (the stop command runs there): the docker CLI found
@@ -617,7 +418,7 @@ pub fn container_file(file: &Path, mounts: &[(std::path::PathBuf, String)]) -> O
     })
 }
 
-/// A tool of the project that PHP runs (PHPStan, PHP-CS-Fixer), in a new container.
+/// A PHP tool in a container of a run target.
 pub struct PhpTool<'a> {
     pub target: &'a RunTarget,
     /// The project folder here, mounted at `container_root` (a Docker target; a Compose
@@ -636,8 +437,7 @@ pub struct PhpTool<'a> {
 /// The docker CLI arguments that run `php args` in a new container of the target's image or
 /// service, removed when it exits. Unlike a run (`container_config`) it publishes no ports, so
 /// it never competes with a running server for one, and it skips the image's entrypoint and the
-/// service's dependencies, which a check of some files does not need. Xdebug is off: in debug
-/// mode it would try to reach a debugger on every run.
+/// service's dependencies, which a check of some files does not need.
 pub fn php_tool_args(tool: &PhpTool, args: &[String]) -> IdeResult<Vec<String>> {
     let target = tool.target;
     let mut out: Vec<String> = Vec::new();
@@ -800,7 +600,6 @@ mod tests {
             env: BTreeMap::from([("DATA".to_owned(), "/work/proj/data".to_owned())]),
             detected: false,
             is_test: false,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         }
@@ -823,8 +622,6 @@ mod tests {
             service_ports: &[],
             name: "openidea-app-1",
             user: Some((501, 20)),
-            debug: None,
-            xdebug: None,
         }
     }
 
@@ -882,39 +679,6 @@ mod tests {
 
         let target = RunTarget { kind: RunTargetKind::Docker, name: "none".into(), ..Default::default() };
         assert!(container_config(&c, &run(&target, &endpoint, &files)).unwrap_err().message.contains("no image"));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn php_debug_run_tells_xdebug_where_the_debugger_listens() {
-        let none = BTreeMap::new();
-        let target = RunTarget { kind: RunTargetKind::Docker, image: "php:8.3-cli".into(), ..Default::default() };
-        let mut c = config("php", &["/work/proj/artisan", "test"]);
-        c.kind = "php".into();
-        let mut r = run(&target, &none, &none);
-        r.xdebug = Some(9123);
-        let out = container_config(&c, &r).unwrap();
-        assert_eq!(
-            out.args.join(" "),
-            "run --rm --interactive --init --volume /work/proj:/workspaces/proj \
-             --add-host host.docker.internal:host-gateway \
-             --name openidea-app-1 --label openidea.run=app --workdir /workspaces/proj \
-             --env DATA --env XDEBUG_CONFIG --env XDEBUG_MODE --env XDEBUG_SESSION --user 501:20 \
-             php:8.3-cli php /workspaces/proj/artisan test"
-        );
-        assert_eq!(out.env["XDEBUG_CONFIG"], "client_host=host.docker.internal client_port=9123");
-        assert_eq!((out.env["XDEBUG_MODE"].as_str(), out.env["XDEBUG_SESSION"].as_str()), ("debug", "1"));
-        assert!(!out.args.contains(&"--publish".to_string()), "Xdebug connects out: no port is published");
-
-        // The configuration's own value wins; a Compose service gets no `--add-host`.
-        c.env.insert("XDEBUG_MODE".into(), "debug,coverage".into());
-        let target = RunTarget { kind: RunTargetKind::Compose, service: "app".into(), ..Default::default() };
-        let mut r = run(&target, &none, &none);
-        r.xdebug = Some(9123);
-        let out = container_config(&c, &r).unwrap();
-        assert_eq!(out.env["XDEBUG_MODE"], "debug,coverage");
-        assert!(!out.args.contains(&"--add-host".to_string()));
-        assert!(out.args.ends_with(&["app", "php", "/workspaces/proj/artisan", "test"].map(String::from)));
     }
 
     #[cfg(unix)]
@@ -1048,164 +812,6 @@ mod tests {
         assert!(php_probe_args(&ssh, root, "x").unwrap_err().message.contains("not a container"));
         let empty = RunTarget { kind: RunTargetKind::Docker, name: "d".into(), ..Default::default() };
         assert!(php_probe_args(&empty, root, "x").unwrap_err().message.contains("no image"));
-    }
-
-    /// The container's command line of `c` debugged on `target` (after the image).
-    #[cfg(unix)]
-    fn debugged(target: &RunTarget, c: &RunConfig) -> IdeResult<Vec<String>> {
-        let none = BTreeMap::new();
-        let mut r = run(target, &none, &none);
-        r.debug = Some(ContainerDebug {
-            port: 41234,
-            bootstrap_dir: Path::new("/data/container-debug"),
-            debugpy: Some(Path::new("/data/tools/debugpy/lib")),
-        });
-        let out = container_config(c, &r)?;
-        Ok(out.args)
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn compose_debug_preserves_the_targets_python_27_interpreter() {
-        let target = RunTarget {
-            kind: RunTargetKind::Compose,
-            service: "app".into(),
-            python: "/usr/local/bin/python2.7".into(),
-            ..Default::default()
-        };
-        let args = debugged(&target, &config("/local/bin/python2.7", &["main.py", "one argument"])).unwrap();
-        let end = [
-            "app",
-            &target.python,
-            "/opt/openidea/debug/openidea_debug.py",
-            "41234",
-            "/workspaces/proj",
-            "main.py",
-            "one argument",
-        ];
-        assert_eq!(&args[args.len() - end.len()..], end);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn debug_runs_the_program_under_the_bootstrap() {
-        let target = RunTarget { kind: RunTargetKind::Docker, image: "python:3.12".into(), ..Default::default() };
-        let boot = "/opt/openidea/debug/openidea_debug.py 41234 /workspaces/proj";
-        assert!(DEBUG_BOOTSTRAP.contains(&format!("\"{DEBUG_READY}%d, project folder %s\"")));
-        let line = |c: RunConfig| {
-            let args = debugged(&target, &c).unwrap();
-            let image = args.iter().position(|a| a == "python:3.12").unwrap();
-            args[image + 1..].join(" ")
-        };
-        let args = debugged(&target, &config("python3", &["main.py"])).unwrap().join(" ");
-        assert!(
-            args.contains(
-                "--user 501:20 --publish 127.0.0.1:41234:41234 \
-                 --volume /data/container-debug:/opt/openidea/debug:ro \
-                 --volume /data/tools/debugpy/lib:/opt/openidea/debugpy-lib:ro python:3.12"
-            ),
-            "{args}"
-        );
-        assert_eq!(
-            line(config("/work/proj/.venv/bin/python", &["-u", "-X", "dev", "/work/proj/main.py", "a"])),
-            format!("python3 -u -X dev {boot} /workspaces/proj/main.py a"),
-            "interpreter options stay with the interpreter"
-        );
-        assert_eq!(line(config("python3", &["-m", "pytest", "-x"])), format!("python3 {boot} -m pytest -x"));
-        assert_eq!(line(config("python3", &["-c", "print(1)", "a"])), format!("python3 {boot} -c print(1) a"));
-        assert_eq!(
-            line(config("/work/proj/.venv/bin/pytest", &["tests"])),
-            format!("/workspaces/proj/.venv/bin/python {boot} -m pytest tests"),
-            "a console script runs as a module of the interpreter next to it"
-        );
-        assert_eq!(line(config("uv", &["run", "python", "main.py"])), format!("uv run python {boot} main.py"));
-        assert_eq!(line(config("uv", &["run", "pytest", "-x"])), format!("uv run python {boot} -m pytest -x"));
-        let custom = RunTarget { python: "/usr/local/bin/python".into(), ..target.clone() };
-        let args = debugged(&custom, &config("uvicorn", &["app:app"])).unwrap();
-        assert!(args.join(" ").ends_with(&format!("python:3.12 /usr/local/bin/python {boot} -m uvicorn app:app")));
-
-        for (command, args, error) in [
-            ("python3", &["-u"][..], "nothing to debug"),
-            ("python3", &["-m"][..], "`-m` has no argument"),
-            ("uv", &["run", "--no-sync", "python", "main.py"][..], "use `uv run python"),
-            ("uv", &["run", "--project", "sub", "python", "main.py"][..], "use `uv run python"),
-            ("python manage.py runserver", &[][..], "shell command line"),
-        ] {
-            let err = debugged(&target, &config(command, args)).unwrap_err();
-            assert!(err.message.contains(error), "{command}: {}", err.message);
-        }
-
-        // Without the IDE's copy only the bootstrap is mounted (the image brings debugpy).
-        let none = BTreeMap::new();
-        let mut r = run(&target, &none, &none);
-        r.debug =
-            Some(ContainerDebug { port: 41234, bootstrap_dir: Path::new("/data/container-debug"), debugpy: None });
-        let args = container_config(&config("python3", &["main.py"]), &r).unwrap().args.join(" ");
-        assert!(args.contains("openidea/debug:ro python:3.12") && !args.contains("debugpy-lib"), "{args}");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn debug_starts_go_under_delve_on_the_published_port() {
-        let target = RunTarget { kind: RunTargetKind::Docker, image: "golang:1.23".into(), ..Default::default() };
-        let c = RunConfig { debug_adapter: Some("delve".into()), ..config("go", &["run", "./cmd/api", "-v"]) };
-        let args = debugged(&target, &c).unwrap();
-        let line = args.join(" ");
-        assert!(line.contains("--publish 127.0.0.1:41234:41234 golang:1.23 sh -c "), "{line}");
-        assert!(!line.contains("openidea/debug"), "no bootstrap for Go: {line}");
-        let dlv = args.iter().position(|a| a == "dlv").unwrap();
-        assert_eq!(
-            args[dlv..].join(" "),
-            "dlv debug ./cmd/api --headless --listen=0.0.0.0:41234 --api-version=2 --output=/tmp/openidea-dlv-41234 -- -v"
-        );
-        let shell = RunConfig { debug_adapter: Some("delve".into()), ..config("go run .", &[]) };
-        assert!(debugged(&target, &shell).unwrap_err().message.contains("Go"));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn debug_starts_node_with_the_inspector_on_the_published_port() {
-        let target = RunTarget { kind: RunTargetKind::Docker, image: "node:22".into(), ..Default::default() };
-        let line = |command: &str, args: &[&str]| {
-            let c = RunConfig { debug_adapter: Some("js-debug".into()), ..config(command, args) };
-            let args = debugged(&target, &c).unwrap().join(" ");
-            assert!(args.contains("--publish 127.0.0.1:41234:41234 node:22"), "{args}");
-            assert!(!args.contains("openidea/debug"), "no bootstrap for Node.js: {args}");
-            args.split_once("node:22 ").unwrap().1.to_owned()
-        };
-        let inspect = "--inspect-brk=0.0.0.0:41234";
-        assert_eq!(
-            line("/usr/local/bin/node", &["--env-file=.env", "/work/proj/main.js", "a"]),
-            format!("node {inspect} --env-file=.env /workspaces/proj/main.js a"),
-            "the configuration's Node options stay"
-        );
-        assert_eq!(
-            line("node", &["--import", "./setup.mjs", "main.js", "--import", "tsx"]),
-            format!("node {inspect} --import ./setup.mjs main.js --import tsx"),
-            "other imports, and the program's own arguments, don't count"
-        );
-        assert_eq!(
-            line("node", &["--experimental-strip-types", "main.ts"]),
-            format!("node {inspect} --experimental-strip-types main.ts")
-        );
-        // tsx hangs once js-debug attaches: refused, pointing to type stripping.
-        for (command, args, error) in [
-            ("/work/proj/node_modules/.bin/tsx", &["main.ts"][..], "--experimental-strip-types"),
-            ("npx", &["tsx", "main.ts"][..], "tsx can't be debugged"),
-            ("node", &["--import", "tsx", "main.ts"][..], "tsx can't be debugged"),
-            ("node", &["--import=tsx/esm", "main.ts"][..], "tsx can't be debugged"),
-            (
-                "node",
-                &["--env-file=.env", "--import", "/opt/lib/node_modules/tsx/dist/loader.mjs", "main.ts"][..],
-                "tsx",
-            ),
-            ("npm", &["run", "dev"][..], "set the Node interpreter to node"),
-            ("node main.js", &[][..], "shell command line"),
-        ] {
-            let c = RunConfig { debug_adapter: Some("js-debug".into()), ..config(command, args) };
-            let err = debugged(&target, &c).unwrap_err();
-            assert!(err.message.contains(error), "{command}: {}", err.message);
-        }
     }
 
     #[test]

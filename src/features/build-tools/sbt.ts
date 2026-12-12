@@ -80,7 +80,6 @@ export function sbtTaskConfig(build: SbtBuild, project: SbtProject, tasks: reado
     env: {},
     detected: false,
     isTest: tasks.some((t) => t === "test"),
-    debugAdapter: null,
   };
 }
 

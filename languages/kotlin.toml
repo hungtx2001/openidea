@@ -38,7 +38,3 @@ command = "kmp-lsp"
 root-markers = ["settings.gradle.kts", "settings.gradle", "build.gradle.kts", "build.gradle", "pom.xml"]
 install-hint = "Install kmp-lsp in Settings › Languages & Frameworks › Language Servers (https://github.com/Hessesian/kmp-lsp)"
 
-[debugger]
-adapter = "kotlin-debug-adapter"
-command = "kotlin-debug-adapter"
-install-hint = "Install Kotlin Debug Adapter in Settings › Languages & Frameworks › Language Servers"

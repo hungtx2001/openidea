@@ -37,7 +37,6 @@ const config: RunConfig = {
   cwd: null,
   detected: false,
   isTest: false,
-  debugAdapter: null,
 };
 
 function buildProvider(tool: BuildTool) {

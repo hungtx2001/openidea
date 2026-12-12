@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RunConfig } from "@/platform/ipc";
-import { debugSession, resetRuns, useRun, type RunSession } from "./store";
+import type { RunSession } from "./store";
 import { sessionIcon, testsRun } from "./RunView";
 
 const actions = vi.hoisted(() => ({ executeAction: vi.fn() }));
@@ -16,7 +16,6 @@ const config = (extra: Partial<RunConfig> = {}): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
   ...extra,
 });
 
@@ -52,32 +51,6 @@ describe("sessionIcon", () => {
 
   it("never shows the error icon for a session the user stopped", () => {
     expect(sessionIcon(session({ exitCode: 1, stopped: true }))).toBe("spring-boot");
-  });
-});
-
-describe("debugSession", () => {
-  beforeEach(() => {
-    resetRuns();
-    actions.executeAction.mockClear();
-  });
-
-  it("launches the session's configuration through run.debugConfig", () => {
-    const c = config();
-    useRun.setState({ sessions: [session({ config: c })] });
-    debugSession("s1");
-    expect(actions.executeAction).toHaveBeenCalledWith("run.debugConfig", c);
-  });
-
-  it("prefers the original configuration of a derived run", () => {
-    const base = config({ id: "base" });
-    useRun.setState({ sessions: [session({ config: config({ id: "derived" }), baseConfig: base })] });
-    debugSession("s1");
-    expect(actions.executeAction).toHaveBeenCalledWith("run.debugConfig", base);
-  });
-
-  it("ignores unknown session ids", () => {
-    debugSession("nope");
-    expect(actions.executeAction).not.toHaveBeenCalled();
   });
 });
 

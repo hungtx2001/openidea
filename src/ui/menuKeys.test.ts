@@ -7,8 +7,8 @@ describe("menu row keys", () => {
     const off = registerAction({ id: "test.menuKeys.executor", title: "Run With", run: () => {} });
     try {
       const rows = resolveMenuItems([
-        { kind: "action", action: "test.menuKeys.executor", arg: { executor: "coverage" }, label: "Coverage" },
-        { kind: "action", action: "test.menuKeys.executor", arg: { executor: "profiler" }, label: "Profile" },
+        { kind: "action", action: "test.menuKeys.executor", arg: { mode: "a" }, label: "A" },
+        { kind: "action", action: "test.menuKeys.executor", arg: { mode: "b" }, label: "B" },
         { label: "Same", id: "dup", run: () => {} },
         { label: "Same", id: "dup", run: () => {} },
       ]);

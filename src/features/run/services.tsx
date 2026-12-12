@@ -1,7 +1,7 @@
 /**
  * Run configurations in the Services tool window (IDEA's Run Dashboard): the
  * configuration types shown there, one
- * group each, with run / debug / stop / rerun per configuration. Nothing else is
+ * group each, with run / stop / rerun per configuration. Nothing else is
  * listed, and what is removed leaves at once; a run it started keeps its console
  * in the Run tool window. A configuration that ran shows its console in the
  * detail pane, a running web application its HTTP port.
@@ -19,21 +19,15 @@ import type { MenuItem } from "@/ui";
 import {
   toolWindowService,
   notifications,
-  runExecutors,
   useRunConfigTypes,
-  useDebugRunSessions,
   useServicesRunningCount,
-  type DebugServiceSession,
   type ServiceItemAction,
   type ServiceProviderContribution,
   type ServiceTreeItem,
 } from "@/workbench/contributions";
 import { pickServices } from "./serviceImport";
-import { runWithExecutor } from "./executors";
 import { CATEGORY_ORDER, categoryOf, commandLine, configIcon, KIND_OPTIONS, kindLabel } from "./configs";
 import { openUrl } from "./navigate";
-import { showApplicationUpdate } from "./applicationUpdate";
-import { isUpdatable } from "./updatePolicies";
 import { tomcatBrowserUrl } from "./tomcat";
 import {
   configRemoved,
@@ -51,12 +45,10 @@ import {
   currentServiceSession,
   currentServiceSessions,
   liveServiceSession,
-  serviceDebugger,
   serviceSessions,
   stopServiceSessions,
   type ServiceSession,
 } from "./serviceSessions";
-import { isDebugOnly } from "./types";
 import { hasSource, jumpToConfigSource } from "./configSource";
 import {
   currentServiceOrder,
@@ -73,7 +65,7 @@ const SessionPanel = lazyComponent(() => import("./RunView").then((m) => m.Sessi
 export const RUN_PROVIDER = "runConfigurations";
 const TYPE_PREFIX = "run:type:";
 const CONFIG_PREFIX = "run:config:";
-/** A folder of a type's configurations (`run:folder:<kind>:<name>`), as in Run/Debug Configurations. */
+/** A folder of a type's configurations (`run:folder:<kind>:<name>`), as in Run Configurations. */
 const FOLDER_PREFIX = "run:folder:";
 
 function folderKey(kind: string, name: string): string {
@@ -271,15 +263,14 @@ async function pickForKind(kind: string) {
 // Running count (the Services tool window's badge)
 
 /**
- * How many services the window lists are running: one per configuration (a run
- * and its attached debugger are one service), hidden configurations excluded.
+ * How many services the window lists are running, hidden configurations excluded.
  * Docker kinds are left out: their containers show under the Docker provider.
  */
 export function runningServiceCount(): number | null {
   const kinds = currentTypes().filter((kind) => !DOCKER_PROVIDER_KINDS.has(kind));
   if (!kinds.length) return null;
   const hidden = currentHidden();
-  const executions = serviceSessions(useRun.getState().sessions, useDebugRunSessions.getState().serviceSessions);
+  const executions = serviceSessions(useRun.getState().sessions);
   const running = new Set<string>();
   for (const s of executions) {
     if (!liveServiceSession(s) || !kinds.includes(s.config.kind)) continue;
@@ -296,9 +287,6 @@ export function watchServiceRunningCount(): () => void {
   const disposers = [
     useRun.subscribe((s, prev) => {
       if (s.sessions !== prev.sessions || s.configs !== prev.configs) update();
-    }),
-    useDebugRunSessions.subscribe((s, prev) => {
-      if (s.serviceSessions !== prev.serviceSessions) update();
     }),
     useAddedTypes.subscribe(update),
     useHiddenConfigs.subscribe(update),
@@ -333,16 +321,6 @@ export function sessionDetail(s: RunSession | undefined): string | undefined {
 
 function executionDetail(s: ServiceSession | undefined): string | undefined {
   if (!s) return undefined;
-  const debug = serviceDebugger(s);
-  if (debug?.status === "paused") return "Suspended";
-  if (debug) {
-    // The app's HTTP port: a Run owns the console for an attached debugger, a direct
-    // debug launch announces it on the debug session's own console (#1718).
-    const run = s.run && busy(s.run) ? s.run : undefined;
-    const web = run?.httpPort ? run : debug;
-    if (web.httpPort) return portDetail(s.config, web.httpPort, web.httpPath);
-    return debug.status === "starting" ? "Starting" : "Debugging";
-  }
   return s.run ? sessionDetail(s.run) : "Finished";
 }
 
@@ -364,7 +342,7 @@ function configLabels(entries: readonly RunConfig[]): Map<string, string> {
 
 /**
  * Groups by configuration type, then by the configurations' folders (first, as in
- * Run/Debug Configurations): only the types added in this window list their
+ * Run Configurations): only the types added in this window list their
  * configurations, and a configuration removed from the window stays out even
  * while it runs (its console is in the Run tool window). A configuration deleted
  * since it ran (`removed`) stays only while its run is live.
@@ -374,11 +352,10 @@ export function runServiceItems(
   sessions: readonly RunSession[],
   added: readonly string[],
   order: ServiceOrder = {},
-  debug: readonly DebugServiceSession[] = [],
   removed: (id: string) => boolean = () => false,
   hidden: Record<string, readonly string[]> = {},
 ): ServiceTreeItem[] {
-  const executions = serviceSessions(sessions, debug);
+  const executions = serviceSessions(sessions);
   const latest = currentServiceSessions(executions);
   const kinds = added.filter((kind) => !DOCKER_PROVIDER_KINDS.has(kind));
   const shown = (s: ServiceSession) => liveServiceSession(s) || !removed(s.config.id);
@@ -395,7 +372,7 @@ export function runServiceItems(
       return {
         key: CONFIG_PREFIX + c.id,
         label: labels.get(c.id) ?? c.name,
-        icon: serviceDebugger(s) ? "debug" : s && liveServiceSession(s) ? "run" : configIcon(c),
+        icon: s && liveServiceSession(s) ? "run" : configIcon(c),
         detail: executionDetail(s),
         dim: !s || !liveServiceSession(s),
       };
@@ -444,7 +421,6 @@ function useRoots(): ServiceTreeItem[] {
   const configs = useRun((s) => s.configs);
   const loaded = useRun((s) => s.loaded);
   const sessions = useRun((s) => s.sessions);
-  const debug = useDebugRunSessions((s) => s.serviceSessions);
   const types = useAddedTypes((s) => s.types);
   const typesRoot = useAddedTypes((s) => s.root);
   const hidden = useHiddenConfigs((s) => s.hidden);
@@ -461,12 +437,11 @@ function useRoots(): ServiceTreeItem[] {
       sessions,
       typesRoot === root ? types : [],
       order,
-      debug,
       configRemoved,
       hiddenLocation === location ? hidden : {},
     );
     return implicit ? groups.filter((group) => group.children?.length) : groups;
-  }, [configs, sessions, types, typesRoot, root, order, debug, hidden, hiddenLocation, location]);
+  }, [configs, sessions, types, typesRoot, root, order, hidden, hiddenLocation, location]);
 }
 
 interface Resolved {
@@ -481,7 +456,7 @@ interface Resolved {
 
 function resolve(item: ServiceTreeItem): Resolved {
   const { configs, sessions } = useRun.getState();
-  const executions = serviceSessions(sessions, useDebugRunSessions.getState().serviceSessions);
+  const executions = serviceSessions(sessions);
   // A configuration type's group node (`run:type:spring-boot`).
   if (item.key.startsWith(TYPE_PREFIX)) {
     const kind = item.key.slice(TYPE_PREFIX.length);
@@ -521,18 +496,10 @@ function showOutput(s: RunSession) {
 
 /** Runs (or reruns, in its tab) a configuration; the output stays in Services instead of opening Run. */
 function run(r: Resolved) {
-  const debug = serviceDebugger(r.session);
-  if (debug) (debug.rerunInPlace ?? debug.rerun)?.();
-  else if (r.session?.run) {
+  if (r.session?.run) {
     const s = r.session.run;
     void startRun(rerunConfig(s), s.id, s.baseConfig, { show: false });
   } else if (r.config) void startRun(r.config, undefined, undefined, { show: false });
-}
-
-function debug(r: Resolved) {
-  const session = serviceDebugger(r.session);
-  if (session) (session.rerunInPlace ?? session.rerun)?.();
-  else if (r.config) void executeAction("run.debugConfig", { config: r.config, show: false });
 }
 
 /** The configurations of a type's group (of one of its folders), in their order there. */
@@ -540,14 +507,12 @@ function groupConfigs(kind: string, folder?: string): RunConfig[] {
   const root = useProject.getState().project?.root ?? null;
   const location = projectLocation(root);
   const { configs, sessions } = useRun.getState();
-  const debug = useDebugRunSessions.getState().serviceSessions;
-  const latest = currentServiceSessions(serviceSessions(sessions, debug));
+  const latest = currentServiceSessions(serviceSessions(sessions));
   const group = runServiceItems(
     configs,
     sessions,
     currentTypes(),
     location ? currentServiceOrder(location) : {},
-    debug,
     configRemoved,
     currentHidden(),
   ).find((item) => item.key === TYPE_PREFIX + kind);
@@ -564,10 +529,10 @@ function groupConfigs(kind: string, folder?: string): RunConfig[] {
 
 async function startAll(kind: string, restart: boolean, folder?: string): Promise<void> {
   const root = useProject.getState().project?.root;
-  const entries = groupConfigs(kind, folder).filter((c) => !isDebugOnly(c));
+  const entries = groupConfigs(kind, folder);
   if (restart) {
     const { sessions } = useRun.getState();
-    const running = serviceSessions(sessions, useDebugRunSessions.getState().serviceSessions).filter(
+    const running = serviceSessions(sessions).filter(
       (s) => s.config.kind === kind && (folder === undefined || s.config.folder === folder) && liveServiceSession(s),
     );
     await stopServiceSessions(running);
@@ -578,7 +543,7 @@ async function startAll(kind: string, restart: boolean, folder?: string): Promis
   }
   for (const config of entries) {
     if (useProject.getState().project?.root !== root) return;
-    const running = serviceSessions(useRun.getState().sessions, useDebugRunSessions.getState().serviceSessions);
+    const running = serviceSessions(useRun.getState().sessions);
     if (running.some((s) => s.config.id === config.id && liveServiceSession(s))) continue;
     try {
       // oxlint-disable-next-line no-await-in-loop -- project changes cancel the loop and each iteration rechecks live sessions before starting
@@ -593,10 +558,10 @@ function browserActions(sessions: readonly ServiceSession[]): ServiceItemAction[
   const urls = new Map<string, string>();
   for (const s of sessions) {
     if (!liveServiceSession(s)) continue;
-    const port = (s.run && isLive(s.run) ? s.run.httpPort : undefined) ?? serviceDebugger(s)?.httpPort;
+    const port = s.run && isLive(s.run) ? s.run.httpPort : undefined;
     if (!port || !Number.isInteger(port) || port <= 0 || port >= 65536) continue;
     // The context path the embedded server announced: "/api" → http://localhost:8080/api/.
-    const path = (s.run && isLive(s.run) ? s.run.httpPath : undefined) ?? serviceDebugger(s)?.httpPath ?? "";
+    const path = (s.run && isLive(s.run) ? s.run.httpPath : undefined) ?? "";
     const url =
       s.config.kind === "tomcat" ? tomcatBrowserUrl(s.config) : `http://localhost:${port}${path ? `${path}/` : ""}`;
     urls.set(url, s.config.name);
@@ -629,7 +594,7 @@ function itemActions(item: ServiceTreeItem): ServiceItemAction[] {
   const running = r.sessions.filter(liveServiceSession);
   if (!r.config && r.kind) {
     const { kind, folder } = r;
-    const entries = groupConfigs(kind, folder).filter((c) => !isDebugOnly(c));
+    const entries = groupConfigs(kind, folder);
     return [
       {
         id: "run-all",
@@ -669,37 +634,16 @@ function itemActions(item: ServiceTreeItem): ServiceItemAction[] {
   };
   if (!r.config) return [stop];
   const live = !!r.session && liveServiceSession(r.session);
-  const debugging = serviceDebugger(r.session);
   return [
     {
       id: "run",
       title: live ? "Rerun" : "Run",
       icon: live ? "rerun" : "run",
       shortcut: shortcutLabel(live ? "run.rerun" : "run.run"),
-      disabled: debugging ? !debugging.rerun : isDebugOnly(r.config),
       run: () => run(r),
-    },
-    {
-      id: "debug",
-      title: "Debug",
-      icon: "debug",
-      shortcut: shortcutLabel("run.debug"),
-      disabled: !!debugging && !debugging.rerun,
-      run: () => debug(r),
     },
     ...browserActions(r.sessions),
     stop,
-    ...(isUpdatable(r.config)
-      ? [
-          {
-            id: "update",
-            title: "Update Application",
-            icon: "refresh",
-            disabled: !live,
-            run: () => showApplicationUpdate(r.session?.run?.id ?? (debugging ? `debug:${debugging.id}` : undefined)),
-          },
-        ]
-      : []),
   ];
 }
 
@@ -755,7 +699,7 @@ function rowActions(item: ServiceTreeItem): ServiceItemAction[] {
   const running = r.sessions.filter(liveServiceSession);
   if (!r.config && r.kind) {
     const { kind, folder } = r;
-    const entries = groupConfigs(kind, folder).filter((c) => !isDebugOnly(c));
+    const entries = groupConfigs(kind, folder);
     if (running.length) {
       return [
         {
@@ -781,7 +725,6 @@ function rowActions(item: ServiceTreeItem): ServiceItemAction[] {
   }
   if (!r.config) return [];
   const live = !!r.session && liveServiceSession(r.session);
-  const debugging = serviceDebugger(r.session);
   if (live) {
     return [
       {
@@ -789,7 +732,6 @@ function rowActions(item: ServiceTreeItem): ServiceItemAction[] {
         title: "Rerun",
         icon: "rerun",
         shortcut: shortcutLabel("run.rerun"),
-        disabled: debugging ? !debugging.rerun : isDebugOnly(r.config),
         run: () => run(r),
       },
       {
@@ -808,15 +750,7 @@ function rowActions(item: ServiceTreeItem): ServiceItemAction[] {
       title: "Run",
       icon: "run",
       shortcut: shortcutLabel("run.run"),
-      disabled: isDebugOnly(r.config),
       run: () => run(r),
-    },
-    {
-      id: "debug",
-      title: "Debug",
-      icon: "debug",
-      shortcut: shortcutLabel("run.debug"),
-      run: () => debug(r),
     },
   ];
 }
@@ -864,19 +798,6 @@ function menu(item: ServiceTreeItem): MenuItem[] {
   if (r.config) {
     const config = r.config;
     const session = r.session?.run;
-    const debuggerSession = serviceDebugger(r.session) ?? r.session?.debug.at(-1);
-    // IDEA: the configuration's other executors (Run with Coverage, Profile, plugins' executors).
-    const executors = runExecutors().filter((e) => e.supports(config));
-    if (executors.length)
-      items.push(
-        { kind: "separator" },
-        ...executors.map((e): MenuItem => ({
-          id: `executor:${e.id}`,
-          label: e.label(config.name),
-          icon: e.icon,
-          run: () => void runWithExecutor(config, e.id),
-        })),
-      );
     items.push(
       { kind: "separator" },
       {
@@ -884,12 +805,6 @@ function menu(item: ServiceTreeItem): MenuItem[] {
         icon: "toolwindow-run",
         disabled: !session,
         run: () => session && showOutput(session),
-      },
-      {
-        label: "Show in Debug Tool Window",
-        icon: "toolwindow-debug",
-        disabled: !debuggerSession,
-        run: () => debuggerSession?.show(),
       },
       { label: "Edit Configuration…", icon: "edit", run: () => void executeAction("run.editConfigs", config.id) },
       {
@@ -912,8 +827,6 @@ function menu(item: ServiceTreeItem): MenuItem[] {
 function RunDetail({ item }: { item: ServiceTreeItem }) {
   // Re-render on session changes.
   useRun((s) => s.sessions);
-  const debugViews = useDebugRunSessions();
-  const { Console, View } = debugViews;
   const t = useT();
   const txTemplate = useTxTemplate();
   const r = resolve(item);
@@ -931,18 +844,7 @@ function RunDetail({ item }: { item: ServiceTreeItem }) {
   // come from this window's toolbar (the selection), so the console strip leaves them out.
   const execution = r.session?.run;
   const runConsole = execution && <SessionPanel key={execution.id} session={execution} showLifecycle={false} />;
-  const d = r.session?.debug[0];
-  // Being debugged: the whole debugger in place, as in IDEA's Services (#4773); the console of a
-  // run the debugger is attached to stays its Console tab (Tomcat builds its own tabs via DebugSessionExtension).
-  if (d && View && (d.status !== "terminated" || !execution))
-    return <View key={d.id} sessionId={d.id} console={r.config.kind === "tomcat" ? undefined : runConsole} />;
   if (runConsole) return runConsole;
-  if (d && Console)
-    return (
-      <div className={styles.debugConsole}>
-        <Console key={d.id} sessionId={d.id} />
-      </div>
-    );
   return (
     <div className={styles.detail}>
       <dl className={styles.facts}>
@@ -976,11 +878,8 @@ function RunDetail({ item }: { item: ServiceTreeItem }) {
         </dd>
       </dl>
       <div className={styles.actions}>
-        <Button icon="run" disabled={isDebugOnly(r.config)} onClick={() => run(r)}>
+        <Button icon="run" onClick={() => run(r)}>
           Run
-        </Button>
-        <Button icon="debug" onClick={() => debug(r)}>
-          Debug
         </Button>
       </div>
     </div>
@@ -1075,7 +974,7 @@ export const runServiceProvider: ServiceProviderContribution = {
   },
   activate: (item) => {
     const r = resolve(item);
-    if (r.config && !(r.session && liveServiceSession(r.session)) && !isDebugOnly(r.config)) run(r);
+    if (r.config && !(r.session && liveServiceSession(r.session))) run(r);
   },
   jumpToSource: (item) => {
     const { config } = resolve(item);
@@ -1105,15 +1004,9 @@ export const runServiceProvider: ServiceProviderContribution = {
       if (!location || !kind) return;
       const { configs, sessions } = useRun.getState();
       const order = currentServiceOrder(location);
-      const group = runServiceItems(
-        configs,
-        sessions,
-        currentTypes(),
-        order,
-        useDebugRunSessions.getState().serviceSessions,
-        configRemoved,
-        currentHidden(),
-      ).find((g) => g.key === TYPE_PREFIX + kind);
+      const group = runServiceItems(configs, sessions, currentTypes(), order, configRemoved, currentHidden()).find(
+        (g) => g.key === TYPE_PREFIX + kind,
+      );
       const ids = configItems(group?.children).map((c) => c.key.slice(CONFIG_PREFIX.length));
       const from = source.key.slice(CONFIG_PREFIX.length),
         to = target.key.slice(CONFIG_PREFIX.length);

@@ -373,7 +373,7 @@ export function contextMenuItems(
     { kind: "separator" },
   );
 
-  // Contributed groups (Run / Debug '…', More Run/Debug ›), each followed by a separator.
+  // Contributed groups (Run '…', More Run Options ›), each followed by a separator.
   push(...menuGroupItems("projectView", contributionContext));
 
   // Open in Right Split / Open In ›

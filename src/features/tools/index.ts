@@ -66,7 +66,7 @@ export function activate(): () => void {
         title: "Language Servers…",
         category: "Tools",
         icon: "package",
-        keywords: ["lsp", "install", "debugger", "adapter"],
+        keywords: ["lsp", "install"],
         run: ({ arg }) =>
           void executeAction(
             "file.settings",
@@ -75,7 +75,7 @@ export function activate(): () => void {
       },
       {
         id: "tools.install",
-        title: "Install Language Server / Debugger",
+        title: "Install Language Server",
         category: "Tools",
         hidden: true,
         // Tools the IDE can't install (no recipe, missing npm/curl) open the page with the manual hint.

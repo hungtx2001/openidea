@@ -253,7 +253,6 @@ fn init_process_env(base: &std::path::Path) {
     ide_host::shell_env::inherit_login_shell_env("openidea-server");
     let data_dir = base.join("data");
     ide_tools::extend_process_path(&data_dir);
-    ide_dap::adapter::set_tools_root(ide_tools::tools_dir(&data_dir));
     ide_sdk::java::add_jdk_root(&ide_tools::jdk::jdks_dir(&data_dir));
 }
 

@@ -1,6 +1,6 @@
 import type { ComposeOverride, RunConfig } from "@/bindings";
 import { withRunTarget } from "@/platform/runTargetSelection";
-import { COMPOUND, typeForConfig } from "./types";
+import { COMPOUND } from "./types";
 
 function portRange(text: string) {
   const match = /^(\d{1,5})(?:-(\d{1,5}))?$/.exec(text);
@@ -67,7 +67,6 @@ export function composePortOverlaps(
       peer.id === config.id ||
       peer.id.startsWith("template:") ||
       peer.kind === COMPOUND ||
-      typeForConfig(peer)?.debugOnly ||
       withRunTarget(peer).target !== target.id
     )
       continue;

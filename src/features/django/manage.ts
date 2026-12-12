@@ -71,7 +71,6 @@ export function manageConfig(python: string, manage: string, args: readonly stri
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
     emulateTerminal: true,
   };
 }

@@ -98,7 +98,6 @@ export const pythonType: RunConfigTypeContribution = {
   get defaults() {
     return { mode: "script", command: systemPython() };
   },
-  debugAdapter: "debugpy",
   fields: [
     {
       key: "mode",
@@ -191,7 +190,6 @@ export const unittestType: RunConfigTypeContribution = {
   get defaults() {
     return { command: systemPython() };
   },
-  debugAdapter: "debugpy",
   fields: [
     {
       key: "target",
@@ -258,7 +256,6 @@ export const doctestType: RunConfigTypeContribution = {
   get defaults() {
     return { command: systemPython() };
   },
-  debugAdapter: "debugpy",
   fields: [
     {
       key: "target",

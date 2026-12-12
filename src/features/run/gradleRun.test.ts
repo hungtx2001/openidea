@@ -3,24 +3,16 @@ import type { GradleModel, ProjectInfo, RunConfig } from "@/platform/ipc";
 import * as ipc from "@/platform/ipc";
 import { applicationConfig } from "./application";
 import {
-  DELEGATED_ATTACH_LISTENER,
-  DELEGATED_DEBUG,
-  DELEGATED_TOKEN,
   delegatedGradleConfig,
-  runJvmToken,
   gradleDelegation,
-  gradleBootLaunch,
   gradleTestLaunch,
   withTestEvents,
   wrapperGradleVersion,
 } from "./gradleRun";
-import { jdwpLaunch } from "./javaDebug";
 import RUN_SCRIPT from "./gradleRun.gradle?raw";
 import { isJvmApplication } from "@/platform/javaLaunch";
 import TESTS_SCRIPT from "./gradleTests.gradle?raw";
-import BOOT_SCRIPT from "./gradleBoot.gradle?raw";
 import { useBuildModel } from "@/platform/buildModel";
-import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
 
 vi.mock("@/platform/ipc", async (original) => {
@@ -88,7 +80,6 @@ describe("Build and run using: Gradle", () => {
       '-Dopenidea.run.jvmArgs=["-Xmx1g"]',
       '-Dopenidea.run.env={"SPRING_PROFILES_ACTIVE":"dev"}',
       `-Dopenidea.run.workingDir=${CORE}`,
-      `${DELEGATED_TOKEN}${runJvmToken(app, ROOT)}`,
       ":billing:core:openideaRun",
     ]);
   });
@@ -142,36 +133,6 @@ describe("Build and run using: Gradle", () => {
     expect(empty.args).toContain("-Dopenidea.run.env={}");
   });
 
-  it("delegated run passes a stable token", () => {
-    const app = applicationConfig({ className: "a.Main" }, "app/src/main/java/a/Main.java", []);
-    const token = (c: RunConfig) => c.args.filter((a) => a.startsWith(DELEGATED_TOKEN));
-    const first = token(delegatedGradleConfig(app, "app", ctx)!);
-    // A per-launch value would miss Gradle's configuration cache on every launch.
-    expect(first).toEqual([`${DELEGATED_TOKEN}${runJvmToken(app, ROOT)}`]);
-    expect(token(delegatedGradleConfig(app, "app", { ...ctx, configurationCache: true })!)).toEqual(first);
-  });
-
-  it("token escapes unsafe characters", () => {
-    expect(runJvmToken({ id: "app:Main Class/x\\y" }, ROOT)).toMatch(/^app_Main_Class_x_y-[A-Za-z0-9]+$/);
-    expect(runJvmToken({ id: "a.b-c_9" }, ROOT)).toMatch(/^a\.b-c_9-[A-Za-z0-9]+$/);
-  });
-
-  it("token names the project as well as the configuration", () => {
-    const app = { id: "application:app:com.example.DemoApplication" };
-    expect(runJvmToken(app, ROOT)).toBe(runJvmToken({ ...app }, ROOT));
-    // Two worktrees of one project, or two projects with the same main class.
-    expect(runJvmToken(app, "/w/shop-feature")).not.toBe(runJvmToken(app, ROOT));
-    expect(runJvmToken(app, "/w/other")).not.toBe(runJvmToken(app, ROOT));
-  });
-
-  it("init scripts hand the token to the forked JVM in Run and Debug alike", () => {
-    for (const script of [RUN_SCRIPT, BOOT_SCRIPT]) {
-      const token = script.indexOf("jvmArgs('-Dopenidea.run.token=' + token)");
-      expect(token).toBeGreaterThan(-1);
-      expect(token).toBeLessThan(script.indexOf("openidea.run.debug"));
-    }
-  });
-
   it("reuses Gradle's configuration cache on Gradle 8.1+ wrappers", () => {
     const app = applicationConfig({ className: "a.Main" }, "app/src/main/java/a/Main.java", []);
     const run = delegatedGradleConfig(app, "app", { ...ctx, configurationCache: true })!;
@@ -218,60 +179,11 @@ describe("Build and run using: Gradle", () => {
     expect(run.params).toBeUndefined();
   });
 
-  it("gives Gradle BootRun a dynamic JDWP port when debugging", () => {
-    expect(BOOT_SCRIPT).toContain("openidea.run.debug");
-    expect(BOOT_SCRIPT).toContain("address=127.0.0.1:0");
-  });
-
-  it("gives Gradle test workers a dynamic JDWP port when debugging", () => {
-    expect(TESTS_SCRIPT).toContain("openidea.run.debug");
-    expect(TESTS_SCRIPT).toContain("address=127.0.0.1:0");
-  });
-
-  it("debugs the forked JVM: the init script adds the agent", () => {
-    const app = applicationConfig({ className: "a.Main" }, "app/src/main/java/a/Main.java", []);
-    const run = delegatedGradleConfig(app, "app", ctx)!;
-    const debug = jdwpLaunch(run)!;
-    expect(debug.args.at(-1)).toBe(DELEGATED_DEBUG);
-    expect(debug.args).not.toContain("--debug-jvm");
-    expect(jdwpLaunch(debug)!.args.filter((a) => a === DELEGATED_DEBUG)).toHaveLength(1);
-    expect(jdwpLaunch(debug)!.args.filter((a) => a === DELEGATED_ATTACH_LISTENER)).toHaveLength(1);
-  });
-
-  it("asks the init script for the attach listener except when Gradle runs on Windows", () => {
-    const app = applicationConfig({ className: "a.Main" }, "app/src/main/java/a/Main.java", []);
-    const run = delegatedGradleConfig(app, "app", ctx)!;
-    expect(jdwpLaunch(run)!.args).toContain(DELEGATED_ATTACH_LISTENER);
-    const os = usePlatform.getState().os;
-    usePlatform.setState({ os: "windows" });
-    try {
-      const debug = jdwpLaunch(run)!;
-      expect(debug.args).not.toContain(DELEGATED_ATTACH_LISTENER);
-      expect(debug.args.at(-1)).toBe(DELEGATED_DEBUG);
-    } finally {
-      usePlatform.setState({ os });
-    }
-  });
-
-  it("adds the attach listener before the agent in the init script, unless the VM options decide", () => {
-    const flag = RUN_SCRIPT.indexOf("'-XX:+StartAttachListener'");
-    const agent = RUN_SCRIPT.indexOf("'-agentlib:jdwp=");
-    expect(flag).toBeGreaterThan(0);
-    expect(flag).toBeLessThan(agent);
-    const guard = RUN_SCRIPT.slice(RUN_SCRIPT.lastIndexOf("if (", flag), flag);
-    // Only when the IDE asked for it (never on Windows).
-    expect(guard).toContain("Boolean.getBoolean('openidea.run.attachListener')");
-    // The guard reads the same list the user's VM options arrive in.
-    expect(guard).toContain("list('openidea.run.jvmArgs')");
-    expect(guard).toContain("StartAttachListener|DisableAttachMechanism");
-  });
-
   // Gradle 4.6 is the oldest IDEA supports: `register`, `named` and `configureEach` are 4.9+,
   // `debugOptions` 5.6+, `JavaExec.mainClass` 6.4+. Each use needs a guard on its line (#3864).
   it.each([
     ["gradleRun", RUN_SCRIPT],
     ["gradleTests", TESTS_SCRIPT],
-    ["gradleBoot", BOOT_SCRIPT],
   ])("%s guards Gradle API newer than 4.6", (_, script) => {
     const unguarded = script
       .split("\n")
@@ -286,7 +198,6 @@ describe("Build and run using: Gradle", () => {
   it.each([
     ["gradleRun", RUN_SCRIPT],
     ["gradleTests", TESTS_SCRIPT],
-    ["gradleBoot", BOOT_SCRIPT],
   ])("%s reads the launch's -D values in project actions, not at its top level", (_, script) => {
     const topLevel = script
       .split("\n")
@@ -347,52 +258,32 @@ describe("Gradle test runs", () => {
 });
 
 describe("Gradle launch routing", () => {
-  const boot = {
-    id: "boot",
+  const test = {
+    id: "test",
     kind: "gradle",
     command: "./gradlew",
-    args: [":module:bootRun"],
+    args: [":module:test"],
+    isTest: true,
   } as RunConfig;
-  const test = { ...boot, args: [":module:test"], isTest: true };
 
   afterEach(() => vi.restoreAllMocks());
 
   it("leaves non-desktop launches alone", async () => {
     vi.spyOn(ipc, "isTauri").mockReturnValue(false);
-    expect(await gradleBootLaunch(boot)).toBe(boot);
     expect(await gradleTestLaunch(test)).toBe(test);
   });
 
   it("keeps the configuration when the host cannot write the init script", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(ipc.commands, "runGradleInitScript").mockRejectedValue(new Error("host unavailable"));
-    expect(await gradleBootLaunch(boot)).toBe(boot);
     expect(await gradleTestLaunch(test)).toBe(test);
   });
 
-  it("adds reporting scripts without enabling JDWP for plain Run", async () => {
-    for (const config of [await gradleBootLaunch(boot), await gradleTestLaunch(test)]) {
-      expect(config.args.slice(0, 2)).toEqual(["--init-script", "/tmp/openidea-gradle-run.gradle"]);
-      expect(config.args).not.toContain(DELEGATED_DEBUG);
-      expect(config.args).not.toContain("--debug-jvm");
-    }
-    expect(boot.args).toEqual([":module:bootRun"]);
+  it("adds the reporting script to a test run", async () => {
+    const config = await gradleTestLaunch(test);
+    expect(config.args.slice(0, 2)).toEqual(["--init-script", "/tmp/openidea-gradle-run.gradle"]);
+    expect(config.args).not.toContain("--debug-jvm");
     expect(test.args).toEqual([":module:test"]);
-  });
-
-  it("marks the forked BootRun JVM with a stable per-configuration token", async () => {
-    useProject.setState({ project: { root: ROOT } as ProjectInfo, settings: null });
-    const named = { ...boot, id: "boot app/1" } as RunConfig;
-    const first = await gradleBootLaunch(named);
-    expect(first.args.filter((a) => a.startsWith(DELEGATED_TOKEN))).toEqual([
-      `${DELEGATED_TOKEN}${runJvmToken(named, ROOT)}`,
-    ]);
-    expect((await gradleBootLaunch(named)).args).toEqual(first.args);
-    // Debug adds its flag after the token; the token stays and is not repeated.
-    const debug = jdwpLaunch(first)!;
-    expect(debug.args).toContain(DELEGATED_DEBUG);
-    expect(debug.args.filter((a) => a.startsWith(DELEGATED_TOKEN))).toHaveLength(1);
-    expect((await gradleBootLaunch(first)).args.filter((a) => a.startsWith(DELEGATED_TOKEN))).toHaveLength(1);
   });
 });
 
@@ -447,14 +338,12 @@ describe("delegation across independent builds", () => {
   });
 });
 
-it("uses the same Rebuild preparation for delegated Run and Debug", () => {
+it("uses Rebuild preparation for delegated Run", () => {
   const app = {
     ...applicationConfig({ className: "a.Main" }, "app/src/main/java/a/Main.java", []),
     buildPolicy: "rebuild" as const,
   };
   const run = delegatedGradleConfig(app, "app", ctx)!;
   expect(run.args[0]).toBe("clean");
-  const debug = jdwpLaunch(run)!;
-  expect(debug.args.filter((a) => a === "clean")).toHaveLength(1);
-  expect(debug.args).toContain(DELEGATED_DEBUG);
+  expect(run.args.filter((a) => a === "clean")).toHaveLength(1);
 });

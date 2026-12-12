@@ -162,7 +162,6 @@ pub fn load(root: &Path) -> Result<Vec<CMakeProfile>, String> {
             // CLion's vendor field picks the toolchain of a preset.
             toolchain: preset.value["vendor"]["jetbrains.com/clion"]["toolchain"].as_str().unwrap_or_default().into(),
             cmake_program: None,
-            debugger: None,
             preset: Some(CMakePresetRef {
                 configure: name.clone(),
                 build: build_preset.map(|(name, _)| name),

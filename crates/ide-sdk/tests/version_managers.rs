@@ -118,7 +118,6 @@ fn mise_and_asdf_installs_are_detected_and_pinned_versions_used() {
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -204,7 +203,6 @@ fn maven_daemon_run_configs_follow_the_setting_and_the_jdk() {
         env: BTreeMap::new(),
         detected,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };

@@ -27,17 +27,7 @@ test("every color scheme page keeps its attribute tree visible", async ({ workbe
   await page.keyboard.press("Meta+,");
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 520, height: 760 });
-  for (const section of [
-    "general",
-    "language-defaults",
-    "debugger",
-    "python",
-    "markdown",
-    "regexp",
-    "java",
-    "kotlin",
-    "php",
-  ]) {
+  for (const section of ["general", "language-defaults", "python", "markdown", "regexp", "java", "kotlin", "php"]) {
     await page.evaluate(async (section) => {
       const path = "/src/features/settings/model/staging.ts";
       (await import(/* @vite-ignore */ path)).selectPage(`editor.colorScheme.${section}`);

@@ -12,8 +12,6 @@ export function activateSettingsPages(): () => void {
     keywords: [
       "lsp",
       "language server",
-      "debugger",
-      "adapter",
       "dap",
       "install",
       "initialization options",

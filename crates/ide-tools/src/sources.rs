@@ -541,20 +541,6 @@ mod tests {
     }
 
     #[test]
-    fn openvsx() {
-        let json = r#"{"version":"0.60.0","files":{
-            "download":"https://open-vsx.org/api/vscjava/vscode-java-debug/0.60.0/file/vscjava.vscode-java-debug-0.60.0.vsix",
-            "sha256":"https://open-vsx.org/api/vscjava/vscode-java-debug/0.60.0/file/vscjava.vscode-java-debug-0.60.0.sha256"}}"#;
-        let rules = find("java-debug").unwrap().asset_rules();
-        let d = openvsx_pick(json, rules, MAC_ARM).unwrap();
-        assert_eq!(d.version, "0.60.0");
-        assert_eq!(d.name, "vscjava.vscode-java-debug-0.60.0.vsix");
-        assert!(d.checksum_url.unwrap().ends_with(".sha256"));
-        let other = json.replace("vscjava.vscode-java-debug-0.60.0.vsix", "something-else.zip");
-        assert!(openvsx_pick(&other, rules, LINUX).is_err());
-    }
-
-    #[test]
     fn openvsx_rust_analyzer_platform_packages() {
         use crate::platform::{Arch, Os};
         let crate::registry::Method::Release { assets, .. } = find("rust-analyzer").unwrap().fallback.unwrap() else {

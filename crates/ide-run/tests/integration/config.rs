@@ -15,7 +15,6 @@ fn sample() -> Vec<RunConfig> {
             env: BTreeMap::from([("RUST_LOG".into(), "debug".into()), ("A B".into(), "x=y".into())]),
             detected: false,
             is_test: false,
-            debug_adapter: Some("codelldb".into()),
             allow_parallel: true,
             extras: Default::default(),
         },
@@ -29,7 +28,6 @@ fn sample() -> Vec<RunConfig> {
             env: BTreeMap::new(),
             detected: false,
             is_test: true,
-            debug_adapter: None,
             allow_parallel: false,
             extras: Default::default(),
         },
@@ -157,7 +155,7 @@ fn lenient_hand_written_file() {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(
         &path,
-        "[[configurations]]\nname = \"Dev Server\"\ncommand = \"npm run dev\"\nisTest = false\n\n[[configurations]]\ncommand = \"make test\"\nis_test = true\ndebugAdapter = \"lldb\"\n",
+        "[[configurations]]\nname = \"Dev Server\"\ncommand = \"npm run dev\"\nisTest = false\n\n[[configurations]]\ncommand = \"make test\"\nis_test = true\n",
     )
     .unwrap();
     let c = load_user_configs(dir.path()).unwrap();
@@ -166,7 +164,6 @@ fn lenient_hand_written_file() {
     assert_eq!(c[0].kind, "shell");
     assert_eq!(c[1].name, "make test");
     assert!(c[1].is_test);
-    assert_eq!(c[1].debug_adapter.as_deref(), Some("lldb"));
 }
 
 #[test]

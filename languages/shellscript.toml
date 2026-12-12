@@ -22,7 +22,3 @@ command = "shuck"
 args = ["server"]
 install-hint = "https://github.com/ewhauser/shuck/releases"
 
-[debugger]
-adapter = "bash-debug"
-command = "bash-debug-adapter"
-install-hint = "Install Bash Debug in Settings › Languages & Frameworks › Language Servers"

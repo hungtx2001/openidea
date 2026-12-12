@@ -88,7 +88,6 @@ export const junitType: RunConfigTypeContribution = {
   icon: "jvm-test",
   description: "Run JUnit tests through the module's Maven or Gradle build",
   defaults: { module: ROOT_MODULE, testKind: "class" },
-  debugAdapter: "java-debug",
   ownsWorkingDirectory: true,
   fields: [
     {

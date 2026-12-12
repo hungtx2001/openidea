@@ -13,9 +13,9 @@ import {
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { BarButton, Button, Dialog, IconButton, Popup, showContextMenu, T } from "@/ui";
-import { formatBytes, formatMs, formatPercent, formatSize, formatUptime } from "@/features/perf/format";
-import { memorySections, type BreakdownRow } from "@/features/perf/memory";
-import { startPolling } from "@/features/perf/poll";
+import { formatBytes, formatMs, formatPercent, formatSize, formatUptime } from "./format";
+import { memorySections, type BreakdownRow } from "./memory";
+import { startPolling } from "./poll";
 import {
   formatCpuLimit,
   formatMemoryLimit,

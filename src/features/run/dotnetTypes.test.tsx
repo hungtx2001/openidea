@@ -80,7 +80,6 @@ describe(".NET configurations", () => {
       "--name",
       "hello world",
     ]);
-    expect(c.debugAdapter).toBe("netcoredbg");
     expect(c.beforeLaunch).toEqual([{ kind: "dotnetBuild", target: "" }]);
     expect(validateConfig(c, [c])).toEqual({});
     const t = withParams(
@@ -89,7 +88,6 @@ describe(".NET configurations", () => {
       dotnetTestType,
     );
     expect(t.isTest).toBe(true);
-    expect(t.debugAdapter).toBe("netcoredbg");
     expect(t.args).toEqual(["test", params.project, "--framework", "net9.0", "--filter", "Category=Unit"]);
     expect(dotnetProjectType.commandLine({ project: "App.csproj" })?.args).toEqual([
       "run",
@@ -137,7 +135,6 @@ describe(".NET configurations", () => {
       kind: "dotnet",
       command: "dotnet",
       args: ["run", "--project", "src/App/App.csproj", "--no-launch-profile"],
-      debugAdapter: "netcoredbg",
       detected: true,
       isTest: false,
       params: { project: "src/App/App.csproj" },

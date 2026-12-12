@@ -35,7 +35,6 @@ test("the main toolbar compresses long labels before a short branch name", async
             env: {},
             detected: false,
             isTest: false,
-            debugAdapter: null,
           },
         ],
       });
@@ -101,7 +100,7 @@ test("the main toolbar compresses long labels before a short branch name", async
 
   const chooser = toolbar.locator("[data-run-chooser]");
   await chooser.press("Enter");
-  const configs = page.getByRole("dialog", { name: "Run/Debug Configurations" });
+  const configs = page.getByRole("dialog", { name: "Run Configurations" });
   await expect(configs.getByRole("option", { name: new RegExp(`^${runName}`), selected: true })).toBeVisible();
   await page.keyboard.press("Escape");
 

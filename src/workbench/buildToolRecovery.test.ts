@@ -99,7 +99,6 @@ it.each(["maven", "gradle"] as const)("offers settings when a %s run cannot star
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
   mocks.start.mockRejectedValueOnce(new Error(`command not found: ${command}`));
   await startRun(config, undefined, undefined, { prepared: true, show: false });

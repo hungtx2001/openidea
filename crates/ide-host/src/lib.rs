@@ -119,13 +119,6 @@ pub struct Host {
     pub pypi_names: Arc<ide_workspace::dependencies::pypi::NameCache>,
     pub terminals: TerminalManager,
     pub processes: ProcessManager,
-    /// Debug sessions (adapters run on this machine, next to the project).
-    pub debugger: Arc<ide_dap::DebugManager>,
-    /// Heap snapshots open in any window, captured from a debug session or opened from a file.
-    pub heap: Arc<ide_heap::HeapRegistry>,
-    /// The window that owns each open heap snapshot; its project's close closes them.
-    pub(crate) heap_windows: Mutex<HashMap<ide_heap::HeapSnapshotId, String>>,
-    pub(crate) heap_requests: ops::heap::HeapRequests,
     pub(crate) rebase_editors: Arc<ops::vcs::RebaseEditors>,
     /// The IDE's Java build: resident javac processes shared by every window's launches.
     pub(crate) java_build: Arc<ide_build::jbuild::JavaBuildService>,
@@ -174,7 +167,6 @@ struct DetachedClose {
 struct ShutdownWork {
     bridges: Vec<Arc<kotlin_bridge::KotlinBridge>>,
     lsp: Option<Arc<ide_lsp::LspManager>>,
-    debug: Option<(Arc<ide_dap::DebugManager>, String, Option<std::path::PathBuf>)>,
     terminals: Option<ide_terminal::DetachedTerminals>,
     processes: Option<ide_run::DetachedProcessKills>,
     retired: Option<Arc<Project>>,
@@ -286,16 +278,6 @@ impl Host {
             // Sessions, runs and terminals report to the window that started them (`window_sink`).
             terminals: TerminalManager::new(),
             processes: ProcessManager::new(),
-            debugger: {
-                // Downloaded .NET symbols and Source Link files; ILSpy for assemblies without.
-                ide_dap::set_cache_root(local_data_dir.join("cache"));
-                let data = local_data_dir.clone();
-                ide_dap::set_decompiler(Box::new(move || ops::assembly::find_ilspycmd(&data)));
-                ide_dap::DebugManager::new(languages.clone())
-            },
-            heap: Arc::new(ide_heap::HeapRegistry::new(ide_heap::snapshots_root(&local_data_dir))),
-            heap_windows: Mutex::default(),
-            heap_requests: Default::default(),
             rebase_editors: Default::default(),
             java_build: Default::default(),
             java_build_coordinator: Arc::default(),
@@ -384,7 +366,7 @@ impl Host {
         }
     }
 
-    /// Event sink for things `window` starts (debug sessions, runs, terminals): its
+    /// Event sink for things `window` starts (runs, terminals): its
     /// project's window-scoped sink, or a sink for that window when no project is open.
     pub fn window_sink(&self, window: &str) -> SharedSink {
         match self.project(window) {
@@ -393,8 +375,8 @@ impl Host {
         }
     }
 
-    /// Closes `window`'s project and waits until its language servers, kernels and
-    /// debug sessions have shut down. Never call this on the UI event-loop thread:
+    /// Closes `window`'s project and waits until its language servers and kernels
+    /// have shut down. Never call this on the UI event-loop thread:
     /// the shutdown runs on the async runtime, whose workers may themselves be
     /// waiting for the event loop (IPC responses, window queries). Use
     /// [`Self::close_project_detached`] there.
@@ -419,7 +401,6 @@ impl Host {
     /// event-loop thread) never blocks on disk I/O or process shutdown, and returns the
     /// background handle that stops its workers, terminals and processes.
     fn begin_close(&self, window: &str) -> Option<DetachedClose> {
-        self.debugger.forget_breakpoints(self.owner_window(window));
         self.external_logs.write().remove(self.owner_window(window));
         let owner = self.owner_window(window);
         let (project, requests) = {
@@ -431,8 +412,6 @@ impl Host {
         for request in requests {
             self.cancel_request(request);
         }
-        // After the cancels: a capture or open still running then discards what it registers.
-        ops::heap::close_window_snapshots(self, window);
         let project = project?;
         if project.views.detach(window) {
             self.leave_project(window, &project);
@@ -475,7 +454,6 @@ impl Host {
         let handle = self.spawn_project_shutdown(ShutdownWork {
             bridges: project.kotlin_bridge.iter().cloned().collect(),
             lsp: Some(project.lsp.clone()),
-            debug: Some((self.debugger.clone(), window.to_owned(), (!project.light).then(|| project.root.clone()))),
             terminals: Some(terminals),
             processes: Some(processes),
             retired: Some(project),
@@ -520,12 +498,6 @@ impl Host {
                 }
                 if let Some(lsp) = work.lsp {
                     lsp.shutdown_all().await;
-                }
-                if let Some((debug, key, root)) = work.debug {
-                    debug.stop_key(&key).await;
-                    if let Some(root) = root {
-                        debug.stop_under(&root).await;
-                    }
                 }
             });
             if let Some(retired) = retired {
@@ -599,7 +571,6 @@ impl Host {
             pending.push(self.spawn_project_shutdown(ShutdownWork {
                 bridges: projects.iter().filter_map(|project| project.kotlin_bridge.clone()).collect(),
                 lsp: None,
-                debug: None,
                 terminals: None,
                 processes: None,
                 retired: None,
@@ -664,11 +635,9 @@ impl Host {
         }
     }
 
-    /// Stops what this host started: heap snapshots, language servers, runs and terminals.
+    /// Stops what this host started: language servers, runs and terminals.
     /// For a process that exits without dropping the host (the remote server).
     pub async fn shutdown(&self) {
-        // A capture's dump may hold secrets from the debuggee's memory: delete it before exiting.
-        ops::heap::shutdown(self).await;
         self.environment.shutdown();
         self.terminals.kill_all();
         self.java_build.servers.shutdown();
@@ -696,9 +665,6 @@ impl Host {
             project.documents.clear_workspace_edit_history();
         }
         let stop_processes = async {
-            for project in &projects {
-                self.debugger.stop_under(&project.root).await;
-            }
             self.processes.shutdown().await;
         };
         let stop_bridges = async {
@@ -833,246 +799,5 @@ mod tests {
         assert!(project.upgrade().is_none(), "the closed project is dropped");
         host.open_project("main", &root).unwrap();
         host.close_project("main");
-    }
-
-    async fn minimal_debug_adapter<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static>(
-        stream: S,
-    ) {
-        use ide_jsonrpc::framing;
-        use serde_json::{Value, json};
-        use tokio::io::BufReader;
-
-        let (r, mut w) = tokio::io::split(stream);
-        let mut r = BufReader::new(r);
-        let mut seq = 1000;
-        while let Ok(Some(body)) = framing::read_message(&mut r).await {
-            let msg: Value = serde_json::from_slice(&body).unwrap();
-            if msg["type"] != "request" {
-                continue;
-            }
-            let cmd = msg["command"].as_str().unwrap_or_default();
-            seq += 1;
-            let resp = json!({
-                "seq": seq,
-                "type": "response",
-                "request_seq": msg["seq"],
-                "command": cmd,
-                "success": true,
-                "body": if cmd == "initialize" {
-                    json!({"supportsConfigurationDoneRequest": true})
-                } else {
-                    json!({})
-                }
-            });
-            if framing::write_message(&mut w, &serde_json::to_vec(&resp).unwrap()).await.is_err() {
-                break;
-            }
-            if cmd == "initialize" {
-                seq += 1;
-                let ev = json!({"seq": seq, "type": "event", "event": "initialized"});
-                if framing::write_message(&mut w, &serde_json::to_vec(&ev).unwrap()).await.is_err() {
-                    break;
-                }
-            }
-            if cmd == "disconnect" {
-                break;
-            }
-        }
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn closing_project_during_debug_start_cancels_the_launch_and_keeps_other_windows() {
-        use ide_dap::adapter::{AdapterIo, AdapterLauncher, AdapterSpec, LaunchFuture};
-
-        struct BlockingLauncher {
-            blocked_cwd: PathBuf,
-            entered: Arc<tokio::sync::Notify>,
-            release: Arc<tokio::sync::Notify>,
-        }
-
-        impl AdapterLauncher for BlockingLauncher {
-            fn launch(&self, spec: AdapterSpec, _reuse: Option<u16>) -> LaunchFuture {
-                let block = spec.cwd == self.blocked_cwd;
-                let entered = self.entered.clone();
-                let release = self.release.clone();
-                Box::pin(async move {
-                    if block {
-                        entered.notify_one();
-                        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), release.notified()).await;
-                    }
-                    let (client, server) = tokio::io::duplex(1 << 16);
-                    tokio::spawn(minimal_debug_adapter(server));
-                    let (r, w) = tokio::io::split(client);
-                    Ok(AdapterIo {
-                        launch_after_configuration: false,
-                        reader: Box::new(r),
-                        writer: Box::new(w),
-                        child: None,
-                        port: None,
-                        stderr: Arc::default(),
-                        program_output: None,
-                    })
-                })
-            }
-        }
-
-        let temp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(temp.path()).unwrap();
-        let root_a = base.join("proj-a");
-        let root_b = base.join("proj-b");
-        std::fs::create_dir(&root_a).unwrap();
-        std::fs::create_dir(&root_b).unwrap();
-
-        let entered = Arc::new(tokio::sync::Notify::new());
-        let release = Arc::new(tokio::sync::Notify::new());
-        let mut host = Host::new(HostConfig { local_data_dir: base.join("local"), ..HostConfig::for_test(&base) });
-        host.debugger = ide_dap::DebugManager::with_launcher(
-            host.languages.clone(),
-            Arc::new(BlockingLauncher {
-                blocked_cwd: root_a.clone(),
-                entered: entered.clone(),
-                release: release.clone(),
-            }),
-        );
-        let host = Arc::new(host);
-        host.open_project("main", &root_a).unwrap();
-        host.set_project_trust(&root_a, true, false).await.unwrap();
-        host.open_project("other", &root_b).unwrap();
-        host.set_project_trust(&root_b, true, false).await.unwrap();
-
-        let launch_cfg = |cwd: &Path| ide_dap::LaunchConfig {
-            name: "app".into(),
-            adapter: "codelldb".into(),
-            request: "launch".into(),
-            program: Some("/bin/true".into()),
-            args: vec![],
-            cwd: Some(cwd.into()),
-            env: Default::default(),
-            extra_json: None,
-        };
-
-        let other_id = ops::debug::debug_start(&host, "other", launch_cfg(&root_b)).await.unwrap();
-        let start_a = tokio::spawn({
-            let host = host.clone();
-            let cfg = launch_cfg(&root_a);
-            async move { ops::debug::debug_start(&host, "main", cfg).await }
-        });
-
-        tokio::time::timeout(std::time::Duration::from_secs(5), entered.notified()).await.unwrap();
-        host.close_project("main");
-        release.notify_waiters();
-
-        let result = tokio::time::timeout(std::time::Duration::from_secs(5), start_a).await.unwrap().unwrap();
-        assert_eq!(
-            result.as_ref().map_err(|e| e.kind),
-            Err(ide_core::error::ErrorKind::Cancelled),
-            "debug_start should fail as cancelled when project closes mid-launch, got {result:?}"
-        );
-        assert!(host.debugger.sessions(Some("main")).is_empty(), "closed window must have no live debug sessions");
-        assert_eq!(
-            host.debugger.sessions(Some("other")).into_iter().map(|s| s.id).collect::<Vec<_>>(),
-            vec![other_id],
-            "other window's debug session must remain alive"
-        );
-
-        host.close_project("other");
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn closing_project_during_cargo_debug_build_cancels_build_and_skips_adapter() {
-        use ide_dap::adapter::{AdapterIo, AdapterLauncher, AdapterSpec, LaunchFuture};
-        use std::sync::atomic::{AtomicUsize, Ordering};
-
-        struct CountingLauncher(Arc<AtomicUsize>);
-
-        impl AdapterLauncher for CountingLauncher {
-            fn launch(&self, _spec: AdapterSpec, _reuse: Option<u16>) -> LaunchFuture {
-                self.0.fetch_add(1, Ordering::SeqCst);
-                let (client, server) = tokio::io::duplex(1 << 16);
-                tokio::spawn(minimal_debug_adapter(server));
-                let (r, w) = tokio::io::split(client);
-                Box::pin(async move {
-                    Ok(AdapterIo {
-                        launch_after_configuration: false,
-                        reader: Box::new(r),
-                        writer: Box::new(w),
-                        child: None,
-                        port: None,
-                        stderr: Arc::default(),
-                        program_output: None,
-                    })
-                })
-            }
-        }
-
-        let temp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(temp.path()).unwrap();
-        let root = base.join("rust-proj");
-        let marker = root.join("build-script.pid");
-        std::fs::create_dir_all(root.join("src")).unwrap();
-        std::fs::write(
-            root.join("Cargo.toml"),
-            "[package]\nname = \"slowbuild\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
-        )
-        .unwrap();
-        std::fs::write(
-            root.join("build.rs"),
-            format!(
-                "fn main() {{\n    std::fs::write({:?}, std::process::id().to_string()).unwrap();\n    std::thread::sleep(std::time::Duration::from_secs(5));\n}}\n",
-                marker
-            ),
-        )
-        .unwrap();
-        std::fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
-
-        let launches = Arc::new(AtomicUsize::new(0));
-        let mut host = Host::new(HostConfig { local_data_dir: base.join("local"), ..HostConfig::for_test(&base) });
-        host.debugger =
-            ide_dap::DebugManager::with_launcher(host.languages.clone(), Arc::new(CountingLauncher(launches.clone())));
-        let host = Arc::new(host);
-        host.open_project("main", &root).unwrap();
-        host.set_project_trust(&root, true, false).await.unwrap();
-
-        let cfg = ide_dap::LaunchConfig {
-            name: "cargo build".into(),
-            adapter: "codelldb".into(),
-            request: "launch".into(),
-            program: None,
-            args: vec![],
-            cwd: Some(root.clone().into()),
-            env: Default::default(),
-            extra_json: Some(serde_json::json!({ "cargo": { "args": ["build", "--bin", "slowbuild"] } }).to_string()),
-        };
-        let start = tokio::spawn({
-            let host = host.clone();
-            async move { ops::debug::debug_start(&host, "main", cfg).await }
-        });
-
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        let build_pid: u32 = loop {
-            if let Ok(text) = std::fs::read_to_string(&marker)
-                && let Ok(pid) = text.trim().parse::<u32>()
-            {
-                break pid;
-            }
-            assert!(std::time::Instant::now() < deadline, "cargo build script never started");
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        };
-
-        host.close_project_detached("main");
-        let result = tokio::time::timeout(std::time::Duration::from_secs(10), start).await.unwrap().unwrap();
-        host.wait_detached_closes();
-        assert_eq!(
-            result.as_ref().map_err(|e| e.kind),
-            Err(ide_core::error::ErrorKind::Cancelled),
-            "cargo build debug_start should be cancelled on close, got {result:?}"
-        );
-        assert_eq!(launches.load(Ordering::SeqCst), 0, "adapter must not be launched after close");
-        assert!(host.debugger.sessions(Some("main")).is_empty(), "no session may be registered after close");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while ide_core::process::process_alive(build_pid) {
-            assert!(std::time::Instant::now() < deadline, "cargo build script pid {build_pid} outlived cancellation");
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
     }
 }

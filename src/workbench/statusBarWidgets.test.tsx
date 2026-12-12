@@ -50,9 +50,9 @@ afterEach(() => {
 
 describe("status bar widgets", () => {
   it("applies defaults and overrides", () => {
-    const memory = { id: "perf.memory", title: "Memory Indicator", defaultVisible: false };
+    const memory = { id: "w.memory", title: "Memory Indicator", defaultVisible: false };
     expect(isStatusItemVisible(memory, undefined)).toBe(false);
-    expect(isStatusItemVisible(memory, { "perf.memory": true })).toBe(true);
+    expect(isStatusItemVisible(memory, { "w.memory": true })).toBe(true);
     expect(isStatusItemVisible({ id: "caret", title: "Line:Column" }, {})).toBe(true);
     expect(isStatusItemVisible({ id: "caret", title: "Line:Column" }, { caret: false })).toBe(false);
     // Untitled widgets cannot be hidden.

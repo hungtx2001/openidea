@@ -93,7 +93,6 @@ fn django_runserver_and_tests_with_comments_and_trailing_commas() {
     // No `python`: the project's virtualenv, which the debugger launches directly.
     assert_eq!(server.command, VENV_PYTHON);
     assert_eq!(server.args, s(&["manage.py", "runserver", "0.0.0.0:8000", "--noreload"]));
-    assert_eq!(server.debug_adapter.as_deref(), Some("debugpy"));
     assert_eq!(cwd(server), None);
     // A variable set to its own value is inherited anyway; scalars become strings.
     assert_eq!(
@@ -227,14 +226,6 @@ fn nextjs_recipes() {
     let server = get(&r, "Next.js: debug server-side");
     assert_eq!((server.kind.as_str(), server.command.as_str()), ("npm", "npm"));
     assert_eq!(server.args, s(&["run", "dev"]));
-    assert_eq!(server.debug_adapter.as_deref(), Some("js-debug"));
-
-    let client = get(&r, "Next.js: debug client-side");
-    assert_eq!((client.kind.as_str(), client.command.as_str()), ("js-browser", ""));
-    assert_eq!(client.debug_adapter.as_deref(), Some("js-debug"));
-    assert_eq!(client.extras.params["url"], "http://localhost:3000");
-    assert_eq!(client.extras.params["browser"], "chrome");
-    assert!(ignored(&r, "Next.js: debug client-side").is_empty());
 
     let full = get(&r, "Next.js: debug full stack");
     assert_eq!((full.kind.as_str(), full.command.as_str()), ("node", "node"));
@@ -275,12 +266,11 @@ fn node_runtimes_npm_scripts_and_terminal_commands() {
     let storybook = get(&r, "Storybook");
     assert_eq!((storybook.kind.as_str(), storybook.command.as_str()), ("shell", "pnpm"));
     assert_eq!(storybook.args, s(&["exec", "storybook", "dev", "-p", "6006"]));
-    assert_eq!(storybook.debug_adapter.as_deref(), Some("js-debug"));
 
     // A shell line runs through the shell, without the debugger.
     let line = get(&r, "Migrate and serve");
     assert_eq!((line.kind.as_str(), line.command.as_str()), ("shell", "npm run migrate && npm start"));
-    assert!(line.args.is_empty() && line.debug_adapter.is_none());
+    assert!(line.args.is_empty());
 
     assert_eq!(reason(&r, "Nothing"), &SkipReason::NothingToRun);
 }
@@ -333,7 +323,6 @@ fn existing_names_are_skipped_and_ids_stay_unique() {
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: Some("debugpy".into()),
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -369,94 +358,6 @@ fn variables_known_only_at_launch_skip_the_entry() {
     assert_eq!(token.env["MISSING"], "x");
     // Values from this machine's environment go to the workspace-local file, not run.toml.
     assert!(token.extras.local);
-}
-
-#[test]
-fn attach_requests_become_remote_debug_configurations() {
-    let (_dir, r) = run(r#"{
-        "configurations": [
-            { "name": "Attach (container)", "type": "debugpy", "request": "attach",
-              "connect": { "host": "localhost", "port": 5678 }, "justMyCode": true,
-              "pathMappings": [{ "localRoot": "${workspaceFolder}", "remoteRoot": "/app" }] },
-            { "name": "Attach to Node", "type": "node", "request": "attach", "port": 9230,
-              "localRoot": "${workspaceFolder}/web", "remoteRoot": "/usr/src/app", "restart": true },
-            { "name": "Attach (no restart)", "type": "pwa-node", "request": "attach", "restart": false },
-            { "name": "Attach (restart policy)", "type": "node", "request": "attach",
-              "restart": { "delay": 500, "maxAttempts": 5 } },
-            { "name": "Attach to PID", "type": "debugpy", "request": "attach", "processId": "${command:pickProcess}" },
-            { "name": "Debug server", "type": "debugpy", "request": "attach", "listen": { "port": 5679 } },
-            { "name": "Debug server (all interfaces)", "type": "debugpy", "request": "attach",
-              "listen": { "host": "0.0.0.0", "port": 5680 } },
-            { "name": "Odd", "type": "node", "request": "test" }
-        ]
-    }"#);
-    let server = get(&r, "Debug server");
-    assert_eq!(server.kind, "python-debug-server");
-    assert_eq!(
-        server.extras.params,
-        BTreeMap::from([("host".into(), "localhost".into()), ("port".into(), "5679".into())])
-    );
-    // The bind address is not one a program can connect to.
-    assert_eq!(get(&r, "Debug server (all interfaces)").extras.params["host"], "localhost");
-    let py = get(&r, "Attach (container)");
-    assert_eq!((py.kind.as_str(), py.command.as_str()), ("python-remote", ""));
-    assert_eq!(py.debug_adapter.as_deref(), Some("debugpy"));
-    assert_eq!(
-        py.extras.params,
-        BTreeMap::from([
-            ("host".into(), "localhost".into()),
-            ("port".into(), "5678".into()),
-            ("remoteRoot".into(), "/app".into())
-        ])
-    );
-    assert_eq!(ignored(&r, "Attach (container)"), ["justMyCode"]);
-
-    let node = get(&r, "Attach to Node");
-    assert_eq!(node.kind, "node-remote");
-    assert_eq!(node.extras.params["port"], "9230");
-    assert_eq!(node.extras.params["localRoot"], "web");
-    assert_eq!(node.extras.params["remoteRoot"], "/usr/src/app");
-    assert_eq!(node.extras.params["restart"], "true");
-    assert!(ignored(&r, "Attach to Node").is_empty());
-    let off = get(&r, "Attach (no restart)");
-    assert!(!off.extras.params.contains_key("restart"));
-    assert!(ignored(&r, "Attach (no restart)").is_empty());
-    assert_eq!(get(&r, "Attach (restart policy)").extras.params["restart"], "true");
-    assert_eq!(ignored(&r, "Attach (restart policy)"), ["restart"]);
-
-    assert_eq!(reason(&r, "Attach to PID"), &SkipReason::UnsupportedAttach);
-    assert_eq!(reason(&r, "Odd"), &SkipReason::UnsupportedRequest { request: "test".into() });
-}
-
-#[test]
-fn browser_launches_become_javascript_debug_configurations() {
-    let (_dir, r) = run(r#"{
-        "configurations": [
-            { "name": "Edge", "type": "pwa-msedge", "request": "launch", "url": "http://localhost:5173/app",
-              "webRoot": "${workspaceFolder}/web", "sourceMaps": true, "userDataDir": false },
-            { "name": "Root", "type": "chrome", "request": "launch", "url": "http://localhost:8080",
-              "webRoot": "${workspaceFolder}" },
-            { "name": "Page file", "type": "chrome", "request": "launch", "file": "${workspaceFolder}/index.html" },
-            { "name": "Running browser", "type": "chrome", "request": "attach", "port": 9222 }
-        ]
-    }"#);
-    let edge = get(&r, "Edge");
-    assert_eq!((edge.kind.as_str(), edge.debug_adapter.as_deref()), ("js-browser", Some("js-debug")));
-    assert_eq!(
-        edge.extras.params,
-        BTreeMap::from([
-            ("browser".into(), "edge".into()),
-            ("url".into(), "http://localhost:5173/app".into()),
-            ("webRoot".into(), "web".into())
-        ])
-    );
-    assert_eq!(ignored(&r, "Edge"), ["userDataDir"]);
-
-    // The project root is the default web root.
-    assert!(!get(&r, "Root").extras.params.contains_key("webRoot"));
-
-    assert_eq!(reason(&r, "Page file"), &SkipReason::NothingToRun);
-    assert_eq!(reason(&r, "Running browser"), &SkipReason::UnsupportedRequest { request: "attach".into() });
 }
 
 #[test]
@@ -568,7 +469,6 @@ fn existing_names_match_without_surrounding_spaces() {
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -606,10 +506,7 @@ fn flutter_launches_from_dart_code_next_to_the_detected_configuration() {
     assert_eq!(reason(&r, "my_app"), &SkipReason::SameAs { existing: "flutter run".into() });
     for (name, mode) in [("my_app (profile mode)", "--profile"), ("my_app (release mode)", "--release")] {
         let c = get(&r, name);
-        assert_eq!(
-            (c.kind.as_str(), c.command.as_str(), c.debug_adapter.as_deref()),
-            ("flutter", "flutter", Some("dart"))
-        );
+        assert_eq!((c.kind.as_str(), c.command.as_str()), ("flutter", "flutter"));
         assert_eq!(c.args, s(&["run", "-t", "lib/main.dart", mode]));
         assert_eq!(cwd(c), None);
     }
@@ -675,7 +572,7 @@ fn dart_programs_outside_flutter_run_with_dart() {
     write(root, "bin/server.dart", "void main() {}\n");
     let r = import_from(root, &[]);
     let c = get(&r, "Server");
-    assert_eq!((c.kind.as_str(), c.command.as_str(), c.debug_adapter.as_deref()), ("dart", "dart", Some("dart")));
+    assert_eq!((c.kind.as_str(), c.command.as_str()), ("dart", "dart"));
     assert_eq!(c.args, s(&["run", "--enable-asserts", "bin/server.dart", "--port", "8080"]));
     assert_eq!(get(&r, "Server (absolute)").args, s(&["run", "bin/server.dart"]));
     assert_eq!(reason(&r, "Nothing"), &SkipReason::NothingToRun);

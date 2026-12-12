@@ -44,7 +44,6 @@ const npm = (id: string): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 const total = ["a.test.ts", "cart", "total"];
 const count = ["a.test.ts", "cart", "count"];

@@ -84,7 +84,6 @@ function dartCommandConfig(dir: string, flutter: boolean, args: string[]): RunCo
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

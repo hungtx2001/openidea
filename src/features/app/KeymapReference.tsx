@@ -30,7 +30,6 @@ const CATEGORY_OF_PREFIX: Record<string, string> = {
   project: "Project View",
   toolwindow: "Tool Windows",
   run: "Run",
-  debug: "Debug",
   vcs: "Git",
 };
 

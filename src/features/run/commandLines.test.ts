@@ -12,7 +12,6 @@ const config = (patch: Partial<RunConfig>): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...patch,
 });
 
@@ -90,7 +89,6 @@ describe("commandLineConfig", () => {
       command: "/p/api/.venv/bin/python",
       args: ["-m", "api", "--port", "1"],
       cwd: "/p/api",
-      debugAdapter: "debugpy",
     });
     // From the project root, Python lines need a Python configuration there.
     expect(commandLineConfig("python3 main.py", undefined, "/p", CONFIGS, false)).toBeNull();

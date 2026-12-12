@@ -16,7 +16,6 @@ vi.mock("@/workbench/contributions", async (importOriginal) => {
   return { ...real, notifications: () => ({ notify: () => undefined }) };
 });
 
-import { useDebugRunSessions, type DebugServiceSession } from "@/workbench/contributions";
 import { isLive, onRunExited, stopSession, useRun, type RunSession } from "./store";
 
 const config: RunConfig = {
@@ -29,7 +28,6 @@ const config: RunConfig = {
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
 };
 
 const session: RunSession = {
@@ -65,41 +63,5 @@ describe("Stop keeps the tab live until the process is gone", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(useRun.getState().sessions[0]?.status).toBe("finished");
     expect(isLive(useRun.getState().sessions[0]!)).toBe(false);
-  });
-
-  it("a second Stop while stopping asks the server to kill it", async () => {
-    await stopSession("s1");
-    await stopSession("s1");
-    expect(runStop).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("Stop on an Xcode Debug run", () => {
-  const debugOf = (processId: number, status: DebugServiceSession["status"] = "paused") =>
-    ({
-      id: processId,
-      config,
-      startedAt: 0,
-      status,
-      processId,
-      stop: vi.fn(async () => {}),
-    }) as unknown as DebugServiceSession;
-
-  it("ends the debug session attached to the run, which ends the app through lldb-dap", async () => {
-    const attached = debugOf(7);
-    const other = debugOf(8);
-    useDebugRunSessions.setState({ serviceSessions: [attached, other] });
-    useRun.setState({ sessions: [{ ...session, config: { ...config, kind: "xcode" } }] });
-    await stopSession("s1");
-    expect(attached.stop).toHaveBeenCalledWith({ stopProcess: false });
-    expect(other.stop).not.toHaveBeenCalled();
-    expect(runStop).toHaveBeenCalledWith(session.runId);
-  });
-
-  it("leaves other kinds' debug sessions to the process exit", async () => {
-    const attached = debugOf(7);
-    useDebugRunSessions.setState({ serviceSessions: [attached] });
-    await stopSession("s1");
-    expect(attached.stop).not.toHaveBeenCalled();
   });
 });

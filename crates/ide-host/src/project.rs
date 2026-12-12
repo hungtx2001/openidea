@@ -88,8 +88,6 @@ pub struct Project {
     pub cache_dir: PathBuf,
     /// Pending launches and retained snapshots, scoped to each workspace project.
     pub(crate) java_launches: crate::ops::java::cache::Sessions,
-    /// Reasons this window was already told why Kotlin is debugged with kotlin-debug-adapter.
-    pub(crate) kotlin_debug_notices: Mutex<HashSet<&'static str>>,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
     /// Flutter's devices; its daemon starts when the UI first asks for them.
@@ -430,10 +428,8 @@ impl Host {
                         ),
                     );
                     ide_lsp::jdtls::configure_project_structure(cfg, root, server_root, &effective.project_structure);
-                    let bundles: Vec<PathBuf> = ide_tools::managed_bundle(&data_dir, "java-debug")
+                    let bundles: Vec<PathBuf> = ide_sdk::java::usages_bundle(&data_dir)
                         .into_iter()
-                        .chain(ide_sdk::java::usages_bundle(&data_dir))
-                        .chain(ide_sdk::java::jvm_inspect_bundle(&data_dir))
                         .chain(ide_sdk::java::kotlin_bridge_bundle(&data_dir))
                         .collect();
                     let min_java = ide_sdk::java::jdtls_min_java(cfg);
@@ -1023,7 +1019,6 @@ impl Host {
             member_trust: RwLock::new(initial_member_trust),
             cache_dir: self.local_data_dir.join("cache").join(&project_key),
             java_launches: Default::default(),
-            kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
             kotlin_bridge: Some(kotlin_bridge),
             phpstan: Some(phpstan),
@@ -1208,7 +1203,6 @@ impl Host {
             member_trust: RwLock::default(),
             cache_dir: self.local_data_dir.join("cache").join(&project_key),
             java_launches: Default::default(),
-            kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
             kotlin_bridge: None,
             phpstan: None,

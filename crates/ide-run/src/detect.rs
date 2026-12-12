@@ -271,7 +271,6 @@ fn config(id: impl Into<String>, name: impl Into<String>, kind: &str, command: &
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     }
@@ -279,17 +278,12 @@ fn config(id: impl Into<String>, name: impl Into<String>, kind: &str, command: &
 
 trait ConfigExt {
     fn test(self) -> Self;
-    fn debug(self, adapter: &str) -> Self;
     fn in_dir(self, dir: Option<PathBuf>) -> Self;
 }
 
 impl ConfigExt for RunConfig {
     fn test(mut self) -> Self {
         self.is_test = true;
-        self
-    }
-    fn debug(mut self, adapter: &str) -> Self {
-        self.debug_adapter = Some(adapter.to_owned());
         self
     }
     fn in_dir(mut self, dir: Option<PathBuf>) -> Self {
@@ -394,7 +388,7 @@ fn push_scripts(
             Some(p) => (format!("npm:{p}:{script}"), format!("{p}: {pm} run {script}")),
             None => (format!("npm:{script}"), format!("{pm} run {script}")),
         };
-        let mut c = config(id, name, "npm", pm, &["run", script]).in_dir(cwd.clone()).debug("js-debug");
+        let mut c = config(id, name, "npm", pm, &["run", script]).in_dir(cwd.clone());
         c.extras.module = cwd.as_deref().map(ide_core::ipc_path::to_ipc);
         let runner = scripts[script].as_str().and_then(script_test_runner);
         if is_test_script(script) || runner.is_some() {
@@ -425,7 +419,7 @@ fn push_playwright(
         Some(p) => (format!("playwright:{p}"), format!("{p}: playwright test")),
         None => ("playwright".to_owned(), "playwright test".to_owned()),
     };
-    let mut c = config(id, name, "node", "npx", &["playwright", "test"]).in_dir(cwd.clone()).debug("js-debug").test();
+    let mut c = config(id, name, "node", "npx", &["playwright", "test"]).in_dir(cwd.clone()).test();
     c.extras.module = cwd.as_deref().map(ide_core::ipc_path::to_ipc);
     c.extras.test_runner = Some("playwright".to_owned());
     out.push(c);
@@ -606,7 +600,7 @@ fn detect_cargo(root: &Path, out: &mut Vec<RunConfig>) {
             } else {
                 format!("cargo:run:{pkg}:{bin}")
             };
-            let mut run = config(id, format!("cargo run {bin}"), "cargo", "cargo", &args).debug("codelldb");
+            let mut run = config(id, format!("cargo run {bin}"), "cargo", "cargo", &args);
             if dir != root {
                 run.extras.module = Some(ide_core::ipc_path::to_ipc(&relative(root, dir)));
             }
@@ -625,8 +619,7 @@ fn detect_cargo(root: &Path, out: &mut Vec<RunConfig>) {
                 "cargo",
                 &["test", "-p", pkg],
             )
-            .test()
-            .debug("codelldb");
+            .test();
             test.extras.module = Some(ide_core::ipc_path::to_ipc(&relative(root, dir)));
             out.push(test);
         }
@@ -634,7 +627,7 @@ fn detect_cargo(root: &Path, out: &mut Vec<RunConfig>) {
     let ws_flag: &[&str] = if is_workspace { &["--workspace"] } else { &[] };
     let test_args: Vec<&str> = ["test"].iter().chain(ws_flag).copied().collect();
     let build_args: Vec<&str> = ["build"].iter().chain(ws_flag).copied().collect();
-    out.push(config("cargo:test", "cargo test", "cargo", "cargo", &test_args).test().debug("codelldb"));
+    out.push(config("cargo:test", "cargo test", "cargo", "cargo", &test_args).test());
     out.push(config("cargo:build", "cargo build", "cargo", "cargo", &build_args));
 }
 
@@ -823,8 +816,7 @@ fn spring_boot_apps(root: &Path, build: &Path, out: &mut Vec<RunConfig>) {
                 Some(m) => format!("application:{m}:{class}"),
                 None => format!("application:{class}"),
             };
-            let mut app =
-                config(id, simple, "spring-boot", "java", &["-cp", "${classpath}", &class]).debug("java-debug");
+            let mut app = config(id, simple, "spring-boot", "java", &["-cp", "${classpath}", &class]);
             app.extras.module = Some(module_rel.clone().unwrap_or_default());
             out.push(app);
         }
@@ -1135,7 +1127,7 @@ fn detect_go_module(dir: &Path, rel: Option<PathBuf>, out: &mut Vec<RunConfig>) 
         None => base.to_owned(),
     };
     if is_go_main_package(dir) {
-        out.push(config(id("go:run"), name("go run ."), "go", "go", &["run", "."]).in_dir(rel.clone()).debug("delve"));
+        out.push(config(id("go:run"), name("go run ."), "go", "go", &["run", "."]).in_dir(rel.clone()));
     }
     for sub in ide_core::project_roots::children(&dir.join("cmd")) {
         if is_go_main_package(&sub) {
@@ -1143,14 +1135,11 @@ fn detect_go_module(dir: &Path, rel: Option<PathBuf>, out: &mut Vec<RunConfig>) 
             let target = format!("./cmd/{cmd}");
             out.push(
                 config(id(&format!("go:run:{cmd}")), name(&format!("go run {target}")), "go", "go", &["run", &target])
-                    .in_dir(rel.clone())
-                    .debug("delve"),
+                    .in_dir(rel.clone()),
             );
         }
     }
-    out.push(
-        config(id("go:test"), name("go test ./..."), "go", "go", &["test", "./..."]).in_dir(rel).test().debug("delve"),
-    );
+    out.push(config(id("go:test"), name("go test ./..."), "go", "go", &["test", "./..."]).in_dir(rel).test());
 }
 
 // ---------------------------------------------------------------- python
@@ -1311,7 +1300,7 @@ fn py_config(
     args.extend(extra.iter().map(|a| (*a).to_owned()));
     let mut c = config(id, name, kind, &command, &[]);
     c.args = args;
-    c.debug("debugpy")
+    c
 }
 
 /// The variable a module-level `name = Flask(...)` / `name = FastAPI(...)` assigns, if any.
@@ -1506,7 +1495,7 @@ fn detect_php(root: &Path, out: &mut Vec<RunConfig>) {
         })
     };
     if root.join("artisan").is_file() {
-        out.push(config("php:artisan-serve", "artisan serve", "php", "php", &["artisan", "serve"]).debug("php-debug"));
+        out.push(config("php:artisan-serve", "artisan serve", "php", "php", &["artisan", "serve"]));
     }
     // A Symfony application: PHP's own web server on the front controller's folder. The
     // Symfony CLI's `symfony serve` is not required, and cannot be given Xdebug's options.
@@ -1514,10 +1503,13 @@ fn detect_php(root: &Path, out: &mut Vec<RunConfig>) {
         && root.join("bin/console").is_file()
         && root.join("public/index.php").is_file()
     {
-        out.push(
-            config("php:symfony-serve", "Symfony server", "php", "php", &["-S", "127.0.0.1:8000", "-t", "public"])
-                .debug("php-debug"),
-        );
+        out.push(config(
+            "php:symfony-serve",
+            "Symfony server",
+            "php",
+            "php",
+            &["-S", "127.0.0.1:8000", "-t", "public"],
+        ));
     }
     let scripts = composer.as_ref().and_then(|c| c.get("scripts")).and_then(Json::as_object);
     for name in scripts.into_iter().flat_map(|m| m.keys()) {
@@ -1540,7 +1532,7 @@ fn detect_php(root: &Path, out: &mut Vec<RunConfig>) {
         || root.join("vendor/bin/pest").is_file()
     {
         let (command, label) = phpunit_command(root);
-        let mut c = config("phpunit", label, "phpunit", &command, &[]).test().debug("php-debug");
+        let mut c = config("phpunit", label, "phpunit", &command, &[]).test();
         // A configuration file with a non-default name must be passed explicitly.
         let named = phpunit_xml.as_deref().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
         if let Some(file) = named.filter(|f| f == "phpunit.dist.xml") {
@@ -1666,7 +1658,6 @@ fn detect_ruby(root: &Path, out: &mut Vec<RunConfig>) {
             ("ruby".into(), Vec::new()),
             &["bin/rails", "server"],
         );
-        c = c.debug("rdbg");
         c.extras.folder = Some("Rails".into());
         out.push(c);
     }
@@ -1679,15 +1670,12 @@ fn detect_ruby(root: &Path, out: &mut Vec<RunConfig>) {
             if task == "test" || task == "spec" || task.ends_with(":test") || task.ends_with(":spec") {
                 c = c.test();
             }
-            c = c.debug("rdbg");
             c.extras.folder = Some("Rake".into());
             out.push(c);
         }
     }
     if uses_rspec(root) {
-        out.push(
-            ruby_config("rspec".into(), "rspec".into(), "rspec", ruby_tool(root, "rspec"), &[]).test().debug("rdbg"),
-        );
+        out.push(ruby_config("rspec".into(), "rspec".into(), "rspec", ruby_tool(root, "rspec"), &[]).test());
     } else if root.join("test").is_dir() && !out.iter().any(|c| c.id == "rake:test") {
         // Minitest / Test::Unit without a `test` Rake task: load every test file under `test/`.
         let mut args = Vec::new();
@@ -1698,11 +1686,7 @@ fn detect_ruby(root: &Path, out: &mut Vec<RunConfig>) {
         }
         args.extend(["-e".to_owned(), MINITEST_RUNNER.to_owned(), "test".to_owned()]);
         let extra: Vec<&str> = args.iter().map(String::as_str).collect();
-        out.push(
-            ruby_config("minitest".into(), "minitest".into(), "ruby", ruby_tool(root, "ruby"), &extra)
-                .test()
-                .debug("rdbg"),
-        );
+        out.push(ruby_config("minitest".into(), "minitest".into(), "ruby", ruby_tool(root, "ruby"), &extra).test());
     }
 }
 
@@ -1845,7 +1829,7 @@ fn unreal_configs(project: &Path, editor: &str) -> Vec<RunConfig> {
     .into_iter()
     .map(|(id, name, flag)| {
         let args: Vec<&str> = std::iter::once(project.as_str()).chain(flag).collect();
-        config(id.to_owned(), name, "unreal", editor, &args).debug("lldb-dap")
+        config(id.to_owned(), name, "unreal", editor, &args)
     })
     .collect()
 }
@@ -1911,7 +1895,7 @@ fn detect_godot(root: &Path, skip_dir: &dyn Fn(&Path) -> bool, out: &mut Vec<Run
             let r = rel.to_string_lossy();
             (format!("godot:project:{r}"), format!("Godot Project ({r})"), Some(rel.clone()))
         };
-        out.push(config(id, name, "godot", "godot", &["--path", "."]).debug("godot").in_dir(cwd));
+        out.push(config(id, name, "godot", "godot", &["--path", "."]).in_dir(cwd));
     }
 }
 
@@ -1920,9 +1904,7 @@ fn detect_flutter(root: &Path, out: &mut Vec<RunConfig>) {
     if root.join("lib/main.dart").is_file()
         && read(&root.join("pubspec.yaml")).is_some_and(|pubspec| pubspec.contains("sdk: flutter"))
     {
-        out.push(
-            config("flutter:run", "flutter run", "flutter", "flutter", &["run", "-t", "lib/main.dart"]).debug("dart"),
-        );
+        out.push(config("flutter:run", "flutter run", "flutter", "flutter", &["run", "-t", "lib/main.dart"]));
     }
 }
 
@@ -1954,7 +1936,7 @@ mod tests {
         assert_eq!(configs[1].args, ["/p/Game.uproject", "-game"]);
         assert_eq!(configs[2].args, ["/p/Game.uproject", "-server"]);
         assert!(configs.iter().all(|c| c.command == "UE/UnrealEditor.exe" && c.cwd.is_none()));
-        assert!(configs.iter().all(|c| c.debug_adapter.as_deref() == Some("lldb-dap") && c.kind == "unreal"));
+        assert!(configs.iter().all(|c| c.kind == "unreal"));
     }
 
     #[test]

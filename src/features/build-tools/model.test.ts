@@ -125,7 +125,6 @@ const runConfig = (over: Partial<RunConfig>): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 

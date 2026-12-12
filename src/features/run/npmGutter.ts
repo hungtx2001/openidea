@@ -1,6 +1,6 @@
 /**
  * Gutter ▶ icons on `package.json` `scripts` entries (like IDEA's package.json
- * gutter): Run / Debug launch the npm run configuration the project detected
+ * gutter): Run launches the npm run configuration the project detected
  * for the script, or a temporary one when it has none.
  */
 import { RangeSet, StateEffect, StateField, type Extension } from "@codemirror/state";
@@ -284,7 +284,6 @@ export async function scriptMenuItems(entry: ScriptEntry, path: string, content:
     env: {},
     detected: true,
     isTest: isTestScript(entry.name),
-    debugAdapter: "js-debug",
   };
   return [
     {
@@ -296,13 +295,6 @@ export async function scriptMenuItems(entry: ScriptEntry, path: string, content:
         matched
           ? void executeAction("run.runConfig", matched.id)
           : void executeAction("run.runConfig", { config, temporary: true }),
-    },
-    {
-      label: tx`Debug '${label}'`,
-      preserveLabelEnd: true,
-      icon: "debug",
-      shortcut: shortcutLabel("run.debugContext"),
-      run: () => void executeAction("run.debugConfig", config),
     },
   ];
 }

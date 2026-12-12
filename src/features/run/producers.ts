@@ -118,8 +118,6 @@ export interface Produced {
   config?: RunConfig;
   /** The runtime is not installed: what to install. */
   missing?: Missing;
-  /** Compiled single files: build `build`, then debug `config` (the binary). */
-  debug?: { build: RunConfig; config: RunConfig };
   /** Among several choices: the configuration it derives from (`npm run test:unit`). */
   detail?: string;
 }
@@ -499,13 +497,7 @@ function site(input: ContextInput): FileSite {
   };
 }
 
-function fileConfig(
-  s: FileSite,
-  kind: string,
-  command: string,
-  args: string[],
-  debugAdapter: string | null = null,
-): RunConfig {
+function fileConfig(s: FileSite, kind: string, command: string, args: string[]): RunConfig {
   return {
     id: `context:file:${s.idPath}`,
     name: s.file,
@@ -516,7 +508,6 @@ function fileConfig(
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter,
     // A script reads and prompts like it would in a shell: run it in a terminal (a PTY, TERM set).
     ...(kind === "shell" ? { emulateTerminal: true } : {}),
   };
@@ -584,31 +575,30 @@ function jsRuntime(lang: "js" | "ts", env: ToolEnv, s: FileSite): Produced {
   const ok = (config: RunConfig): Produced => ({ name, scope: "file", config });
   if ((s.inProject || env.preferred) && env.deno) {
     const deno = pick(env, ["deno"]);
-    if (deno) return ok(fileConfig(s, "deno", deno.command, ["run", s.arg], "js-debug"));
+    if (deno) return ok(fileConfig(s, "deno", deno.command, ["run", s.arg]));
     if (env.preferred)
       return { name, scope: "file", missing: preferredMissing(name, "Deno", "deno", "https://deno.com") };
   }
   if ((s.inProject || env.preferred) && env.bun) {
     const bun = pick(env, ["bun"]);
-    if (bun) return ok(fileConfig(s, "bun", bun.command, ["run", s.arg], "bun-dap"));
+    if (bun) return ok(fileConfig(s, "bun", bun.command, ["run", s.arg]));
     if (env.preferred) return { name, scope: "file", missing: preferredMissing(name, "Bun", "bun", "https://bun.sh") };
   }
   const node = env.tool("node");
   const nodeCmd = node === undefined ? "node" : (node?.path ?? null);
   if (lang === "js") {
     if (!nodeCmd) return { name, scope: "file", missing: missing("js", name, ["node"]) };
-    return ok(fileConfig(s, "node", nodeCmd, [s.arg], "js-debug"));
+    return ok(fileConfig(s, "node", nodeCmd, [s.arg]));
   }
   const strip = nodeCmd ? nodeTypeStripping(node?.version) : null;
-  if (nodeCmd && strip === "native") return ok(fileConfig(s, "node", nodeCmd, [s.arg], "js-debug"));
-  if (nodeCmd && strip === "flag")
-    return ok(fileConfig(s, "node", nodeCmd, ["--experimental-strip-types", s.arg], "js-debug"));
+  if (nodeCmd && strip === "native") return ok(fileConfig(s, "node", nodeCmd, [s.arg]));
+  if (nodeCmd && strip === "flag") return ok(fileConfig(s, "node", nodeCmd, ["--experimental-strip-types", s.arg]));
   for (const runner of ["tsx", "ts-node"]) {
     const t = env.tool(runner);
-    if (t?.path) return ok(fileConfig(s, "node", t.path, [s.arg], "js-debug"));
+    if (t?.path) return ok(fileConfig(s, "node", t.path, [s.arg]));
   }
   // Nothing known (no lookup available): let npx find or fetch tsx.
-  if (node === undefined) return ok(fileConfig(s, "node", "npx", ["tsx", s.arg], "js-debug"));
+  if (node === undefined) return ok(fileConfig(s, "node", "npx", ["tsx", s.arg]));
   const found = node?.version ? `Found Node.js ${node.version}. ` : nodeCmd ? "" : "Node.js was not found. ";
   return {
     name,
@@ -660,69 +650,32 @@ function compiled(
   const run = lang === "kotlin" ? [java!.command, "-jar", out] : [out, ...runArgs];
   const kind = lang === "rust" ? "rustc" : lang === "kotlin" ? "kotlinc" : "cc";
   const idPath = test ? `${s.idPath}#${test.name}` : s.idPath;
-  const debugAdapter = lang === "kotlin" ? null : lang === "rust" ? "codelldb" : "lldb-dap";
   const config: RunConfig = {
-    ...fileConfig(s, kind, `${build} && ${shellLine(run, win)}`, [], debugAdapter),
+    ...fileConfig(s, kind, `${build} && ${shellLine(run, win)}`, []),
     id: `context:file:${idPath}`,
     name,
     isTest: !!test,
   };
-  if (!debugAdapter) return { name, scope, config };
-  const buildConfig: RunConfig = {
-    ...config,
-    id: `context:build:${idPath}`,
-    name: `Build ${s.file}`,
-    command: build,
-    isTest: false,
-    debugAdapter: null,
-  };
-  const binary: RunConfig = { ...config, kind: "native", command: out, args: runArgs, isTest: false };
-  return { name, scope, config, debug: { build: buildConfig, config: binary } };
+  return { name, scope, config };
 }
 
 /**
- * A Zig file: `zig run` its `main`, `zig test` its tests (one of them with `--test-filter`). Debugging
- * builds the same file into a binary (`build-exe`, or `test --test-no-exec`) and launches that.
+ * A Zig file: `zig run` its `main`, `zig test` its tests (one of them with `--test-filter`).
  */
-function zigFile(input: ContextInput, env: ToolEnv, s: FileSite, test?: { name: string; filter?: string }): Produced {
-  const win = !!env.windows;
+function zigFile(env: ToolEnv, s: FileSite, test?: { name: string; filter?: string }): Produced {
   const name = test?.name ?? s.file;
   const scope = test?.filter !== undefined ? "element" : "file";
   const zig = pick(env, toolsFor("zig"));
   if (!zig) return { name, scope, missing: missing("zig", s.file, toolsFor("zig")) };
   const filter = test?.filter !== undefined ? ["--test-filter", test.filter] : [];
   const idPath = test?.filter !== undefined ? `${s.idPath}#${test.filter}` : s.idPath;
-  const dir = env.compileDir.replace(/\\/g, "/").replace(/(.)\/+$/, "$1");
-  const out = nativePath(
-    `${dir}/${stemOf(s.file)}-${hash(input.path + (test?.filter ?? ""))}${test ? "-test" : ""}${win ? ".exe" : ""}`,
-    win,
-  );
   const config: RunConfig = {
-    ...fileConfig(s, "zig", zig.command, test ? ["test", s.arg, ...filter] : ["run", s.arg], "codelldb"),
+    ...fileConfig(s, "zig", zig.command, test ? ["test", s.arg, ...filter] : ["run", s.arg]),
     id: `context:file:${idPath}`,
     name,
     isTest: !!test,
   };
-  const compile = test ? ["test", s.arg, ...filter, "--test-no-exec"] : ["build-exe", s.arg];
-  const buildConfig: RunConfig = {
-    ...config,
-    id: `context:build:${idPath}`,
-    name: `Build ${s.file}`,
-    command: `${mkdirLine(dir, win)} && ${shellLine([zig.command, ...compile, `-femit-bin=${out}`], win)}`,
-    args: [],
-    isTest: false,
-    debugAdapter: null,
-  };
-  const binary: RunConfig = {
-    ...config,
-    kind: "native",
-    command: out,
-    args: [],
-    isTest: false,
-    // Marks the debugged program as Zig: CodeLLDB's source mode stays off (see nativeLaunch).
-    params: { language: "zig" },
-  };
-  return { name, scope, config, debug: { build: buildConfig, config: binary } };
+  return { name, scope, config };
 }
 
 /**
@@ -767,7 +720,7 @@ function javaFile(input: ContextInput, env: ToolEnv, s: FileSite, mainClass?: st
   const source: Produced = {
     name: s.file,
     scope: "file",
-    config: fileConfig(s, "java-file", java.command, [s.arg], "java-debug"),
+    config: fileConfig(s, "java-file", java.command, [s.arg]),
   };
   if (input.content === undefined) return source;
   const targets = scanJvmTargets(input.content, s.idPath, false).filter((t) => t.kind === "main");
@@ -787,7 +740,7 @@ function javaFile(input: ContextInput, env: ToolEnv, s: FileSite, mainClass?: st
   const build = `${mkdirLine(out, win)} && ${shellLine([javac, "-g", "-d", out, s.arg], win)}`;
   const run = shellLine([java.command, "-cp", out, launch], win);
   const config: RunConfig = {
-    ...fileConfig(s, "java-file", `${build} && ${run}`, [], "java-debug"),
+    ...fileConfig(s, "java-file", `${build} && ${run}`, []),
     ...(launch === fileMain ? {} : { id: `context:file:${s.idPath}#${launch}`, name: simpleClassName(launch) }),
   };
   return { name: config.name, scope: "file", config };
@@ -799,12 +752,11 @@ function simple(
   env: ToolEnv,
   kind: string,
   args: (command: string, tool: string) => string[],
-  debugAdapter: string | null = null,
 ): Produced {
   const tools = toolsFor(lang);
   const t = pick(env, tools);
   if (!t) return { name: s.file, scope: "file", missing: missing(lang, s.file, tools) };
-  return { name: s.file, scope: "file", config: fileConfig(s, kind, t.command, args(t.command, t.name), debugAdapter) };
+  return { name: s.file, scope: "file", config: fileConfig(s, kind, t.command, args(t.command, t.name)) };
 }
 
 /** `-I<dir>` for each Sources root of the project (the project root itself is already the cwd). */
@@ -868,7 +820,6 @@ function godotScene(rel: string, configs: readonly RunConfig[]): Produced | null
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: "godot",
   };
   return { name, scope: "file", config };
 }
@@ -945,7 +896,6 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
           env: { ...base.env },
           isTest: false,
           detected: true,
-          debugAdapter: "codelldb",
         };
         return { name: config.name, scope: "file", config };
       }
@@ -994,7 +944,7 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
           name: s.file,
           scope: "file",
           config: {
-            ...fileConfig(s, "python", command, [...py.prefix, "-m", module.name], "debugpy"),
+            ...fileConfig(s, "python", command, [...py.prefix, "-m", module.name]),
             cwd: module.dir === input.root ? null : relTo(module.dir, input.root),
           },
         };
@@ -1002,7 +952,7 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
       return {
         name: s.file,
         scope: "file",
-        config: fileConfig(s, "python", py.command, [...py.prefix, s.arg], "debugpy"),
+        config: fileConfig(s, "python", py.command, [...py.prefix, s.arg]),
       };
     }
     case "shell":
@@ -1017,14 +967,14 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
             return {
               name: s.file,
               scope: "file",
-              config: fileConfig(s, "python", py.command, [...py.prefix, s.arg], "debugpy"),
+              config: fileConfig(s, "python", py.command, [...py.prefix, s.arg]),
             };
         }
         if (interp === "php" && env.php)
           return {
             name: s.file,
             scope: "file",
-            config: fileConfig(s, "php", env.php, [...sb.slice(1), s.arg], "php-debug"),
+            config: fileConfig(s, "php", env.php, [...sb.slice(1), s.arg]),
           };
         const t = isAbsolutePath(sb[0]!) ? { command: sb[0]!, name: interp } : pick(env, [interp]);
         if (!t) return { name: s.file, scope: "file", missing: missing(lang, s.file, [interp]) };
@@ -1032,13 +982,7 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
         return {
           name: s.file,
           scope: "file",
-          config: fileConfig(
-            s,
-            kind,
-            t.command,
-            [...sb.slice(1), s.arg],
-            interp === "node" || interp === "deno" ? "js-debug" : null,
-          ),
+          config: fileConfig(s, kind, t.command, [...sb.slice(1), s.arg]),
         };
       }
       // A shell script: the shell of its #! line, else by extension.
@@ -1067,17 +1011,13 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
     }
     case "ruby":
       // Sources roots go on the load path (`-Ilib`), as `rake test` does; paths are project-relative.
-      return simple(
-        lang,
-        s,
-        env,
-        lang,
-        () => [...(s.inProject ? rubyLoadPath(currentRoots(), s.cwd, input.root) : []), s.arg],
-        "rdbg",
-      );
+      return simple(lang, s, env, lang, () => [
+        ...(s.inProject ? rubyLoadPath(currentRoots(), s.cwd, input.root) : []),
+        s.arg,
+      ]);
     case "php":
-      if (env.php) return { name: s.file, scope: "file", config: fileConfig(s, "php", env.php, [s.arg], "php-debug") };
-      return simple(lang, s, env, lang, () => [s.arg], "php-debug");
+      if (env.php) return { name: s.file, scope: "file", config: fileConfig(s, "php", env.php, [s.arg]) };
+      return simple(lang, s, env, lang, () => [s.arg]);
     case "perl":
     case "lua":
     case "swift":
@@ -1102,10 +1042,10 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
         return {
           name: s.file,
           scope: "file",
-          config: fileConfig(s, "flutter", app.command, ["run", "-t", s.arg], "dart"),
+          config: fileConfig(s, "flutter", app.command, ["run", "-t", s.arg]),
         };
       if (test) return simple(lang, s, env, "dart", () => ["test", s.arg]);
-      return simple(lang, s, env, "dart", () => ["run", s.arg], "dart");
+      return simple(lang, s, env, "dart", () => ["run", s.arg]);
     }
     case "scala":
       return simple(lang, s, env, "scala-cli", () => ["run", s.arg]);
@@ -1116,7 +1056,7 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
       return simple(lang, s, env, "kotlin", (_, tool) => (tool === "kotlinc" ? ["-script", s.arg] : [s.arg]));
     case "go":
       if (!hasGoMain(input.content) || /_test\.go$/.test(s.file)) return null;
-      return simple(lang, s, env, "go", () => ["run", s.arg], "delve");
+      return simple(lang, s, env, "go", () => ["run", s.arg]);
     case "java":
       if (input.content !== undefined && !/\bvoid\s+main\s*\(/.test(input.content)) return null;
       return javaFile(input, env, s);
@@ -1132,9 +1072,9 @@ export function produceFile(input: ContextInput, env: ToolEnv): Produced | null 
     case "cpp":
       return hasCMain(input.content) ? compiled(input, env, s, lang) : null;
     case "zig":
-      if (hasZigMain(input.content)) return zigFile(input, env, s);
+      if (hasZigMain(input.content)) return zigFile(env, s);
       // A file with tests only: run them all.
-      return hasZigTests(input.content) ? zigFile(input, env, s, { name: s.file }) : null;
+      return hasZigTests(input.content) ? zigFile(env, s, { name: s.file }) : null;
   }
   return null;
 }
@@ -1268,7 +1208,7 @@ function elementProduction(input: ContextInput, env: ToolEnv, target: RunTarget)
   if (/\.swift$/.test(input.path)) return swiftTest(env, s, target);
   if (/\.zig$/.test(input.path)) {
     // `--test-filter` matches a substring of the test's full name.
-    return zigFile(input, env, s, { name: target.name, filter: target.name });
+    return zigFile(env, s, { name: target.name, filter: target.name });
   }
   const rust = /\.rs$/.test(input.path);
   if (rust && !(s.inProject && cargoOwner(rel, input.configs).length)) {

@@ -20,7 +20,6 @@ const cfg = (kind: string, command: string, args: string[]): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 
 describe("failedTestPaths", () => {

@@ -30,7 +30,6 @@ export function goModuleCommand(operation: GoModuleOperation, path: string, dire
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

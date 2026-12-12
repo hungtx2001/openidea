@@ -622,7 +622,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_launch_takes_the_user_paths_of_the_interpreter_it_uses() {
-        use crate::ops::python::{debug_python, with_user_paths};
+        use crate::ops::python::with_user_paths;
         let temp = tempfile::tempdir().unwrap();
         let base = dunce::canonicalize(temp.path()).unwrap();
         let (root, bare, own) = (base.join("project"), base.join("bare"), base.join("own"));
@@ -662,23 +662,6 @@ mod tests {
         // What is already on the path is neither repeated nor dropped.
         let kept = with_user_paths(vec![root.clone(), for_main.clone()], &host.config_dir, &project, None, Some(&root));
         assert_eq!(kept, [root.clone(), for_main]);
-
-        // Debug resolves a relative command against its working directory before sending it.
-        let debug_interpreter = bare.join("..").join(own_python.strip_prefix(&base).unwrap());
-        let mut launch = ide_dap::LaunchConfig {
-            name: "Python".into(),
-            adapter: "debugpy".into(),
-            request: "launch".into(),
-            program: None,
-            args: vec![],
-            cwd: Some(bare.as_path().into()),
-            env: Default::default(),
-            extra_json: Some(serde_json::json!({ "python": text(&debug_interpreter) }).to_string()),
-        };
-        assert_eq!(debug_python(&launch), Some(text(&debug_interpreter)));
-        assert_eq!(paths(debug_python(&launch).as_deref(), &bare), [for_own]);
-        launch.extra_json = Some(serde_json::json!({ "python": ["uv", "run", "python"] }).to_string());
-        assert_eq!(debug_python(&launch), None);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

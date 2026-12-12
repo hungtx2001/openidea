@@ -57,7 +57,6 @@ export function composerInstallConfig(root: string): RunConfig {
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
 }
 

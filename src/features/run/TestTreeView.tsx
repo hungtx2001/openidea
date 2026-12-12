@@ -202,8 +202,8 @@ export interface TestTreeViewProps {
   /** Update Snapshot: reruns the selection's Jest / Vitest snapshot mismatches with `-u`. */
   onUpdateSnapshots?: (ids: string[]) => void;
   canUpdateSnapshots?: (ids: string[]) => boolean;
-  /** Run / Debug the selected tests (context menu); absent when the configuration can't be narrowed. */
-  onRunTests?: (ids: string[], debug: boolean) => void;
+  /** Run the selected tests (context menu); absent when the configuration can.t be narrowed. */
+  onRunTests?: (ids: string[]) => void;
   canRunTests?: (ids: string[]) => boolean | Promise<boolean>;
   /** Jest / Vitest runs: the "Rerun Automatically" (watch mode) toggle. */
   /** `delayed`: the IDE reruns after saves, with a settable delay (not a runner's watch mode). */
@@ -279,14 +279,7 @@ export function TestTreeView({
             verbatim: true,
             icon: "run",
             disabled: !enabled,
-            run: () => onRunTests(ids, false),
-          },
-          {
-            label: tx`Debug '${name}'`,
-            verbatim: true,
-            icon: "debug",
-            disabled: !enabled,
-            run: () => onRunTests(ids, true),
+            run: () => onRunTests(ids),
           },
           { kind: "separator" },
         );

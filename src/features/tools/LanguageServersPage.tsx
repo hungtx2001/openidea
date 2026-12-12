@@ -36,7 +36,6 @@ import {
   Section,
   ServerSettings,
   setServerEnabled,
-  ToolSettings,
   useLanguageChoices,
 } from "./ServerSettings";
 import { serverKey, type ServerEntry } from "./serverConfig";
@@ -63,7 +62,6 @@ const STATUS_TONE: Record<ToolInfo["status"], "success" | "accent" | "warning"> 
 const KINDS: ReadonlyArray<[ToolInfo["kind"], string]> = [
   ["languageServer", "Language Servers"],
   ["formatter", "Formatters"],
-  ["debugger", "Debuggers"],
   ["plugin", "Plugins"],
   ["cli", "Command-Line Tools"],
 ];
@@ -74,7 +72,7 @@ const OTHER = "Other Tools";
 export interface LanguageEntry {
   name: string;
   tools: ToolInfo[];
-  /** Tools to install so the language works: a server when none is available, likewise a debugger. */
+  /** Tools to install so the language works. */
   missing: ToolInfo[];
   state: "ready" | "partial" | "none";
 }
@@ -94,13 +92,9 @@ function languageEntry(name: string, tools: ToolInfo[]): LanguageEntry {
   const serverNames = new Set(servers.map((t) => t.name));
   const alternatives = servers.filter((t) => t.alternatives.filter((a) => serverNames.has(a)).length > 1);
   const primaryServers = alternatives.length ? alternatives : servers;
-  const debuggers = tools.filter((t) => t.kind === "debugger");
   const noServer = primaryServers.length > 0 && !primaryServers.some(available);
-  const noDebugger = debuggers.length > 0 && !debuggers.some(available);
-  const missing = [noServer && firstToInstall(primaryServers), noDebugger && firstToInstall(debuggers)].filter(
-    (t): t is ToolInfo => !!t,
-  );
-  const state = !missing.length ? "ready" : noServer && (noDebugger || !debuggers.length) ? "none" : "partial";
+  const missing = noServer ? [firstToInstall(primaryServers)].filter((t): t is ToolInfo => !!t) : [];
+  const state = !missing.length ? "ready" : "none";
   return { name, tools, missing, state };
 }
 
@@ -492,11 +486,7 @@ function ToolDetails({ tool, language, pending }: { tool: ToolInfo; language: st
           )}
         </div>
       )}
-      {tool.kind === "languageServer" ? (
-        <ServerSettings tool={tool} pending={pending} />
-      ) : (
-        tool.kind === "debugger" && <ToolSettings tool={tool} />
-      )}
+      {tool.kind === "languageServer" && <ServerSettings tool={tool} pending={pending} />}
     </div>
   );
 }

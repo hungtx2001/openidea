@@ -15,7 +15,6 @@ describe("Go generate", () => {
       args: ["generate", "generate.go"],
       cwd: "/work/app/tools",
       isTest: false,
-      debugAdapter: null,
     });
     expect(goGenerateConfig(path, "package")?.args).toEqual(["generate", "."]);
     expect(goGenerateConfig("/work/app/-name.go", "file")?.args).toEqual(["generate", "./-name.go"]);

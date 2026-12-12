@@ -210,13 +210,6 @@ export function invalidateLibrarySourceOriginsForJar(jar: string | null, primary
   return affected;
 }
 
-/** Whether `path` is a java-analyzer decompiled stub whose lines do not align with bytecode. */
-export function isDecompiledLibraryStub(path: string): boolean {
-  const cached = useLibrarySourceOrigins.getState().byPath[path];
-  if (cached !== undefined) return !!cached?.decompiled;
-  return isJavaAnalyzerStubCachePath(path);
-}
-
 /**
  * Container label for a materialized java-analyzer library file (`jar › pkg` or `module › pkg`),
  * or `null` for ordinary files. Kicks off a background origin lookup on a cache-path miss.

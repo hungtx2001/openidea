@@ -36,7 +36,6 @@ const cfg = (over: Partial<RunConfig> & { id: string }): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 
@@ -365,7 +364,6 @@ describe("context configuration", () => {
       command: "../.venv/bin/python",
       args: ["-m", "tasks.cli"],
       cwd: "src",
-      debugAdapter: "debugpy",
     });
     expect(contextConfig("app/api/routes.py", [], "from . import models\n")).toMatchObject({
       command: "python3",
@@ -394,7 +392,6 @@ describe("context configuration", () => {
       command: "python3",
       args: ["-m", "pytest", "worker/test_worker.py"],
       isTest: true,
-      debugAdapter: "debugpy",
     });
     const venv = [cfg({ id: "python:module:app", kind: "python", command: ".venv/bin/python", args: ["-m", "app"] })];
     expect(contextConfig("worker/test_worker.py", venv)).toMatchObject({

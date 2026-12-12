@@ -11,9 +11,3 @@ command = "zls"
 root-markers = ["build.zig", "build.zig.zon"]
 install-hint = "Install ZLS matching your Zig version (https://github.com/zigtools/zls/releases)"
 
-[debugger]
-adapter = "codelldb"
-command = "codelldb"
-args = ["--port", "${port}"]
-transport = "tcp"
-install-hint = "Install CodeLLDB in Settings › Languages & Frameworks › Language Servers"

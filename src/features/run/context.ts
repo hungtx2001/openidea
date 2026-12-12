@@ -208,7 +208,6 @@ export function implicitPythonTests(
     env: { ...owners[0]?.env },
     detected: true,
     isTest: true,
-    debugAdapter: "debugpy",
   };
   return runner === "pytest" ? applyPytestTemplate(base) : base;
 }
@@ -484,7 +483,6 @@ function scriptConfigFor(
     env: {},
     detected: true,
     isTest: false,
-    debugAdapter: null,
   };
   if (relPath.endsWith(".py")) {
     // Reuse the project's interpreter (venv / uv / poetry) when detected.
@@ -497,12 +495,11 @@ function scriptConfigFor(
         command: fromSubfolder(py.command, module.cwd),
         args: [...py.prefix, "-m", module.module],
         cwd: module.cwd || null,
-        debugAdapter: "debugpy",
       };
-    return { ...base, kind: "python", command: py.command, args: [...py.prefix, relPath], debugAdapter: "debugpy" };
+    return { ...base, kind: "python", command: py.command, args: [...py.prefix, relPath] };
   }
-  if (/\.[cm]?js$/.test(relPath)) return { ...base, command: "node", args: [relPath], debugAdapter: "js-debug" };
-  if (/\.ts$/.test(relPath)) return { ...base, command: "npx", args: ["tsx", relPath], debugAdapter: "js-debug" };
+  if (/\.[cm]?js$/.test(relPath)) return { ...base, command: "node", args: [relPath] };
+  if (/\.ts$/.test(relPath)) return { ...base, command: "npx", args: ["tsx", relPath] };
   if (/\.(sh|bash|zsh)$/.test(relPath)) {
     const shell = relPath.endsWith(".zsh") ? "zsh" : relPath.endsWith(".bash") ? "bash" : "sh";
     // IDEA's Shell Script "Execute in the terminal" (on by default): scripts read keys and use the

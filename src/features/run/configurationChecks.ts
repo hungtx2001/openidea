@@ -17,10 +17,8 @@ import {
   useRun,
   type RunSession,
 } from "./store";
-import { typeFor } from "./types";
-
 function runnable(config: RunConfig) {
-  return !isCMakeBuild(config) && !typeFor(config.kind)?.debugOnly;
+  return !isCMakeBuild(config);
 }
 
 function sessionOf(id: string) {

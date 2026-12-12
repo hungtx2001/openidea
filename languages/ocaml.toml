@@ -12,8 +12,3 @@ command = "ocamllsp"
 root-markers = ["dune-project", "dune-workspace", "*.opam", "esy.json", "package.json"]
 install-hint = "opam install ocaml-lsp-server"
 
-[debugger]
-adapter = "ocamlearlybird"
-command = "ocamlearlybird"
-args = ["debug"]
-install-hint = "opam install earlybird"

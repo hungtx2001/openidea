@@ -101,7 +101,6 @@ fn language_config() -> LanguageConfig {
         editing: Default::default(),
         tree_sitter: None,
         language_servers: vec![server_config()],
-        debugger: None,
     }
 }
 

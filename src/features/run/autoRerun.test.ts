@@ -24,7 +24,6 @@ import {
   provideEditorService,
   provideNotificationService,
   provideToolWindowService,
-  useDebugRunSessions,
   type EditorService,
   type ToolWindowService,
 } from "@/workbench/contributions";
@@ -204,19 +203,6 @@ describe("Rerun Automatically", () => {
     end();
     await wait(10);
     expect(runs()).toBe(1);
-  });
-
-  it("waits for a debug session of the configuration, without asking or stopping it", async () => {
-    const stop = vi.fn();
-    const debug = { config: { id: "pytest:a" }, status: "running", stop };
-    useDebugRunSessions.setState({ serviceSessions: [debug] as never });
-    save();
-    await wait();
-    expect(runs()).toBe(1);
-    expect(stop).not.toHaveBeenCalled();
-    useDebugRunSessions.setState({ serviceSessions: [] });
-    await wait(10);
-    expect(runs()).toBe(2);
   });
 
   it("keeps a save made while the run is starting", async () => {

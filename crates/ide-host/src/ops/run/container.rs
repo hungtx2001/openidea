@@ -6,47 +6,20 @@ use ide_core::remote_settings::{RunTarget, RunTargetKind};
 use ide_core::{IdeError, IdeResult};
 use ide_docker::DockerEndpoint;
 use ide_remote::docker::{
-    ComposeService, ContainerDebug, ContainerRun, DEBUG_BOOTSTRAP, DEBUG_BOOTSTRAP_NAME, NODE_DEBUG_FOLDER,
-    compose_container_root, compose_service, container_config, container_name, default_container_root, node_debug,
+    ComposeService, ContainerRun, compose_container_root, compose_service, container_config, container_name,
+    default_container_root,
 };
-use ide_remote::target::{DEBUG_PARAM, XDEBUG_PORT_PARAM};
 use ide_run::RunConfig;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::SystemTime;
 
-/// `config` rewritten to run in a new container of `target`'s image or service, and for a
-/// Node.js or Go debug run the line telling the debugger the project folder in the container.
-pub(super) async fn prepare(
-    host: &Host,
-    root: &Path,
-    target: RunTarget,
-    config: RunConfig,
-) -> IdeResult<(RunConfig, Option<String>)> {
+/// `config` rewritten to run in a new container of `target`'s image or service.
+pub(super) async fn prepare(host: &Host, root: &Path, target: RunTarget, config: RunConfig) -> IdeResult<RunConfig> {
     if config.kind == "dotnet" || config.kind == "dotnet-test" {
         return Err(IdeError::invalid(".NET Project requires the local machine"));
     }
-    let debug = config.extras.params.get(DEBUG_PARAM).is_some_and(|v| v == "true");
-    let php = debug && config.debug_adapter.as_deref() == Some("php-debug");
-    let go = ide_remote::delve::go_debug(&config);
-    if debug && !php && config.debug_adapter.as_deref() != Some("debugpy") && !node_debug(&config) && !go {
-        return Err(IdeError::invalid(format!(
-            "'{}' can't be debugged in a container: only Python, Node.js, Go and PHP run configurations can",
-            config.name
-        )));
-    }
-    // Xdebug connects to the debugger, which listens already: nothing is mounted or published.
-    let xdebug = match config.extras.params.get(XDEBUG_PORT_PARAM).map(|p| p.parse::<u16>()) {
-        Some(Ok(port)) if php => Some(port),
-        _ if php => {
-            return Err(IdeError::invalid(format!(
-                "'{}' has no port for Xdebug to connect to: debug it with the Debug action",
-                config.name
-            )));
-        }
-        _ => None,
-    };
     let endpoint = endpoint(&host.data_dir, &target)?;
     let root = root.to_path_buf();
     let data_dir = host.data_dir.clone();
@@ -59,15 +32,7 @@ pub(super) async fn prepare(
         let file_env = env_files(&root, &config)?;
         let (service_env, service_ports) = server_context(&data_dir, &root, &target, &config);
         let name = container_name(&config.id, &unique());
-        let debugging = if debug && !php { Some(Debugging::prepare(&data_dir)?) } else { None };
-        let note = if debug && node_debug(&config) {
-            Some(format!("{NODE_DEBUG_FOLDER}{container_root}"))
-        } else if debug && go {
-            Some(format!("{}{container_root}", ide_remote::delve::GO_DEBUG_FOLDER))
-        } else {
-            None
-        };
-        let config = container_config(
+        container_config(
             &config,
             &ContainerRun {
                 target: &target,
@@ -80,15 +45,8 @@ pub(super) async fn prepare(
                 service_ports: &service_ports,
                 name: &name,
                 user: user(&root, &target),
-                debug: debugging.as_ref().map(|d| ContainerDebug {
-                    port: d.port,
-                    bootstrap_dir: &d.bootstrap_dir,
-                    debugpy: d.debugpy.as_deref(),
-                }),
-                xdebug,
             },
-        )?;
-        Ok((config, note))
+        )
     })
     .await
 }
@@ -314,38 +272,6 @@ fn server_context(
     let mut env = ide_run::envfile::load(&dotenv, &BTreeMap::new()).unwrap_or_default();
     env.extend(service.environment);
     (env, service.ports)
-}
-
-/// What a debug run mounts and publishes.
-struct Debugging {
-    port: u16,
-    bootstrap_dir: PathBuf,
-    debugpy: Option<PathBuf>,
-}
-
-impl Debugging {
-    fn prepare(data_dir: &Path) -> IdeResult<Self> {
-        // The bootstrap is (re)written on each run, so it matches this version of the IDE.
-        let bootstrap_dir = data_dir.join("container-debug");
-        std::fs::create_dir_all(&bootstrap_dir)?;
-        std::fs::write(bootstrap_dir.join(DEBUG_BOOTSTRAP_NAME), DEBUG_BOOTSTRAP)?;
-        Ok(Self { port: free_port()?, bootstrap_dir, debugpy: ide_debugpy(data_dir) })
-    }
-}
-
-/// The managed install the local debugger falls back to (`ide_dap::adapter::prepare_debugpy`):
-/// the folder holding the `debugpy` package, when it is installed.
-pub(super) fn ide_debugpy(data_dir: &Path) -> Option<PathBuf> {
-    let tools = ide_dap::adapter::tools_root().unwrap_or_else(|| ide_tools::tools_dir(data_dir));
-    let lib = ide_tools::python_lib_dir(&tools, ide_dap::adapter::DEBUGPY_TOOL);
-    lib.join("debugpy").join("__init__.py").is_file().then_some(lib)
-}
-
-/// A port nobody listens on here: debugpy listens on the same port in the container,
-/// published on the loopback interface; the PHP debugger listens on it for Xdebug.
-pub(super) fn free_port() -> IdeResult<u16> {
-    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
-    Ok(listener.local_addr()?.port())
 }
 
 /// The target's Docker connection (Services tool window), by id; none = the CLI's daemon.

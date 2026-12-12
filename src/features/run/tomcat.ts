@@ -4,7 +4,6 @@ import { tx } from "@/platform/i18n";
 import { resolveJavaLaunch } from "@/platform/javaLaunch";
 import { followLaunchBuild } from "@/workbench/contributions";
 import type { RunConfigTypeContribution } from "@/workbench/contributions";
-import { updatePolicyDefaults, updatePolicyFields } from "./updatePolicies";
 import { runUpdateBuild, updateBuildError } from "./buildUpdate";
 
 const validatePort = (value: string) =>
@@ -20,7 +19,6 @@ export const tomcatType: RunConfigTypeContribution = {
   label: "Tomcat Server",
   icon: "tomcat",
   description: "Run a WAR application in a local Tomcat server",
-  debugAdapter: "java-debug",
   terminal: false,
   defaults: {
     deployment: "artifact",
@@ -29,7 +27,6 @@ export const tomcatType: RunConfigTypeContribution = {
     // Build before launch (IDEA default); skipped automatically when the built WAR is current.
     buildArtifact: "true",
     openBrowser: "true",
-    ...updatePolicyDefaults,
   },
   fields: [
     { key: "tomcatHome", label: "Tomcat installation directory", required: true, mono: true, browse: "directory" },
@@ -91,7 +88,6 @@ export const tomcatType: RunConfigTypeContribution = {
       visible: (p) => p.openBrowser === "true",
       validate: (value) => (/^https?:\/\//i.test(value) ? null : "Enter an HTTP or HTTPS URL"),
     },
-    ...updatePolicyFields(true),
     {
       key: "jre",
       label: "JRE",

@@ -14,7 +14,6 @@ const cfg = (args: string[]): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
 });
 const results = (text: string) => {
   const r = new TestResults();

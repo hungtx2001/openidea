@@ -66,7 +66,6 @@ fn run(kind: &str, command: &str, args: &[&str]) -> RunConfig {
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     }
@@ -2405,7 +2404,6 @@ fn the_godot_setting_applies_to_server_debugger_and_run_configurations() {
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: Some("godot".into()),
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -2429,7 +2427,6 @@ fn the_flutter_sdk_setting_picks_flutter_and_dart_for_server_and_run_configurati
         env: BTreeMap::new(),
         detected: true,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };

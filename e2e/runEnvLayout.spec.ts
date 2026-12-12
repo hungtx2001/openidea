@@ -18,7 +18,6 @@ test("the environment editor resizes both tables and focuses a new variable", as
           env: Object.fromEntries(Array.from({ length: 18 }, (_, i) => [`APP_${i + 1}`, `value-${i + 1}`])),
           detected: false,
           isTest: false,
-          debugAdapter: null,
         },
       ],
       selectedId: "layout:env",
@@ -26,7 +25,7 @@ test("the environment editor resizes both tables and focuses a new variable", as
       editorOpen: true,
     });
   });
-  const configurations = page.getByRole("dialog", { name: "Run/Debug Configurations", exact: true });
+  const configurations = page.getByRole("dialog", { name: "Run Configurations", exact: true });
   const edit = configurations.getByRole("button", { name: "Edit Environment Variables" });
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Environment Variables", exact: true });

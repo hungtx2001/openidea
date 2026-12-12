@@ -234,9 +234,6 @@ fn detect_profile(root: &Path, profile: &CMakeProfile, out: &mut Vec<RunConfig>,
                 _ => {}
             }
         }
-        if let (Some(debugger), "cmake-application") = (&profile.debugger, config.kind.as_str()) {
-            config.extras.params.insert("debugger".into(), debugger.to_string_lossy().into_owned());
-        }
     }
 }
 
@@ -281,7 +278,6 @@ pub(crate) fn refresh_saved(saved: &mut RunConfig, detected: &RunConfig) {
         "cmakeSources",
         "cmakeSourceRoot",
         "cmakeCanonicalSourceRoot",
-        "debugger",
     ] {
         if let Some(value) = detected.extras.params.get(key) {
             saved.extras.params.insert(key.into(), value.clone());
@@ -399,8 +395,7 @@ fn targets(
             names.push(out, build_config, dir, label);
             let Some(artifact) = artifact else { continue };
             let binary = build.join(artifact);
-            let mut run =
-                config(&id, &target.name, "cmake-application", &binary.to_string_lossy(), &[]).debug("lldb-dap");
+            let mut run = config(&id, &target.name, "cmake-application", &binary.to_string_lossy(), &[]);
             before(&mut run, &target_build_id);
             let sources: Vec<String> =
                 target.sources.iter().map(|s| canonical_root.join(s).to_string_lossy().replace('\\', "/")).collect();
@@ -747,7 +742,6 @@ mod tests {
         let toolchain = ide_core::settings::Toolchain {
             name: "Mine".into(),
             cmake: "/opt/cmake/bin/cmake".into(),
-            debugger: "/opt/gdb".into(),
             ..Default::default()
         };
         let bare = detect_active(&settings, std::slice::from_ref(&toolchain));

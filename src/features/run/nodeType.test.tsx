@@ -25,7 +25,6 @@ const nodeConfig = (extra: Partial<RunConfig> = {}): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: "js-debug",
   ...extra,
 });
 
@@ -38,7 +37,7 @@ describe("Node.js configuration type (#6085)", () => {
     expect(typeRows(runConfigTypes(), "").some((r) => r.kind === "type" && r.type.id === "node")).toBe(true);
     const type = typeFor("node")!;
     const blank = newConfigOfType(type, []);
-    expect(blank).toMatchObject({ kind: "node", debugAdapter: "js-debug" });
+    expect(blank).toMatchObject({ kind: "node" });
     expect(missingParams(blank)).toEqual({ file: "JavaScript file is required" });
     const c = withParams(
       { ...blank, cwd: "server" },

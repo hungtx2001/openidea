@@ -12,7 +12,6 @@ const cfg = (args: string[], over: Partial<RunConfig> = {}): RunConfig => ({
   env: {},
   detected: true,
   isTest: true,
-  debugAdapter: null,
   ...over,
 });
 

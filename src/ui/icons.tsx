@@ -264,7 +264,6 @@ const ICONS = {
   "toolwindow-git": "toolwindows/vcs",
   "toolwindow-terminal": "toolwindows/terminal",
   "toolwindow-run": "toolwindows/run",
-  "toolwindow-debug": "toolwindows/debug",
   "toolwindow-problems": "toolwindows/problems",
   "toolwindow-notifications": "toolwindows/notifications",
   "toolwindow-services": "toolwindows/services",
@@ -482,11 +481,6 @@ const ICONS = {
   "test-show-passed": "run/showPassed",
   "test-show-ignored": "run/showIgnored",
   "test-sort": "runConfigurations/sortByDuration",
-  debug: "run/debug",
-  "run-coverage": "run/runWithCoverage",
-  profile: "run/profile",
-  "toolwindow-coverage": "openidea/toolwindows/coverage",
-  "toolwindow-profiler": "toolwindows/profiler",
   "toolwindow-logcat": "openidea/toolwindows/logcat",
   "toolwindow-flutter-inspector": "openidea/toolwindows/flutterInspector",
   "toolwindow-flutter-devtools": "openidea/toolwindows/flutterDevTools",
@@ -514,38 +508,11 @@ const ICONS = {
   "rerun-automatically": "actions/rerunAutomatically",
   "hot-reload": "openidea/general/hotReload",
   "rerun-filled": "run/rerun_stroke",
-  "restart-debug": "run/restartDebug",
-  "restart-debug-filled": "run/restartDebug_stroke",
   "stop-filled": "run/stop_stroke",
   resume: "run/resume",
   "agent-resume": "openidea/agents/resume",
   pause: "run/pause",
-  "thread-running": "openidea/debugger/threadRunning",
-  "thread-suspended": "openidea/debugger/threadSuspended",
-  "thread-breakpoint": "openidea/debugger/threadBreakpoint",
-  "thread-dump": "openidea/debugger/threadDump",
-  "step-over": "run/stepOver",
-  "step-into": "run/stepInto",
-  "step-out": "run/stepOut",
-  "run-to-cursor": "run/runToCursor",
-  "force-run-to-cursor": "run/forceRunToCursor",
-  "force-step-into": "run/forceStepInto",
-  "force-step-over": "run/forceStepOver",
-  "smart-step-into": "run/smartStepInto",
-  "show-execution-point": "run/showCurrentFrame",
   "reset-frame": "run/restartFrame",
-  "attach-to-process": "run/attachToProcess",
-  "evaluate-expression": "run/evaluateExpression",
-  breakpoint: "breakpoints/breakpoint",
-  "breakpoint-disabled": "breakpoints/breakpointDisabled",
-  "breakpoint-muted": "breakpoints/breakpointMuted",
-  "breakpoint-method": "breakpoints/breakpointMethod",
-  "breakpoint-field": "breakpoints/breakpointField",
-  "breakpoint-exception": "breakpoints/breakpointException",
-  "mute-breakpoint": "run/muteBreakpoints",
-  "view-breakpoints": "run/viewBreakpoints",
-  "heap-snapshot": "actions/profileMemory",
-  "stream-trace": "openidea/general/streamTrace",
   // Build tools (Maven / Gradle tool windows)
   "maven-project": "maven/mavenProject",
   "maven-module": "maven/mavenModule",
@@ -826,7 +793,7 @@ function prepare(path: string, large: boolean): Prepared | null {
   const lightSrc = raw(base);
   out = null;
   if (lightSrc) {
-    const b = build(lightSrc, raw(`${base}_dark`), path.startsWith("breakpoints/"));
+    const b = build(lightSrc, raw(`${base}_dark`), false);
     out = { ...b, hasIds: b.html.includes("__ID__") };
   }
   prepared.set(key, out);

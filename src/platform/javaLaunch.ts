@@ -146,28 +146,6 @@ export function formatCompileErrors(info: JavaLaunchInfo): string {
   return lines.length ? `${lines.join("\n")}\n` : "";
 }
 
-/** Joins arguments into one string for adapters that take `args` / `vmArgs` as text (java-debug). */
-export function joinJavaArgs(args: readonly string[]): string {
-  return args.map((a) => (a === "" ? '""' : /[\s"]/.test(a) ? `"${a.replace(/(["\\])/g, "\\$1")}"` : a)).join(" ");
-}
-
-/** JDWP agent options: listen on a free local port and wait for the debugger. */
-export const JDWP_AGENT = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0";
-
-/** Makes a HotSpot JVM open its attach socket at start-up; the memory view finds the debuggee through it. */
-export const ATTACH_LISTENER = "-XX:+StartAttachListener";
-
-/** True when VM options already decide about the attach mechanism, so the IDE must not override them. */
-export function optsOutOfAttach(text: string): boolean {
-  return /StartAttachListener|DisableAttachMechanism/.test(text);
-}
-
-/** The port of `Listening for transport dt_socket at address: 5005` (JDWP's start-up line). */
-export function jdwpListeningPort(line: string): number | null {
-  const m = /Listening for transport dt_socket at address:\s*(?:[\w.[\]:-]*:)?(\d+)\s*$/.exec(line.trim());
-  return m ? Number(m[1]) : null;
-}
-
 /**
  * Module directory (relative to the project root, `""` for the root; absolute for a
  * module outside it) of a JVM source file. Like IDEA's `ProjectFileIndex.getModuleForFile`:
@@ -270,12 +248,11 @@ export async function resolveJavaLaunch(
   policy: BuildPolicy,
   request: RequestId,
   build?: JavaBuildFollower,
-  debug = false,
 ): Promise<JavaLaunchInfo> {
   const channel = new Channel<BuildEvent>();
   channel.onmessage = (e) => build?.onEvent(e);
   try {
-    const info = await call(commands.javaResolveLaunch(module, test, debug, policy, request, channel));
+    const info = await call(commands.javaResolveLaunch(module, test, policy, request, channel));
     build?.finish(info.build === "failed" ? "failed" : info.build === "cancelled" ? "cancelled" : "success");
     return info;
   } catch (e) {
@@ -309,7 +286,6 @@ export async function prepareJavaLaunch(config: RunConfig, preparation: JavaPrep
     policy,
     preparation.request,
     preparation.build,
-    preparation.debug,
   ).catch((error: unknown) => {
     if (error instanceof IpcError && error.data?.type === "javaBuildProblems") {
       const problems = error.data.problems.join("; ");

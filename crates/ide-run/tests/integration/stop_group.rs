@@ -90,7 +90,6 @@ fn stopped_launcher_with_descendant(force: bool) {
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -159,7 +158,6 @@ fn a_first_stop_does_not_kill_a_program_that_is_still_shutting_down() {
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };
@@ -197,7 +195,6 @@ fn a_second_stop_kills_a_program_that_ignores_the_first() {
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };

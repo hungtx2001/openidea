@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { shortcutLabel } from "@/platform/keymap";
@@ -19,15 +19,8 @@ import {
 import { useRowHeight } from "@/ui/density";
 import type { RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
-import { useDebugRunSessions } from "@/workbench/contributions";
 import { commandLine, configIcon, groupConfigs } from "./configs";
-import {
-  cmakeChooserConfigs,
-  cmakeConfigName,
-  cmakeDebugUnavailable,
-  isCMakeCTest,
-  isCMakeProjectConfig,
-} from "./cmake";
+import { cmakeChooserConfigs, cmakeConfigName, isCMakeCTest, isCMakeProjectConfig } from "./cmake";
 import { targetName } from "./remote";
 import {
   canDeleteConfig,
@@ -182,7 +175,7 @@ function chooserWidth(configs: readonly RunConfig[], anchor: ReturnType<typeof a
   );
 }
 
-/** Run/Debug configuration chooser popup (⌃⌥R), anchored to the title bar widget. */
+/** Run configuration chooser popup (⌃⌥R), anchored to the title bar widget. */
 /** Deletes a configuration from the chooser once the user confirms, as IDEA's popup asks first. */
 async function askDeleteConfig(config: RunConfig) {
   const ok = await confirm({
@@ -226,7 +219,6 @@ function ConfigChooser() {
   const collapsedGroups = useRun((s) => s.collapsedGroups);
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const sessions = useRun((s) => s.sessions);
-  const debugSessions = useDebugRunSessions((s) => s.sessions);
   const [query, setQuery] = useState("");
   const rows = useMemo(
     () =>
@@ -263,29 +255,12 @@ function ConfigChooser() {
     () => (mode === "select" || query ? new Map<string, number>() : mnemonics(rows)),
     [mode, query, rows],
   );
-  // IDEA: holding Shift switches to the alternative executor (Run ⇄ Debug) and updates the caption.
-  const [shift, setShift] = useState(false);
-  useEffect(() => {
-    const track = (e: globalThis.KeyboardEvent) => setShift(e.shiftKey);
-    const reset = () => setShift(false);
-    window.addEventListener("keydown", track, true);
-    window.addEventListener("keyup", track, true);
-    window.addEventListener("blur", reset);
-    return () => {
-      window.removeEventListener("keydown", track, true);
-      window.removeEventListener("keyup", track, true);
-      window.removeEventListener("blur", reset);
-    };
-  }, []);
-  const executor = mode === "select" ? "select" : shift ? (mode === "run" ? "debug" : "run") : mode;
-
-  const activate = (row: Row | undefined, how: "select" | "run" | "debug" | "edit" = executor) => {
+  const activate = (row: Row | undefined, how: "select" | "run" | "edit" = mode) => {
     if (!row) return;
     if (row.type === "all") {
       toggleAllConfigurations();
       return;
     }
-    if (row.type === "config" && how === "debug" && cmakeDebugUnavailable(row.config)) return;
     close();
     if (row.type === "edit") {
       void executeAction("run.editConfigs");
@@ -297,17 +272,13 @@ function ConfigChooser() {
     }
     if (row.type === "current") {
       selectConfig(CURRENT_FILE);
-      if (how === "run" || how === "debug")
-        void executeAction(how === "run" ? "run.runContext" : "run.debugContext").then(() =>
-          selectConfig(CURRENT_FILE),
-        );
+      if (how === "run") void executeAction("run.runContext").then(() => selectConfig(CURRENT_FILE));
       return;
     }
     if (row.type !== "config") return;
     selectConfig(row.config.id);
     if (how === "edit") void executeAction("run.editConfigs", row.config.id);
     if (how === "run") void startRun(row.config);
-    if (how === "debug") void executeAction("run.debug");
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -315,8 +286,8 @@ function ConfigChooser() {
     const input = () => e.target as HTMLInputElement;
     if (e.key === "Enter") {
       e.preventDefault();
-      // The widget (select mode) keeps Shift+Enter = Debug and Alt/⌘+Enter = Run.
-      activate(row, mode !== "select" ? executor : e.shiftKey ? "debug" : e.altKey || e.metaKey ? "run" : "select");
+      // The widget (select mode) keeps Alt/⌘+Enter = Run.
+      activate(row, mode !== "select" ? mode : e.altKey || e.metaKey ? "run" : "select");
       return;
     }
     // IDEA: → opens the configuration's actions, as its ⋮ button does.
@@ -349,7 +320,7 @@ function ConfigChooser() {
       const target = rows.find((r) => numbers.get(r.key) === n);
       if (target) {
         e.preventDefault();
-        activate(target, e.shiftKey ? (mode === "run" ? "debug" : "run") : mode);
+        activate(target, mode);
         return;
       }
     }
@@ -370,7 +341,6 @@ function ConfigChooser() {
     const row: Row = { type: "config", key: `c:${c.id}`, config: c, indices: null };
     return [
       { label: "Run", icon: "run", run: () => activate(row, "run") },
-      ...(cmakeDebugUnavailable(c) ? [] : [{ label: "Debug", icon: "debug", run: () => activate(row, "debug") }]),
       { kind: "header", label: "Configuration" },
       { label: "Edit…", icon: "edit", run: () => activate(row, "edit") },
       { label: pinned.includes(c.id) ? "Unpin" : "Pin", icon: "pin", run: () => togglePinned(c.id) },
@@ -401,14 +371,14 @@ function ConfigChooser() {
       anchor={anchor}
       onClose={close}
       placement="bottom-start"
-      aria-label="Run/Debug Configurations"
+      aria-label="Run Configurations"
       className={styles.chooser}
       style={{ width }}
       trapFocus
     >
       {mode !== "select" && (
         <div className={styles.chooserCaption}>
-          <T>{executor === "debug" ? "Debug" : "Run"}</T>
+          <T>Run</T>
         </div>
       )}
       <div className={styles.chooserSearch}>
@@ -514,7 +484,7 @@ function ConfigChooser() {
             const c = r.config;
             const name = cmakeConfigName(c);
             const target = c.target ? targetName(c, runTargets) : null;
-            const running = selectedTarget(c.id, sessions, debugSessions);
+            const running = selectedTarget(c.id, sessions);
             return (
               <span className={styles.chooserRow} title={commandLine(c)}>
                 <span className={clsx(styles.chooserIcon, running && styles.chooserRunning)}>
@@ -551,7 +521,7 @@ function ConfigChooser() {
                 {isActive && running && (
                   <span className={styles.chooserActions}>
                     <IconButton
-                      icon={running.debug ? "restart-debug-filled" : "rerun-filled"}
+                      icon="rerun-filled"
                       size="small"
                       iconSize={11}
                       title={tx`Rerun '${c.name}'`}
@@ -590,19 +560,7 @@ function ConfigChooser() {
                         activate(r, "run");
                       }}
                     />
-                    {!cmakeDebugUnavailable(c) && (
-                      <IconButton
-                        icon="debug"
-                        size="small"
-                        iconSize={13}
-                        title={tx`Debug '${name}'`}
-                        tabIndex={-1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          activate(r, "debug");
-                        }}
-                      />
-                    )}
+
                     {more(c)}
                   </span>
                 )}
@@ -613,11 +571,7 @@ function ConfigChooser() {
       </div>
       {mode !== "select" && (
         <div className={styles.chooserHint}>
-          <T>
-            {mode === "run"
-              ? "Hold Shift to Debug, F4 to edit, Delete to remove"
-              : "Hold Shift to Run, F4 to edit, Delete to remove"}
-          </T>
+          <T>F4 to edit, Delete to remove</T>
         </div>
       )}
       {menu && (

@@ -30,7 +30,6 @@ for (const height of [990, 700, 560]) {
         env: {},
         detected: false,
         isTest: true,
-        debugAdapter: "java-debug",
       }));
       useRun.setState({ configs, loaded: true, editorOpen: true, editTarget: "cfg-30" });
     });
@@ -88,7 +87,7 @@ async function checkScrolling(page: Page, dialog: Locator) {
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
   expect(overflow.top).toBe(0);
   await expect(dialog.getByRole("toolbar", { name: "Configurations" })).toBeInViewport({ ratio: 1 });
-  for (const name of ["Run", "Debug", "Cancel", "Apply", "OK"]) {
+  for (const name of ["Run", "Cancel", "Apply", "OK"]) {
     await expect(dialog.locator("[data-dialog-footer]").getByRole("button", { name, exact: true })).toBeInViewport({
       ratio: 1,
     });

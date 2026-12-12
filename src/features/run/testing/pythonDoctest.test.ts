@@ -18,7 +18,6 @@ const python: RunConfig = {
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: "debugpy",
 };
 
 const MODULE = [

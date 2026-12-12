@@ -15,7 +15,6 @@ const config = (id: string, kind: string, container: string, scheme = id): RunCo
   params: { container, scheme, configuration: "Debug" },
   detected: true,
   isTest: false,
-  debugAdapter: null,
 });
 
 describe("xcode clean", () => {

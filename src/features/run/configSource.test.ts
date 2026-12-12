@@ -31,7 +31,6 @@ const config = (over: Partial<RunConfig>): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
   ...over,
 });
 

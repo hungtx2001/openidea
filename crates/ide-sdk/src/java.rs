@@ -1863,16 +1863,6 @@ mod junit_launcher_tests {
     }
 }
 
-/// Installs the app-owned JDT LS bundle that inspects java-debug's JVMs.
-pub fn jvm_inspect_bundle(data_dir: &Path) -> Option<PathBuf> {
-    install_bundle(
-        data_dir,
-        "jvm-inspect",
-        "1.2.0",
-        include_bytes!("../../../java/jvm-inspect/openidea-jvm-inspect.jar"),
-    )
-}
-
 /// `version` must match the jar's `Bundle-Version`: jdtls (OSGi) caches bundles by it.
 fn install_bundle(data_dir: &Path, stem: &str, version: &str, bytes: &'static [u8]) -> Option<PathBuf> {
     let extension = data_dir.join(format!("{stem}-{version}.jar"));
@@ -1955,19 +1945,6 @@ mod usages_bundle_tests {
             assert!(!stale.exists(), "reuse={reuse}");
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 5);
         }
-    }
-
-    #[test]
-    fn jvm_inspect_bundle_installs_and_cleans_old_versions() {
-        let dir = tempfile::tempdir().unwrap();
-        for name in ["jvm-inspect-0.9.0.jar", "java-usages-1.7.0.jar"] {
-            std::fs::write(dir.path().join(name), b"old").unwrap();
-        }
-        let jar = super::jvm_inspect_bundle(dir.path()).unwrap();
-        assert_eq!(jar, dir.path().join("jvm-inspect-1.2.0.jar"));
-        assert_eq!(std::fs::read(&jar).unwrap(), include_bytes!("../../../java/jvm-inspect/openidea-jvm-inspect.jar"));
-        assert!(!dir.path().join("jvm-inspect-0.9.0.jar").exists());
-        assert_eq!(std::fs::read(dir.path().join("java-usages-1.7.0.jar")).unwrap(), b"old");
     }
 
     #[test]

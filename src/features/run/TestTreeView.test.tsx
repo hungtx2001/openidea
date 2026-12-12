@@ -33,7 +33,7 @@ function results() {
 }
 
 function Host(props: {
-  onRunTests?: (ids: string[], debug: boolean) => void;
+  onRunTests?: (ids: string[]) => void;
   canRunTests?: (ids: string[]) => boolean | Promise<boolean>;
   onUpdateSnapshots?: (ids: string[]) => void;
   canUpdateSnapshots?: (ids: string[]) => boolean;
@@ -90,12 +90,12 @@ describe("TestTreeView", () => {
     );
   });
 
-  it("context menu: Run / Debug the test and Show Diff of an assertion failure", () => {
+  it("context menu: Run the test and Show Diff of an assertion failure", () => {
     const onRunTests = vi.fn();
     render(<Host onRunTests={onRunTests} />);
     fireEvent.contextMenu(screen.getByText("subs()"));
-    fireEvent.click(screen.getByText("Debug 'subs()'"));
-    expect(onRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"], true);
+    fireEvent.click(screen.getByText("Run 'subs()'"));
+    expect(onRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"]);
     fireEvent.contextMenu(screen.getByText("subs()"));
     fireEvent.click(screen.getByText("Show Diff"));
     expect(actions.executeAction).toHaveBeenCalledWith(
@@ -119,30 +119,26 @@ describe("TestTreeView", () => {
     expect(screen.queryByText("Update Snapshot")).toBeNull();
   });
 
-  it.each([true, false])(
-    "enables Run and Debug only when the async selector returns support (%s)",
-    async (supported) => {
-      let resolve!: (supported: boolean) => void;
-      const selection = new Promise<boolean>((done) => {
-        resolve = done;
-      });
-      const canRunTests = vi.fn(() => selection);
-      const onRunTests = vi.fn();
-      render(<Host onRunTests={onRunTests} canRunTests={canRunTests} />);
-      fireEvent.contextMenu(screen.getByText("subs()"));
-      expect(screen.getByRole("menuitem", { name: "Run 'subs()'" })).toHaveAttribute("aria-disabled", "true");
-      expect(screen.getByRole("menuitem", { name: "Debug 'subs()'" })).toHaveAttribute("aria-disabled", "true");
-      expect(canRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"]);
-      await act(async () => resolve(supported));
-      for (const label of ["Run 'subs()'", "Debug 'subs()'"]) {
-        expect(screen.getByRole("menuitem", { name: label }).hasAttribute("aria-disabled")).toBe(!supported);
-      }
-      if (supported) {
-        fireEvent.click(screen.getByText("Run 'subs()'"));
-        expect(onRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"], false);
-      }
-    },
-  );
+  it.each([true, false])("enables Run only when the async selector returns support (%s)", async (supported) => {
+    let resolve!: (supported: boolean) => void;
+    const selection = new Promise<boolean>((done) => {
+      resolve = done;
+    });
+    const canRunTests = vi.fn(() => selection);
+    const onRunTests = vi.fn();
+    render(<Host onRunTests={onRunTests} canRunTests={canRunTests} />);
+    fireEvent.contextMenu(screen.getByText("subs()"));
+    expect(screen.getByRole("menuitem", { name: "Run 'subs()'" })).toHaveAttribute("aria-disabled", "true");
+    expect(canRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"]);
+    await act(async () => resolve(supported));
+    for (const label of ["Run 'subs()'"]) {
+      expect(screen.getByRole("menuitem", { name: label }).hasAttribute("aria-disabled")).toBe(!supported);
+    }
+    if (supported) {
+      fireEvent.click(screen.getByText("Run 'subs()'"));
+      expect(onRunTests).toHaveBeenCalledWith(["MathTest\u0000subs()"]);
+    }
+  });
 });
 
 it("shows Rerun Automatically only where watch mode applies", () => {

@@ -586,7 +586,6 @@ export function mavenGoalConfig(
     env: {},
     detected: false,
     isTest: !options.skipTests && !args.includes("-DskipTests") && goals.some((g) => MAVEN_TEST_GOALS.test(g)),
-    debugAdapter: null,
   };
 }
 
@@ -640,7 +639,6 @@ export function gradleTaskConfig(
     env: {},
     detected: false,
     isTest: !options.skipTests && names.some((t) => /(^|:)(test|check|build|integrationTest)$/.test(t)),
-    debugAdapter: null,
   };
 }
 

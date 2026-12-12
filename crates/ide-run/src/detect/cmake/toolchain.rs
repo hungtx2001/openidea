@@ -1,7 +1,7 @@
 //! Toolchains (Settings › Build, Execution, Deployment › Toolchains) applied to CMake profiles,
 //! as CLion does: the toolchain's compilers and build tool become cache variables of the
 //! configure step, its `cmake` runs configure, build and CTest, a MinGW `bin` goes first on
-//! `PATH`, and its debugger is the one C/C++ launches prefer.
+//! `PATH`.
 
 use ide_core::settings::{CMakeProfile, Toolchain, ToolchainKind};
 use std::path::{Path, PathBuf};
@@ -23,7 +23,6 @@ pub struct Tools {
     pub c_compiler: Option<String>,
     pub cxx_compiler: Option<String>,
     pub build_tool: Option<String>,
-    pub debugger: Option<PathBuf>,
     /// Put first on `PATH`.
     pub path: Option<PathBuf>,
 }
@@ -38,7 +37,6 @@ pub fn tools(toolchain: &Toolchain) -> Tools {
         c_compiler: given(&toolchain.c_compiler).or_else(|| from_bin("gcc")),
         cxx_compiler: given(&toolchain.cxx_compiler).or_else(|| from_bin("g++")),
         build_tool: given(&toolchain.build_tool).or_else(|| from_bin("mingw32-make")),
-        debugger: given(&toolchain.debugger).or_else(|| from_bin("gdb")).map(PathBuf::from),
         path: bin,
     }
 }
@@ -116,27 +114,24 @@ pub fn apply(profile: &mut CMakeProfile, toolchain: &Toolchain) {
         profile.env.insert("PATH".into(), joined);
     }
     profile.cmake_program = tools.cmake;
-    profile.debugger = tools.debugger;
 }
 
 /// The executables a toolchain check looks up on `PATH` for each field the toolchain leaves
 /// empty, in order: what CMake itself would most likely pick.
-pub const FALLBACKS: [(&str, &[&str]); 5] = [
+pub const FALLBACKS: [(&str, &[&str]); 4] = [
     ("cmake", &["cmake"]),
     ("buildTool", &["ninja", "make", "mingw32-make"]),
     ("cCompiler", &["cc", "gcc", "clang"]),
     ("cxxCompiler", &["c++", "g++", "clang++"]),
-    ("debugger", &["gdb", "lldb-dap"]),
 ];
 
 /// The Visual Studio equivalents of [`FALLBACKS`]: MSVC uses `cl` for both languages and
-/// `nmake` when no Ninja is on `PATH`; its debugger integration is not part of this support.
-pub const VISUAL_STUDIO_FALLBACKS: [(&str, &[&str]); 5] = [
+/// `nmake` when no Ninja is on `PATH`.
+pub const VISUAL_STUDIO_FALLBACKS: [(&str, &[&str]); 4] = [
     ("cmake", &["cmake"]),
     ("buildTool", &["ninja", "nmake", "jom"]),
     ("cCompiler", &["cl"]),
     ("cxxCompiler", &["cl"]),
-    ("debugger", &["lldb-dap"]),
 ];
 
 /// MinGW and MSYS2 installs in their usual places (Windows only): directories holding
@@ -217,7 +212,6 @@ mod tests {
         );
         assert_eq!(profile.generator, "MinGW Makefiles");
         assert_eq!(std::env::split_paths(&profile.env["PATH"]).next(), Some(bin.clone()));
-        assert_eq!(profile.debugger, Some(bin.join(exe("gdb"))));
         assert!(profile.cmake_program.is_none());
     }
 
@@ -227,7 +221,6 @@ mod tests {
             name: "Custom".into(),
             cmake: "/opt/cmake/bin/cmake".into(),
             build_tool: "/usr/bin/ninja".into(),
-            debugger: "/usr/bin/gdb".into(),
             ..Default::default()
         };
         let mut profile = CMakeProfile { generator: "Ninja".into(), ..Default::default() };

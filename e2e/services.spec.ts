@@ -29,7 +29,6 @@ async function configure(page: Page, extra = 0, useDefaults = false) {
           cwd: null,
           detected: true,
           isTest: false,
-          debugAdapter: null,
         })),
       });
     },
@@ -1532,7 +1531,6 @@ test("Services context menu shows shortcuts and keyboard shortcuts control the s
   await web.click({ button: "right" });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: /^Run\b/ })).toContainText("⌃R");
-  await expect(menu.getByRole("menuitem", { name: /^Debug\b/ })).toContainText("⌃D");
   await expect(menu.getByRole("menuitem", { name: /^Stop\b/ })).toContainText("⌘F2");
   await page.keyboard.press("Escape");
 

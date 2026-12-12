@@ -456,7 +456,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  /* Run, Debug and More keep the main toolbar's 40px button pitch (MainToolbar.Icon.insets 6,5,4,5). */
+  /* Run and More keep the main toolbar's 40px button pitch (MainToolbar.Icon.insets 6,5,4,5). */
   gap: var(--toolbar-item-gap);
 }
 .widgetRun:not(:disabled) {
@@ -1661,9 +1661,6 @@ html[data-os="linux"] .formSettings {
 .tomcatLogsPanel {
   min-height: 185px;
 }
-.tomcatCoveragePanel {
-  min-height: 110px;
-}
 .tomcatEnvPanel {
   min-height: 130px;
 }
@@ -1750,40 +1747,12 @@ html[data-os="linux"] .formSettings {
   align-items: center;
   gap: 10px;
 }
-.tomcatDebugConnectionSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: 2px;
-}
-.tomcatDebugTransportRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.tomcatDebugPortRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.tomcatDebugLabel {
-  width: 72px;
-  color: var(--fg-secondary);
-  font-size: var(--fs-ui);
-  flex: none;
-}
 .tomcatRadioLabel {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   color: var(--fg-subtle);
   font-size: var(--fs-ui);
-}
-.tomcatDebugPortInput {
-  width: 110px;
-}
-.tomcatDebugSettingsBtnWrap {
-  margin-left: auto;
 }
 .tomcatBeforeLaunchFooter {
   display: flex;

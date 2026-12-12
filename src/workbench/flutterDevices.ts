@@ -46,8 +46,7 @@ function storedDevice(root: string): string | null {
   }
 }
 
-export const isFlutterConfig = (c: RunConfig) =>
-  c.kind === "flutter" || (c.debugAdapter === "dart" && c.params?.request === "attach");
+export const isFlutterConfig = (c: RunConfig) => c.kind === "flutter";
 
 export function usableFlutterDevices(list = useFlutterDevices.getState().list): FlutterDevice[] {
   return list?.devices.filter((d) => !d.unavailable) ?? [];

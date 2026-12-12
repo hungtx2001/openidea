@@ -346,7 +346,6 @@ impl crate::Host {
                     for request in requests {
                         self.cancel_request(request);
                     }
-                    self.debugger.stop_key(&window).await;
                 }
             }
             project.lsp.reconfigure().await;

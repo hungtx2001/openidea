@@ -18,17 +18,13 @@ import { activate as run } from "./run";
 import { activate as dotnet } from "./dotnet";
 import { activate as runAnything } from "./run-anything";
 import { activate as macros } from "./macros";
-import { activate as debuggerFeature } from "./debugger";
-import { activate as coverage } from "./coverage";
 import { activate as colorPreview } from "./color-preview";
-import { activate as profiler } from "./profiler";
 import { activate as logcat } from "./logcat";
 import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
 import { activate as templates } from "./templates";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
-import { activate as perf } from "./perf";
 import { activate as tools } from "./tools";
 import { activate as viewers } from "./viewers";
 import { activate as django } from "./django";
@@ -68,16 +64,12 @@ const features: Array<[string, Activate]> = [
   ["dotnet", dotnet],
   ["run-anything", runAnything],
   ["macros", macros],
-  ["debugger", debuggerFeature],
-  ["coverage", coverage],
   ["color-preview", colorPreview],
-  ["profiler", profiler],
   ["logcat", logcat],
   ["build-tools", buildTools],
   ["build", build],
   ["templates", templates],
   ["settings", settings],
-  ["perf", perf],
   ["tools", tools],
   ["django", django],
   ["jinja", jinja],
@@ -141,13 +133,11 @@ const TOOL_WINDOW_FEATURE: Readonly<Record<string, string>> = {
   project: "project-tree",
   terminal: "terminal",
   run: "run",
-  debug: "debugger",
   services: "services",
   problems: "code-insight",
   usages: "code-insight",
   hierarchy: "code-insight",
   build: "build",
-  coverage: "coverage",
   // Already started with the fixed pages.
   find: "search",
   structure: "search",

@@ -28,7 +28,6 @@ const parsed = (): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: null,
   local: true,
   params: {
     dockerfile: "docker files/Dockerfile",

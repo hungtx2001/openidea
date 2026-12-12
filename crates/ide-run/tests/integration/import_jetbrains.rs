@@ -153,7 +153,6 @@ fn jar_applications_from_every_configuration_location() {
             ])
         );
         assert_eq!(cwd(jar), Some(PathBuf::from("server")));
-        assert_eq!(jar.debug_adapter.as_deref(), Some("java-debug"));
         assert_eq!(jar.env["MODE"], "production");
         assert!(!jar.extras.include_system_env);
         assert_eq!(jar.extras.params["jarPath"], "../dist/server app.jar");
@@ -259,7 +258,6 @@ fn django_server_and_tests_from_shared_run_files() {
     assert_eq!(server.args, s(&["manage.py", "runserver_plus", "0.0.0.0:8001", "--noreload", "--insecure"]));
     assert_eq!(cwd(server), Some(PathBuf::from("src")));
     assert_eq!(server.env["DJANGO_SETTINGS_MODULE"], "shop.settings.dev");
-    assert_eq!(server.debug_adapter.as_deref(), Some("debugpy"));
     assert!(server.extras.include_system_env && !server.extras.local);
 
     let tests = get(&r, "Tests");
@@ -532,7 +530,6 @@ fn javascript_tests_node_shell_and_compounds() {
     let node = get(&r, "server.js");
     assert_eq!((node.kind.as_str(), node.command.as_str()), ("node", "node"));
     assert_eq!(node.args, s(&["--enable-source-maps", "server/index.js", "--port", "3000"]));
-    assert_eq!(node.debug_adapter.as_deref(), Some("js-debug"));
 
     let seed = get(&r, "seed");
     assert_eq!((seed.kind.as_str(), seed.command.as_str()), ("shell", "/bin/bash"));
@@ -920,7 +917,6 @@ fn java_applications_and_spring_boot_keep_their_module() {
     assert_eq!(boot.extras.module.as_deref(), Some("example-service"));
     assert_eq!(cwd(boot), Some(PathBuf::from("example-service")));
     assert_eq!(boot.env.get("TZ").map(String::as_str), Some("UTC"));
-    assert_eq!(boot.debug_adapter.as_deref(), Some("java-debug"));
     assert_eq!(ignored(&r, "ExampleApplication"), ["before launch", "hide banner"]);
 
     let api = get(&r, "Api");
@@ -1281,7 +1277,7 @@ fn flutter_main_dart_from_flutter_create_is_the_detected_configuration() {
     let c = get(&alone, "main.dart");
     assert_eq!((c.kind.as_str(), c.command.as_str()), ("flutter", "flutter"));
     assert_eq!(c.args, s(&["run", "-t", "lib/main.dart"]));
-    assert_eq!((cwd(c), c.debug_adapter.as_deref()), (None, Some("dart")));
+    assert_eq!(cwd(c), None);
 
     // Next to the detected `flutter run`, the same run is not listed twice.
     let r = import_from(root, &ide_run::detect(root));

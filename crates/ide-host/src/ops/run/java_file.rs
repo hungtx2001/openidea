@@ -286,9 +286,8 @@ pub(super) async fn prepare(
     if config.kind != "java-file" {
         return Ok(());
     }
-    // Debugging prefixes the launcher's arguments with the JDWP agent and the configuration's
-    // VM options (`java -agentlib:jdwp=… Hi.java`); they stay in front of the rewritten
-    // command, and anything after the file is a program argument. The other launcher form,
+    // VM options in front of the source file (`java -Xmx1g Hi.java`) stay in front of the
+    // rewritten command, and anything after the file is a program argument. The other launcher form,
     // `javac … && java -cp …`, has no source file among its arguments and is left alone.
     let at = ide_run::java_cmdline::vm_options_end(&config.args);
     if !config.args.get(at).is_some_and(|arg| is_java_source(arg)) {
@@ -468,7 +467,6 @@ mod tests {
             env: Default::default(),
             detected: true,
             is_test: false,
-            debug_adapter: Some("java-debug".into()),
             allow_parallel: false,
             extras: Default::default(),
         }
@@ -799,52 +797,6 @@ mod tests {
         let run = Command::new(&config.command).args(&config.args).output().unwrap();
         assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
         assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "from the library");
-    }
-
-    /// Debugging a file puts the JDWP agent (and the configuration's VM options) before the
-    /// file; the compile-and-run rewrite keeps them in front of `-cp` and the program
-    /// arguments after the class. Skipped when no JDK is configured.
-    #[tokio::test]
-    async fn a_debug_launch_keeps_the_jdwp_agent_and_the_program_arguments() {
-        let Some(home) = std::env::var_os("JAVA_HOME").map(PathBuf::from) else { return };
-        if !jdk_bin(&home, "javac").is_file() || !jdk_bin(&home, "java").is_file() {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let project = dir.path().join("proj");
-        write(&project.join(".classpath"), "<classpath><classpathentry kind=\"src\" path=\"src\"/></classpath>");
-        write(&project.join(".project"), "<projectDescription><name>demo</name></projectDescription>");
-        let file = project.join("src/p/Hi.java");
-        write(
-            &file,
-            "package p; public class Hi { public static void main(String[] args) { System.out.println(args[0]); } }",
-        );
-        let mut settings = Settings::default();
-        settings.languages.java.jdk = home.to_string_lossy().into_owned();
-        let agent = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:0";
-        let args =
-            vec![agent.to_owned(), "-Xmx1g".to_owned(), file.to_string_lossy().into_owned(), "argument".to_owned()];
-        let mut config = file_config(&file, args);
-        prepare(
-            documents(&settings, &project),
-            &project,
-            &project,
-            &settings,
-            &mut config,
-            &no_output(),
-            &CancellationToken::new(),
-        )
-        .await
-        .unwrap();
-        assert_eq!(config.args[..2], [agent, "-Xmx1g"]);
-        assert_eq!(config.args[2], "-cp");
-        assert_eq!(config.args[4], "p.Hi");
-        assert_eq!(config.args.last().map(String::as_str), Some("argument"));
-        let run = Command::new(&config.command).args(&config.args).output().unwrap();
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
-        // Some JDKs print the JDWP listener line on stdout; the program's output follows it.
-        let stdout = String::from_utf8_lossy(&run.stdout);
-        assert!(stdout.trim_end().ends_with("argument"), "{stdout}");
     }
 
     /// The other launcher form compiles first itself (`javac … && java -cp …`) and names no

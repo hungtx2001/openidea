@@ -112,8 +112,8 @@ pub async fn tools_install(
     })
     .await;
     host.end_request(request);
-    // Language servers whose launch depends on installed tools (jdtls loads the
-    // java-debug bundle) pick the change up.
+    // Language servers whose launch depends on installed tools (jdtls loads its
+    // bundles) pick the change up.
     reconfigure_servers(host);
     for (lsp, id) in std::mem::take(&mut *stopped.lock()) {
         host.runtime.spawn(async move {

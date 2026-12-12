@@ -537,22 +537,7 @@ export function RunTargetsEditor() {
           {
             "Choose a target under “Run on” in a run configuration. Interpreters left empty are looked up on the target's PATH. SSH configurations are managed in Tools › SSH Configurations."
           }
-        </T>{" "}
-        <T>
-          {
-            "Docker connections come from the Services tool window. Each run gets a new container, removed when it ends. Python, Node.js and PHP configurations can be debugged there; coverage and profiling stay on this machine."
-          }
         </T>
-        {distros.length > 0 && (
-          <>
-            {" "}
-            <T>
-              {
-                "WSL targets run in the chosen distribution through wsl.exe, with the project read through /mnt. Debugging, coverage and profiling stay on this machine."
-              }
-            </T>
-          </>
-        )}
       </div>
     </div>
   );

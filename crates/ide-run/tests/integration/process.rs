@@ -40,7 +40,6 @@ fn cfg(id: &str, command: &str, args: &[&str]) -> RunConfig {
         env: BTreeMap::new(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     }
@@ -779,7 +778,6 @@ fn cmake_configure_discovers_builds_and_runs_a_multifile_target() {
     let root = h.root.path().canonicalize().unwrap();
     let configs = ide_run::detect(&root);
     let target = configs.iter().find(|c| c.kind == "cmake-application").expect("File API executable");
-    assert_eq!(target.debug_adapter.as_deref(), Some("lldb-dap"));
     let sources = &target.extras.params["cmakeSources"];
     assert!(sources.lines().any(|s| s.ends_with("/main.cpp")));
     assert!(sources.lines().any(|s| s.ends_with("/math.cpp")));

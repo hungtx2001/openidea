@@ -1,6 +1,6 @@
 /**
  * Run configurations, the title bar run widget, the Run tool window (console +
- * test runner) and run/debug/stop actions.
+ * test runner) and run/stop actions.
  */
 import { registerEditorContribution } from "@/editor/api";
 import { executeAction, getAction, registerActions } from "@/platform/actions";
@@ -17,12 +17,10 @@ import {
   SERVICES_WINDOW,
   maybeServicesActionService,
   menuGroupItems,
-  useDebugRunSessions,
   notifications,
   provideRunConfigurationChecks,
   provideRunConfigurationLookup,
   provideRunOutput,
-  registerDebugSessionExtension,
   registerMenuGroup,
   registerMenuSlotItem,
   registerOverlay,
@@ -47,20 +45,7 @@ import {
   useUnitTests,
   watchTestRuns,
 } from "./unitTests";
-import {
-  compiledDebugPlan,
-  contextMenuItems,
-  executeContext,
-  debugBinary,
-  modifyContext,
-  prepareMenu,
-  runContextAction,
-} from "./contextRun";
-import { runWithExecutor } from "./executors";
-import { notifyCwdError, withExpandedCwd } from "./cwdMacros";
-import { debugWithAgent, jdwpLaunch } from "./javaDebug";
-import { debugDotnetTest } from "./dotnetDebug";
-import { debugXcodeApp } from "./xcodeDebug";
+import { contextMenuItems, modifyContext, prepareMenu, runContextAction } from "./contextRun";
 import { RunDialogsOverlay } from "./dialogs";
 import { registerExternalTools } from "./externalTools";
 import { openImport } from "./importConfigs";
@@ -86,44 +71,31 @@ import {
   runServiceProvider,
   watchServiceRunningCount,
 } from "./services";
-import { tomcatDebugExtension } from "./TomcatSessionPanel";
 import { liveServiceSession, serviceSessions } from "./serviceSessions";
 import { ServiceImportHost } from "./serviceImport";
 import { selectedBuildTarget } from "./buildTarget";
 import { configurationChecks } from "./configurationChecks";
 import { runBeforeLaunch } from "./beforeLaunch";
-import { compoundChildren, createdConfigs } from "./configs";
-import { targetDebuggable, remoteDebugBlocked } from "./remote";
-import { debugOnTarget } from "./targetDebug";
-import { isDebugOnly, registerBuiltinTypes } from "./types";
-import { isZigBuildStep, zigDebugTarget } from "./zigDebug";
+import { createdConfigs } from "./configs";
+import { registerBuiltinTypes } from "./types";
 import { junitType } from "./junitType";
-import {
-  installBuildTomcatSync,
-  listenForApplicationDeactivation,
-  showApplicationUpdate,
-  updatableSessions,
-} from "./applicationUpdate";
 import { hotReload, hotReloadSession, hotRestart, syncFlutterRunApps } from "./flutterHotReload";
 import { registerFlutterBuildActions } from "./flutterBuild";
 import { selectCMakeProfile, toggleCMakeProfiles } from "./CMakeProfileChooser";
-import { cmakeConfigureConfigs, cmakeDebugUnavailable, reloadCMakeProject, reloadCMakeProjects } from "./cmake";
+import { cmakeConfigureConfigs, reloadCMakeProject, reloadCMakeProjects } from "./cmake";
 import { registerXcodeCleanActions } from "./xcodeClean";
 import { npmGutter } from "./npmGutter";
 import { syncClangdDatabase } from "./clangdDatabase";
 import { launchSettingsGutter } from "./launchSettingsGutter";
 import { runGutter } from "./runGutter";
 import { markdownCommandGutter } from "./markdownCommands";
-import { gradleDelegation } from "./gradleRun";
 import { activateStackTrace, useStackTraces } from "./stackTrace";
-import { activateThreadDumps } from "./threadDump/actions";
 import { clearRuntimeCache } from "./runtimes";
 import {
   adoptTemporary,
   applyConsoleSettings,
   CURRENT_FILE,
   currentFileSelected,
-  prepareLaunch,
   rescheduleConsoleFlushes,
   setBeforeLaunchRunner,
   loadConfigs,
@@ -139,7 +111,6 @@ import {
   selectConfig,
   selectedConfig,
   startRun,
-  debugSingleInstance,
   startSampleOutput,
   stopSession,
   subscribeOutput,
@@ -150,8 +121,6 @@ import {
 import { rerunFailedConfigs } from "./testing/rerun";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
 import { selectedTarget } from "./sessionTargets";
-import { tx } from "@/platform/i18n";
-import { UNITY_CONFIG_KIND, showUnityAttach } from "./unity";
 
 function trackFailedTestSelection(): () => void {
   let signature = "";
@@ -203,7 +172,7 @@ function triggerFocusedServices(ids: readonly string[], options?: { onlyEnabled?
 async function runSelected(arg?: unknown) {
   if (arg !== "widget" && triggerFocusedServices(["run", "run-all", "start"])) return;
   await ensureConfigs();
-  if (currentFileSelected()) return runCurrentFile(false);
+  if (currentFileSelected()) return runCurrentFile();
   const config = selectedConfig();
   if (!config) {
     useRun.setState({ chooserOpen: true, chooserMode: "run" });
@@ -211,9 +180,7 @@ async function runSelected(arg?: unknown) {
   }
   // As in IDEA, Run starts another instance of a configuration that allows multiple instances;
   // otherwise it restarts the running one.
-  const target = config.allowParallel
-    ? null
-    : selectedTarget(config.id, useRun.getState().sessions, useDebugRunSessions.getState().sessions);
+  const target = config.allowParallel ? null : selectedTarget(config.id, useRun.getState().sessions);
   if (target) {
     target.rerun?.();
     return;
@@ -221,141 +188,14 @@ async function runSelected(arg?: unknown) {
   await startRun(config);
 }
 
-async function debugConfig(config: RunConfig, chain: readonly string[] = [], show?: boolean) {
-  if (cmakeDebugUnavailable(config)) return;
-  if (config.kind === "compound") {
-    if (!(await prepareLaunch(config, chain, show))) return;
-    const children = compoundChildren(config, useRun.getState().configs);
-    await Promise.all(children.map((c) => debugConfig(c, [...chain, config.id], show)));
-    return;
-  }
-  if (remoteDebugBlocked(config)) return;
-  await debugSingleInstance(config, () => debugLaunch(config, chain, show));
-}
-
-async function debugLaunch(config: RunConfig, chain: readonly string[], show?: boolean): Promise<void> {
-  try {
-    config = await withExpandedCwd(config);
-  } catch (e) {
-    return notifyCwdError(config, e);
-  }
-  if (!(await prepareLaunch(config, chain, show))) return;
-  const debugArg = show === false ? { config, show: false } : config;
-  if (config.kind === UNITY_CONFIG_KIND) return showUnityAttach(config);
-  // Python on an SSH / Docker / Compose target: debugpy there, the debugger attaches.
-  if (targetDebuggable(config) && getAction("debug.attach")) {
-    await debugOnTarget(config);
-    return;
-  }
-  // An Xcode scheme: the app is launched suspended on the simulator and lldb-dap attaches to it.
-  if (config.kind === "xcode" && getAction("debug.attach")) {
-    await debugXcodeApp(config, show);
-    return;
-  }
-  // .NET tests: vstest pauses testhost (`VSTEST_HOST_DEBUG=1`) and MTP pauses with `--debug`;
-  // netcoredbg attaches to each test host pid while the test tree stays in the Run tab.
-  if (config.kind === "dotnet-test" && getAction("debug.attach")) {
-    await debugDotnetTest(config, show);
-    return;
-  }
-  // Remote JVM Debug, Go Remote…: the debugger attaches, nothing is launched here.
-  if (isDebugOnly(config) && getAction("debug.startConfig")) {
-    await executeAction("debug.startConfig", debugArg);
-    return;
-  }
-  // A single compiled file (rustc / clang / zig): build with debug info, then debug the binary.
-  const compiled = await compiledDebugPlan(config);
-  if (compiled?.debug) {
-    await debugBinary(compiled.debug, config, show);
-    return;
-  }
-  // "Build and run using: Gradle": the JavaExec JVM gets the agent, the debugger attaches to it.
-  let delegated: RunConfig | null;
-  try {
-    delegated = getAction("debug.attach") ? await gradleDelegation(config) : null;
-  } catch (error) {
-    notifications().notify({
-      group: "run",
-      level: "error",
-      title: `Cannot run '${config.name}'`,
-      body: error instanceof Error ? error.message : String(error),
-    });
-    return;
-  }
-  if (delegated) {
-    await debugWithAgent(delegated, show);
-    return;
-  }
-  // Maven / Gradle: the build tool starts the JVM with a debug agent, the debugger attaches.
-  if (jdwpLaunch(config) && getAction("debug.attach")) {
-    await debugWithAgent(config, show);
-    return;
-  }
-  // `zig build run` (and other steps that run an executable) have no adapter of their own: debug
-  // through the executable config, which builds the binary first and launches it under CodeLLDB.
-  if (isZigBuildStep(config)) {
-    const target = zigDebugTarget(config, useRun.getState().configs);
-    if (target && getAction("debug.startConfig")) {
-      // Run the executable's before-launch build, then keep the clicked step as the session's
-      // origin so the Run widget, tab identity, rerun and stop follow what the user asked to debug.
-      if (!(await prepareLaunch(target, [config.id], show))) return;
-      await executeAction(
-        "debug.startConfig",
-        show === false ? { config: target, origin: config, show: false } : { config: target, origin: config },
-      );
-      return;
-    }
-  }
-  if (getAction("debug.startConfig")) {
-    await executeAction("debug.startConfig", debugArg);
-    return;
-  }
-  notifications().notify({
-    group: "run",
-    level: "warning",
-    title: "Debugger is not available",
-    body: tx`Running '${config.name}' without the debugger.`,
-    key: "run-no-debugger",
-  });
-  await startRun(config, undefined, undefined, { prepared: true, show });
-}
-
-async function debugSelected(arg?: unknown) {
-  if (arg !== "widget" && triggerFocusedServices(["debug"])) return;
-  await ensureConfigs();
-  if (currentFileSelected()) return runCurrentFile(true);
-  const config = selectedConfig();
-  if (!config) {
-    useRun.setState({ chooserOpen: true, chooserMode: "debug" });
-    return;
-  }
-  await debugConfig(config);
-}
-
-async function runContext(debug: boolean, arg?: unknown) {
-  if (!(await runContextAction(debug, arg))) nothingToRun();
+async function runContext(arg?: unknown) {
+  if (!(await runContextAction(arg))) nothingToRun();
 }
 
 /** "Current File" stays selected after running the file's context (which adopts a temporary configuration). */
-async function runCurrentFile(debug: boolean) {
-  await runContext(debug);
+async function runCurrentFile() {
+  await runContext();
   selectConfig(CURRENT_FILE);
-}
-
-/** Flutter Attach: `flutter attach` with the selected Flutter configuration, to an app started elsewhere. */
-async function flutterAttachSelected() {
-  await ensureConfigs();
-  const config = selectedConfig();
-  if (config?.kind !== "flutter") {
-    notifications().notify({
-      group: "run",
-      level: "info",
-      title: "Select a Flutter run configuration to attach with",
-      key: "run-flutter-attach",
-    });
-    return;
-  }
-  await executeAction("debug.startConfig", { ...config, params: { ...config.params, request: "attach" } });
 }
 
 /** The native Build menu's CMake submenu (`ide_host::menu::DYNAMIC_CMAKE_BUILD`). */
@@ -460,10 +300,6 @@ function configFromArg(arg: unknown): RunConfig | undefined {
  */
 function stopAction(arg?: unknown) {
   const ctx = getContext();
-  if (ctx.toolWindowFocus && ctx.activeToolWindow === "debug" && getAction("debug.stop")) {
-    void executeAction("debug.stop");
-    return;
-  }
   if (arg !== "widget" && triggerFocusedServices(["stop", "stop-all"], { onlyEnabled: true })) return;
   const running = runningSessions();
   if (ctx.toolWindowFocus && ctx.activeToolWindow === "run") {
@@ -473,7 +309,6 @@ function stopAction(arg?: unknown) {
       return;
     }
   }
-  const debug = useDebugRunSessions.getState().sessions;
   const items = [
     ...running.map((s): MenuItem => ({
       label: s.config.name,
@@ -487,21 +322,7 @@ function stopAction(arg?: unknown) {
       ? [{ label: "Build", icon: "build-project", run: () => void executeAction("build.stop") }]
       : []),
   ].filter((i): i is MenuItem & { run: () => void } => "run" in i && !!i.run);
-  // A Debug launch has no Run process: with nothing else to stop, the title-bar Stop reaches
-  // the debug session itself (the Debug window need not be focused).
-  if (items.length === 0) {
-    if (debug.length === 0) return;
-    if (debug.length === 1) {
-      debug[0]!.stop();
-      return;
-    }
-    const at = stopMenuAt(arg === "widget");
-    showContextMenu(at, [
-      { kind: "header", label: "Stop Process" },
-      ...debug.map((s): MenuItem => ({ label: s.name, verbatim: true, icon: "debug", run: () => s.stop() })),
-    ]);
-    return;
-  }
+  if (items.length === 0) return;
   if (items.length === 1) {
     items[0]!.run();
     return;
@@ -584,25 +405,7 @@ export function activate(): () => void {
         category: "Run",
         icon: "run",
         when: "projectOpen",
-        run: () => runUnitTests(unitTestsSelection.ids, "run"),
-      },
-      {
-        id: "unitTests.debug",
-        title: "Debug Unit Tests",
-        description: "Debugs the tests selected in the Unit Tests window, or all of them.",
-        category: "Run",
-        icon: "debug",
-        when: "projectOpen",
-        run: () => runUnitTests(unitTestsSelection.ids, "debug"),
-      },
-      {
-        id: "unitTests.runWithCoverage",
-        title: "Run Unit Tests with Coverage",
-        description: "Runs the tests selected in the Unit Tests window, or all of them, with coverage.",
-        category: "Run",
-        icon: "run-coverage",
-        when: "projectOpen",
-        run: () => runUnitTests(unitTestsSelection.ids, "coverage"),
+        run: () => runUnitTests(unitTestsSelection.ids),
       },
       {
         id: "unitTests.refresh",
@@ -678,13 +481,12 @@ export function activate(): () => void {
     registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
     registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
     registerServiceProvider(runServiceProvider),
-    registerDebugSessionExtension("tomcat", tomcatDebugExtension),
     registerRunServiceActions(),
     watchServiceRunningCount(),
     registerRunningProcessesProvider({
       id: "run",
       running: () =>
-        serviceSessions(useRun.getState().sessions, useDebugRunSessions.getState().serviceSessions)
+        serviceSessions(useRun.getState().sessions)
           .filter(liveServiceSession)
           .map((s) => ({ name: s.config.name })),
       // A closing window asks first, then shows the progress while these shut down; `kill`
@@ -696,21 +498,13 @@ export function activate(): () => void {
           void stopSession(s.id);
           if (kill) void stopSession(s.id);
         }
-        for (const d of useDebugRunSessions.getState().sessions) {
-          d.stop();
-          if (kill) d.stop();
-        }
       },
     }),
     onWorkflowSettingsChange((w) => w.console, applyConsoleSettings),
     registerExternalTools(),
     activateStackTrace(),
-    activateThreadDumps(),
-    listenForApplicationDeactivation(),
-    installBuildTomcatSync(),
     trackRecentConfigurations(),
     trackFailedTestSelection(),
-    useDebugRunSessions.subscribe(() => setContext("run.updatableRunning", updatableSessions().length > 0)),
     // A removed workspace member (or a closed project) takes its sessions,
     // temporary configurations and Services groups with it.
     // Only while the same project stays open: closing it tears its runs down separately.
@@ -732,36 +526,12 @@ export function activate(): () => void {
     }),
     registerActions([
       {
-        id: "run.updateApplication",
-        title: "Update Application",
-        category: "Run",
-        icon: "refresh",
-        when: "run.updatableRunning",
-        run: () => showApplicationUpdate(),
-      },
-      {
         id: "run.run",
         title: "Run",
         category: "Run",
         icon: "run",
         when: "projectOpen",
         run: ({ arg }) => runSelected(arg),
-      },
-      {
-        id: "run.debug",
-        title: "Debug",
-        category: "Run",
-        icon: "debug",
-        when: "projectOpen",
-        run: ({ arg }) => debugSelected(arg),
-      },
-      {
-        id: "run.attachUnity",
-        title: "Attach to Unity Process",
-        category: "Run",
-        icon: "debug",
-        when: "projectOpen",
-        run: () => showUnityAttach(),
       },
       {
         id: "run.runContext",
@@ -771,15 +541,7 @@ export function activate(): () => void {
         icon: "run",
         when: "projectOpen",
         keywords: ["run file", "run test"],
-        run: ({ arg }) => runContext(false, arg),
-      },
-      {
-        id: "run.debugContext",
-        title: "Debug Context Configuration",
-        category: "Run",
-        icon: "debug",
-        when: "projectOpen",
-        run: ({ arg }) => runContext(true, arg),
+        run: ({ arg }) => runContext(arg),
       },
       {
         id: "run.modifyContext",
@@ -905,15 +667,7 @@ export function activate(): () => void {
         when: "flutterProject",
         run: () => restartFlutterDaemon(),
       },
-      {
-        id: "run.flutterAttach",
-        title: "Flutter Attach",
-        category: "Run",
-        icon: "debug",
-        description: "Attach the debugger to the app of the selected Flutter configuration, started elsewhere",
-        when: "flutterProject",
-        run: () => flutterAttachSelected(),
-      },
+
       {
         id: "run.flutterHotReload",
         title: "Hot Reload",
@@ -940,9 +694,8 @@ export function activate(): () => void {
       },
       {
         id: "run.chooseConfig",
-        title: "Select Run/Debug Configuration…",
-        description:
-          'Run a configuration (hold Shift to debug); the title bar widget passes "select" to only select one',
+        title: "Select Run Configuration…",
+        description: 'Run a configuration; the title bar widget passes "select" to only select one',
         category: "Run",
         when: "projectOpen",
         run: async ({ arg }) => {
@@ -954,22 +707,7 @@ export function activate(): () => void {
           useRun.setState({ chooserOpen: true, chooserMode: arg === "select" ? "select" : "run" });
         },
       },
-      {
-        id: "run.chooseDebugConfig",
-        title: "Debug…",
-        description: "Choose a run/debug configuration and debug it",
-        category: "Run",
-        keywords: ["choose and debug configuration"],
-        when: "projectOpen",
-        run: async () => {
-          if (useRun.getState().chooserOpen || chooserJustClosed()) {
-            useRun.setState({ chooserOpen: false });
-            return;
-          }
-          await ensureConfigs();
-          useRun.setState({ chooserOpen: true, chooserMode: "debug" });
-        },
-      },
+
       {
         id: "run.editConfigs",
         title: "Edit Configurations…",
@@ -1002,19 +740,7 @@ export function activate(): () => void {
         keywords: ["pycharm", "webstorm", "intellij", "run.xml", "workspace.xml", "run configuration"],
         run: () => openImport("jetbrains"),
       },
-      {
-        id: "run.debugConfig",
-        title: "Debug Configuration",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          await ensureConfigs();
-          const config = configFromArg(arg);
-          const show = arg && typeof arg === "object" && "show" in arg ? (arg as { show?: boolean }).show : undefined;
-          if (config) await debugConfig(config, [], show);
-        },
-      },
+
       {
         id: "run.rerunFailed",
         title: "Rerun Failed Tests",
@@ -1124,34 +850,7 @@ export function activate(): () => void {
           else if (session.runId === null && session.status === "finished") onExit(session.exitCode, !!session.stopped);
         },
       },
-      {
-        id: "run.withExecutor",
-        title: "Run with Executor",
-        description:
-          "Runs with a contributed executor (`{ executor, config? }` or `{ executor, context }`): the given or selected configuration, or the context.",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          if (!arg || typeof arg !== "object" || typeof (arg as { executor?: unknown }).executor !== "string") return;
-          const { executor, config, context } = arg as { executor: string; config?: unknown; context?: unknown };
-          if (context !== undefined) {
-            if (!(await executeContext(executor, context === true ? undefined : context))) nothingToRun();
-            return;
-          }
-          await ensureConfigs();
-          if (config === undefined && currentFileSelected()) {
-            if (!(await executeContext(executor, undefined))) nothingToRun();
-            return;
-          }
-          const target = config !== undefined ? configFromArg(config) : selectedConfig();
-          if (!target) {
-            useRun.setState({ chooserOpen: true, chooserMode: "run" });
-            return;
-          }
-          await runWithExecutor(target, executor);
-        },
-      },
+
       {
         id: "run.createConfig",
         title: "Create Run Configuration",
@@ -1190,7 +889,6 @@ export function activate(): () => void {
       syncBuildTarget();
       const unsubRun = useRun.subscribe((s) => {
         syncBuildTarget();
-        setContext("run.updatableRunning", updatableSessions().length > 0);
         syncFlutterRunApps(s.sessions);
         setContext("run.flutterHotReloadable", !!hotReloadSession());
       });

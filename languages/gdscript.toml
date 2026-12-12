@@ -16,11 +16,3 @@ connect = "127.0.0.1:6005"
 root-markers = ["project.godot"]
 install-hint = "Open the project in the Godot editor, or install Godot 4 and set the Godot executable in Settings › Languages & Frameworks › Language Servers › godot"
 
-# Godot's debug adapter also lives in the editor (DAP over TCP, port 6006).
-[debugger]
-adapter = "godot"
-command = "godot"
-args = ["--headless", "--editor", "--path", "${root}", "--dap-port", "${port}"]
-transport = "tcp"
-connect = "127.0.0.1:6006"
-install-hint = "Open the project in the Godot editor, or install Godot 4 and set the Godot executable in Settings › Languages & Frameworks › Language Servers › godot"

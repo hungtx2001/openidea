@@ -33,7 +33,6 @@ const cfg = (over: Partial<RunConfig>): RunConfig => ({
   env: {},
   detected: false,
   isTest: false,
-  debugAdapter: "debugpy",
   ...over,
 });
 
@@ -118,7 +117,7 @@ describe("import summary", () => {
   });
 });
 
-describe("Run/Debug Configurations › Import from .vscode/launch.json", () => {
+describe("Run Configurations › Import from .vscode/launch.json", () => {
   let dispose: () => void;
   const detected = cfg({ id: "django:runserver", name: "manage.py runserver", command: "python3", detected: true });
 

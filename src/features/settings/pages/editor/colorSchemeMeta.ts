@@ -1,7 +1,7 @@
 import { ATTRIBUTES } from "@/platform/colorScheme";
 
 export const LANGUAGES = [...new Set(ATTRIBUTES.map((a) => a.path[0]!))].filter(
-  (s) => !["General", "Debugger", "Language Defaults", "Console Colors", "Git", "Diff & Merge"].includes(s),
+  (s) => !["General", "Language Defaults", "Console Colors", "Git", "Diff & Merge"].includes(s),
 );
 
 /**
@@ -22,7 +22,6 @@ export const languagePageId = (language: string) =>
 export const SCHEME_SUBPAGES = [
   { id: "editor.colorScheme.general", title: "General" },
   { id: "editor.colorScheme.language-defaults", title: "Language Defaults" },
-  { id: "editor.colorScheme.debugger", title: "Debugger" },
   { id: "editor.colorScheme.console-colors", title: "Console Colors" },
   { id: "editor.colorScheme.git", title: "Git" },
   { id: "editor.colorScheme.diff-and-merge", title: "Diff & Merge" },

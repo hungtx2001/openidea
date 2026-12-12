@@ -3,7 +3,6 @@ import { Icon, T } from "@/ui";
 import { useEditorBanners, type EditorBanner, type EditorBannerContribution } from "@/workbench/contributions";
 import { useDocMeta } from "../model/document";
 import styles from "./EditorArea.module.css";
-import { classFileBreakpointReason } from "@/platform/classFiles";
 import { sourceOriginArchiveName, useLibrarySourceOrigin } from "@/platform/libraryOrigin";
 import { gitRevisionOf } from "@/platform/virtualDocs";
 import { tx } from "@/platform/i18n";
@@ -41,7 +40,6 @@ export function VirtualBanner({
   description: string | null;
   path: string;
 }) {
-  const reason = classFileBreakpointReason(path);
   const sources = useLibrarySources(path, decompiled);
   const message = decompiled
     ? path.startsWith("csharp:")
@@ -60,12 +58,11 @@ export function VirtualBanner({
       actions.push({ label: "Choose Sources…", run: () => void executeAction("editor.chooseSources", path) });
   }
   const librarySource = !decompiled && !gitRevisionOf(path) && !path.startsWith("csharp:");
-  if (librarySource && !reason && !actions.length && !sources.message && !sources.busy) return null;
+  if (librarySource && !actions.length && !sources.message && !sources.busy) return null;
   return (
     <Banner icon={decompiled ? "info" : "lock"} level="warning" actions={actions}>
       <span>
         <T>{message}</T>
-        {reason && ` ${tx(reason)}`}
       </span>
       {sources.message && (
         <>

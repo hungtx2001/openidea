@@ -27,8 +27,6 @@ export const resharperWindows: Record<string, string[]> = {
   "code.smartTypeCompletion": ["Ctrl+Shift+Space"],
   "code.startNewLine": ["Shift+Enter"],
   "code.surroundWithLiveTemplate": ["Ctrl+Alt+J"],
-  "debug.attachToProcess": ["Ctrl+Alt+F5"],
-  "debug.viewBreakpoints": ["Ctrl+Shift+F8"],
   "editor.toggleLocalWhitespaces": [],
   "find.highlightUsages": ["Ctrl+Shift+F7"],
   "find.showUsages": ["Ctrl+Alt+F7"],

@@ -118,7 +118,6 @@ pub fn run() {
     match &local_data_dir {
         Ok(data) => {
             ide_tools::extend_process_path(data);
-            ide_dap::adapter::set_tools_root(ide_tools::tools_dir(data));
             ide_sdk::java::add_jdk_root(&ide_tools::jdk::jdks_dir(data));
         }
         Err(error) => tracing::error!("{error}"),

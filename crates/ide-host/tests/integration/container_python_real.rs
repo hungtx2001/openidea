@@ -130,7 +130,6 @@ async fn compose_target_is_the_python_interpreter() {
         env: Default::default(),
         detected: false,
         is_test: false,
-        debug_adapter: None,
         allow_parallel: false,
         extras: Default::default(),
     };

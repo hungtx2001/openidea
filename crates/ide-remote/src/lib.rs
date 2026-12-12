@@ -3,7 +3,6 @@
 //! ones in [`wsl`]).
 
 pub mod container_tunnel;
-pub mod delve;
 pub mod deploy;
 pub mod devcontainer;
 pub mod docker;
@@ -19,4 +18,4 @@ pub use deploy::{
 };
 pub use mapping::{Excludes, Mappings, ResolvedMapping};
 pub use service::{DeployedPath, DeploymentRoot, RemoteService, default_targets};
-pub use target::{RemoteDebug, RemoteRuns, RemoteStart};
+pub use target::{RemoteRuns, RemoteStart};

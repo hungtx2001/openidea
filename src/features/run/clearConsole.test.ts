@@ -31,7 +31,6 @@ const config: RunConfig = {
   env: {},
   detected: false,
   isTest: true,
-  debugAdapter: null,
 };
 const cls = ["CartTest"];
 const total = ["CartTest", "total"];

@@ -111,21 +111,6 @@ export function sampleTools(): ToolInfo[] {
     ),
     tool({ name: "gopls", languages: ["Go"], installMethod: "go install" }),
     tool({
-      name: "delve",
-      displayName: "Delve (Go debugger)",
-      kind: "debugger",
-      command: "dlv",
-      languages: ["Go"],
-      installMethod: "go install",
-    }),
-    tool({
-      name: "codelldb",
-      displayName: "CodeLLDB",
-      kind: "debugger",
-      languages: ["Rust", "C", "C++"],
-      installMethod: "GitHub release",
-    }),
-    tool({
       name: "kotlin-lsp",
       displayName: "Kotlin LSP (JetBrains)",
       languages: ["Kotlin"],

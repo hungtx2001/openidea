@@ -13,8 +13,6 @@ import * as lsp from "@/editor/lsp/lsp";
 import { diagnosticsExtension, setFileDiagnostics } from "@/editor/lsp/diagnostics";
 import { formatDocument } from "@/editor/lsp/format";
 import { vimExtension } from "@/features/vim/engine";
-import { breakpointGutter } from "@/features/debugger/editor/breakpointGutter";
-import { breakpointsOf, loadBreakpoints, toggleBreakpoint } from "@/features/debugger/breakpoints/store";
 import { createMemoryBackend } from "../backend";
 import { _resetLanguages } from "../cm/languages";
 import { DocumentManager, useDocMeta } from "./document";
@@ -151,19 +149,6 @@ describe("a hidden tab's kept view", () => {
     reload("one\ntwo\nthree\n");
     const shown = slot.mount(document.body);
     expect(getCM(shown)?.state.vim?.insertMode).toBe(true);
-  });
-
-  it("moves breakpoints with edits made while the tab is hidden", async () => {
-    localStorage.clear();
-    loadBreakpoints("/p");
-    const path = "/p/bp.py";
-    const { backend, model, slot } = await open(path, "a\nb\nc\n", (ctx) => breakpointGutter(ctx));
-    slot.mount(document.body);
-    toggleBreakpoint(path, 2);
-    await settle();
-    slot.unmount();
-    backend.patch(model.doc, [{ from: 0, to: 0, insert: "new\nnew\n" }]);
-    expect(breakpointsOf(path).map((b) => b.line)).toEqual([4]);
   });
 
   it("shows the same view again at its scroll offset", async () => {

@@ -23,8 +23,6 @@ export const resharperMacos: Record<string, string[]> = {
   "code.shrinkSelection": ["Alt+Down"],
   "code.smartTypeCompletion": ["Ctrl+Shift+Space"],
   "code.surroundWithLiveTemplate": ["Alt+Meta+J"],
-  "debug.attachToProcess": ["Ctrl+Alt+F5"],
-  "debug.viewBreakpoints": ["Shift+Meta+F8"],
   "editor.toggleLocalWhitespaces": [],
   "find.highlightUsages": ["Shift+Meta+F7"],
   "find.showUsages": ["Alt+Meta+F7"],

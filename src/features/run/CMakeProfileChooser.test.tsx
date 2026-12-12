@@ -44,7 +44,6 @@ const cmake = (profile: string): RunConfig => ({
   env: {},
   detected: true,
   isTest: false,
-  debugAdapter: null,
   params: { cmakeProfile: profile },
 });
 

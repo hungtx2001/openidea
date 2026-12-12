@@ -84,7 +84,6 @@ export const goBuildType: RunConfigTypeContribution = {
   icon: "file-go",
   description: "Build and run a Go application",
   defaults: { goKind: "build", scope: "package", target: ".", runAfterBuild: "true", useTags: "true" },
-  debugAdapter: "delve",
   terminal: false,
   fields,
   commandLine,

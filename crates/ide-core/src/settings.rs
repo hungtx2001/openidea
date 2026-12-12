@@ -38,7 +38,6 @@ pub struct Settings {
     pub build: BuildSettings,
     /// Build, Execution, Deployment › Console.
     pub console: ConsoleSettings,
-    pub debugger: DebuggerSettings,
     pub run: RunSettings,
     /// Tools › Terminal.
     pub terminal: TerminalSettings,
@@ -253,13 +252,10 @@ pub struct CMakeProfile {
     #[specta(optional)]
     pub preset: Option<CMakePresetRef>,
     /// Resolved from the toolchain when profiles are put to use (never saved): the `cmake`
-    /// to run (`ctest` next to it) and the debugger to prefer.
+    /// to run (`ctest` next to it).
     #[serde(skip)]
     #[specta(skip)]
     pub cmake_program: Option<std::path::PathBuf>,
-    #[serde(skip)]
-    #[specta(skip)]
-    pub debugger: Option<std::path::PathBuf>,
 }
 
 impl Default for CMakeProfile {
@@ -276,7 +272,6 @@ impl Default for CMakeProfile {
             toolchain: String::new(),
             preset: None,
             cmake_program: None,
-            debugger: None,
         }
     }
 }
@@ -313,7 +308,6 @@ pub struct Toolchain {
     pub build_tool: String,
     pub c_compiler: String,
     pub cxx_compiler: String,
-    pub debugger: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -411,7 +405,6 @@ impl Default for Settings {
             vcs: VcsSettings::default(),
             build: BuildSettings::default(),
             console: ConsoleSettings::default(),
-            debugger: DebuggerSettings::default(),
             run: RunSettings::default(),
             terminal: TerminalSettings::default(),
             external_diff: ExternalDiffSettings::default(),
@@ -1350,10 +1343,6 @@ pub struct PythonSettings {
     /// Default test runner (Settings › Python › Testing): `auto` (pytest when the project uses
     /// it, else unittest), `pytest` or `unittest`.
     pub test_runner: String,
-    /// What Profile runs Python under (Settings › Python › Profiler): `auto` (yappi when the
-    /// interpreter can import it, else py-spy where it is installed and samples without root, else
-    /// cProfile), `cprofile`, `py-spy` or `yappi`.
-    pub profiler: String,
 }
 
 impl Default for PythonSettings {
@@ -1367,7 +1356,6 @@ impl Default for PythonSettings {
             show_interpreter_paths: true,
             interpreter_paths: BTreeMap::new(),
             test_runner: "auto".into(),
-            profiler: "auto".into(),
         }
     }
 }

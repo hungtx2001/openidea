@@ -377,16 +377,6 @@ fn usages(langs: &[LanguageConfig]) -> BTreeMap<String, Usage> {
             add(&s.name, &s.command, ToolKind::LanguageServer, s.install_hint.as_ref(), &l.name);
         }
     }
-    let servers: HashSet<&str> = langs.iter().flat_map(|l| &l.language_servers).map(|s| s.name.as_str()).collect();
-    for l in langs {
-        if let Some(d) = &l.debugger {
-            // An adapter named like a server but launched differently (ElixirLS's
-            // `elixir-ls-debugger`) is a tool of its own, listed by its command.
-            let name =
-                if servers.contains(d.adapter.as_str()) && d.command != d.adapter { &d.command } else { &d.adapter };
-            add(name, &d.command, ToolKind::Debugger, d.install_hint.as_ref(), &l.name);
-        }
-    }
     for s in langs.iter().flat_map(|l| &l.language_servers).filter(|s| !s.features.is_empty()) {
         if let Some(u) = map.get_mut(&s.name) {
             u.companion = true;

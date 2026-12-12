@@ -288,16 +288,6 @@ mod tests {
     }
 
     #[test]
-    fn rule_order_prefers_earlier_patterns() {
-        let names = ["codelldb-aarch64-darwin.vsix", "codelldb-darwin-arm64.vsix", "codelldb-darwin-x64.vsix"];
-        let rules = crate::registry::find("codelldb").unwrap().asset_rules();
-        assert_eq!(select_asset(&names, rules, MAC_ARM), Some("codelldb-darwin-arm64.vsix"));
-        let old = ["codelldb-aarch64-darwin.vsix", "codelldb-x86_64-linux.vsix"];
-        assert_eq!(select_asset(&old, rules, MAC_ARM), Some("codelldb-aarch64-darwin.vsix"));
-        assert_eq!(select_asset(&old, rules, LINUX_X64), Some("codelldb-x86_64-linux.vsix"));
-    }
-
-    #[test]
     fn arm64_native_then_emulated_assets() {
         for os in [Os::Mac, Os::Windows, Os::Linux] {
             let rules = [rule(os, Arch::X64, "tool-x64"), rule(os, Arch::Arm64, "tool-arm64")];

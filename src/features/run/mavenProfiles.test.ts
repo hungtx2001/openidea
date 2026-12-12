@@ -40,7 +40,6 @@ const saved: RunConfig = {
   env: { SHOP: "saved" },
   detected: false,
   isTest: false,
-  debugAdapter: null,
 };
 
 const goal = (args: string[]) => ({ ...saved, env: {}, args });

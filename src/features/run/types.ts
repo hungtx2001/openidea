@@ -35,7 +35,6 @@ import { fastapiType, flaskType } from "./pythonWebTypes";
 import { doctestType, pythonType, unittestType } from "./pythonTypes";
 import { phpunitType } from "./phpunitTypes";
 import { cypressType } from "./cypressType";
-import { UNITY_CONFIG_KIND } from "./unity";
 
 export const COMPOUND = "compound";
 
@@ -163,7 +162,6 @@ const godot: RunConfigTypeContribution = {
   icon: "file-gdscript",
   description: "Run a Godot project's main scene or a chosen scene",
   ownsWorkingDirectory: true,
-  debugAdapter: "godot",
   fields: [
     {
       key: "projectDir",
@@ -223,7 +221,6 @@ const unreal: RunConfigTypeContribution = {
   icon: "file-cpp",
   group: "Unreal",
   description: "Open an Unreal Engine project in the editor, or in game mode",
-  debugAdapter: "lldb-dap",
   fields: [
     {
       key: "project",
@@ -355,7 +352,6 @@ const node: RunConfigTypeContribution = {
   label: "Node.js",
   icon: "file-js",
   description: "Run a JavaScript or TypeScript file with Node.js",
-  debugAdapter: "js-debug",
   fields: [
     {
       key: "interpreter",
@@ -546,7 +542,6 @@ const pytest: RunConfigTypeContribution = {
   icon: "file-python",
   description: "Run pytest tests",
   defaults: { command: "pytest" },
-  debugAdapter: "debugpy",
   fields: [
     {
       key: "command",
@@ -604,14 +599,6 @@ const pytest: RunConfigTypeContribution = {
 };
 
 export const BUILTIN_TYPES: readonly RunConfigTypeContribution[] = [
-  {
-    id: UNITY_CONFIG_KIND,
-    label: "Unity Editor",
-    icon: "attach-to-process",
-    debugOnly: true,
-    fields: [],
-    commandLine: () => null,
-  },
   shell,
   program,
   npm,
@@ -664,9 +651,6 @@ export function typeForConfig(
   return map.get(config.kind);
 }
 
-/** Only Debug applies to `c` (Remote JVM Debug, Go Remote…): it attaches and launches no process. */
-export const isDebugOnly = (c: Pick<RunConfig, "kind">, type = typeFor(c.kind)) => !!type?.debugOnly;
-
 /**
  * The params the type form edits for `config`: its own, else derived from its command
  * line; null when the type can't reproduce that command line (edited as a plain command).
@@ -677,8 +661,6 @@ export function formParams(config: RunConfig, type = typeForConfig(config)): Rec
   if (config.params && Object.keys(config.params).length && (type.id !== "go" || config.params.goKind))
     return { ...config.params };
   if (type.id === COMPOUND) return {};
-  // No command line to fall back to: the form stays, and an emptied field shows as required.
-  if (type.debugOnly) return { ...config.params };
   const derived = type.paramsFrom?.(config);
   if (!derived) return null;
   // Only when the form reproduces exactly what runs today.
@@ -742,7 +724,7 @@ function withEnv(env: Readonly<Record<string, string>>, set: Readonly<Record<str
 
 /** Whether "Emulate terminal in output console" applies to `config`. */
 export function terminalApplies(config: RunConfig, type = typeFor(config.kind)): boolean {
-  return config.kind !== COMPOUND && !config.isTest && type?.terminal !== false && !type?.debugOnly;
+  return config.kind !== COMPOUND && !config.isTest && type?.terminal !== false;
 }
 
 /** Required params that are empty and values the field rejects, by key. */
@@ -767,7 +749,6 @@ const TEMPLATE_KEYS = [
   "env",
   "cwd",
   "isTest",
-  "debugAdapter",
   "allowParallel",
   "includeSystemEnv",
   "envFiles",
@@ -798,7 +779,6 @@ export function blankTemplate(type: RunConfigTypeContribution): RunConfig {
       env: {},
       detected: false,
       isTest: false,
-      debugAdapter: type.debugAdapter ?? null,
     },
     newConfigDefaults(type),
     type,
@@ -830,7 +810,6 @@ export function newConfigOfType(
     env: {},
     detected: false,
     isTest: false,
-    debugAdapter: null,
     local: true,
     ...(folder ? { folder } : {}),
   };
@@ -849,6 +828,5 @@ export function newConfigOfType(
     }
   }
   const params = { ...newConfigDefaults(type), ...(template?.params ?? {}) };
-  const next = withParams({ ...base, ...copied }, params, type);
-  return type.debugAdapter ? { ...next, debugAdapter: type.debugAdapter } : next;
+  return withParams({ ...base, ...copied }, params, type);
 }

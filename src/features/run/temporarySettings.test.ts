@@ -29,7 +29,6 @@ const goal: RunConfig = {
   env: { JAVA_HOME: "/old/jdk" },
   detected: false,
   isTest: true,
-  debugAdapter: null,
 };
 
 let mavenHome = "/new/maven";

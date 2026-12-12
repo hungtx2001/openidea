@@ -14,7 +14,6 @@ const TOOLS = [
   ["buildTool", "Build Tool"],
   ["cCompiler", "C Compiler"],
   ["cxxCompiler", "C++ Compiler"],
-  ["debugger", "Debugger"],
 ] as const;
 
 type ToolKey = (typeof TOOLS)[number][0];

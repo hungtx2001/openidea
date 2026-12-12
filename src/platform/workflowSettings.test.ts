@@ -171,32 +171,6 @@ describe("validateWorkflow", () => {
     ).toEqual(DEFAULT_WORKFLOW.build);
   });
 
-  it("defaults debugger hotSwapAfterCompile to ask and validates enum options", () => {
-    expect(DEFAULT_WORKFLOW.debugger.hotSwapAfterCompile).toBe("ask");
-    expect(validateWorkflow({ debugger: { hotSwapAfterCompile: "always" } }).debugger.hotSwapAfterCompile).toBe(
-      "always",
-    );
-    expect(validateWorkflow({ debugger: { hotSwapAfterCompile: "never" } }).debugger.hotSwapAfterCompile).toBe("never");
-    expect(validateWorkflow({ debugger: { hotSwapAfterCompile: "invalid" } }).debugger.hotSwapAfterCompile).toBe("ask");
-  });
-
-  it("defaults debugger builtInServerPort to 63342 and clamps to valid unprivileged ports", () => {
-    expect(DEFAULT_WORKFLOW.debugger.builtInServerPort).toBe(63342);
-    expect(validateWorkflow({ debugger: { builtInServerPort: 63341 } }).debugger.builtInServerPort).toBe(63341);
-    expect(validateWorkflow({ debugger: { builtInServerPort: 80 } }).debugger.builtInServerPort).toBe(1024);
-    expect(validateWorkflow({ debugger: { builtInServerPort: 70000 } }).debugger.builtInServerPort).toBe(65535);
-  });
-
-  it("defaults C/C++ debugger paths to empty and accepts absolute and relative paths", () => {
-    const defaults = { gdbExecutable: "", lldbDapExecutable: "" };
-    expect(validateWorkflow({}).debugger.cpp).toEqual(defaults);
-    expect(
-      validateWorkflow({ debugger: { cpp: { gdbExecutable: 14, lldbDapExecutable: null } } }).debugger.cpp,
-    ).toEqual(defaults);
-    const cpp = { gdbExecutable: "tools/gdb-16", lldbDapExecutable: "/opt/LLVM Tools/lldb-dap" };
-    expect(validateWorkflow({ debugger: { cpp } }).debugger.cpp).toEqual(cpp);
-  });
-
   it("falls back to defaults for missing or malformed values", () => {
     expect(validateWorkflow(undefined)).toEqual(DEFAULT_WORKFLOW);
     const v = validateWorkflow({
