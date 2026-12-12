@@ -12,6 +12,5 @@ mod process;
 mod stop_group;
 #[cfg(windows)]
 mod stop_tree;
-mod tomcat_artifact;
 #[cfg(windows)]
 mod windows_output;

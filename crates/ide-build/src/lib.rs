@@ -19,7 +19,6 @@ mod process_numbers;
 pub mod sbt;
 pub mod surefire;
 mod sync;
-pub mod web;
 mod xml;
 
 pub use gradle::{GradleModel, GradleProject, GradleTask};

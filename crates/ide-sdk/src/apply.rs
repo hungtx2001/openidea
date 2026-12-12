@@ -2309,11 +2309,6 @@ pub fn apply_to_run_configs_in(configs: &mut [RunConfig], root: &Path, fallback:
                     }
                 }
             }
-            "tomcat" => {
-                if let Some(jdk) = &jdk {
-                    c.env.entry("JAVA_HOME".into()).or_insert_with(|| jdk.home.to_string_lossy().into_owned());
-                }
-            }
             // A JUnit configuration runs the module's own Maven or Gradle command line: it needs
             // that build's environment (its JDK), not another launcher or extra options.
             "junit" => apply_build_tool_env(c, root, s),

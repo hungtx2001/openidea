@@ -1248,31 +1248,6 @@ export const commands = {
 	 *  Without a run id, read reports in `module` written since `since_ms` (Unix epoch, ms).
 	 */
 	runTestReports: (module: string | null, sinceMs: number | null, run: number | null) => typedError<TestCaseReport[], IdeError>(__TAURI_INVOKE("run_test_reports", { module, sinceMs, run })),
-	runTomcatArtifacts: () => typedError<WebArtifact[], IdeError>(__TAURI_INVOKE("run_tomcat_artifacts")),
-	runTomcatBuild: (config: RunConfig_Deserialize, request: RequestId, onEvent: Channel<BuildEvent>, forceFull: boolean | null) => typedError<({
-	/**  Stable id, e.g. `npm:dev`, `cargo:run:app`, or a uuid for user-defined. */
-	id: string,
-	name: string,
-	/**  `npm` | `cargo` | `gradle` | `maven` | `go` | `python` | `pytest` | `make` | `shell` … */
-	kind: string,
-	command: string,
-	args: string[],
-	cwd: IpcPath | null,
-	env: { [key in string]: string },
-	/**  Detected configs are regenerated; user configs persist in `.openidea/run.toml`. */
-	detected: boolean,
-	/**  Test runner configs render results in the test tree. */
-	isTest: boolean,
-	/**  "Allow multiple instances": Run on a running config starts another one instead of restarting it. */
-	allowParallel?: boolean,
-}) & (RunExtras_Serialize) | null, IdeError>(__TAURI_INVOKE("run_tomcat_build", { config, request, onEvent, forceFull })),
-	runTomcatDeploymentAction: (config: RunConfig_Deserialize, deploymentIndex: number, action: string) => typedError<TomcatDeploymentInfo, IdeError>(__TAURI_INVOKE("run_tomcat_deployment_action", { config, deploymentIndex, action })),
-	runTomcatDeployments: (config: RunConfig_Deserialize) => typedError<TomcatDeploymentInfo[], IdeError>(__TAURI_INVOKE("run_tomcat_deployments", { config })),
-	runTomcatHome: (home: string) => typedError<TomcatHome_Serialize, IdeError>(__TAURI_INVOKE("run_tomcat_home", { home })),
-	runTomcatInstallations: () => typedError<TomcatInstallation_Serialize[], IdeError>(__TAURI_INVOKE("run_tomcat_installations")),
-	runTomcatLog: (config: RunConfig_Deserialize, logKind: string, currentFile: string | null, offset: number) => typedError<TomcatLogChunk_Serialize, IdeError>(__TAURI_INVOKE("run_tomcat_log", { config, logKind, currentFile, offset })),
-	runTomcatSync: (config: RunConfig_Deserialize, module: string, classPaths: string[], resourcesOnly: boolean) => typedError<boolean, IdeError>(__TAURI_INVOKE("run_tomcat_sync", { config, module, classPaths, resourcesOnly })),
-	runTomcatUpdate: (config: RunConfig_Deserialize, mode: string) => typedError<null, IdeError>(__TAURI_INVOKE("run_tomcat_update", { config, mode })),
 	/**  Temporary configurations as they are kept between sessions: without what settings derived. */
 	runWithoutDerived: (configs: RunConfig_Deserialize[]) => typedError<RunConfig_Serialize[], IdeError>(__TAURI_INVOKE("run_without_derived", { configs })),
 	/**  The tests of an `xcodebuild test` result bundle, as `xcresulttool` reports them (JSON). */
@@ -11141,72 +11116,6 @@ export type TextEdit = {
 	new_text: string,
 };
 
-export type TomcatDeploymentInfo = {
-	index: number,
-	name: string,
-	deployment: string,
-	contextPath: string,
-	descriptorName: string,
-};
-
-export type TomcatHome = TomcatHome_Serialize | TomcatHome_Deserialize;
-
-export type TomcatHome_Deserialize = {
-	version: string,
-	libraries?: string[],
-	tomee?: boolean,
-	httpPort?: number | null,
-	httpsPort?: number | null,
-	ajpPort?: number | null,
-	shutdownPort?: number | null,
-};
-
-export type TomcatHome_Serialize = {
-	version: string,
-	libraries: string[],
-	tomee: boolean,
-	httpPort?: number | null,
-	httpsPort?: number | null,
-	ajpPort?: number | null,
-	shutdownPort?: number | null,
-};
-
-export type TomcatInstallation = TomcatInstallation_Serialize | TomcatInstallation_Deserialize;
-
-export type TomcatInstallation_Deserialize = {
-	path: string,
-	version: string,
-	libraries?: string[],
-	name?: string | null,
-	base?: string | null,
-	tomee?: boolean,
-};
-
-export type TomcatInstallation_Serialize = {
-	path: string,
-	version: string,
-	libraries: string[],
-	name?: string | null,
-	base?: string | null,
-	tomee: boolean,
-};
-
-export type TomcatLogChunk = TomcatLogChunk_Serialize | TomcatLogChunk_Deserialize;
-
-export type TomcatLogChunk_Deserialize = {
-	file?: string | null,
-	text: string,
-	nextOffset: number,
-	reset: boolean,
-};
-
-export type TomcatLogChunk_Serialize = {
-	file?: string | null,
-	text: string,
-	nextOffset: number,
-	reset: boolean,
-};
-
 /**
  *  One tool of a toolchain as Settings › Toolchains shows it: the executable used (chosen, from the
  *  MinGW directory, else found on `PATH`) and its version, or why it cannot be used.
@@ -11687,13 +11596,6 @@ export type VirtualDocument = {
 export type Visibility = "public" | "protected" | 
 /**  Package / module / assembly scope (Java default, `internal`, `pub(crate)`, Go unexported). */
 "package" | "private";
-
-export type WebArtifact = {
-	id: string,
-	name: string,
-	module: string,
-	tool: string,
-};
 
 /**
  *  A web reference no language server resolves and where it points: `class="card"` →

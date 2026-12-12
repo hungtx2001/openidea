@@ -17,7 +17,6 @@ pub mod ruby_preload;
 pub mod ruby_reporter;
 pub mod scope;
 pub mod simulator;
-pub mod tomcat;
 mod utf8;
 pub mod wrap;
 pub mod xcode;

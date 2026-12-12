@@ -828,8 +828,7 @@ fn maven_runner_jre_overrides_the_project_jdk() {
                     "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005".into(),
                 );
             }
-            let mut configs =
-                [config.clone(), run("gradle", "gradle", &["build"]), run("tomcat", "catalina", &["run"])];
+            let mut configs = [config.clone(), run("gradle", "gradle", &["build"])];
             apply_to_run_configs(&mut configs, &root, &settings);
             assert_eq!(configs[0].env["JAVA_HOME"], expected.to_string_lossy());
             for other in &configs[1..] {
@@ -903,10 +902,8 @@ fn settings_win_over_a_generated_configurations_java_home() {
         ("gradle", "gradle:task:[\":\",\":app\"]:test", Some(gone.as_str()), new.as_str(), false),
         // A Gradle task of the user's own keeps its JDK.
         ("gradle", "my-task", Some(user.as_str()), user.as_str(), true),
-        // Tomcat keeps the JDK it carries: it is a field of that configuration.
-        ("tomcat", "tomcat:local", Some(user.as_str()), user.as_str(), true),
     ] {
-        let command = if kind == "tomcat" { "catalina" } else { "mvn" };
+        let command = "mvn";
         let mut config = run(kind, command, &["compile"]);
         config.id = id.into();
         config.detected = false;
@@ -3655,7 +3652,6 @@ fn saving_a_loaded_run_configuration_drops_what_settings_derived() {
         saved("go", "go", &["run", "."], &[]),
         saved("go", "go", &["mod", "tidy"], &[("GOPROXY", "off")]),
         saved("maven", "mvn", &["package"], &[]),
-        saved("tomcat", "catalina", &[], &[]),
         saved("ruby", "ruby", &["app.rb"], &[]),
         saved("rake", "bundle", &["exec", "rake"], &[("RAILS_ENV", "test")]),
         saved("godot", "godot", &["--path", "."], &[]),

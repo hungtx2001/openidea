@@ -424,9 +424,6 @@ async fn start_inner(
         return Err(IdeError::invalid("run configuration has no command"));
     }
     // Settings › Run Targets: over SSH, or in a container.
-    if config.kind == "tomcat" && config.extras.target.as_deref().is_some_and(|t| !t.is_empty()) {
-        return Err(IdeError::invalid("Tomcat Local requires the local machine"));
-    }
     if let Some(id) = config.extras.target.as_deref().filter(|t| !t.is_empty()) {
         let settings = project.settings.effective();
         let target = ide_remote::service::run_target(&settings, id)?;
@@ -484,7 +481,7 @@ async fn start_inner(
     // what makes the setting take effect without reopening the project.
     if config.kind == "maven" {
         ide_sdk::apply::prepare_maven_run(&mut config, root, &settings);
-    } else if matches!(config.kind.as_str(), "gradle" | "tomcat" | "junit") {
+    } else if matches!(config.kind.as_str(), "gradle" | "junit") {
         ide_sdk::apply::apply_to_run_configs_in(
             std::slice::from_mut(&mut config),
             root,
@@ -525,18 +522,6 @@ async fn start_inner(
             )));
         }
         config.command = ide_core::ipc_path::to_ipc(&executable);
-    }
-    if config.kind == "tomcat" {
-        if host.processes.list().iter().any(|r| r.running && r.config_id == config.id) {
-            return Err(IdeError::invalid("This Tomcat configuration is already running"));
-        }
-        let (root, cache) = (root.clone(), project.cache_dir.clone());
-        config = tokio::task::spawn_blocking(move || {
-            ide_run::tomcat::prepare(&root, &cache, &mut config)?;
-            Ok::<_, IdeError>(config)
-        })
-        .await
-        .map_err(|e| IdeError::internal(e.to_string()))??;
     }
     if matches!(config.kind.as_str(), "xcode" | "xcode-test" | ide_run::xcode_clean::KIND) {
         super::xcode_bsp::stop_index_build(&project.root).await;

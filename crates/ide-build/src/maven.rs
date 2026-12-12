@@ -132,11 +132,6 @@ fn reactor_for<'a>(m: &'a MavenModel, target: &'a MavenProject) -> &'a MavenProj
     ancestor.or(first).unwrap_or(target)
 }
 
-/// The linked reactor root owning the project at `pom` (project-relative).
-pub(crate) fn reactor_for_pom<'a>(m: &'a MavenModel, pom: &str) -> Option<&'a MavenProject> {
-    m.projects.iter().find(|p| p.pom == pom).map(|target| reactor_for(m, target))
-}
-
 /// The linked reactor root owning the project at `dir` (project-relative).
 pub(crate) fn reactor_for_dir<'a>(m: &'a MavenModel, dir: &str) -> Option<&'a MavenProject> {
     m.projects.iter().find(|p| p.dir == dir).map(|target| reactor_for(m, target))

@@ -32,7 +32,7 @@ import {
 import { SettingsFormContext, useSettingsForm } from "@/workbench/contributions";
 import { call, commands, isTauri, nextRequestId, type FileEntry, type Sdk } from "@/platform/ipc";
 import { mergeLibraryGroups } from "@/platform/libraries";
-import type { BuildModel, LibraryGroup, WebArtifact } from "@/bindings";
+import type { BuildModel, LibraryGroup } from "@/bindings";
 import { relativePath, useProject } from "@/platform/project";
 import { PageContext, useSearchQuery, useSetting, useSettingsFormFor } from "../components/context";
 import {
@@ -1854,7 +1854,6 @@ function ArtifactsSection() {
   const [libraries] = useProjectSetting<ProjectLibraryValid[] | undefined>("projectStructure.libraries");
   const artifacts = rawArtifacts ?? [];
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [webArtifacts, setWebArtifacts] = useState<WebArtifact[]>([]);
   // Maven and Gradle package their own archives; the IDE builds these only without a build tool
   // (Build › Build Artifacts, and Tomcat's "Deploy at the server startup").
   const model = useBuildModelData(root);
@@ -1862,18 +1861,6 @@ function ArtifactsSection() {
   const nameId = useId();
   const outId = useId();
   const mainClassId = useId();
-
-  useEffect(() => {
-    if (!root || !isTauri()) return;
-    let live = true;
-    call(commands.runTomcatArtifacts())
-      // Artifacts the IDE builds itself are the ones this page configures.
-      .then((list) => live && setWebArtifacts(list.filter((a) => a.tool !== "project")))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [root]);
 
   const activeIdx = selectedIdx >= 0 && selectedIdx < artifacts.length ? selectedIdx : artifacts.length > 0 ? 0 : -1;
   const current = activeIdx >= 0 ? artifacts[activeIdx]! : null;
@@ -2050,22 +2037,6 @@ function ArtifactsSection() {
               <Section title="Packaging Artifacts">
                 <div className={styles.note}>
                   <T>Configure JAR, WAR, or exploded WAR artifacts for packaging and application server deployment.</T>
-                </div>
-              </Section>
-            )}
-
-            {webArtifacts.length > 0 && (
-              <Section title="Detected Build Web Artifacts">
-                <div className={styles.entryList}>
-                  {webArtifacts.map((w) => (
-                    <div key={w.id} className={styles.entryRow}>
-                      <Icon name="file-archive" size={14} />
-                      <span className={styles.rootPath}>
-                        {w.name} ({w.module || "."})
-                      </span>
-                      <span className={styles.badge}>{w.tool}</span>
-                    </div>
-                  ))}
                 </div>
               </Section>
             )}

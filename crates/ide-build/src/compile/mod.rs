@@ -22,8 +22,7 @@ pub use single::{
 };
 pub use structure::{
     StructureBuildContext, StructureJdk, StructureRoots, artifact_file, artifact_output, language_release,
-    structure_build, structure_build_war, structure_compile_file_plan, structure_outputs, structure_plan,
-    structure_war_plan, structure_web_artifacts,
+    structure_build, structure_compile_file_plan, structure_outputs, structure_plan,
 };
 pub use tsc_watch::{tsc_watch, tsc_watch_roots};
 pub use up_to_date::{menu_up_to_date, record_menu_build};
