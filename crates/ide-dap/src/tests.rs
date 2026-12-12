@@ -4262,19 +4262,3 @@ async fn an_unbound_native_breakpoint_says_why() {
     assert!(h.manager.update_breakpoint_state(&path, 0, &json!({"id": 1, "verified": true, "line": 7})));
     assert_eq!(h.manager.breakpoint_states(&path)[0].message, None);
 }
-
-#[tokio::test]
-async fn cell_breakpoints_go_only_to_their_notebooks_kernel_session() {
-    use crate::jvm_memory::test_support::bare_session_of;
-    use std::path::Path;
-    let (a, b) = ("vscode-notebook-cell:/p/a.ipynb#c1", "vscode-notebook-cell:/p/b.ipynb#c1");
-    let mut kernel = bare_session_of(crate::NOTEBOOK_ADAPTER, "attach");
-    std::sync::Arc::get_mut(&mut kernel.session).unwrap().notebook_cells =
-        Some("vscode-notebook-cell:/p/a.ipynb#".into());
-    let python = bare_session_of("debugpy", "launch");
-    assert!(kernel.session.takes(Path::new(a)));
-    assert!(!kernel.session.takes(Path::new(b)), "another notebook's cells");
-    assert!(kernel.session.takes(Path::new("/p/lib.py")), "files the cells may call");
-    assert!(!python.session.takes(Path::new(a)));
-    assert!(python.session.takes(Path::new("/p/lib.py")));
-}

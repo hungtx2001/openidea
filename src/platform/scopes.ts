@@ -145,8 +145,6 @@ export interface ScopeContext {
   roots: readonly RootFolder[];
   modules: readonly ProjectModule[];
   scopes: readonly NamedScope[];
-  /** Folders outside the project that are not Non-Project Files either (scratches). */
-  ownFolders?: readonly string[];
 }
 
 const isAbsolute = (path: string) => path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path);
@@ -217,7 +215,7 @@ export function inScope(name: string, path: string, ctx: ScopeContext, dir = fal
     case "Tests":
       return inFileSet("test", path, ctx.roots, scopeRelative(path, ctx));
     case "Non-Project Files":
-      return scopeRelative(path, ctx) === null && !ctx.ownFolders?.some((d) => path === d || path.startsWith(`${d}/`));
+      return scopeRelative(path, ctx) === null;
   }
   const scope = ctx.scopes.find((s) => s.name === name);
   const node = scope ? compiled(scope.pattern) : null;

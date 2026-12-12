@@ -13,7 +13,6 @@ vi.mock("@/platform/ipc", async (orig) => {
 const { docCommentStubExtension } = await import("./docCommentStub");
 const { lspDoc } = await import("./lsp");
 const { useProject } = await import("@/platform/project");
-const { registerPendingEdits } = await import("@/editor/api");
 
 const ctx = { doc: 3, path: "/p/A.cs", language: "csharp", uiMode: "C#", readOnly: false };
 const views: EditorView[] = [];
@@ -76,25 +75,6 @@ describe("C# documentation comment stub", () => {
     expect(show(view)).toBe(typed);
     await settle();
     expect(ipc.lspDocCommentStub).toHaveBeenCalledOnce();
-  });
-
-  it("asks only once the typed slash reached the backend", async () => {
-    let synced = true;
-    let sending = Promise.resolve();
-    const unregister = registerPendingEdits(() => sending);
-    // As the editor's own sync listener, which runs after the stub's.
-    const sync = EditorView.updateListener.of((u) => {
-      if (!u.docChanged) return;
-      synced = false;
-      sending = new Promise((done) => setTimeout(() => ((synced = true), done())));
-    });
-    const seen: boolean[] = [];
-    ipc.lspDocCommentStub.mockImplementation(async () => (seen.push(synced), { status: "ok", data: null }));
-    type(editor("    //|", [sync]), "/");
-    await settle();
-    await settle();
-    unregister();
-    expect(seen).toEqual([true]);
   });
 
   it("asks with the file's indent", async () => {

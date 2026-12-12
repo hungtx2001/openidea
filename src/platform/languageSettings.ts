@@ -191,8 +191,6 @@ export interface LanguagesValid {
     testRunner: PythonTestRunner;
     /** What Profile runs Python under (Settings › Python › Profiler). */
     profiler: PythonProfiler;
-    /** matplotlib figures of Python runs go to the Plots tool window. */
-    showPlotsInToolWindow: boolean;
   };
   ruby: { interpreter: string };
   zig: { zig: string };
@@ -281,7 +279,7 @@ export interface LanguagesValid {
     previewLayout: MarkdownPreviewLayout;
     /** Preview font size in px; `null` follows the editor font size. */
     previewFontSize: number | null;
-    /** How single newlines inside a paragraph are rendered in Markdown previews and notebook Markdown cells. */
+    /** How single newlines inside a paragraph are rendered in Markdown previews. */
     softLineBreaks: MarkdownSoftLineBreaks;
     /** Run icons on shell code blocks and command lines. */
     runCommands: boolean;
@@ -344,7 +342,6 @@ export const DEFAULT_LANGUAGES: LanguagesValid = {
     interpreterPaths: {},
     testRunner: "auto",
     profiler: "auto",
-    showPlotsInToolWindow: true,
   },
   ruby: { interpreter: "" },
   zig: { zig: "" },
@@ -538,7 +535,6 @@ export function validateLanguages(raw: unknown): LanguagesValid {
       ),
       testRunner: oneOf(py.testRunner, PYTHON_TEST_RUNNERS, d.python.testRunner),
       profiler: oneOf(py.profiler, PYTHON_PROFILERS, d.python.profiler),
-      showPlotsInToolWindow: bool(py.showPlotsInToolWindow, d.python.showPlotsInToolWindow),
     },
     ruby: { interpreter: text(ruby.interpreter, d.ruby.interpreter) },
     zig: { zig: text(zig.zig, d.zig.zig) },
@@ -638,7 +634,7 @@ export function validateLanguages(raw: unknown): LanguagesValid {
 }
 
 /**
- * Markdown preview (and notebook Markdown cell) font size in px: Languages &
+ * Markdown preview font size in px: Languages &
  * Frameworks › Markdown, else the editor font size, as IDEA defaults it.
  */
 export function markdownPreviewFontSize(settings: unknown): number {

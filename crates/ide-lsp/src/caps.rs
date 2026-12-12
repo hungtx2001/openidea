@@ -174,9 +174,7 @@ pub fn client_capabilities() -> Value {
             "serverStatusNotification": true,
             "java-analyzer/springBeanMarkersChanged": true,
             "java-analyzer/springAopMarkersChanged": true
-        },
-        // Jupyter notebooks: code cells are synced with `notebookDocument/*` (see `notebook.rs`).
-        "notebookDocument": { "synchronization": { "dynamicRegistration": false, "executionSummarySupport": false } }
+        }
     })
 }
 
@@ -227,9 +225,9 @@ struct DocumentFilter {
 const LANGUAGE_ALIASES: &[(&str, &str)] = &[("aspnetcorerazor", "razor")];
 
 impl DocumentFilter {
-    /// `None` when the filter can't be read: not an object, a field this doesn't know (a
-    /// notebook's), or one of the wrong type. Such a filter selects no document, rather than
-    /// more documents than the server meant.
+    /// `None` when the filter can't be read: not an object, a field this doesn't know, or one
+    /// of the wrong type. Such a filter selects no document, rather than more documents than
+    /// the server meant.
     fn parse(filter: &Value) -> Option<Self> {
         let fields = filter.as_object()?;
         if fields.keys().any(|key| !matches!(key.as_str(), "language" | "scheme" | "pattern")) {
@@ -527,34 +525,6 @@ impl ServerCaps {
             .unwrap_or_default()
     }
 
-    /// Whether `notebookDocumentSync` takes Jupyter notebooks (`file:`) with cells of `language`:
-    /// a selector that names no notebook, or `jupyter-notebook` / `*`, and no cell languages or
-    /// `language` among them.
-    pub fn syncs_notebooks(&self, language: &str) -> bool {
-        let Some(selectors) = self.raw.pointer("/notebookDocumentSync/notebookSelector").and_then(Value::as_array)
-        else {
-            return false;
-        };
-        selectors.iter().any(|s| {
-            let notebook = match s.get("notebook") {
-                None | Some(Value::Null) => true,
-                Some(Value::String(kind)) => kind == "jupyter-notebook" || kind == "*",
-                Some(filter) => {
-                    filter
-                        .get("notebookType")
-                        .and_then(Value::as_str)
-                        .is_none_or(|t| t == "jupyter-notebook" || t == "*")
-                        && filter.get("scheme").and_then(Value::as_str).is_none_or(|s| s == "file")
-                }
-            };
-            let cells = match s.get("cells").and_then(Value::as_array) {
-                None => true,
-                Some(cells) => cells.iter().any(|c| c.get("language").and_then(Value::as_str) == Some(language)),
-            };
-            notebook && cells && (s.get("notebook").is_some() || s.get("cells").is_some())
-        })
-    }
-
     /// `workspace.fileOperations.<op>` registration options (`op`: `willRename`, `didRename`).
     pub fn file_operation(&self, op: &str) -> Option<&Value> {
         self.raw.pointer(&format!("/workspace/fileOperations/{op}")).filter(|v| v.is_object())
@@ -832,12 +802,10 @@ mod tests {
         for (id, selector) in [
             ("6", json!([])),
             ("7", json!([{ "pattern": "**/*.{cshtml" }])),
-            ("8", json!([{ "notebook": "jupyter-notebook" }])),
             ("9", json!("**/*.cshtml")),
             // A field of the wrong type doesn't drop out, widening the filter to the others.
             ("10", json!([{ "language": 42, "scheme": "file" }])),
             ("11", json!([{ "scheme": "file", "pattern": 7 }])),
-            ("12", json!([{ "language": "razor", "notebookType": "x" }])),
             ("13", json!([7])),
         ] {
             let options = json!({ "documentSelector": selector });
@@ -946,26 +914,6 @@ mod tests {
         c.restrict(r.clone());
         c.register("textDocument/codeAction", Some(&json!({ "codeActionKinds": ["quickfix", "refactor.inline"] })));
         assert_eq!(c.code_action_kinds(), Some(vec!["refactor.inline".into()]));
-    }
-
-    #[test]
-    fn notebook_sync_selectors() {
-        let syncs = |selector: Value| {
-            ServerCaps::parse(json!({ "notebookDocumentSync": { "notebookSelector": [selector] } }))
-                .syncs_notebooks("python")
-        };
-        // basedpyright
-        assert!(syncs(json!({
-            "notebook": { "scheme": "file", "notebookType": "jupyter-notebook" }, "cells": [{ "language": "python" }]
-        })));
-        // Ruff: any notebook with Python cells.
-        assert!(syncs(json!({ "cells": [{ "language": "python" }] })));
-        assert!(syncs(json!({ "notebook": "*" })));
-        assert!(!syncs(json!({ "notebook": "interactive" })));
-        assert!(!syncs(json!({ "notebook": { "notebookType": "jupyter-notebook", "scheme": "untitled" } })));
-        assert!(!syncs(json!({ "cells": [{ "language": "r" }] })));
-        assert!(!syncs(json!({})));
-        assert!(!ServerCaps::parse(json!({ "textDocumentSync": 2 })).syncs_notebooks("python"));
     }
 
     #[test]

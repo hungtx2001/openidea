@@ -21,10 +21,6 @@ pub struct IndexScan {
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum IdeEvent {
-    /// A Python run saved a matplotlib figure for the Plots tool window (a PNG file).
-    PlotAdded {
-        path: String,
-    },
     /// Project window membership or selection changed.
     WindowGroupsChanged,
     /// A phone paired with this desktop, connected, disconnected or was removed.
@@ -267,27 +263,6 @@ pub enum IdeEvent {
     /// Prompt `id` was answered (in any window) or gave up.
     AskpassDone {
         id: u64,
-    },
-    /// An external `/api/file` request asks the target project window to confirm opening a file;
-    /// answered with `web_file_api_confirm`.
-    FileApiConfirm {
-        id: u64,
-        source: String,
-        path: crate::IpcPath,
-        line: Option<u32>,
-    },
-    /// File-open confirmation prompt `id` was answered or cancelled.
-    FileApiConfirmDone {
-        id: u64,
-    },
-    /// The kernel of an open notebook changed state (`starting`, `idle`, `busy`,
-    /// `dead`); `message` says why it failed to start or died.
-    NotebookKernel {
-        /// Backend document incarnation; stale queued events cannot target a reopen.
-        id: String,
-        path: crate::IpcPath,
-        state: String,
-        message: Option<String>,
     },
 }
 

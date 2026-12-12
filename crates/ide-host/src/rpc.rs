@@ -383,8 +383,7 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
         | IdeEvent::RemoteConnectionLost { .. }
         | IdeEvent::UpdateStatusChanged { .. }
         | IdeEvent::UpdateAvailable { .. } => false,
-        IdeEvent::PlotAdded { .. }
-        | IdeEvent::ProjectTrustChanged { .. }
+        IdeEvent::ProjectTrustChanged { .. }
         | IdeEvent::Direnv { .. }
         | IdeEvent::FlutterDevices { .. }
         | IdeEvent::FsChanged { .. }
@@ -416,10 +415,7 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
         | IdeEvent::SettingsChanged { .. }
         | IdeEvent::ProjectRootsChanged { .. }
         | IdeEvent::Askpass { .. }
-        | IdeEvent::AskpassDone { .. }
-        | IdeEvent::FileApiConfirm { .. }
-        | IdeEvent::FileApiConfirmDone { .. }
-        | IdeEvent::NotebookKernel { .. } => true,
+        | IdeEvent::AskpassDone { .. } => true,
     }
 }
 

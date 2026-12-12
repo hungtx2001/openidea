@@ -119,8 +119,6 @@ pub struct Connection {
     /// Remote ports forwarded to this machine (Ports tool window), by host (`None`: the remote
     /// host itself) and remote port.
     forwards: Mutex<Vec<(ForwardKey, Forward)>>,
-    /// Ports of the remote built-in web server forwarded here, by remote port.
-    web_forwards: Mutex<Vec<(u16, Forward)>>,
 }
 
 /// A forwarded port's host (`None`: the remote host itself) and remote port.
@@ -954,7 +952,6 @@ pub async fn remote_connect(
         phones: Mutex::default(),
         session,
         forwards: Mutex::new(Vec::new()),
-        web_forwards: Mutex::new(Vec::new()),
         exec,
     });
     let _ = connection_slot.set(Arc::downgrade(&connection));
@@ -1320,34 +1317,6 @@ async fn open_forward(c: &Connection, host: Option<&str>, remote_port: u16) -> I
     }
 }
 
-/// `web_url` answers with the remote host's built-in web server, on its loopback: the URL's
-/// port is forwarded here. A WSL distribution shares this machine's loopback already.
-async fn forward_web_url(c: &Connection, url: &str) -> IdeResult<String> {
-    let Some((port, path)) = url.strip_prefix("http://127.0.0.1:").and_then(|rest| rest.split_once('/')) else {
-        return Ok(url.to_owned());
-    };
-    let Ok(remote) = port.parse::<u16>() else { return Ok(url.to_owned()) };
-    let existing = c.web_forwards.lock().iter().find(|(p, _)| *p == remote).map(|(_, f)| f.port());
-    let local = match existing {
-        Some(local) => local,
-        None => {
-            let forward = if let Some(session) = c.session.clone() {
-                Forward::Ssh(ide_ssh::Tunnel::listen_on(session, Some(remote), "127.0.0.1", remote).await?)
-            } else if let Some(exec) = c.exec.clone() {
-                Forward::Container(
-                    ide_remote::container_tunnel::Tunnel::listen(exec, remote, "127.0.0.1", remote).await?,
-                )
-            } else {
-                return Ok(url.to_owned());
-            };
-            let local = forward.port();
-            c.web_forwards.lock().push((remote, forward));
-            local
-        }
-    };
-    Ok(format!("http://127.0.0.1:{local}/{path}"))
-}
-
 /// Forwards the `forwardPorts` of the dev container's configuration (the local folder's).
 async fn forward_configured_ports(c: &Connection, folder: &str, config: &str) {
     let local = std::path::PathBuf::from(folder);
@@ -1497,17 +1466,13 @@ pub async fn remote_invoke(
         }
     }
     let mirrored = (cmd == "doc_edit").then(|| args.clone());
-    let web_url = cmd == "web_url";
     let call = Invoke { window: SERVER_WINDOW.into(), cmd, args };
     let reply = invoke_reply(&c.peer, call).await;
     // These commands finish streaming before their reply. Other commands may retain their channels.
     if let Some(id) = finite_channel {
         c.channels.lock().remove(&id);
     }
-    let mut result = reply.map_err(|e| lost_connection_error(older_server_error(e, &c.server_version, &c.host), &c))?;
-    if web_url && let Some(url) = result.as_str() {
-        result = Value::String(forward_web_url(&c, url).await?);
-    }
+    let result = reply.map_err(|e| lost_connection_error(older_server_error(e, &c.server_version, &c.host), &c))?;
     if let Some(edit) = mirrored.and_then(|args| MirroredEdit::of(&args, &result)) {
         mirror_edit(window.app_handle(), &c, &label, window.label(), edit);
     }
@@ -1670,7 +1635,7 @@ mod tests {
 
     #[test]
     fn a_command_missing_on_a_server_of_another_version_says_which_versions() {
-        let missing = || IdeError::unavailable("-32601: command web_url is not available remotely");
+        let missing = || IdeError::unavailable("-32601: command doc_edit is not available remotely");
         let e = older_server_error(missing(), "0.1.32", "box");
         assert_eq!(e.kind, ide_core::error::ErrorKind::Unavailable);
         assert!(
@@ -1681,7 +1646,7 @@ mod tests {
             "{}",
             e.message
         );
-        assert!(e.message.contains("command web_url is not available remotely"), "{}", e.message);
+        assert!(e.message.contains("command doc_edit is not available remotely"), "{}", e.message);
         // The same version, or another error: unchanged.
         assert_eq!(older_server_error(missing(), env!("CARGO_PKG_VERSION"), "box").message, missing().message);
         let other = older_server_error(IdeError::unavailable("No such file"), "0.1.32", "box");
@@ -1744,7 +1709,6 @@ mod tests {
             session: None,
             exec: None,
             forwards: Mutex::new(Vec::new()),
-            web_forwards: Mutex::new(Vec::new()),
         }
     }
 

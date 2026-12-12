@@ -5,7 +5,7 @@
  */
 import { EditorView } from "@codemirror/view";
 import { lazyComponent, lazyWhen } from "@/ui";
-import { activeEditor, focusedCellEditor, registerEditorContribution } from "@/editor/api";
+import { activeEditor, registerEditorContribution } from "@/editor/api";
 import { executeAction, registerActions } from "@/platform/actions";
 import { onFilesMoved, pendingFileMoves } from "@/platform/fileOps";
 import { call, commands, IpcError, isTauri, onIdeEvent } from "@/platform/ipc";
@@ -106,9 +106,6 @@ export function editorSelectionText(): string | null {
 
 /** The active editor's caret line (and where to show a popup for it). */
 export function caretLine(): { path: string; line: number; text: string; at?: { x: number; y: number } } | null {
-  // A notebook cell editor has no line in a bookmarkable file yet: no bookmark rather
-  // than the last text tab's caret (the notebook's own lines are a later step).
-  if (focusedCellEditor()) return null;
   const handle = activeEditor();
   if (!handle) return null;
   const head = handle.view.state.selection.main.head;
@@ -153,7 +150,7 @@ function lineText(path: string, line: number): string {
 
 function activeFileBookmarkTargets(): { path: string; dir: boolean }[] {
   const service = maybeEditorService();
-  const path = service ? service.activePath() : focusedCellEditor() ? null : activeEditor()?.ctx.path;
+  const path = service ? service.activePath() : activeEditor()?.ctx.path;
   return path && !isVirtualUri(path) ? [{ path, dir: false }] : [];
 }
 
@@ -526,11 +523,6 @@ export function activate(): void | (() => void) {
           if (typeof a.path === "string" && typeof a.line === "number") {
             const { path, line } = a as { path: string; line: number };
             updateBookmarks((list) => toggleBookmark(list, path, line, lineText(path, line)));
-            return;
-          }
-          if (focusedCellEditor()) {
-            const targets = activeFileBookmarkTargets();
-            updateBookmarkData((d) => togglePathBookmarks(d, targets));
             return;
           }
           const at = caretLine();

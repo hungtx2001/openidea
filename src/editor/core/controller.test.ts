@@ -259,10 +259,10 @@ describe("EditorController disk conflict notification", () => {
 
 describe("EditorController", () => {
   it("adopts a document a comparison window hands over and shows it in a text tab", async () => {
-    const backend = createMemoryBackend({ "/p/n.ipynb": "{}\n" });
-    const handed = await backend.open("/p/n.ipynb");
+    const backend = createMemoryBackend({ "/p/n.custom": "{}\n" });
+    const handed = await backend.open("/p/n.custom");
     await backend.edit(handed.id, handed.version, [{ from: 0, to: 0, insert: "mine " }]);
-    // A notebook editor keeps its own document, loaded from disk, so it would not show the changes.
+    // A custom editor keeps its own document, loaded from disk, so it would not show the changes.
     const lifecycle = {
       isDirty: () => false,
       flush: async () => {},
@@ -273,14 +273,14 @@ describe("EditorController", () => {
       close: async () => {},
     };
     const stopKind = registerEditorKind({
-      kind: "adopt-test-notebook",
+      kind: "adopt-test-document",
       component: () => null,
       title: (i) => i.key,
       document: lifecycle as never,
     });
     const stopProvider = registerFileEditorProvider({
-      id: "adopt-test-notebook",
-      resolve: (path) => ({ kind: "adopt-test-notebook", key: `notebook:${path}`, path }),
+      id: "adopt-test-document",
+      resolve: (path) => ({ kind: "adopt-test-document", key: `document:${path}`, path }),
     });
     const stop = () => {
       stopProvider();
@@ -289,11 +289,11 @@ describe("EditorController", () => {
     try {
       ctrl = new EditorController(backend);
       ctrl.start();
-      expect(await ctrl.adoptDocument("/p/n.ipynb", handed.id)).toBe(handed.id);
+      expect(await ctrl.adoptDocument("/p/n.custom", handed.id)).toBe(handed.id);
       await backend.close(handed.id);
-      expect(ctrl.manager.get("/p/n.ipynb")?.getMeta().dirty).toBe(true);
-      await vi.waitFor(() => expect(findTab(useTabs.getState(), fileKey("/p/n.ipynb"))).not.toBeNull());
-      expect(findTab(useTabs.getState(), "notebook:/p/n.ipynb")).toBeNull();
+      expect(ctrl.manager.get("/p/n.custom")?.getMeta().dirty).toBe(true);
+      await vi.waitFor(() => expect(findTab(useTabs.getState(), fileKey("/p/n.custom"))).not.toBeNull());
+      expect(findTab(useTabs.getState(), "document:/p/n.custom")).toBeNull();
     } finally {
       stop();
     }

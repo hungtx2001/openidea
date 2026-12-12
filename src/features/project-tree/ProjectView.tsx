@@ -898,7 +898,7 @@ export function ProjectView() {
     // The rows the drag started on, roots included: they name the drag and fill its payload.
     let nodes: ProjectNode[] = [];
     let paths: string[] = [];
-    // What an OS drag out of the window carries: groups ("External Libraries") have no folder.
+    // What an OS drag out of the window carries: groups ("library sources") have no folder.
     let outNodes: ProjectNode[] = [];
     // Files and folders can be dropped on the agent composer as references; an
     // editor opens only files, so folders carry the trailing slash `findDirs`

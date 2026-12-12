@@ -5,7 +5,7 @@
  * groups of a build — for solution and project files directly in a content root
  * only: a repository holding .NET code in subfolders keeps it in its folders. The model comes from the one shared workspace scan
  * (`ensureDotnetModel`, the scan the NuGet window and context actions share);
- * roots re-register in place on change (as External Libraries does) and nothing
+ * roots re-register in place on change (as a contributed root does) and nothing
  * registers while the model is empty. The scan starts only when the file index
  * shows .NET files (a cheap index lookup, retried once indexing finishes), so a
  * workspace without .NET pays nothing on open. Discovery states (#5635 item 4)

@@ -66,7 +66,7 @@ import {
   type MarkerDeps,
 } from "./implementationGutter";
 import { importBindings } from "./inheritanceGraph";
-import { registerPendingEdits, setLibraryRoots } from "@/editor/api";
+import { setLibraryRoots } from "@/editor/api";
 
 const ALL = enabledGroups({ showGutterIcons: true, gutterIconsDisabled: [] });
 
@@ -922,32 +922,6 @@ describe("inheritance gutter", () => {
         extensions: [lspDoc.of(ctx), iconAreaExtension, implementationGutter(ctx)],
         parent: document.body,
       });
-
-    it("does not send the first outline request of a pass that an edit made stale", async () => {
-      vi.useFakeTimers();
-      const calls: string[] = [];
-      setInvokeRoute(async (command, args) => {
-        calls.push(command);
-        if (command === "doc_outline") return [];
-        return (args as { positions?: Pos[] }).positions?.map(() => []) ?? null;
-      });
-      let release!: () => void;
-      const synced = new Promise<void>((resolve) => (release = resolve));
-      const off = registerPendingEdits(() => synced);
-      const view = mount();
-      try {
-        await vi.advanceTimersByTimeAsync(500);
-        view.dispatch({ changes: { from: 0, insert: "// edited\n" } });
-        release();
-        await vi.advanceTimersByTimeAsync(500);
-        expect(calls.filter((x) => x === "doc_outline")).toHaveLength(1);
-      } finally {
-        off();
-        view.destroy();
-        setInvokeRoute(null);
-        vi.useRealTimers();
-      }
-    });
 
     it("clears the ↑ marker of a line that an edit made a non-impl", async () => {
       vi.useFakeTimers();

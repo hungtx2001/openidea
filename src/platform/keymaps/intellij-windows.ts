@@ -139,7 +139,7 @@ export const intellijWindows: Record<string, string[]> = {
   "editor.selectLine": [],
   "code.startNewLine": ["Shift+Enter"],
   "code.startNewLineBefore": ["Ctrl+Alt+Enter"],
-  // Before the HTTP / SQL consoles' Ctrl+Enter (Run), which wins there.
+  // Before other Ctrl+Enter handlers, which win there.
   "code.splitLine": ["Ctrl+Enter"],
   "editor.up": [],
   "editor.down": [],
@@ -253,8 +253,6 @@ export const intellijWindows: Record<string, string[]> = {
   "settings.copyPath": [],
   "file.projectStructure": ["Ctrl+Alt+Shift+S"],
   "file.openProject": [],
-  "file.newScratchFile": ["Ctrl+Alt+Shift+Insert"],
-  "file.newScratchBuffer": [],
   "editor.closeTab": ["Ctrl+F4"],
   "toolwindow.closeContent": ["Ctrl+F4", "Ctrl+Shift+F4"],
   "editor.reopenClosedTab": [],
@@ -359,8 +357,6 @@ export const intellijWindows: Record<string, string[]> = {
   "run.run": ["Shift+F10"],
   "run.debug": ["Shift+F9"],
   "run.runContext": ["Ctrl+Shift+F10"],
-  // In HTML editors (keyWhen) Run opens the browser; listed later, so it wins over run.runContext.
-  "web.openInBrowser": ["Ctrl+Shift+F10"],
   "run.debugContext": [],
   "run.stop": ["Ctrl+F2"],
   "workbench.stopBackgroundProcesses": ["Ctrl+Shift+F2"],
@@ -489,15 +485,6 @@ export const intellijWindows: Record<string, string[]> = {
   "markdown.editorOnly": [],
   "markdown.editorAndPreview": [],
   "markdown.previewOnly": [],
-  // HTTP Client / Database console: run the request or statement at the caret.
-  "http.runRequest": ["Ctrl+Enter"],
-  "graphql.runQuery": ["Ctrl+Enter"],
-  "http.runAll": [],
-  // Notebook (keyWhen: notebookFocus); Alt+Enter stays Show Intentions.
-  "notebook.runCell": ["Ctrl+Enter"],
-  "notebook.runCellSelectBelow": ["Shift+Enter"],
-  "notebook.runCellInsertBelow": [],
-  "python.console.executeSelection": ["Alt+Shift+E"],
   // Git Log / File History (outside popups).
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "services.addService": ["Alt+Insert"],

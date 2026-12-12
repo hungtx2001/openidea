@@ -33,7 +33,6 @@ mod library_source;
 mod loading;
 mod maven_placeholder;
 mod message_requests;
-mod notebook;
 mod phoxite;
 mod pull;
 mod razor;
@@ -66,7 +65,6 @@ pub use jdtls::stream_trace::JdtStreamTracer;
 pub use kotlin_lsp::{KotlinDebugServer, KotlinDebugUnavailable};
 pub use launch::{LaunchError, Launcher, ProcessLauncher};
 pub use message_requests::answer as answer_message_request;
-pub use notebook::{NotebookCell, NotebookCellDoc, NotebookCellText, cell_uri};
 pub use scope::{CandidateFiles, CandidateFn, CandidateQuery, MAX_CANDIDATES};
 pub use uri::{path_to_uri_string, uri_target, uri_to_path};
 
@@ -195,8 +193,6 @@ struct DocState {
     servers: Vec<Attached>,
     /// Open YAML document whose filename does not match a Compose glob and whose content is Compose.
     compose_detected: bool,
-    /// The notebook a code cell belongs to: synced through `notebookDocument/*`, not as a file.
-    notebook: Option<PathBuf>,
     /// When the servers last got new text (open or change): diagnostics published before are stale.
     changed: std::time::Instant,
     flutter_outline: Option<FlutterOutline>,
@@ -466,8 +462,6 @@ pub struct LspManager {
     /// replaced in place (a SNAPSHOT installed again) is read again.
     virtual_stamps: Mutex<HashMap<String, virtual_doc::ArchiveStamp>>,
     injections: injections::State,
-    /// Open notebooks by path. Locked before `docs` when both are.
-    notebooks: Mutex<HashMap<PathBuf, notebook::NotebookState>>,
     /// The HTML of open Razor documents, for Roslyn's HTML requests.
     razor: razor::State,
     /// Source archives attached via `java-analyzer/attachSources`, replayed after a server restart.
@@ -796,7 +790,6 @@ impl LspManager {
             virtual_docs: Mutex::new(HashMap::new()),
             virtual_stamps: Mutex::new(HashMap::new()),
             injections: injections::State::default(),
-            notebooks: Mutex::new(HashMap::new()),
             razor: razor::State::default(),
             attached_java_sources: Mutex::new(HashMap::new()),
             java_sources_replayed_hook: RwLock::new(None),
@@ -1241,13 +1234,8 @@ impl LspManager {
     /// enabled in settings.
     fn attach_fallbacks(&self) {
         let _gate = self.injections.gate.lock();
-        let open: Vec<(DocId, LanguageId, PathBuf)> = self
-            .docs
-            .lock()
-            .iter()
-            .filter(|(_, d)| d.notebook.is_none())
-            .map(|(id, d)| (*id, d.language.clone(), d.path.clone()))
-            .collect();
+        let open: Vec<(DocId, LanguageId, PathBuf)> =
+            self.docs.lock().iter().map(|(id, d)| (*id, d.language.clone(), d.path.clone())).collect();
         let wanted: Vec<(DocId, Vec<Arc<Server>>)> =
             open.into_iter().map(|(id, language, path)| (id, self.servers_for(&language, &path))).collect();
         let mut start = Vec::new();
@@ -1280,11 +1268,6 @@ impl LspManager {
         }
         for (doc, server) in opened {
             self.schedule_pull(doc, Some(&server), Duration::ZERO);
-        }
-        for server in self.attach_notebook_servers() {
-            if !start.iter().any(|s| s.id == server.id) {
-                start.push(server);
-            }
         }
         for server in &start {
             self.ensure_started(server);
@@ -1572,7 +1555,7 @@ impl LspManager {
             if !server.mark_ready(generation, run.clone()) {
                 false
             } else {
-                for (id, d) in docs.iter_mut().filter(|(_, d)| d.notebook.is_none()) {
+                for (id, d) in docs.iter_mut() {
                     let open_close = run.opens_document(&d.language, &d.path);
                     let params = d.did_open_params(&self.languages.server_language_id(&d.language, &server.name));
                     for a in
@@ -1595,7 +1578,6 @@ impl LspManager {
         for doc in reopened {
             self.schedule_pull(doc, Some(&server), Duration::ZERO);
         }
-        self.reopen_notebooks(&server, &run);
         self.check_clang_tidy(&server).await;
         self.check_vue_navigation(&server).await;
         server.refresh_busy_status(&self.sink);
@@ -1829,7 +1811,6 @@ impl LspManager {
             text: Arc::new(DocText::new(text)),
             servers: servers.iter().map(|s| Attached { server: s.clone(), opened_gen: None }).collect(),
             compose_detected,
-            notebook: None,
             changed: std::time::Instant::now(),
             flutter_outline: None,
             symbols: None,
@@ -2004,7 +1985,7 @@ impl LspManager {
             return;
         }
         let mut docs = self.docs.lock();
-        for d in docs.values_mut().filter(|d| d.notebook.is_none()) {
+        for d in docs.values_mut() {
             if !d.servers.iter().any(|a| a.server.id == server.id && a.opened_gen == Some(generation)) {
                 continue;
             }
@@ -2032,9 +2013,7 @@ impl LspManager {
             return;
         }
         let mut docs = self.docs.lock();
-        for d in
-            docs.values_mut().filter(|d| d.notebook.is_none() && d.language.as_str() == "java" && d.path.is_absolute())
-        {
+        for d in docs.values_mut().filter(|d| d.language.as_str() == "java" && d.path.is_absolute()) {
             if !d.servers.iter().any(|a| a.server.id == server.id && a.opened_gen == Some(generation)) {
                 continue;
             }
@@ -2128,16 +2107,7 @@ impl LspManager {
     fn snapshot(&self, doc: DocId) -> IdeResult<DocSnap> {
         let docs = self.docs.lock();
         let d = docs.get(&doc).ok_or_else(|| IdeError::not_found(format!("{doc} is not open")))?;
-        // A cell is asked only of the servers its notebook is open on (those that sync notebooks).
-        let servers = d
-            .servers
-            .iter()
-            .filter(|a| {
-                d.notebook.is_none()
-                    || a.opened_gen.is_some_and(|g| a.server.running().is_some_and(|run| run.generation == g))
-            })
-            .map(|a| a.server.clone())
-            .collect();
+        let servers = d.servers.iter().map(|a| a.server.clone()).collect();
         Ok(DocSnap {
             version: d.version,
             path: d.path.clone(),
@@ -3314,8 +3284,7 @@ impl LspManager {
         let me = self.me.upgrade().ok_or_else(IdeError::cancelled)?;
         let (answer, joined) = {
             let mut docs = self.docs.lock();
-            // A notebook cell's version moves before its servers get the text: don't join across that.
-            let mut d = docs.get_mut(&doc).filter(|d| d.version == version && d.notebook.is_none());
+            let mut d = docs.get_mut(&doc).filter(|d| d.version == version);
             let asking = d
                 .as_ref()
                 .and_then(|d| d.symbols.as_ref())
@@ -3453,7 +3422,7 @@ impl LspManager {
         labels: Vec<closing_labels::Label>,
     ) -> bool {
         let mut changed = false;
-        for d in self.docs.lock().values_mut().filter(|d| d.path == path && d.notebook.is_none()) {
+        for d in self.docs.lock().values_mut().filter(|d| d.path == path) {
             // Not `self.conv`: it would lock `docs` again for a UTF-8 server's text.
             let text = d.text.clone();
             let conv = Conv::new(enc, move |_: &Path| Some(text.clone()));

@@ -705,7 +705,6 @@ function CommitChecks() {
             label="Analyze code"
             hint="Reports errors and warnings from language servers."
           />
-          <BoundToggle k="vcs.commit.checkTodo" label="Check TODO" hint="Looks for TODO and FIXME in added lines." />
           <BoundToggle k="vcs.commit.cleanup" label="Cleanup" hint="Applies fix-all code actions." />
           <BoundToggle
             k="vcs.commit.fixOnCommit"

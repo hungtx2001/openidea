@@ -14,10 +14,8 @@ import {
   installKeyboardDispatcher,
   suspendKeyboardDispatch,
 } from "@/platform/keymap";
-import { setFocusedToolWindow } from "@/workbench/toolwindows/store";
 import { _provideCodePreview } from "@/editor/api";
 import { registerNavigationActions } from "@/editor/navigation";
-import { PreviewEditor } from "@/features/todo/PreviewEditor";
 import { CodePreview } from "@/features/search/find/parts";
 import { registerVcsActions } from "@/features/vcs/actions";
 import { viewerBase } from "@/features/vcs/cm";
@@ -33,7 +31,7 @@ const TEXT = "one();\ntwo();\n";
 vi.mock("./backend", async (original) => {
   const module = await original<typeof import("./backend")>();
   const text = "one();\ntwo();\n";
-  return { ...module, ipcBackend: module.createMemoryBackend({ "/p/todo.ts": text, "/p/find.ts": text }) };
+  return { ...module, ipcBackend: module.createMemoryBackend({ "/p/find.ts": text }) };
 });
 
 let documents: ReturnType<typeof activateEmbeddedDocuments>;
@@ -60,7 +58,6 @@ afterEach(() => {
   views.splice(0).forEach((view) => view.destroy());
   setContext("diffEditorFocus", false);
   setContext("popupOpen", false);
-  setFocusedToolWindow(null);
   showDiff.mockClear();
 });
 afterAll(async () => {
@@ -79,12 +76,6 @@ const viewIn = (container: HTMLElement) =>
 
 /** The workbench as each kind of pane runs in it. */
 const panes = {
-  /** TODO tool window preview (all scope tabs), a text editor tab open behind it. */
-  "TODO preview": async (path = "/p/todo.ts") => {
-    setContext("textEditorActive", true);
-    setFocusedToolWindow("todo");
-    return viewIn(render(<PreviewEditor path={path} line={1} col={0} fallbackLoad={async () => ""} />).container);
-  },
   /** Find in Files popup (also Search Everywhere, Bookmarks) over a text editor tab. */
   "Find in Files preview": async () => {
     setContext("textEditorActive", true);
@@ -232,7 +223,7 @@ describe("CodeMirror's keymap in a preview, in every keymap preset", () => {
 
   it.each(Object.keys(PRESETS))("%s: never edits the text with its own command on such a key", async (preset) => {
     applyKeymapSettings(preset, undefined);
-    const view = await panes["TODO preview"](`/p/${preset}.ts`);
+    const view = await panes["Find in Files preview"]();
     const edited: string[] = [];
     // CodeMirror alone: the IDE's own actions for these keys are covered above.
     const resume = suspendKeyboardDispatch();
@@ -274,10 +265,13 @@ describe("Undo Selection (⌘U / Ctrl+U) where no editor action takes the key", 
       parent: document.body.appendChild(document.createElement("div")),
     });
     views.push(file);
-    const preview = await panes["TODO preview"]("/p/undo-selection.ts");
-    expect({ "file editor": typeThenPress(file, "Ctrl+U"), "TODO preview": typeThenPress(preview, "Ctrl+U") }).toEqual({
+    const preview = await panes["Find in Files preview"]();
+    expect({
+      "file editor": typeThenPress(file, "Ctrl+U"),
+      "Find in Files preview": typeThenPress(preview, "Ctrl+U"),
+    }).toEqual({
       "file editor": TEXT,
-      "TODO preview": TEXT,
+      "Find in Files preview": TEXT,
     });
   });
 });
@@ -285,6 +279,5 @@ describe("Undo Selection (⌘U / Ctrl+U) where no editor action takes the key", 
 function afterEachPane() {
   setContext("diffEditorFocus", false);
   setContext("popupOpen", false);
-  setFocusedToolWindow(null);
   showDiff.mockClear();
 }

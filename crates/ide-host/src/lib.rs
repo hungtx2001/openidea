@@ -19,7 +19,6 @@ mod java_runtime;
 pub mod jetbrains;
 mod kotlin_bridge;
 pub mod menu;
-pub mod notebook;
 pub mod ops;
 #[cfg(unix)]
 pub mod phones;
@@ -140,17 +139,12 @@ pub struct Host {
     pub docker_tunnels: ops::docker::DockerTunnels,
     /// What child processes get beyond this process's environment (Reload Environment, `remoteEnv`).
     pub environment: environment::Environment,
-    /// The built-in web server (Open In › Browser, the editor's browser bar). On a remote host the
-    /// client forwards its ports.
-    pub web: ide_web::WebServer,
     /// The HTTP proxy's saved password (see `proxy.rs`).
     proxy_password: ide_ssh::secrets::SecretFile,
     /// Settings Sync's WebDAV password (see `ops::settings_sync`).
     settings_sync_password: ide_ssh::secrets::SecretFile,
     /// The WebDAV password when it could not be saved (no credential store).
     settings_sync_session_password: Mutex<Option<String>>,
-    /// Tokens of the Jupyter servers notebooks run on, by server base URL.
-    jupyter_tokens: ide_ssh::secrets::SecretFile,
     /// The proxy password when it could not be saved (no credential store).
     proxy_session_password: Mutex<Option<String>>,
     pub(crate) sink_for: SinkFactory,
@@ -178,7 +172,6 @@ struct DetachedClose {
 }
 
 struct ShutdownWork {
-    notebooks: Vec<Arc<notebook::NotebookService>>,
     bridges: Vec<Arc<kotlin_bridge::KotlinBridge>>,
     lsp: Option<Arc<ide_lsp::LspManager>>,
     debug: Option<(Arc<ide_dap::DebugManager>, String, Option<std::path::PathBuf>)>,
@@ -280,13 +273,11 @@ impl Host {
             proxy_password: ide_ssh::secrets::SecretFile::new(data_dir.join("proxy-password.json")),
             settings_sync_password: ide_ssh::secrets::SecretFile::new(data_dir.join("settings-sync-password.json")),
             settings_sync_session_password: Mutex::default(),
-            jupyter_tokens: ide_ssh::secrets::SecretFile::new(data_dir.join("jupyter-tokens.json")),
             proxy_session_password: Mutex::default(),
             remote: Arc::new(ide_remote::RemoteService::new(ssh.clone(), data_dir.join("remote"))),
             ssh,
             docker_tunnels: Default::default(),
             environment: environment::Environment::new(project_environment, local_data_dir.clone()),
-            web: ide_web::WebServer::new(),
             global_settings,
             dependency_versions: Arc::new(ide_workspace::dependencies::VersionCache::new(
                 data_dir.join("cache/dependency-versions"),
@@ -415,7 +406,7 @@ impl Host {
 
     /// Like [`Self::close_project`], but returns once the project is detached from
     /// the window; its workers finish shutting down in the background, and
-    /// [`Self::shutdown_notebooks_on_exit`] waits for them before the process exits.
+    /// [`Self::shutdown_projects_on_exit`] waits for them before the process exits.
     pub fn close_project_detached(&self, window: &str) {
         if let Some(shutdown) = self.begin_close(window) {
             let mut closing = self.closing.lock();
@@ -475,7 +466,6 @@ impl Host {
         project.flutter.stop();
         project.devtools.stop();
         project.widget_preview.stop();
-        project.notebooks.stop_admission();
         // Detach runs and terminals synchronously so a new project opened in the same window
         // never collides with them, then terminate them on the background thread.
         let processes = self.processes.detach_project_kills(&project.root);
@@ -483,7 +473,6 @@ impl Host {
         terminals.extend(self.terminals.detach_key(self.owner_window(window)));
         let root = (!project.light).then(|| project.root.clone());
         let handle = self.spawn_project_shutdown(ShutdownWork {
-            notebooks: vec![project.notebooks.clone()],
             bridges: project.kotlin_bridge.iter().cloned().collect(),
             lsp: Some(project.lsp.clone()),
             debug: Some((self.debugger.clone(), window.to_owned(), (!project.light).then(|| project.root.clone()))),
@@ -513,9 +502,6 @@ impl Host {
         for bridge in &work.bridges {
             bridge.stop();
         }
-        for service in &work.notebooks {
-            service.stop_admission();
-        }
         let runtime = self.runtime.clone();
         std::thread::spawn(move || {
             if let Some(processes) = work.processes {
@@ -531,9 +517,6 @@ impl Host {
             runtime.block_on(async move {
                 for bridge in work.bridges {
                     bridge.shutdown().await;
-                }
-                for service in work.notebooks {
-                    service.shutdown().await;
                 }
                 if let Some(lsp) = work.lsp {
                     lsp.shutdown_all().await;
@@ -607,14 +590,13 @@ impl Host {
 
     /// Called before the desktop runtime exits, including update/restart exits, on
     /// the event-loop thread: waits for detached closes and the open projects'
-    /// kernels, but no longer than [`EXIT_SHUTDOWN_WAIT`], so a runtime worker
+    /// language servers, but no longer than [`EXIT_SHUTDOWN_WAIT`], so a runtime worker
     /// stuck on the event loop cannot keep the process from exiting.
-    pub fn shutdown_notebooks_on_exit(&self) {
+    pub fn shutdown_projects_on_exit(&self) {
         let projects = self.projects();
         let mut pending: Vec<_> = self.closing.lock().drain(..).map(|entry| entry.handle).collect();
         if !projects.is_empty() {
             pending.push(self.spawn_project_shutdown(ShutdownWork {
-                notebooks: projects.iter().map(|project| project.notebooks.clone()).collect(),
                 bridges: projects.iter().filter_map(|project| project.kotlin_bridge.clone()).collect(),
                 lsp: None,
                 debug: None,
@@ -682,8 +664,7 @@ impl Host {
         }
     }
 
-    /// Stops what this host started: heap snapshots, notebook kernels, language servers,
-    /// runs and terminals.
+    /// Stops what this host started: heap snapshots, language servers, runs and terminals.
     /// For a process that exits without dropping the host (the remote server).
     pub async fn shutdown(&self) {
         // A capture's dump may hold secrets from the debuggee's memory: delete it before exiting.
@@ -713,7 +694,6 @@ impl Host {
                 watch.stop();
             }
             project.documents.clear_workspace_edit_history();
-            project.notebooks.stop_admission();
         }
         let stop_processes = async {
             for project in &projects {
@@ -721,14 +701,11 @@ impl Host {
             }
             self.processes.shutdown().await;
         };
-        // Kernel cleanup owns its interrupt/termination/reaping deadlines. An
-        // outer LSP timeout must never abort it before owned children are reaped.
-        let stop_kernels = async {
+        let stop_bridges = async {
             for project in &projects {
                 if let Some(bridge) = &project.kotlin_bridge {
                     bridge.shutdown().await;
                 }
-                project.notebooks.shutdown().await;
             }
         };
         let stop_language_servers = async {
@@ -741,7 +718,7 @@ impl Host {
                 tracing::warn!("language servers did not shut down in time");
             }
         };
-        tokio::join!(stop_processes, stop_kernels, stop_lsp);
+        tokio::join!(stop_processes, stop_bridges, stop_lsp);
     }
 
     // ---- cancellable requests: the UI allocates ids, `cancel_request` cancels ----

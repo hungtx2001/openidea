@@ -3,18 +3,15 @@
  * sign-off, before-commit modifications, Git hooks and the commit checks. The
  * checks and their options are edited in place.
  */
-import { useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { RunConfig } from "@/bindings";
 import { executeAction, useRunningActions } from "@/platform/actions";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import { loadSettings, useProject } from "@/platform/project";
-import { useTodoSettings } from "@/platform/todo";
-import { setTodoFilterSelection, useTodoFilterSelection } from "@/platform/todoFilterSelection";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { runConfigurationChecks } from "@/workbench/contributions";
-import { Checkbox, Menu, Popup, Select, T } from "@/ui";
-import { editTodoFiltersItem, todoFilterChoices } from "@/workbench/todoFilterMenu";
+import { Checkbox, Popup, Select, T } from "@/ui";
 import { CommitAuthorFields } from "./CommitAuthorFields";
 import { setCommitAuthor, useCommit } from "./commitStore";
 import { useStagingArea } from "./staging";
@@ -22,14 +19,7 @@ import { setCommitTestSelection, useCommitTestSelection } from "./commitTests";
 import styles from "./CommitView.module.css";
 import { useCommitTargetsGit } from "./commitSelection";
 
-type CommitCheck =
-  | "reformat"
-  | "optimizeImports"
-  | "cleanup"
-  | "fixOnCommit"
-  | "analyzeCode"
-  | "checkTodo"
-  | "postponeSlowChecks";
+type CommitCheck = "reformat" | "optimizeImports" | "cleanup" | "fixOnCommit" | "analyzeCode" | "postponeSlowChecks";
 
 async function setCheck(key: CommitCheck, value: boolean) {
   if (!isTauri()) return;
@@ -49,41 +39,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h3>
       <div className={styles.optBody}>{children}</div>
     </section>
-  );
-}
-
-function ConfigureTodoFilter({ disabled }: { disabled: boolean }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const settings = useTodoSettings();
-  const selectedId = useTodoFilterSelection("commit");
-  const filter = settings.filters.find(({ id }) => id === selectedId);
-  const items = todoFilterChoices(settings, filter?.id ?? null, (id) => {
-    if (useCommit.getState().operation) return;
-    setTodoFilterSelection("commit", id);
-    useCommit.setState({ checkResult: null });
-  });
-  return (
-    <>
-      <button
-        type="button"
-        className={`${styles.optLink} ${styles.todoFilter}`}
-        aria-label={tx("Configure TODO Filter")}
-        title={filter?.name}
-        aria-haspopup="menu"
-        aria-expanded={!!anchor}
-        disabled={disabled}
-        onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
-      >
-        {filter?.name ?? <T>Configure</T>}
-      </button>
-      <Menu
-        open={!!anchor && !disabled}
-        anchor={anchor}
-        items={[...items, { kind: "separator" }, editTodoFiltersItem]}
-        onClose={() => setAnchor(null)}
-        aria-label="TODO filters"
-      />
-    </>
   );
 }
 
@@ -190,7 +145,6 @@ export function CommitOptionsBody({
       <Section title="Advanced Commit Checks">
         {c.nonModal && check("postponeSlowChecks", "Run advanced checks after commit")}
         {check("analyzeCode", "Analyze code")}
-        {check("checkTodo", "Check TODO", <ConfigureTodoFilter disabled={busy} />)}
         {c.nonModal && <TestOption busy={busy} />}
       </Section>
       <div>

@@ -1563,10 +1563,7 @@ function LibrariesSection() {
           ) : (
             <Section title="Project Libraries">
               <div className={styles.note}>
-                <T>
-                  Add JARs for Java code assistance and Run/Debug, or class directories for Run/Debug only. Libraries
-                  are listed under External Libraries.
-                </T>
+                <T>Add JARs for Java code assistance and Run/Debug, or class directories for Run/Debug only.</T>
               </div>
             </Section>
           )}

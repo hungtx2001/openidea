@@ -21,7 +21,7 @@ export function MarkdownPage() {
         <Row
           label="Preview font size"
           htmlFor={id}
-          hint="Also used by Markdown cells in Jupyter notebooks. Defaults to the editor font size, independent of the UI font size."
+          hint="Defaults to the editor font size, independent of the UI font size."
         >
           <NumberInput
             id={id}

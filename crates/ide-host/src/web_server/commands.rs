@@ -3,7 +3,7 @@
 //! Project-host commands (`#[command]`) already live in `ide-host::ops` and are served directly.
 //! This module supplies the web equivalents of desktop shell commands (`app_info`, `languages`,
 //! `recent_projects`, `window_take_launch`, `menu_model`, `light_edit_open`, workspace helpers,
-//! HTTP client helpers, and benign no-ops for native-window-only commands).
+//! and benign no-ops for native-window-only commands).
 
 use crate::Host;
 use crate::catalogue::TrustClass::{self, Always, Trusted};
@@ -386,7 +386,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         ("system_font_families", Always),
         ("system_probe_hotkeys", Always),
         ("wsl_distros", Always),
-        ("web_browsers", Always),
         ("git_credentials", Always),
         ("android_devices", Trusted),
         ("clipboard_file_list", Always),
@@ -419,11 +418,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         Ok(Value::Null)
     });
 
-    dispatcher.add("web_serves_page", TrustClass::Trusted, |c| async move {
-        let url: String = c.arg("url")?;
-        Ok(crate::ops::web::serves_page(&url).await)
-    });
-
     // The project-host workspace commands, plus recording the project in this shell's recents.
     let s = shell.clone();
     dispatcher.replace("workspace_update", TrustClass::Always, move |c| {
@@ -453,16 +447,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
             }
             Ok(root)
         }
-    });
-
-    dispatcher.add("http_requests", TrustClass::Trusted, |c| async move {
-        let text: String = c.arg("text")?;
-        Ok(ide_http::parse::requests(&text))
-    });
-
-    dispatcher.add("http_from_curl", TrustClass::Trusted, |c| async move {
-        let command: String = c.arg("command")?;
-        Ok(ide_http::curl::from_curl(&command))
     });
 
     dispatcher.add("ssh_askpass_answer", TrustClass::Always, |_| async move { Ok(Value::Null) });

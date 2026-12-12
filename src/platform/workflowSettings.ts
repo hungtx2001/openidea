@@ -69,7 +69,6 @@ export interface CommitSettingsValid {
   clearInitialMessage: boolean;
   analyzeCode: boolean;
   postponeSlowChecks: boolean;
-  checkTodo: boolean;
   reformat: boolean;
   optimizeImports: boolean;
   cleanup: boolean;
@@ -340,7 +339,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
       clearInitialMessage: false,
       analyzeCode: true,
       postponeSlowChecks: true,
-      checkTodo: true,
       reformat: false,
       optimizeImports: false,
       cleanup: false,
@@ -529,7 +527,6 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
       clearInitialMessage: bool(c.clearInitialMessage, d.commit.clearInitialMessage),
       analyzeCode: bool(c.analyzeCode, d.commit.analyzeCode),
       postponeSlowChecks: bool(c.postponeSlowChecks, d.commit.postponeSlowChecks),
-      checkTodo: bool(c.checkTodo, d.commit.checkTodo),
       reformat: bool(c.reformat, d.commit.reformat),
       optimizeImports: bool(c.optimizeImports, d.commit.optimizeImports),
       cleanup: bool(c.cleanup, d.commit.cleanup),

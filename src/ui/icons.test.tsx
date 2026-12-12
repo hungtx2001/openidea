@@ -194,7 +194,6 @@ describe("fileIconName", () => {
     ["requirements-dev.txt", "file-requirements"],
     ["pyproject.toml", "file-pyproject"],
     ["Pipfile", "file-pipenv"],
-    ["notebook.ipynb", "file-jupyter"],
     ["index.js", "file-js"],
     ["App.jsx", "file-jsx"],
     ["api.ts", "file-ts"],

@@ -35,7 +35,6 @@ ide-analysis = { path = "crates/ide-analysis" }
 ide-coverage = { path = "crates/ide-coverage" }
 ide-profiler = { path = "crates/ide-profiler" }
 ide-http = { path = "crates/ide-http" }
-ide-web = { path = "crates/ide-web" }
 ide-spell = { path = "crates/ide-spell" }
 ide-clipboard = { path = "crates/ide-clipboard" }
 ide-drag-out = { path = "crates/ide-drag-out" }
@@ -45,7 +44,6 @@ ide-remote = { path = "crates/ide-remote" }
 ide-host = { path = "crates/ide-host" }
 ide-command = { path = "crates/ide-command" }
 ide-scaffold = { path = "crates/ide-scaffold" }
-ide-notebook = { path = "crates/ide-notebook" }
 ide-cli = { path = "crates/ide-cli" }
 ide-jvm-attach = { path = "crates/ide-jvm-attach" }
 ide-jvm-inspect = { path = "crates/ide-jvm-inspect" }
@@ -101,9 +99,6 @@ redb = "4"
 tree-sitter = "0.25"
 
 # protocols & integrations
-jupyter-zmq-client = { version = "=2.0.0", default-features = false, features = ["tokio-runtime", "ring"] }
-jupyter-protocol = "=2.0.3"
-zeromq = { version = "0.6", default-features = false, features = ["tokio-runtime", "tcp-transport"] }
 lsp-types = "0.97"
 gix = { version = "0.90", default-features = false }
 portable-pty = "0.9"

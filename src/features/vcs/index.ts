@@ -11,7 +11,6 @@ import { gateByVcsKind } from "./vcsKind";
 import { registerVcsToolWindow } from "./vcsToolWindow";
 import { installVcsArgContext } from "./vcsArgContext";
 import { installGitEnabledContext, whileVcsEnabled } from "@/platform/gitEnabled";
-import { useTodoSettings } from "@/platform/todo";
 import { editorsFor, registerEditorContribution } from "@/editor/api";
 import {
   notifications,
@@ -414,9 +413,6 @@ export function activate(): () => void {
     installSvnToolWindow(),
     installDiagnosticsTracking(),
     installCommitChecks(),
-    useTodoSettings.subscribe(() => {
-      if (workflowSettings().vcs.commit.checkTodo) useCommit.setState({ checkResult: null });
-    }),
     installPostCommitChecks(),
     installCommitMessages(),
     installDraftRevision(),

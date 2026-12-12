@@ -69,13 +69,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     let info: ServerInfo = peer.request("initialize", json!({ "version": rpc::PROTOCOL_VERSION }), None).await.unwrap();
     assert_eq!(info.protocol, rpc::PROTOCOL_VERSION);
 
-    let scratch_path = base.join("data/scratches");
-    assert!(!scratch_path.exists());
-    let expected = serde_json::to_value(ide_core::IpcPath::from(scratch_path.clone())).unwrap();
-    assert_eq!(invoke(&peer, "fs_scratches_dir", json!({})).await.unwrap(), expected);
-    assert!(scratch_path.is_dir());
-    assert_eq!(invoke(&peer, "fs_scratches_dir", json!({})).await.unwrap(), expected);
-
     let opened = invoke(&peer, "open_project", json!({ "path": project })).await.unwrap();
     assert_eq!(opened["name"], "demo");
     assert_eq!(opened["trusted"], false);
@@ -91,7 +84,6 @@ async fn serves_projects_files_documents_search_and_runs() {
         ("build_sync", json!({})),
         ("run_start", json!({})),
         ("sdk_locate_tools", json!({})),
-        ("notebook_execute", json!({})),
         ("debug_start", json!({})),
         ("host_end_process", json!({ "pid": 1 })),
     ] {
@@ -137,12 +129,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     invoke(&peer, "project_trust_set", json!({"path": project, "trusted": true, "folder": false})).await.unwrap();
     let current = invoke(&peer, "project_current", json!({})).await.unwrap();
     assert_eq!(current["name"], "demo");
-
-    // The built-in web server runs where the project is; the client forwards its port.
-    let root = std::path::PathBuf::from(opened["root"].as_str().unwrap());
-    let url = invoke(&peer, "web_url", json!({ "path": root.join("src/main.py") })).await.unwrap();
-    let url = url.as_str().unwrap();
-    assert!(url.starts_with("http://127.0.0.1:") && url.ends_with("/demo/src/main.py"), "{url}");
 
     let entries = invoke(&peer, "fs_read_dir", json!({ "path": project })).await.unwrap();
     assert!(entries.as_array().unwrap().iter().any(|e| e["name"] == "src"), "{entries}");
@@ -281,18 +267,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     assert!(found.iter().any(|d| d["type"] == "file"), "{found:?}");
     assert_eq!(found.last().unwrap()["type"], "done");
 
-    // HTTP Client requests and their history are served by the project host.
-    let history = invoke(&peer, "http_history", json!({})).await.unwrap();
-    assert_eq!(history, json!([]));
-    let curl = invoke(
-        &peer,
-        "http_curl",
-        json!({ "path": null, "text": "GET http://localhost/x\n", "index": 0, "env": null }),
-    )
-    .await
-    .unwrap();
-    assert!(curl.as_str().unwrap().contains("http://localhost/x"), "{curl}");
-
     // A run's output streams through a channel and its exit is an event.
     let config = json!({ "id": "echo", "name": "echo", "kind": "shell", "command": "echo", "args": ["remote-hi"],
         "cwd": null, "env": {}, "detected": false, "isTest": false, "debugAdapter": null });
@@ -356,14 +330,6 @@ async fn local_deployment_runs_on_the_project_host() {
         "remote_mkdir",
         "remote_rename",
         "remote_download_into",
-        "http_environments",
-        "http_execute",
-        "http_history",
-        "http_history_get",
-        "http_history_clear",
-        "http_curl",
-        "http_environment_file",
-        "http_variable_definitions",
         "ssh_test",
         "ssh_set_secret",
         "ssh_password_saved",

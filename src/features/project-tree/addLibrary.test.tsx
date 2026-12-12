@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { FileEntry, Settings } from "@/platform/ipc";
 import { DEFAULT_PROJECT_STRUCTURE, validateProjectStructure } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
-import { touchesConfiguredLibrary } from "@/features/libraries";
 import { registerProjectViewRoot } from "@/workbench/contributions";
 import {
   canAddAsLibrary,
@@ -262,15 +261,7 @@ describe("AddLibraryDialogHost", () => {
   });
 });
 
-describe("External Libraries live refresh and project tree writability", () => {
-  it("refreshes External Libraries when a JAR is added or removed inside a configured library directory", () => {
-    setLibraries([{ name: "web-lib", classes: ["WebContent/WEB-INF/lib"] }]);
-    expect(touchesConfiguredLibrary([`${ROOT}/WebContent/WEB-INF/lib/spring-mvc.jar`])).toBe(true);
-    expect(touchesConfiguredLibrary([`${ROOT}/WebContent/WEB-INF/lib/sub/extra.jar`])).toBe(true);
-    expect(touchesConfiguredLibrary([`${ROOT}/WebContent/WEB-INF/lib/notes.txt`])).toBe(false);
-    expect(touchesConfiguredLibrary([`${ROOT}/other/foo.jar`])).toBe(false);
-  });
-
+describe("project tree writability for contributed roots", () => {
   it("keeps a configured project library folder writable in the Project tree even when empty", () => {
     setLibraries([{ name: "lib", classes: ["WebContent/WEB-INF/lib"] }]);
     const dispose = registerProjectViewRoot({

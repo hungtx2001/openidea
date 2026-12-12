@@ -73,7 +73,6 @@ export const netbeansMacos: Record<string, string[]> = {
   "navigate.gotoBookmark3": [],
   "code.expressionTypeInfo": [],
   "localHistory.recentChanges": [],
-  "python.console.executeSelection": [],
   "toolwindow.closeContent": ["Meta+W"],
   "debug.attachToProcess": [],
 };

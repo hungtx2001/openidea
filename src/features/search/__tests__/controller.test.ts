@@ -125,15 +125,13 @@ describe("SeController", () => {
     ["files", "src/commission"],
   ] as const)("preserves the %s directory lookup for %s/", async (tab, needle) => {
     const findDirs = vi.fn(async () => [{ ...fm("src/commission"), relPath: "src/commission/" }]);
-    const outsideFiles = vi.fn(async () => []);
-    const { c, deps, last } = setup({ findDirs, outsideFiles });
+    const { c, deps, last } = setup({ findDirs });
     c.run({ query: `${needle}/`, tab, includeNonProject: false, extra: {} });
     await flush();
     expect(findDirs).toHaveBeenLastCalledWith(needle, expect.any(Number));
     expect([...last().sections.keys()]).toEqual(["files"]);
     expect(last().sections.get("files")!.items).toMatchObject([{ folder: true, name: "commission" }]);
     expect(deps.findFiles).not.toHaveBeenCalled();
-    expect(outsideFiles).not.toHaveBeenCalled();
   });
 
   it("withdraws mixed rows while directory matches are pending", async () => {
@@ -192,57 +190,15 @@ describe("SeController", () => {
     ).toBe(true);
   });
 
-  it("lists scratch files with the indexed files, ranked by name", async () => {
-    const outsideFiles = vi.fn(async () => [
-      { path: "/data/scratches/scratch_3.md", relPath: "Scratches/scratch_3.md" },
-      { path: "/data/scratches/notes.txt", relPath: "Scratches/notes.txt" },
-    ]);
-    const { c, last } = setup({
-      findFiles: async () => [{ ...fm("tests/test_scratch_dir.py"), score: (1 << 20) + 50 }],
-      outsideFiles,
-      inFileSet: (set, path) => path.startsWith("/p/") && (set === "all" || set === "test"),
-    });
-    c.run({ query: "scratch_3", tab: "files", includeNonProject: false, extra: {} });
-    await flush();
-    expect(last().sections.get("files")!.items[0]).toMatchObject({
-      key: "f:/data/scratches/scratch_3.md",
-      name: "scratch_3.md",
-      dir: "Scratches",
-      nameIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-    });
-
-    c.run({ query: "scratch", tab: "files", includeNonProject: false, extra: {} });
-    await flush();
-    expect(
-      last()
-        .sections.get("files")!
-        .items.map((i) => i.key),
-    ).toEqual(["f:/data/scratches/scratch_3.md", "f:/p/tests/test_scratch_dir.py"]);
-
-    // Production / test file sets are project scopes.
-    c.run({ query: "scratch", tab: "files", includeNonProject: false, fileSet: "test", extra: {} });
-    await flush();
-    expect(
-      last()
-        .sections.get("files")!
-        .items.map((i) => i.key),
-    ).not.toContain("f:/data/scratches/scratch_3.md");
-  });
-
   it("reads * in a Files query as a wildcard when the query as typed finds nothing", async () => {
     const index: Record<string, string[]> = {
       "User*Service": ["src/User*Service.kt"],
       UserService: ["src/User*Service.kt", "src/UserService.java"],
-      "foo*.txt": [],
-      "foo.txt": ["foo.txt"],
       "*Account*": [],
       Account: ["src/UserAccountService.java"],
     };
     const findFiles = vi.fn(async (q: string) => (index[q] ?? []).map(fm));
-    const { c, last } = setup({
-      findFiles,
-      outsideFiles: async () => [{ path: "/data/scratches/foo*.txt", relPath: "Scratches/foo*.txt" }],
-    });
+    const { c, last } = setup({ findFiles });
     const files = () =>
       last()
         .sections.get("files")!
@@ -263,9 +219,6 @@ describe("SeController", () => {
       languageOf: (p) => (p.endsWith(".kt") ? "kotlin" : "java"),
     });
     expect(files()).toEqual(["f:/p/src/UserService.java"]);
-    // A scratch file named with a `*` keeps the project's `foo.txt` out.
-    await run("foo*.txt");
-    expect(files()).toEqual(["f:/data/scratches/foo*.txt"]);
     // Nothing but wildcards stays a query that finds nothing.
     findFiles.mockClear();
     await run("./*");

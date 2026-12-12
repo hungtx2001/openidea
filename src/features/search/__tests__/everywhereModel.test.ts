@@ -9,7 +9,6 @@ import {
   TEXT_WEIGHT,
   withoutWildcards,
   matchActions,
-  matchOutsideFiles,
   mergeSymbols,
   splitSymbolQuery,
   parseCommand,
@@ -237,18 +236,6 @@ describe("matchActions", () => {
 });
 
 describe("items and rows", () => {
-  it("matchOutsideFiles takes - and _ for each other, the exact spelling scoring higher", () => {
-    const files = [
-      { path: "/s/bit-matcher.txt", relPath: "bit-matcher.txt" },
-      { path: "/s/bit_matcher.txt", relPath: "bit_matcher.txt" },
-    ];
-    const hits = matchOutsideFiles(files, "bit_matcher");
-    expect(hits.map((h) => h.relPath)).toEqual(["bit-matcher.txt", "bit_matcher.txt"]);
-    expect(hits[1]!.score).toBeGreaterThan(hits[0]!.score);
-    expect(hits[0]!.indices).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(matchOutsideFiles(files, "bit.matcher")).toEqual([]);
-  });
-
   it("itemWeight weighs a file as if a * in the query were not there", () => {
     const f = fileItem({ path: "/p/src/UserService.java", relPath: "src/UserService.java", indices: [] }, null, null);
     expect(itemWeight(f, "User*Service")).toBe(itemWeight(f, "UserService"));

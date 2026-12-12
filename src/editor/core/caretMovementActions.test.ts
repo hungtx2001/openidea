@@ -1,21 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { autocompletion, completionStatus, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
-import { _setFocusedCellEditor } from "@/editor/api";
 import { matchActions } from "@/features/search/everywhere/model";
 import { resolveActionId } from "@/features/vim/rc";
-import { allActions, executeAction, getAction, registerAction } from "@/platform/actions";
+import { allActions, executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { _resetI18nForTests, setLocale } from "@/platform/i18n";
 import { IDEA_ACTIONS } from "@/platform/ideaActions";
 import { parseIdeaKeymap } from "@/platform/ideaKeymap";
-import { installKeyboardDispatcher, normalizeBinding, PRESETS, useKeymap } from "@/platform/keymap";
+import { normalizeBinding, PRESETS, useKeymap } from "@/platform/keymap";
 import { intellijMacos } from "@/platform/keymaps/intellij-macos";
 import { intellijWindows } from "@/platform/keymaps/intellij-windows";
 import { useProject } from "@/platform/project";
 import { registerEditorActions } from "./actions";
-import { stickySelectionField, toggleStickySelection } from "./cm/stickySelection";
+import { stickySelectionField } from "./cm/stickySelection";
 import { visibleGoalColumns } from "./cm/verticalMotion";
 
 const ACTIONS = [
@@ -87,7 +85,6 @@ afterEach(() => {
   uninstall?.();
   uninstall = null;
   dispose();
-  _setFocusedCellEditor(null);
   while (views.length) {
     const v = views.pop()!;
     v.destroy();
@@ -136,60 +133,6 @@ describe("Caret movement actions", () => {
     }
   });
 
-  it("moves the completion popup's selection while it is open (#7714)", async () => {
-    const view = new EditorView({
-      state: EditorState.create({
-        doc: "a",
-        selection: EditorSelection.cursor(1),
-        extensions: [
-          autocompletion({
-            override: [() => ({ from: 0, options: [{ label: "alpha" }, { label: "apple" }, { label: "axis" }] })],
-            activateOnTyping: false,
-            interactionDelay: 0,
-          }),
-        ],
-      }),
-      parent: document.body,
-    });
-    views.push(view);
-    _setFocusedCellEditor(view);
-    startCompletion(view);
-    await vi.waitFor(() => expect(completionStatus(view.state)).toBe("active"));
-    expect(selectedCompletion(view.state)?.label).toBe("alpha");
-    await executeAction("editor.down");
-    expect(selectedCompletion(view.state)?.label).toBe("apple");
-    await executeAction("editor.up");
-    expect(selectedCompletion(view.state)?.label).toBe("alpha");
-    expect(view.state.selection.main.head).toBe(1);
-  });
-
-  it("moves to the document start / end and extends the selection from its anchor", async () => {
-    const view = makeView("alpha\n    beta\ngamma", 12); // "    be|ta"
-    _setFocusedCellEditor(view);
-
-    await executeAction("editor.textStartWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 12, head: 0 });
-
-    await executeAction("editor.textEndWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 12, head: 20 });
-
-    await executeAction("editor.textStart");
-    expect(view.state.selection.main).toMatchObject({ anchor: 0, head: 0 });
-
-    await executeAction("editor.textEnd");
-    expect(view.state.selection.main).toMatchObject({ anchor: 20, head: 20 });
-  });
-
-  it("leaves a single caret at the document boundary", async () => {
-    const view = makeView("alpha\n    beta\ngamma", 12);
-    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(2), EditorSelection.cursor(12)], 1) });
-    _setFocusedCellEditor(view);
-
-    await executeAction("editor.textEnd");
-    expect(view.state.selection.ranges).toHaveLength(1);
-    expect(view.state.selection.main.head).toBe(20);
-  });
-
   it("maps IDEA action ids for IdeaVim and imported keymaps with only intentional preset shortcuts", () => {
     for (const [id, ideaId] of ACTIONS) {
       expect(IDEA_ACTIONS[ideaId]).toBe(id);
@@ -220,73 +163,6 @@ describe("Caret movement actions", () => {
     expect(parsed.overrides["editor.lineEndWithSelection"]).toEqual([normalizeBinding("Meta+Shift+L")]);
   });
 
-  it("moves and selects with Up, Down, Left, Right, Line Start and Line End", async () => {
-    const view = makeView("alpha\n    beta\ngamma", 12); // "    be|ta"
-    _setFocusedCellEditor(view);
-
-    await executeAction("editor.left");
-    expect(view.state.selection.main).toMatchObject({ anchor: 11, head: 11 });
-
-    await executeAction("editor.right");
-    expect(view.state.selection.main).toMatchObject({ anchor: 12, head: 12 });
-
-    await executeAction("editor.up");
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(1);
-
-    await executeAction("editor.down");
-    expect(view.state.selection.main).toMatchObject({ anchor: 12, head: 12 });
-
-    // Smart Home enabled: first goes to indentation, second to column 0.
-    useProject.setState({ settings: { ...initialSettings, editor: { smartKeys: { smartHome: true } } } });
-    await executeAction("editor.lineStart");
-    expect(view.state.selection.main).toMatchObject({ anchor: 10, head: 10 });
-    await executeAction("editor.lineStart");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 6 });
-
-    await executeAction("editor.lineEnd");
-    expect(view.state.selection.main).toMatchObject({ anchor: 14, head: 14 });
-
-    // Smart Home disabled: goes straight to column 0.
-    useProject.setState({ settings: { ...initialSettings, editor: { smartKeys: { smartHome: false } } } });
-    await executeAction("editor.lineStart");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 6 });
-
-    await executeAction("editor.rightWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 7 });
-
-    await executeAction("editor.lineEndWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 14 });
-
-    await executeAction("editor.leftWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 13 });
-
-    await executeAction("editor.lineStartWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 6 });
-
-    await executeAction("editor.downWithSelection");
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
-    expect(view.state.selection.main.anchor).toBe(6);
-
-    await executeAction("editor.upWithSelection");
-    expect(view.state.selection.main).toMatchObject({ anchor: 6, head: 6 });
-  });
-
-  it("extends the selection on plain moves while sticky selection is active", async () => {
-    const view = makeView("first\n  second", 10); // "  se|cond"
-    _setFocusedCellEditor(view);
-    expect(toggleStickySelection(view)).toBe(true);
-
-    await executeAction("editor.right");
-    expect(view.state.selection.main).toMatchObject({ anchor: 10, head: 11 });
-
-    await executeAction("editor.lineEnd");
-    expect(view.state.selection.main).toMatchObject({ anchor: 10, head: 14 });
-
-    await executeAction("editor.up");
-    expect(view.state.selection.main.anchor).toBe(10);
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(1);
-  });
-
   it("moves the caret on the focused diff pane (editable and read-only sides)", async () => {
     const editable = makeView("one\ntwo", 5); // "t|wo"
     const readonly = makeView("old\nnew", 5, 5, true);
@@ -299,72 +175,6 @@ describe("Caret movement actions", () => {
     readonly.focus();
     await executeAction("editor.lineEnd");
     expect(readonly.state.selection.main).toMatchObject({ anchor: 7, head: 7 });
-  });
-
-  it("replaces preset chords and conflicting preset bindings when overridden in keymapOverrides", async () => {
-    const view = makeView("line1\nline2", 8); // "li|ne2"
-    _setFocusedCellEditor(view);
-
-    const copyPath = vi.fn();
-    const hideActive = vi.fn();
-    const commit = vi.fn();
-    const cutLineEnd = vi.fn();
-    const cleanup = [
-      registerAction({ id: "editor.copyPath", title: "Copy Path", run: copyPath }),
-      registerAction({ id: "toolwindow.hideActive", title: "Hide Active", run: hideActive }),
-      registerAction({ id: "vcs.commit", title: "Commit", run: commit }),
-      registerAction({
-        id: "code.cutLineEnd",
-        title: "Cut Line End",
-        keyWhen: "editorTextFocus || diffEditorFocus",
-        run: cutLineEnd,
-      }),
-    ];
-
-    try {
-      uninstall = installKeyboardDispatcher(window);
-      const press = (init: KeyboardEventInit) =>
-        view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-
-      // VS Code (macOS): Meta+K starts chords (`Meta+K P` etc.), Meta+J is `toolwindow.hideActive`.
-      useKeymap.setState({
-        preset: "vscode-macos",
-        overrides: {
-          "editor.up": ["Meta+K"],
-          "editor.down": ["Meta+J"],
-        },
-      });
-      press({ key: "k", code: "KeyK", metaKey: true });
-      await Promise.resolve();
-      expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 2 });
-      expect(copyPath).not.toHaveBeenCalled();
-
-      press({ key: "j", code: "KeyJ", metaKey: true });
-      await Promise.resolve();
-      expect(view.state.selection.main).toMatchObject({ anchor: 8, head: 8 });
-      expect(hideActive).not.toHaveBeenCalled();
-
-      // IntelliJ (macOS): Meta+K is `vcs.commit` (listed after `editor.up`), Ctrl+K has `keyWhen`.
-      useKeymap.setState({
-        preset: "intellij-macos",
-        overrides: {
-          "editor.up": ["Meta+K", "Ctrl+K"],
-        },
-      });
-      press({ key: "k", code: "KeyK", metaKey: true });
-      await Promise.resolve();
-      expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 2 });
-      expect(commit).not.toHaveBeenCalled();
-
-      // Move back down, then test overriding a keyWhen-gated preset shortcut (`Ctrl+K`).
-      await executeAction("editor.down");
-      press({ key: "k", code: "KeyK", ctrlKey: true });
-      await Promise.resolve();
-      expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 2 });
-      expect(cutLineEnd).not.toHaveBeenCalled();
-    } finally {
-      for (const fn of cleanup) fn();
-    }
   });
 
   it.each([

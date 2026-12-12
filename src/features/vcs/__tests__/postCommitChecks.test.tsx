@@ -3,8 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Commit_Serialize } from "@/bindings";
 import { commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { DEFAULT_TODO_SETTINGS, useTodoSettings } from "@/platform/todo";
-import { commitTodoRules } from "../commitTodo";
 import { provideNotificationService } from "@/workbench/contributions";
 import { installPostCommitChecks, startPostCommitChecks } from "../postCommitChecks";
 import { PushCheckStatus } from "../PushCheckStatus";
@@ -18,7 +16,6 @@ afterEach(() => {
   cleanup();
   dispose?.();
   useProject.setState({ project: null });
-  useTodoSettings.setState(DEFAULT_TODO_SETTINGS, true);
   vi.restoreAllMocks();
   analyze.mockReset();
 });
@@ -46,7 +43,7 @@ it("checks consecutive commits together and shows the result only for the select
   }));
 
   const load = vi.spyOn(commands, "vcsCommitSelectionChanges").mockResolvedValue({ status: "ok", data: [] });
-  const settings = { analyzeCode: true, todo: null };
+  const settings = { analyzeCode: true };
   const earlier = startPostCommitChecks("/p", "first", settings);
   await vi.waitFor(() => expect(analyze).toHaveBeenCalledTimes(1));
   const outgoing = [{ repo: "/p", commits: [{ id: "first" }] }];
@@ -72,37 +69,4 @@ it("checks consecutive commits together and shows the result only for the select
   view.rerender(<PushCheckStatus outgoing={outgoing} onReview={onReview} />);
   expect(screen.queryByText("Post-commit checks failed")).toBeNull();
   expect(expire).toHaveBeenCalledWith("vcs.postCommitChecks:/p");
-});
-
-it("keeps the captured filter and reports unreadable files beside successful snapshot reads", async () => {
-  provideNotificationService({ notify: vi.fn() });
-  useProject.setState({ project: { root: "/p" } as NonNullable<ReturnType<typeof useProject.getState>["project"]> });
-  dispose = installPostCommitChecks();
-  const releaseFilter = { id: "release", name: "Release", patternIds: ["fixme"] };
-  useTodoSettings.setState({ filters: [releaseFilter] });
-  const rules = commitTodoRules(useTodoSettings.getState(), releaseFilter.id);
-  const original = "Original\n";
-  const committed = "// FIXME block release\n// TODO later\n";
-  vi.spyOn(commands, "vcsCommitSelectionChanges").mockResolvedValue({
-    status: "ok",
-    data: [
-      { path: "a.ts", kind: "modified", oldPath: null, before: "before", after: "after" },
-      { path: "locked.ts", kind: "modified", oldPath: null, before: "before", after: "after" },
-    ],
-  });
-  vi.spyOn(commands, "vcsFileAt").mockImplementation(async (path, rev) =>
-    path.endsWith("/locked.ts") && rev === "after"
-      ? { status: "error", error: { kind: "io", message: "Object unavailable", data: null } }
-      : { status: "ok", data: rev === "after" ? committed : original },
-  );
-  vi.spyOn(commands, "vcsDiffEntries").mockResolvedValue({ status: "ok", data: [null] });
-  vi.spyOn(commands, "vcsDiffHunks").mockResolvedValue([
-    { kind: "modified", start: 0, lines: 2, oldStart: 0, oldLines: 1, oldText: original },
-  ]);
-
-  const check = startPostCommitChecks("/p", "after", { analyzeCode: false, todo: rules });
-  useTodoSettings.setState({ filters: [] });
-  await check;
-  render(<PushCheckStatus outgoing={[{ repo: "/p", commits: [{ id: "after" }] }]} onReview={() => {}} />);
-  expect(screen.getByText(/1 TODO item in committed changes\. Could not check 1 file/)).toBeVisible();
 });

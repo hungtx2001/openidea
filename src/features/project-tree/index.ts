@@ -220,7 +220,7 @@ export function activate(): () => void {
     if (s.settings !== prev.settings || s.project !== prev.project) syncContentRoots();
   });
 
-  // Contributed roots (Scratches) are part of the derived model: re-render.
+  // Contributed roots are part of the derived model: re-render.
   const unsubExtraRoots = useProjectViewRoots.subscribe(() =>
     useProjectTree.setState((s) => ({ listings: new Map(s.listings) })),
   );

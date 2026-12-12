@@ -7,7 +7,6 @@
 #![recursion_limit = "1024"]
 
 mod application_focus;
-mod built_in_server;
 mod cli;
 mod commands;
 #[cfg(debug_assertions)]
@@ -245,11 +244,6 @@ pub fn run() {
         menu::install(app.handle(), &menu_state, &state.recent.list());
         app.manage(state);
         mobile::start_if_paired(app.handle());
-        {
-            let state = app.state::<AppState>();
-            let port = state.host.global_settings.effective().debugger.built_in_server_port;
-            state.built_in_server.apply(app.handle().clone(), state.host.clone(), port);
-        }
         #[cfg(windows)]
         if let Err(error) = windows::allow_external_launches(app.handle()) {
             windows::report_cli_error(app.handle(), error);
@@ -384,7 +378,7 @@ pub fn run() {
             if let Some(state) = app.try_state::<AppState>() {
                 state.host.stop_processes_on_exit();
                 state.host.clear_workspace_edit_history_on_exit();
-                state.host.shutdown_notebooks_on_exit();
+                state.host.shutdown_projects_on_exit();
             }
             logging::flush_before_exit();
             // Cleanup must finish before update/restart replaces this process.

@@ -1,6 +1,6 @@
 /**
- * Documents of custom editor kinds (`EditorKindContribution.document`, e.g.
- * notebooks): one per input key, however many tabs and splits show it. The
+ * Documents of custom editor kinds (`EditorKindContribution.document`): one per
+ * input key, however many tabs and splits show it. The
  * editor controller keeps them alive while any tab shows the key and closes
  * them after the last one goes.
  */

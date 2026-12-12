@@ -21,7 +21,6 @@ import {
   type UpdateSource,
 } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { recordInstalledUpdate } from "@/platform/releaseNotes";
 import { updateSource } from "@/platform/updateSource";
 import { notifications } from "@/workbench/contributions";
 import { upsertTask } from "@/workbench/tasks";
@@ -140,7 +139,7 @@ export function installUpdateChecks(): () => void {
   };
 }
 
-/** The balloon shows the first paragraph; the whole notes belong to the What's New page. */
+/** The balloon shows the first paragraph of the release notes. */
 function updateSummary(notes: string | null): string | undefined {
   const text = notes?.trim();
   if (!text) return undefined;
@@ -229,13 +228,9 @@ async function runInstall(version: string, source: UpdateSource, notes: string |
   upsertTask({ id: INSTALL_TASK_ID, title, message: null, fraction: null, done: false, cancel });
   // Replaces the notification whose action is now spent.
   balloon([{ label: t("app.update.cancel"), run: cancel }]);
-  // The restarted app reads this to show the What's New page of the version it now runs.
-  // Recorded first: the Windows installer ends the app before the install returns.
-  const undoRecord = recordInstalledUpdate(version, notes);
   try {
     await call(commands.appInstallUpdate(source, request, channel));
   } catch (e) {
-    undoRecord();
     if (isCancelled(e)) {
       notifications().notify({
         level: "info",

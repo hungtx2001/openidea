@@ -36,7 +36,6 @@ import {
   maybeEditorService,
   toolWindowService,
   useContributions,
-  useProjectViewRoots,
   useFileDecoration,
   type OpenEditorTab,
   type ToolWindowContribution,
@@ -139,14 +138,6 @@ function RecentFilesDialog() {
   const step = useRecentPopup((s) => s.step);
   const edited = useTracking((s) => s.edited);
   const root = useProject((s) => s.project?.root ?? null);
-  const viewRoots = useProjectViewRoots((s) => s.roots);
-  const labelled = useMemo(
-    () =>
-      [...viewRoots.values()].flatMap((r) =>
-        r.scope === "scratches" && r.path ? [{ path: r.path, label: r.label }] : [],
-      ),
-    [viewRoots],
-  );
   const toolWindows = useContributions((s) => s.toolWindows);
   const [paths, setPaths] = useState<string[] | null>(null);
   // Switcher: the open editor tabs (files and others), when the editor service lists them.
@@ -193,13 +184,13 @@ function RecentFilesDialog() {
   const files = useMemo(() => {
     void originVersion;
     return tabs
-      ? switcherItems(paths ?? [], tabs, query, root, labelled).filter((f) => !removed.has(f.path))
+      ? switcherItems(paths ?? [], tabs, query, root).filter((f) => !removed.has(f.path))
       : filterRecentFiles(
           (paths ?? []).filter((p) => !removed.has(p)),
           query,
-          { root, labelled, edited, editedOnly },
+          { root, edited, editedOnly },
         );
-  }, [paths, tabs, removed, query, root, labelled, edited, editedOnly, originVersion]);
+  }, [paths, tabs, removed, query, root, edited, editedOnly, originVersion]);
   const sharedNames = useMemo(() => sharedFileNames(files), [files]);
   const fileRows = useMemo(() => files.map((f) => ({ ...f, key: f.path })), [files]);
   const tools = useMemo(() => switcherToolWindows(toolWindows.values(), !!root, query), [toolWindows, root, query]);

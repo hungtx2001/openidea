@@ -16,7 +16,6 @@ import {
   _provideNavigationHistory,
   _provideOpenEditorPaths,
   _setActiveEditor,
-  focusedCellEditor,
   isLibraryPath,
   markLibraryFile,
   shownLine,
@@ -31,7 +30,6 @@ import {
   opensExternally,
   resolveFileEditor,
   textEditorWrapperFor,
-  uriOpenerFor,
   useContributions,
   useEditorDocuments,
   useStandaloneEditor,
@@ -1063,9 +1061,6 @@ export class EditorController implements SlotHost {
     const slot = this.activeSlot;
     const meta = slot?.model.getMeta();
     const s = useTabs.getState();
-    // A focused notebook cell editor stands in for the active text editor (the notebook
-    // publishes the editor context keys for it): republishing on tab churn keeps them on.
-    const cell = focusedCellEditor();
     setContext("editorPath", slot?.model.path ?? null);
     setContext("editorLangId", meta?.language ?? null);
     setContext("editorReadOnly", !!meta?.readOnly);
@@ -1075,8 +1070,8 @@ export class EditorController implements SlotHost {
       Object.values(s.panes).some((p) => p.tabs.length > 0),
     );
     setContext("editorSplit", paneIds(s).length > 1);
-    setContext("editorTextFocus", cell ? cell.hasFocus : !!slot?.view?.hasFocus);
-    setContext("textEditorActive", !!slot || !!cell);
+    setContext("editorTextFocus", !!slot?.view?.hasFocus);
+    setContext("textEditorActive", !!slot);
   }
 
   // --- navigation history --------------------------------------------------------------
@@ -1320,8 +1315,6 @@ export class EditorController implements SlotHost {
   }
 
   private async openFileRequest(path: string, o: OpenOptions, generation: OpenRequest): Promise<void> {
-    const opener = uriOpenerFor(path);
-    if (opener) return opener.open(path, o);
     if (isVirtualUri(path)) return this.openVirtualRequest(path, o, generation);
     if (isClassFile(path)) {
       await this.projectTransition;

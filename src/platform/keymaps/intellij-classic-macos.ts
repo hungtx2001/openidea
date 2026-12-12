@@ -35,7 +35,6 @@ export const intellijClassicMacos: Record<string, string[]> = {
   "editor.scrollDown": ["Meta+Down"],
   "editor.scrollToCenter": [],
   "editor.scrollUp": ["Meta+Up"],
-  "file.newScratchFile": ["Ctrl+Shift+N"],
   "find.inPath": ["Shift+Meta+F"],
   "find.next": ["F3", "Meta+L"],
   "find.previous": ["Shift+F3", "Shift+Meta+L"],

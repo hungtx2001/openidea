@@ -5,7 +5,6 @@ import { activate as projectTrust } from "./features/project-trust";
 import { activateSettingsWindow } from "./features/settings/settingsWindow";
 import { SettingsWindow } from "./features/settings/window/SettingsWindow";
 import { activateSettingsPages as templatesPages } from "./features/templates/settingsPages";
-import { activateSettingsPages as todoPages } from "./features/todo/settingsPages";
 import { activateAskpassPrompts } from "./features/ssh/askpassPrompts";
 import { activateSettingsPages as toolsPages } from "./features/tools/settingsPages";
 import { activateSettingsPages as vcsPages } from "./features/vcs/settingsPages";
@@ -33,7 +32,6 @@ export function bootSettingsWindow(parent: string): ComponentType {
     ["locale", installLocaleSync],
     ["settings", () => activateSettingsWindow(parent)],
     ["templates", templatesPages],
-    ["todo", todoPages],
     ["tools", toolsPages],
     ["terminal", embeddedTerminal],
     ["vim", vimPages],

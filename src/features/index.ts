@@ -26,39 +26,29 @@ import { activate as logcat } from "./logcat";
 import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
 import { activate as templates } from "./templates";
-import { activate as todo } from "./todo";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
 import { activate as perf } from "./perf";
 import { activate as tools } from "./tools";
-import { activate as scratch } from "./scratch";
-import { activate as libraries } from "./libraries";
 import { activate as viewers } from "./viewers";
-import { activate as notebook } from "./notebook";
-import { activate as plots } from "./plots";
-import { activate as pythonConsole } from "./python-console";
 import { activate as django } from "./django";
 import { activate as jinja } from "./jinja";
 import { activate as pythonPackages } from "./python-packages";
-import { activate as web } from "./web";
 import { activate as analysis } from "./analysis";
 import { activate as services } from "./services";
 import { activate as github } from "./github";
-import { activate as httpClient } from "./http-client";
 import { activate as cucumber } from "./cucumber";
 import { activate as pytest } from "./pytest";
 import { activate as rails } from "./rails";
 import { activate as aspnet } from "./aspnet";
 import { activate as thymeleaf } from "./thymeleaf";
 import { activate as jni } from "./jni";
-import { activate as graphql } from "./graphql";
 import { activate as deployment } from "./deployment";
 import { activate as vim } from "./vim";
 import { activate as ssh } from "./ssh";
 import { activate as lspMessages } from "./lsp-messages";
 import { activate as mobilePairing } from "./mobile-pairing";
 import { activate as remoteDev } from "./remote-dev";
-import { activate as whatsNew } from "./whats-new";
 
 type Activate = () => void | (() => void);
 
@@ -67,7 +57,6 @@ const features: Array<[string, Activate]> = [
   ["editor", editor],
   ["editor-lsp", editorLsp],
   ["app", app],
-  ["whats-new", whatsNew],
   ["welcome", welcome],
   ["project-tree", projectTree],
   ["search", search],
@@ -87,31 +76,22 @@ const features: Array<[string, Activate]> = [
   ["build-tools", buildTools],
   ["build", build],
   ["templates", templates],
-  ["todo", todo],
   ["settings", settings],
   ["perf", perf],
   ["tools", tools],
-  ["scratch", scratch],
-  ["libraries", libraries],
-  ["notebook", notebook],
-  ["plots", plots],
-  ["python-console", pythonConsole],
   ["django", django],
   ["jinja", jinja],
   ["python-packages", pythonPackages],
   ["viewers", viewers],
-  ["web", web],
   ["analysis", analysis],
   ["services", services],
   ["github", github],
-  ["http-client", httpClient],
   ["cucumber", cucumber],
   ["pytest", pytest],
   ["rails", rails],
   ["aspnet", aspnet],
   ["thymeleaf", thymeleaf],
   ["jni", jni],
-  ["graphql", graphql],
   ["deployment", deployment],
   ["vim", vim],
   ["ssh", ssh],
@@ -166,7 +146,6 @@ const TOOL_WINDOW_FEATURE: Readonly<Record<string, string>> = {
   problems: "code-insight",
   usages: "code-insight",
   hierarchy: "code-insight",
-  todo: "todo",
   build: "build",
   coverage: "coverage",
   // Already started with the fixed pages.

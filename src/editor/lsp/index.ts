@@ -101,26 +101,6 @@ export function lspExtensions(ctx: EditorDocContext): Extension[] {
 }
 
 /**
- * A notebook code cell: completion, hover / quick docs, parameter info, diagnostics, highlights,
- * ⌘/Ctrl-click navigation and the intentions menu (⌥↵), which is where a language contributes its
- * own entries (Python's "create function") next to the server's code actions. Features that edit
- * other files or need an editor tab (rename, inlay hints, lenses) stay with text editors.
- */
-export function cellLspExtensions(ctx: EditorDocContext): Extension[] {
-  return [
-    lspDoc.of(ctx),
-    lspTheme,
-    hintExtension(),
-    diagnosticsExtension(),
-    hoverExtension(),
-    signatureExtension(),
-    completionExtension(),
-    navigationExtension(),
-    intentionsExtension(),
-  ];
-}
-
-/**
  * A diff pane showing a file's open document: hover / quick docs, ⌘/Ctrl-click
  * navigation and semantic highlighting, so colours match the editor while
  * reviewing. Editing features stay with text editors; panes without a document
@@ -174,7 +154,6 @@ export function activate(): () => void {
       id: "lsp",
       order: 50,
       extensions: lspExtensions,
-      cellExtensions: cellLspExtensions,
       diffExtensions: diffLspExtensions,
       revisionExtensions: revisionLspExtensions,
       findPreviewExtensions: findPreviewLspExtensions,

@@ -90,7 +90,7 @@ it("offers a build reload only for files of the open project", async () => {
   openProject("/ws", ["/p"]);
   // A scratch lives in the app data dir; a module the import missed lives in the project.
   const cases: [string, string[]][] = [
-    ["/data/scratches/scratch.java", []],
+    ["/data/external/scratch.java", []],
     ["/p/tools/Gen.java", ["Reload Maven Projects"]],
     ["/ws/Gen.java", ["Reload Maven Projects"]],
   ];

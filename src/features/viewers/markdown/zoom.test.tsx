@@ -3,13 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import {
-  _addEditor,
-  _removeEditor,
-  _setFocusedCellEditor,
-  editorContributions,
-  type EditorDocContext,
-} from "@/editor/api";
+import { _addEditor, _removeEditor, editorContributions, type EditorDocContext } from "@/editor/api";
 import { fontZoom, resetAllEditorsFontZoom, setFontZoom } from "@/editor/core/cm/prefs";
 import { fontExtension } from "@/editor/core/cm/setup";
 import type { EditorSlot } from "@/editor/core/model/slot";
@@ -175,22 +169,6 @@ describe("editor font size actions", () => {
     await executeAction("editor.decreaseFontSizeAll");
     expect(zoom(md)).toBe(-6);
     expect(zoom(ts)).toBe(-6);
-  });
-
-  it("steps from the focused notebook cell, which is not in the editor registry", async () => {
-    const md = open(mdCtx);
-    activate(md);
-    const cell = new EditorView({ state: EditorState.create({ extensions: [fontZoom] }) });
-    views.push(cell);
-    cell.dispatch({ effects: setFontZoom.of(5) });
-    _setFocusedCellEditor(cell);
-    try {
-      await executeAction("editor.increaseFontSizeAll");
-      expect(zoom(cell)).toBe(6);
-      expect(zoom(md)).toBe(6);
-    } finally {
-      _setFocusedCellEditor(null);
-    }
   });
 
   it("scales only the focused Markdown preview tab (keyboard and ⌘/Ctrl+wheel) and resets with it", async () => {

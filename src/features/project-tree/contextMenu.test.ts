@@ -22,7 +22,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => ({
 }));
 
 const ROOT = "/p";
-const SCRATCHES = "/config/scratches";
+const SCRATCHES = "/config/external";
 
 const node = (path: string, dir = false, root = false): ProjectNode => ({
   key: path,
@@ -586,7 +586,7 @@ describe("project view context menu", () => {
       expect(resolved.find((r) => r.label === label)?.disabled).toBe(true);
   });
 
-  it("drops project-only groups for scratch files", () => {
+  it("drops project-only groups for external files", () => {
     const l = labels(contextMenuItems([node(`${SCRATCHES}/s.py`)]));
     expect(l).not.toContain("Git");
     expect(l).not.toContain("Find Usages");
@@ -670,8 +670,8 @@ it("offers Git and Find Usages in workspace members outside the workspace folder
     expect(labels(contextMenuItems([node("/work/repos/a/x.py")]))).toContain("Find Usages");
     // Project structure is the workspace folder's: its roots can't name a folder outside it.
     expect(labels(contextMenuItems([node("/work/repos/a/src", true)]))).not.toContain("Mark Directory as");
-    // Scratches stay outside.
-    expect(sub(contextMenuItems([node("/config/scratches/s.py")]), "Git")).toBeUndefined();
+    // External stay outside.
+    expect(sub(contextMenuItems([node("/config/external/s.py")]), "Git")).toBeUndefined();
   } finally {
     clearContext("vcsAvailable");
   }

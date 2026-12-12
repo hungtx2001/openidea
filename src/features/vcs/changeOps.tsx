@@ -21,8 +21,6 @@ import {
 } from "./commitStore";
 import type { UnstashConflictContext } from "./conflictsUi";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { useTodoSettings } from "@/platform/todo";
-import { todoFilterSelection } from "@/platform/todoFilterSelection";
 import { notifyFileOperation } from "@/platform/fileOps";
 import { useProject } from "@/platform/project";
 import { confirmDialog, openDialog } from "./dialogs";
@@ -34,7 +32,6 @@ import { errorMessage, logConsole, runOp, saveAll } from "./ops";
 import { ensureCommitIdentity } from "./commitIdentity";
 import { startPostCommitChecks, startPostCommitTests } from "./postCommitChecks";
 import { commitTestSelection } from "./commitTests";
-import { commitTodoRules } from "./commitTodo";
 import { confirmLeftOutOfMerge, leftOutOfMerge } from "./mergeCommitLeftOut";
 import { controlLabel, controlOperation } from "./operations";
 import { FileChecklist } from "./shelf";
@@ -202,21 +199,13 @@ async function prepareAndCommit(
   const draft = useCommit.getState();
   const messageDraft = captureCommitDraft();
   const commitSettings = workflowSettings().vcs.commit;
-  const todoSettings = useTodoSettings.getState();
-  const todoFilter = todoFilterSelection("commit");
-  const todoRules = commitSettings.checkTodo ? commitTodoRules(todoSettings, todoFilter) : null;
   const clearMessage = commitSettings.clearInitialMessage;
   const { message, amend } = draft;
   const { project, settings } = useProject.getState();
   const projectIsOpen = () => useProject.getState().project === project;
   const current = () => {
     const active = useProject.getState();
-    return (
-      project === active.project &&
-      settings === active.settings &&
-      (!todoRules || (todoSettings === useTodoSettings.getState() && todoFilter === todoFilterSelection("commit"))) &&
-      sameCommitDraft(draft, useCommit.getState())
-    );
+    return project === active.project && settings === active.settings && sameCommitDraft(draft, useCommit.getState());
   };
   const requested = stagingAreaOn() ? currentPlan() : null;
   await saveAll();
@@ -331,7 +320,7 @@ async function prepareAndCommit(
   // IDEA: failed checks show in the commit panel; the next Commit ("Commit Anyway") skips them.
   const previous = useCommit.getState().checkResult;
   const checked = onlyChecks || !previous?.blocked || previous.stale;
-  const staticChecks = commitSettings.analyzeCode || commitSettings.checkTodo;
+  const staticChecks = commitSettings.analyzeCode;
   const testSelection = commitSettings.nonModal ? commitTestSelection() : null;
   const postpone =
     !!project &&
@@ -410,12 +399,7 @@ async function prepareAndCommit(
         commits.push({ repo: root, id });
         if (postpone && checkRoot && projectIsOpen()) {
           if (staticChecks)
-            void startPostCommitChecks(
-              checkRoot,
-              id,
-              { analyzeCode: commitSettings.analyzeCode, todo: todoRules },
-              replaced,
-            );
+            void startPostCommitChecks(checkRoot, id, { analyzeCode: commitSettings.analyzeCode }, replaced);
           if (testSelection?.enabled) testTargets.push({ repo: checkRoot, id, replaced });
         }
         for (const file of repo.options.partial ?? []) {

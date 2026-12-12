@@ -1,5 +1,5 @@
 /** Actions of the project view (Find Action, keymap, other features via `executeAction`). */
-import { activeEditor, focusedCellEditor } from "@/editor/api";
+import { activeEditor } from "@/editor/api";
 import { executeAction, getAction, registerActions, type Action } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { call, commands } from "@/platform/ipc";
@@ -118,9 +118,7 @@ function showProjectView(focus: boolean) {
 export function selectInProjectView(path?: string | null, focus = true, expand = false) {
   const target = path ?? maybeEditorService()?.activePath() ?? null;
   if (!target) return false;
-  // Hidden from the Project pane (Show Scratches and Consoles off), a scratch shows in its own pane.
-  if (!modeShows(target))
-    setViewMode(modeShows(target, "project") || !modeShows(target, "scratches") ? "project" : "scratches");
+  if (!modeShows(target)) setViewMode("project");
   showProjectView(focus);
   return revealPath(target, focus, true, expand);
 }
@@ -471,7 +469,7 @@ export function registerProjectActions(): () => void {
       when: "textEditorActive",
       enabled: () => {
         const editor = activeEditor();
-        return !!editor && !editor.ctx.virtual && !isUntitledUri(editor.ctx.path) && !focusedCellEditor();
+        return !!editor && !editor.ctx.virtual && !isUntitledUri(editor.ctx.path);
       },
       run: () => {
         const path = activeEditor()?.ctx.path;

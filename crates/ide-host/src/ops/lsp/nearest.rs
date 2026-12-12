@@ -37,14 +37,8 @@ pub(crate) fn annotate(host: &Host, window: &str, doc: DocId, caret: u32, items:
         return;
     }
     let Ok(project) = host.project(window) else { return };
-    let file = match project.documents.snapshot(doc) {
-        Ok(info) => info.path.0,
-        // A notebook cell has no file of its own: rank from the notebook's.
-        Err(_) => match project.lsp.cell_text(doc) {
-            Some(cell) => cell.path,
-            None => return,
-        },
-    };
+    let Ok(info) = project.documents.snapshot(doc) else { return };
+    let file = info.path.0;
     let mut known: HashMap<String, u32> = HashMap::new();
     // Locals and parameters first: these are what a call is written from, and the index does not
     // hold them. The analysis reports innermost last, so the last write per name would win — take

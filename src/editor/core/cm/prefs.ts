@@ -156,7 +156,7 @@ const wrapIndent = ViewPlugin.fromClass(
 );
 
 /**
- * Soft wraps of a code view (the editor, diff panes, notebook cells): the one place wrapping is
+ * Soft wraps of a code view (the editor, diff panes): the one place wrapping is
  * built, so every code view gets "Use original line's indent for wrapped parts" (`indent`).
  * Plain-text views (logs, prompts, fields) use `EditorView.lineWrapping`; `softWrapGuard.test.ts`
  * keeps it out of code views.
@@ -654,7 +654,6 @@ export function stepConfiguredEditorsFontZoom(origin: EditorView, delta: number)
 export function stepEveryEditorFontZoom(origin: EditorView | null, delta: number): void {
   const before = origin?.state.field(fontZoom, false);
   const next = Math.max(-6, Math.min(36, (before ?? sharedFontZoom) + delta));
-  // A notebook cell is not in the registry.
   if (before !== undefined && before !== next) origin!.dispatch({ effects: setFontZoom.of(next) });
   setEveryEditorFontZoom(next);
   if (origin && before !== undefined && fontZoomListeners.has(origin)) showFontZoom(origin, before);

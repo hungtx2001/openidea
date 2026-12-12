@@ -83,7 +83,7 @@ fn detached_close_returns_while_runtime_workers_wait_for_the_closing_thread() {
     host.open_project("main", &root).expect("the window opens a project once the close has finished");
 
     let started = Instant::now();
-    host.shutdown_notebooks_on_exit();
+    host.shutdown_projects_on_exit();
     assert!(started.elapsed() < Duration::from_secs(5), "exit joined the finished close instead of timing out");
 }
 

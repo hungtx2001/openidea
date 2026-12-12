@@ -247,7 +247,7 @@ export function contextMenuItems(
   const files = nodes.filter((n) => !n.dir);
   const singleFile = single && !single.dir ? single : null;
   const project = useProject.getState().project;
-  // Scratches and other contributed roots live outside the project: no VCS, roots or LSP usages.
+  // Contributed roots live outside the project: no VCS, roots or LSP usages.
   const inProject = !!project && nodes.every((n) => isSameOrInside(n.path, project.root));
   // Workspace members may live outside the workspace folder; they have VCS and usages too.
   const memberRoots = project ? [project.root, ...(project.workspace?.projects ?? [])] : [];
@@ -513,7 +513,7 @@ function openInRightSplitItem(files: ProjectNode[]): MenuItem {
   };
 }
 
-/** Library sources (External Libraries) are read-only: copy, find and reveal only. */
+/** Library sources (library sources) are read-only: copy, find and reveal only. */
 function libraryMenuItems(nodes: ProjectNode[], at: MenuPoint): MenuItem[] {
   if (!nodes.length) return [];
   const single = nodes.length === 1 ? nodes[0]! : null;

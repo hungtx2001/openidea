@@ -157,8 +157,8 @@ async function providedEditor(path: string): Promise<boolean> {
 /**
  * Creates `input` (a name, possibly with sub-directories) in `directory`
  * from `kind`, opens it and inserts the rendered body with the caret at
- * `$END$` (a file a non-text editor opens, like a notebook, gets the body on
- * disk instead). Throws with a user-facing message on failure.
+ * `$END$` (a file a non-text editor opens gets the body on disk instead).
+ * Throws with a user-facing message on failure.
  */
 export async function createFromTemplate(
   t: FileTemplate,
@@ -193,8 +193,8 @@ export async function createFromTemplate(
     templateIncludes(),
   );
   if (cancelled?.()) return plan.path;
-  // A provided editor (a notebook shows cells, not text) reads the file from
-  // disk and has no view to insert into, so its body is written on create.
+  // A provided editor reads the file from disk and has no view to insert into,
+  // so its body is written on create.
   const provided = await providedEditor(plan.path);
   if (provided && text) await call(commands.fsCreateFileBytes(plan.path, toBase64(new TextEncoder().encode(text))));
   else await call(commands.fsCreateFile(plan.path));

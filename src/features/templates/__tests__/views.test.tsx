@@ -330,17 +330,17 @@ describe("dialogs", () => {
       openNewFileDialog({
         directory: "/p",
         template: {
-          id: "http-request",
-          name: "HTTP Request",
-          icon: "file-http",
-          extension: "http",
+          id: "kotlin-script",
+          name: "Kotlin Script",
+          icon: "file-kotlin",
+          extension: "kts",
           nameStyle: "asis",
-          kinds: [{ id: "request", label: "HTTP Request", body: "GET /\n" }],
+          kinds: [{ id: "script", label: "Kotlin Script", body: "println()\n" }],
         },
       }),
     );
-    expect(screen.getByRole("dialog", { name: "New HTTP Request" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveAttribute("placeholder", "Name (.http)");
+    expect(screen.getByRole("dialog", { name: "New Kotlin Script" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveAttribute("placeholder", "Name (.kts)");
   });
 
   it("chooser filters by typing and picks with Enter", () => {

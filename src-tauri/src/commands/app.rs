@@ -243,10 +243,6 @@ fn settings_set_now(
 ) -> IdeResult<Settings> {
     let applied = ide_host::ops::project::set_settings(&state.host, window, scope, key, value)?;
     ide_host::ops::project::apply_setting(&state.host, window, key);
-    if key == "debugger" || key == "debugger.builtInServerPort" {
-        let port = state.host.global_settings.effective().debugger.built_in_server_port;
-        state.built_in_server.apply(state.app.clone(), state.host.clone(), port);
-    }
     if !applied.project_scope
         && (key == "general" || key == "general.openProjectIn")
         && state.host.global_settings.effective().general.open_project_in == "tab"
@@ -520,6 +516,15 @@ pub async fn xcode_app_icon() -> Option<String> {
     tauri::async_runtime::spawn_blocking(crate::xcode_icon::data_url).await.ok().flatten()
 }
 
+/// System Settings › HTTP Proxy › Check connection: GETs `url` through `proxy` as
+/// edited (not yet applied); the response status, or why there was none.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn proxy_check_connection(proxy: ide_core::settings::ProxySettings, url: String) -> IdeResult<String> {
+    ide_http::client::check_connection(&proxy, &url, &ide_core::CancellationToken::new()).await
+}
+
 ide_command::desktop_domain!(
     app_info,
     languages,
@@ -528,6 +533,7 @@ ide_command::desktop_domain!(
     log_frontend,
     project_rename,
     project_trust_add_location,
+    proxy_check_connection,
     recent_import_jetbrains,
     recent_project_groups,
     recent_projects,

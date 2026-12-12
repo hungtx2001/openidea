@@ -61,13 +61,13 @@ export interface ProjectNode {
   symlink: boolean;
   /** Placeholder row for the inline "new file / folder" editor. */
   placeholder?: "file" | "dir";
-  /** Root of a contributed folder outside the project ("Scratches"): its icon. */
+  /** Root of a contributed folder outside the project ("a contributed folder"): its icon. */
   icon?: string;
   /** Grey text after the label ("library root"). */
   detail?: string;
   /** Untranslated text after `detail`. */
   note?: string;
-  /** A node grouping other nodes, without a folder of its own ("External Libraries"). */
+  /** A node grouping other nodes, without a folder of its own ("library group"). */
   group?: boolean;
   /** A group node: the file whose context-menu groups its menu shows (a solution's `.sln`). */
   menuPath?: string;
@@ -333,7 +333,7 @@ function fileNode(entry: FileEntry): ProjectNode {
   };
 }
 
-/** A contributed root (scratches, External Libraries) or one of its child entries. */
+/** A contributed root (contributed folders, library groups) or one of its child entries. */
 export interface ExtraRoot {
   id?: string;
   label: string;
@@ -356,7 +356,7 @@ export interface ExtraRoot {
   beforeProject?: boolean;
 }
 
-/** Key prefix of group nodes that show no folder ("External Libraries", an SDK). */
+/** Key prefix of group nodes that show no folder ("library group", an SDK). */
 export const GROUP_PREFIX = "\u0000group:";
 
 export const isGroupKey = (key: string) => key.startsWith(GROUP_PREFIX);
@@ -364,7 +364,7 @@ export const isGroupKey = (key: string) => key.startsWith(GROUP_PREFIX);
 /**
  * Key prefix of nodes in a library folder below a group (`\0lib:<group>\0<path>`):
  * their own namespace, so a folder inside the project (a `.venv`'s
- * site-packages, `node_modules/<dep>`) shows both there and under External Libraries.
+ * site-packages, `node_modules/<dep>`) shows both there and under its library group.
  */
 export const LIB_PREFIX = "\u0000lib:";
 const LIB_SEP = "\u0000";
@@ -441,8 +441,8 @@ export function fileMemberNodes(file: string, items: readonly OutlineItem[]): Pr
 }
 
 /**
- * Adds contributed roots (folders outside the project, e.g. scratches, and
- * groups of them like External Libraries) after the project root. Each folder
+ * Adds contributed roots (folders outside the project, e.g. content roots, and
+ * groups of them like library group nodes) after the project root. Each folder
  * lists its contents like the project root does.
  */
 export function withExtraRoots(
@@ -506,7 +506,7 @@ export function withExtraRoots(
     if (extra.path !== undefined) {
       const path = extra.path;
       // Library folders of a group and `beforeProject` project folders are keyed in their own
-      // namespace; other folders (scratches) by path, so ones inside the project stay under it.
+      // namespace; other folders (contributed roots) by path, so ones inside the project stay under it.
       // A library root inside a sibling root (a venv's `Lib` and its `Lib/site-packages`) lists in a
       // namespace of its own: the sibling's listing holds the same folder, and one key on two
       // rows overlaps them in the virtual list (#7444).
@@ -658,7 +658,7 @@ function nestingDepths(siblings: readonly ExtraRoot[]): number[] {
 
 /**
  * Marks project nodes inside read-only library `folders` (a `.venv`'s
- * site-packages listed under External Libraries) read-only too.
+ * site-packages listed under its library group) read-only too.
  */
 export function withReadOnlyFolders(model: TreeModel, folders: readonly string[]): TreeModel {
   if (!folders.length) return model;

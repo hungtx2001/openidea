@@ -320,18 +320,7 @@ export async function commitEditing(name: string): Promise<boolean> {
     startEditing(null);
     try {
       if (editing.nodeKind === "file") {
-        if (/\.ipynb$/i.test(path)) {
-          const notebook = {
-            cells: [],
-            metadata: {},
-            nbformat: 4,
-            nbformat_minor: 5,
-          };
-
-          await fs.createFileBytes(path, new TextEncoder().encode(`${JSON.stringify(notebook, null, 2)}\n`));
-        } else {
-          await fs.createFile(path);
-        }
+        await fs.createFile(path);
       } else {
         await fs.createDir(path);
       }

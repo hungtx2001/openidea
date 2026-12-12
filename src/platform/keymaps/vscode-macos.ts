@@ -216,8 +216,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "settings.copyPath": [],
   "file.projectStructure": [],
   "file.openProject": ["Meta+O"],
-  "file.newScratchFile": [],
-  "file.newScratchBuffer": [],
   "editor.closeTab": ["Meta+W"],
   "toolwindow.closeContent": ["Meta+W"],
   "editor.reopenClosedTab": ["Meta+Shift+T"],
@@ -387,7 +385,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "run.updateApplication": [],
   "run.rerun": [],
   "coverage.manageReports": [],
-  "web.openInBrowser": [],
   "debug.toggleBreakpoint": ["F9"],
   "debug.toggleBreakpointEnabled": [],
   "debug.viewBreakpoints": [],
@@ -499,14 +496,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "diff.focusOppositePane": [],
   "diff.prevDifference": ["Shift+F7"],
   "diff.jumpToSource": [],
-  // HTTP Client / Database console: run the request or statement at the caret.
-  "http.runRequest": ["Meta+Enter"],
-  "graphql.runQuery": ["Meta+Enter"],
-  "http.runAll": [],
-  // Notebook (keyWhen: notebookFocus)
-  "notebook.runCell": ["Ctrl+Enter", "Meta+Enter"],
-  "notebook.runCellSelectBelow": ["Shift+Enter"],
-  "notebook.runCellInsertBelow": ["Alt+Enter"],
   // Database tool window (when the tree has focus).
   "services.addService": [],
   "github.createPullRequest": [],
@@ -521,8 +510,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "find.popup.previousResult": ["Meta+Shift+G"],
   "find.popup.openResult": [],
   "find.popup.recentSearches": ["Alt+Down"],
-  // Python Console: VS Code's Shift+Enter would shadow typing in Python files, so unbound.
-  "python.console.executeSelection": [],
   // Search fields (find bar, Find in Files): last, so they win over editor keys while one is focused.
   "find.openInWindow": ["Alt+F7"],
   "find.field.newLine": ["Meta+Shift+Enter"],

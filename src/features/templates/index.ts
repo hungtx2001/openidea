@@ -107,7 +107,6 @@ const templateProjectTypes: Partial<Record<string, readonly ProjectType[]>> = {
   svelte: ["vite", "node"],
   rust: ["cargo"],
   python: ["python"],
-  jupyter: ["python"],
   go: ["go"],
   "go-mod": ["go"],
   zig: ["zig"],

@@ -20,7 +20,6 @@ describe("template icons (#9311)", () => {
 
   it("keeps a template's own icon and the generic one without an extension", () => {
     expect(templateIcon(template("class", "java"))).toBe("class");
-    expect(templateIcon(template("file-jupyter", "ipynb"))).toBe("file-jupyter");
     expect(templateIcon(template("file", ""))).toBe("file");
   });
 });

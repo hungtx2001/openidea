@@ -1,8 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAction, getAction } from "@/platform/actions";
 import { resolveActionId } from "@/features/vim/rc";
-import { _setFocusedCellEditor } from "@/editor/api";
-import type { EditorView } from "@codemirror/view";
 import { useContextKeys } from "@/platform/context";
 import { provideNotificationService } from "@/workbench/contributions";
 import { registerEditorActions } from "./actions";
@@ -29,7 +27,6 @@ afterEach(async () => {
   notify.mockClear();
   useContextKeys.setState({}, true);
   vi.restoreAllMocks();
-  _setFocusedCellEditor(null);
   await ctrl.closeEverything();
   useTabs.setState(initialTabsState(), true);
 });
@@ -82,15 +79,6 @@ describe("File › File Properties › Line Separators", () => {
     model.setReadOnly(true);
     const setLineEnding = vi.spyOn(ctrl.manager.backend, "setLineEnding");
     expect(await executeAction("file.lineSeparators.crLf")).toBe(false);
-    expect(setLineEnding).not.toHaveBeenCalled();
-    expect(model.getMeta().lineEnding).toBe("lf");
-  });
-
-  it("leaves the last text tab alone while a notebook cell has focus", async () => {
-    const model = await open("/Order.ts");
-    const setLineEnding = vi.spyOn(ctrl.manager.backend, "setLineEnding");
-    _setFocusedCellEditor({} as EditorView);
-    await executeAction("file.lineSeparators.crLf");
     expect(setLineEnding).not.toHaveBeenCalled();
     expect(model.getMeta().lineEnding).toBe("lf");
   });

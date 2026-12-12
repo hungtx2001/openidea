@@ -45,21 +45,21 @@ describe("withExtraRoots", () => {
   it("appends contributed roots after the project root with their own children", () => {
     const listings = new Map([
       ["/p", [entry("/p/a.txt")]],
-      ["/data/scratches", [entry("/data/scratches/scratch.java")]],
+      ["/data/generated", [entry("/data/generated/scratch.java")]],
     ]);
     const base = buildModel({ path: "/p", name: "proj" }, listings, DEFAULT_TREE_OPTIONS);
     const m = withExtraRoots(
       base,
-      [{ path: "/data/scratches", label: "Scratches", icon: "scratches" }],
+      [{ path: "/data/generated", label: "Generated", icon: "generated" }],
       listings,
       DEFAULT_TREE_OPTIONS,
     );
     expect(m.roots.map((r) => [r.label, r.root, r.icon])).toEqual([
       ["proj", true, undefined],
-      ["Scratches", true, "scratches"],
+      ["Generated", true, "generated"],
     ]);
-    expect(m.children.get("/data/scratches")!.map((n) => n.label)).toEqual(["scratch.java"]);
-    expect(m.keyOfPath.get("/data/scratches/scratch.java")).toBe("/data/scratches/scratch.java");
+    expect(m.children.get("/data/generated")!.map((n) => n.label)).toEqual(["scratch.java"]);
+    expect(m.keyOfPath.get("/data/generated/scratch.java")).toBe("/data/generated/scratch.java");
     // The base model is untouched.
     expect(base.roots).toHaveLength(1);
   });
@@ -109,18 +109,18 @@ describe("withExtraRoots", () => {
   });
 });
 
-describe("project view with a scratches root", () => {
+describe("project view with a generated root", () => {
   let unregister = () => {};
   beforeEach(() => {
     localStorage.clear();
-    const fs = new MemoryFs({ "/p/README.md": "x", "/data/scratches/scratch.py": "x" }, "/p");
+    const fs = new MemoryFs({ "/p/README.md": "x", "/data/generated/scratch.py": "x" }, "/p");
     setProjectFsForTests(fs, "/p");
     initProjectTree("/p", "proj");
     unregister = registerProjectViewRoot({
-      id: "scratches",
-      label: "Scratches",
-      icon: "scratches",
-      path: "/data/scratches",
+      id: "generated",
+      label: "Generated",
+      icon: "generated",
+      path: "/data/generated",
     });
   });
   afterEach(() => {
@@ -129,27 +129,27 @@ describe("project view with a scratches root", () => {
     initProjectTree(null);
   });
 
-  const scratchLabels = () => (currentModel().children.get("/data/scratches") ?? []).map((n) => n.label);
+  const scratchLabels = () => (currentModel().children.get("/data/generated") ?? []).map((n) => n.label);
 
   it("lists, reveals, renames and deletes scratch files", async () => {
-    await loadDir("/data/scratches");
-    expect(currentModel().roots.map((r) => r.label)).toEqual(["proj", "Scratches"]);
+    await loadDir("/data/generated");
+    expect(currentModel().roots.map((r) => r.label)).toEqual(["proj", "Generated"]);
     expect(scratchLabels()).toEqual(["scratch.py"]);
 
-    expect(revealPath("/data/scratches/scratch.py")).toBe(true);
-    expect(useProjectTree.getState().expanded.has("/data/scratches")).toBe(true);
+    expect(revealPath("/data/generated/scratch.py")).toBe(true);
+    expect(useProjectTree.getState().expanded.has("/data/generated")).toBe(true);
 
-    beginRename(currentModel().byKey.get("/data/scratches/scratch.py")!);
+    beginRename(currentModel().byKey.get("/data/generated/scratch.py")!);
     expect(await commitEditing("notes.py")).toBe(true);
     expect(scratchLabels()).toEqual(["notes.py"]);
 
-    await deleteSelection([currentModel().byKey.get("/data/scratches/notes.py")!]);
+    await deleteSelection([currentModel().byKey.get("/data/generated/notes.py")!]);
     expect(scratchLabels()).toEqual([]);
   });
 
-  it("never deletes the scratches root itself", async () => {
-    await loadDir("/data/scratches");
-    await deleteSelection([currentModel().byKey.get("/data/scratches")!]);
+  it("never deletes the generated root itself", async () => {
+    await loadDir("/data/generated");
+    await deleteSelection([currentModel().byKey.get("/data/generated")!]);
     expect(scratchLabels()).toEqual(["scratch.py"]);
   });
 });

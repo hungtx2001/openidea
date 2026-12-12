@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub const LOCAL_DATA_ENV: &str = "OPENIDEA_LOCAL_DATA_DIR";
 /// Moves the configuration (settings, recent projects, language definitions, window state).
 pub const CONFIG_ENV: &str = "OPENIDEA_CONFIG_DIR";
-/// Moves the user data (scratches, Local History, trusted projects).
+/// Moves the user data (Local History, trusted projects).
 pub const DATA_ENV: &str = "OPENIDEA_DATA_DIR";
 /// Moves the logs.
 pub const LOG_ENV: &str = "OPENIDEA_LOG_DIR";
@@ -416,7 +416,7 @@ fn resolve_root(root: PathBuf, identifier: &str, what: &str) -> Result<PathBuf, 
 
 /// Unknown entries and recovery/user content deliberately stay in roaming data.
 pub fn is_local(entry: &Path) -> bool {
-    ["tools", "language-server-runtimes", "index", "cache", "lsp", "notebook-runtime", "server", "logs"]
+    ["tools", "language-server-runtimes", "index", "cache", "lsp", "server", "logs"]
         .iter()
         .any(|root| entry.starts_with(root))
         || entry.starts_with("agents/tools")
@@ -485,7 +485,6 @@ fn local_entries(data: &Path) -> Vec<PathBuf> {
         "index",
         "cache",
         "lsp",
-        "notebook-runtime",
         "server",
         "java-usages-1.1.1.jar",
         "java-usages-1.2.0.jar",
@@ -888,7 +887,6 @@ mod tests {
             "lsp/jdtls",
             "index/x",
             "cache/x",
-            "notebook-runtime",
             "server",
             "logs",
             "agents/tools",
@@ -910,7 +908,6 @@ mod tests {
             "git-credentials.json",
             "history",
             "remote",
-            "scratches",
             "consoles",
             "workspaces",
             "agents/models.json",

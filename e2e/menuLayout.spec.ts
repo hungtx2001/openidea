@@ -85,7 +85,7 @@ test("a context menu moves up to fit, and one taller than the window scrolls wit
         const { showContextMenu } = await import(/* @vite-ignore */ path);
         showContextMenu(
           { x: 80, y },
-          Array.from({ length: count }, (_, i) => ({ label: `Convert to Jupyter Notebook ${i}`, shortcut: "Ctrl+O" })),
+          Array.from({ length: count }, (_, i) => ({ label: `Convert to Java Class ${i}`, shortcut: "Ctrl+O" })),
         );
       },
       { y, count },

@@ -90,14 +90,6 @@ pub fn shared() -> IdeResult<reqwest::Client> {
     cached_client(&CLIENT, build, system_proxy)
 }
 
-/// The client the HTTP Client executes requests with: redirects off, `exec`
-/// follows them by hand — that is what lets a `POST` stay a `POST` on a
-/// 301/302 and puts the redirect chain into the response.
-pub fn shared_without_redirects() -> IdeResult<reqwest::Client> {
-    static CLIENT: Mutex<Option<Cached>> = Mutex::new(None);
-    cached_client(&CLIENT, |proxy| build_with_redirect(proxy, reqwest::redirect::Policy::none()), system_proxy)
-}
-
 /// The system proxy (the environment's, then macOS / Windows settings, including
 /// any active macOS PAC configuration) as reqwest reads it when a client is built,
 /// re-read at most every few seconds. A client in Auto mode keeps the proxy it

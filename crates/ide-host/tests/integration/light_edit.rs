@@ -155,7 +155,7 @@ async fn light_windows_stay_restricted_when_folder_trust_changes() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn light_notebooks_open_without_interpreter_detection_or_execution() {
+async fn light_edit_does_not_probe_interpreters_or_execute_tools() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("loose");
     let bin = root.join(".venv").join(if cfg!(windows) { "Scripts" } else { "bin" });
@@ -168,34 +168,14 @@ async fn light_notebooks_open_without_interpreter_detection_or_execution() {
         std::fs::write(&python, "#!/bin/sh\nprintf probed > \"$0.probed\"\nprintf 'Python 3.12.0\\n'\n").unwrap();
         std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let file = root.join("analysis.ipynb");
-    std::fs::write(
-        &file,
-        r#"{"cells":[{"id":"cell","cell_type":"code","source":["print(1)"],"metadata":{},"outputs":[],"execution_count":null}],"metadata":{},"nbformat":4,"nbformat_minor":5}"#,
-    )
-    .unwrap();
+    let file = root.join("analysis.py");
+    std::fs::write(&file, "print(1)\n").unwrap();
     let host = host(&tmp.path().join("app"));
     host.open_light("main", &file).unwrap();
-    let notebook = ops::notebook::notebook_open(&host, "main", file.to_string_lossy().into()).await.unwrap();
-    assert!(ops::notebook::notebook_save(&host, "main", notebook.id.clone()).await.is_ok());
     let error = ops::sdk::sdk_detect(&host, "main", ide_sdk::SdkKind::Python).await.unwrap_err();
     assert!(error.message.contains("Restricted Mode"));
     assert!(ops::sdk::sdk_python_effective(&host, "main", None).await.is_err());
     assert!(ops::sdk::sdk_locate_tools(&host, "main", vec!["prettier".into()], Some(root)).await.is_err());
-    let error = ops::notebook::notebook_restart(&host, "main", notebook.id.clone()).await.unwrap_err();
-    assert!(error.message.contains("Restricted Mode"));
-    let error = ops::notebook::notebook_execute(
-        &host,
-        "main",
-        notebook.id,
-        vec![notebook.cells[0].id.clone()],
-        None,
-        ide_core::RequestId(849),
-        ops::Channel::new(|_| {}),
-    )
-    .await
-    .unwrap_err();
-    assert!(error.message.contains("Restricted Mode"));
     assert!(!bin.join("python.probed").exists());
     host.shutdown().await;
 }

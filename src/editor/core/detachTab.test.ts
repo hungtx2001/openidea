@@ -199,7 +199,7 @@ describe("detachTab", () => {
       });
       ctrl = new EditorController(createMemoryBackend());
       ctrl.start();
-      await ctrl.openInput({ kind: "detach-test", key: "custom", path: "/p/a.ipynb" }, { focus: false });
+      await ctrl.openInput({ kind: "detach-test", key: "custom", path: "/p/a.custom" }, { focus: false });
       const [pane, id] = current();
       vi.mocked(ask).mockImplementation(async () => {
         events.push("ask");

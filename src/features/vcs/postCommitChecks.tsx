@@ -9,7 +9,6 @@ import { analyzeCommittedChanges } from "./commitAnalysis";
 import type { CommitProblem } from "./commitChecks";
 import type { CommitCheckResult } from "./commitCheckRegistry";
 import { committedSnapshots } from "./commitContents";
-import { checkCommittedTodos, type CommitTodoRules } from "./commitTodo";
 import { runCommitTests } from "./commitTests";
 
 interface PostCommitCheck {
@@ -179,7 +178,7 @@ function checkFailure(title: string, error: unknown): CommitProblem {
 export async function startPostCommitChecks(
   repo: string,
   id: string,
-  settings: { analyzeCode: boolean; todo: CommitTodoRules | null },
+  settings: { analyzeCode: boolean },
   replaced: string | null = null,
 ) {
   const project = useProject.getState().project;
@@ -231,8 +230,6 @@ export async function startPostCommitChecks(
     const jobs: Array<Promise<CommitProblem | null>> = [];
     if (settings.analyzeCode)
       jobs.push(run("Code analysis", () => analyzeCommittedChanges(snapshots, controller.signal)));
-    const todo = settings.todo;
-    if (todo) jobs.push(run("TODO", () => checkCommittedTodos(snapshots, controller.signal, todo, id)));
     problems = (await Promise.all(jobs)).filter((problem) => problem !== null);
   } catch (error) {
     problems = [checkFailure("Commit Checks", error)];

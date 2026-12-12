@@ -138,7 +138,7 @@ export const intellijMacos: Record<string, string[]> = {
   "editor.selectLine": [],
   "code.startNewLine": ["Shift+Enter"],
   "code.startNewLineBefore": ["Meta+Alt+Enter"],
-  // Before the HTTP / SQL consoles' ⌘↵ (Run), which wins there.
+  // Before other ⌘↵ handlers, which win there.
   "code.splitLine": ["Meta+Enter"],
   "editor.up": [],
   "editor.down": [],
@@ -252,8 +252,6 @@ export const intellijMacos: Record<string, string[]> = {
   "settings.copyPath": [],
   "file.projectStructure": ["Meta+;"],
   "file.openProject": ["Meta+Shift+Alt+O"],
-  "file.newScratchFile": ["Meta+Shift+N"],
-  "file.newScratchBuffer": [],
   "editor.closeTab": ["Meta+W"],
   "toolwindow.closeContent": ["Meta+W", "Ctrl+Shift+F4"],
   "editor.reopenClosedTab": [],
@@ -365,8 +363,6 @@ export const intellijMacos: Record<string, string[]> = {
   "run.run": ["Ctrl+R"],
   "run.debug": ["Ctrl+D"],
   "run.runContext": ["Ctrl+Shift+R"],
-  // In HTML editors (keyWhen) Run opens the browser; listed later, so it wins over run.runContext.
-  "web.openInBrowser": ["Ctrl+Shift+R"],
   "run.debugContext": ["Ctrl+Shift+D"],
   "run.stop": ["Meta+F2"],
   "workbench.stopBackgroundProcesses": ["Meta+Shift+F2"],
@@ -491,15 +487,6 @@ export const intellijMacos: Record<string, string[]> = {
   "markdown.editorOnly": [],
   "markdown.editorAndPreview": [],
   "markdown.previewOnly": [],
-  // HTTP Client / Database console: run the request or statement at the caret.
-  "http.runRequest": ["Meta+Enter"],
-  "graphql.runQuery": ["Meta+Enter"],
-  "http.runAll": [],
-  // Notebook (keyWhen: notebookFocus); Alt+Enter stays Show Intentions.
-  "notebook.runCell": ["Meta+Enter", "Ctrl+Enter"],
-  "notebook.runCellSelectBelow": ["Shift+Enter"],
-  "notebook.runCellInsertBelow": [],
-  "python.console.executeSelection": ["Alt+Shift+E"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "services.addService": ["Meta+N"],

@@ -452,7 +452,6 @@ async fn start_inner(
                 python_paths: Vec::new(),
                 // A folder on this machine: not in the container or distribution.
                 ruby_reporter: None,
-                plots: None,
                 junit_report_snapshot: None,
                 conda_prefix: None,
             };
@@ -637,7 +636,6 @@ async fn start_inner(
         encoding: Some(encoding).filter(|e| !e.trim().is_empty()),
         python_paths,
         ruby_reporter: ruby_reporter_dir(host, &config),
-        plots: if is_python { super::plots::prepare(host, &project).await } else { None },
         junit_report_snapshot,
         conda_prefix,
     };

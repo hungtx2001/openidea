@@ -36,7 +36,7 @@ describe("Edit menu Undo / Redo", () => {
     vi.spyOn(contributions, "maybeEditorService").mockReturnValue({
       openFile: async () => {},
       openInput: async () => {},
-      activePath: () => "/p/notebook.ipynb",
+      activePath: () => "/p/document.ipynb",
       activeCursor: () => null,
       saveAll: async () => {},
       documentHistory: (command) => {

@@ -532,8 +532,6 @@ pub struct GeneralSettings {
     /// `stable` | `nightly`; defaults to the running build's channel.
     pub update_channel: String,
     pub auto_check_updates: bool,
-    /// System Settings › Updates: open the What's New page after the app starts a new version.
-    pub show_whats_new_after_update: bool,
     /// The version the app last started with, so the first start after an update is recognisable.
     pub last_run_version: String,
 }
@@ -556,7 +554,6 @@ impl Default for GeneralSettings {
             update_source: "auto".into(),
             update_channel: crate::updates::UpdateChannel::of_version(env!("CARGO_PKG_VERSION")).as_str().into(),
             auto_check_updates: true,
-            show_whats_new_after_update: true,
             last_run_version: String::new(),
         }
     }
@@ -1176,7 +1173,7 @@ pub struct ArduinoSettings {
 #[serde(default, rename_all = "camelCase")]
 pub struct MarkdownSettings {
     pub preview_layout: MarkdownPreviewLayout,
-    /// Preview (and notebook Markdown cell) font size in px; unset follows the editor font size.
+    /// Preview font size in px; unset follows the editor font size.
     pub preview_font_size: Option<u32>,
     /// How single newlines inside a paragraph are rendered in the Markdown preview.
     pub soft_line_breaks: MarkdownSoftLineBreaks,
@@ -1357,9 +1354,6 @@ pub struct PythonSettings {
     /// interpreter can import it, else py-spy where it is installed and samples without root, else
     /// cProfile), `cprofile`, `py-spy` or `yappi`.
     pub profiler: String,
-    /// Show matplotlib figures of Python runs in the Plots tool window (the IDE sets `MPLBACKEND`
-    /// unless the run sets it); off: matplotlib's own window.
-    pub show_plots_in_tool_window: bool,
 }
 
 impl Default for PythonSettings {
@@ -1374,7 +1368,6 @@ impl Default for PythonSettings {
             interpreter_paths: BTreeMap::new(),
             test_runner: "auto".into(),
             profiler: "auto".into(),
-            show_plots_in_tool_window: true,
         }
     }
 }

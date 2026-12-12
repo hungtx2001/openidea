@@ -21,15 +21,12 @@ pub mod github;
 pub mod heap;
 pub mod history;
 pub mod host_metrics;
-pub mod http;
 pub mod ios;
 pub mod java;
 pub mod jvm_icons;
 pub mod lsp;
 pub mod maven_placeholder;
 pub mod nav;
-pub mod notebook;
-pub mod plots;
 pub mod project;
 pub mod pytest_fixtures;
 mod python;
@@ -51,7 +48,6 @@ pub mod term;
 pub mod thread_dump;
 pub mod tools;
 pub mod vcs;
-pub mod web;
 pub mod xcode_bsp;
 pub mod xcode_clean;
 pub mod xcode_files;
@@ -105,14 +101,11 @@ ide_command::domains!(
     heap: crate::ops::heap,
     history: crate::ops::history,
     host_metrics: crate::ops::host_metrics,
-    http: crate::ops::http,
     ios: crate::ops::ios,
     java: crate::ops::java,
     jvm_icons: crate::ops::jvm_icons,
     lsp: crate::ops::lsp,
     nav: crate::ops::nav,
-    notebook: crate::ops::notebook,
-    plots: crate::ops::plots,
     project: crate::ops::project,
     refactor: crate::ops::refactor,
     rst: crate::ops::rst,
@@ -134,7 +127,6 @@ ide_command::domains!(
     tools: crate::ops::tools,
     vcs: crate::ops::vcs,
     vcs_commands: crate::ops::vcs::commands,
-    web: crate::ops::web,
     xcode_bsp: crate::ops::xcode_bsp,
     xcode_clean: crate::ops::xcode_clean,
     xcode_files: crate::ops::xcode_files,

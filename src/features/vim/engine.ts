@@ -6,8 +6,8 @@
 import { isolateHistory } from "@codemirror/commands";
 import { EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, runScopeHandlers } from "@codemirror/view";
-import { CodeMirror, Vim, getCM, vim } from "@replit/codemirror-vim";
-import { adjacentEditor, externalHistory, transientChange, reportInputMode, type EditorDocContext } from "@/editor/api";
+import { Vim, getCM, vim } from "@replit/codemirror-vim";
+import { transientChange, reportInputMode, type EditorDocContext } from "@/editor/api";
 import { moveLookup } from "@/editor/lsp/completion";
 import { setContext } from "@/platform/context";
 import { strokeOf } from "@/platform/keymap";
@@ -41,17 +41,6 @@ import { resetLineNumberOptions } from "./lineNumbers";
 export { setLineNumberOptionsActive } from "./lineNumbers";
 
 /** Insert/Replace state as seen by transactions (mode changes are queued). */
-// Vim's `u` / `Ctrl-R` call CodeMirror's history; an editor that keeps its history elsewhere
-// (notebook cells) provides `externalHistory` and gets those keys too.
-for (const name of ["undo", "redo"] as const) {
-  const own = CodeMirror.commands[name];
-  CodeMirror.commands[name] = (cm) => {
-    const history = cm.cm6.state.facet(externalHistory);
-    if (history) history[name]();
-    else own(cm);
-  };
-}
-
 const setVimInsert = StateEffect.define<boolean>();
 
 const vimInsert = StateField.define<boolean>({
@@ -341,9 +330,6 @@ const ideHandledKeys = EditorView.domEventHandlers({
   },
 });
 
-const LINE_MOTIONS: Record<string, 1 | -1> = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
-
-/** Normal-mode `j`/`k` on the last/first line continue into the host's neighbouring editor (notebook cells). */
 /**
  * Insert mode's Ctrl+N / Ctrl+P (Vim's next / previous match) move through an open completion
  * lookup, as ↓ / ↑ do. With no lookup open they keep their Vim meaning.
@@ -352,27 +338,6 @@ const lookupKeysInInsert = EditorView.domEventHandlers({
   keydown(e, view) {
     if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.code !== "KeyN" && e.code !== "KeyP")) return false;
     if (!getCM(view)?.state.vim?.insertMode || !moveLookup(view, e.code === "KeyN")) return false;
-    e.preventDefault();
-    return true;
-  },
-});
-
-const lineMotionLeavesEditor = EditorView.domEventHandlers({
-  keydown(e, view) {
-    const direction = LINE_MOTIONS[e.key];
-    const leave = view.state.facet(adjacentEditor);
-    if (!direction || !leave || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
-    const vimState = getCM(view)?.state.vim;
-    if (!vimState || vimState.insertMode || vimState.visualMode) return false;
-    // A count, operator or register applies to this editor only (`3j`, `dj`).
-    const input = vimState.inputState;
-    if (input.operator || input.keyBuffer.length || input.prefixRepeat.length || input.motionRepeat.length)
-      return false;
-    if (input.registerName) return false;
-    const { doc, selection } = view.state;
-    const line = doc.lineAt(selection.main.head);
-    if (direction > 0 ? line.number < doc.lines : line.number > 1) return false;
-    if (!leave(direction, selection.main.head - line.from)) return false;
     e.preventDefault();
     return true;
   },
@@ -458,7 +423,6 @@ export function vimExtension(ctx?: EditorDocContext): Extension {
       imeTracker,
       imeTransactions,
       escapeClosesPopupsFirst,
-      lineMotionLeavesEditor,
       lookupKeysInInsert,
       ideHandledKeys,
       vim(),

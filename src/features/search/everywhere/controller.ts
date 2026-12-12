@@ -28,7 +28,6 @@ import {
   fileItem,
   folderItem,
   matchActions,
-  matchOutsideFiles,
   matchSettings,
   mergeActionResults,
   mergeSymbols,
@@ -36,7 +35,6 @@ import {
   splitSymbolQuery,
   textItems,
   withoutWildcards,
-  type OutsideFile,
   type SeItem,
   type SeTab,
   type SymbolItem,
@@ -48,8 +46,6 @@ export interface SeDeps {
   findFiles(query: string, limit: number): Promise<FileMatch[]>;
   /** Directories by name or path (`relPath` ending in `/`), listed with the files. */
   findDirs?(query: string, limit: number): Promise<FileMatch[]>;
-  /** Files outside the project index listed with its matches (Scratches). */
-  outsideFiles?(): Promise<OutsideFile[]>;
   findSymbols(query: string, filter: SymbolFilter, limit: number): Promise<SymbolMatch[]>;
   /** Optional language-server symbols; rejects with `unavailable` when no server. */
   workspaceSymbols?(request: RequestId, query: string): Promise<WorkspaceSymbol[]>;
@@ -295,18 +291,15 @@ export class SeController {
           // and a `File.kt:42` query ask for files only.
           const withDirs = !!this.deps.findDirs && !!text && !filter && q.line === null;
           const search = async (query: string) => {
-            const [indexed, dirs, outside] = await Promise.all([
+            const [indexed, dirs] = await Promise.all([
               q.directoriesOnly ? [] : this.deps.findFiles(query, want),
               withDirs ? this.deps.findDirs!(query, want).catch(() => []) : [],
-              !q.directoriesOnly && query && this.deps.outsideFiles ? this.deps.outsideFiles().catch(() => []) : [],
             ]);
-            const fetched = outside.length ? [...indexed, ...matchOutsideFiles(outside, query)] : indexed;
-            const merged =
-              dirs.length || outside.length
-                ? [...fetched.map((m) => ({ m, folder: false })), ...dirs.map((m) => ({ m, folder: true }))].sort(
-                    (a, b) => b.m.score - a.m.score || Number(a.folder) - Number(b.folder),
-                  )
-                : fetched.map((m) => ({ m, folder: false }));
+            const merged = dirs.length
+              ? [...indexed.map((m) => ({ m, folder: false })), ...dirs.map((m) => ({ m, folder: true }))].sort(
+                  (a, b) => b.m.score - a.m.score || Number(a.folder) - Number(b.folder),
+                )
+              : indexed.map((m) => ({ m, folder: false }));
             return keep ? merged.filter(({ m }) => keep(m.path)) : merged;
           };
           let matches = await search(text);

@@ -112,7 +112,7 @@ struct ScriptSlot {
 
 impl ScriptSlot {
     fn shared(url: String) -> Arc<Self> {
-        // Share the active PAC across `shared()`, `shared_without_redirects()`, and `check_connection()`.
+        // Share the active PAC across `shared()` and `check_connection()`.
         static ACTIVE: Mutex<Option<(String, Arc<ScriptSlot>)>> = Mutex::new(None);
         let mut active = ACTIVE.lock();
         if let Some((cached, slot)) = active.as_ref()

@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFromTemplate } from "../files/create";
 import { renderFileTemplate, type FileTemplate } from "../files/model";
-import { BUILTIN_FILE_TEMPLATES } from "../files/builtins";
-import { activate as activateTemplates } from "../index";
-import { menuGroupItems } from "@/workbench/contributions";
 import { useProject } from "@/platform/project";
 
 const files = vi.hoisted(() => new Map<string, string>());
@@ -62,36 +59,24 @@ vi.mock("@/workbench/contributions", async (original) => ({
   notifications: () => ({ notify: calls.notify }),
   resolveFileEditor: (path: string) => {
     calls.resolve(path);
-    // A notebook: its own editor kind, no CodeMirror view.
+    // A provided editor: its own editor kind, no CodeMirror view.
     return Promise.resolve(
-      /\.ipynb$/.test(path)
-        ? { input: { kind: "notebook", key: `notebook:${path}` }, admit: () => {}, rollback: calls.rollback }
+      /\.custom$/.test(path)
+        ? { input: { kind: "custom-doc", key: `custom:${path}` }, admit: () => {}, rollback: calls.rollback }
         : null,
     );
   },
 }));
 
-const NOTEBOOK_BODY = `{
- "cells": [
-  {
-   "cell_type": "markdown",
-   "metadata": {},
-   "source": ["# $NAME$"]
-  }
- ],
- "metadata": {},
- "nbformat": 4,
- "nbformat_minor": 5
-}
-`;
+const BODY = "Title: $NAME$\n";
 
-const notebook: FileTemplate = {
-  id: "user.jupyter",
-  name: "Jupyter Notebook",
-  icon: "file-jupyter",
-  extension: "ipynb",
+const custom: FileTemplate = {
+  id: "user.custom",
+  name: "Custom Document",
+  icon: "file",
+  extension: "custom",
   nameStyle: "asis",
-  kinds: [{ id: "notebook", label: "Notebook", body: NOTEBOOK_BODY }],
+  kinds: [{ id: "document", label: "Document", body: BODY }],
 };
 
 afterEach(() => {
@@ -101,21 +86,17 @@ afterEach(() => {
 });
 
 describe("createFromTemplate", () => {
-  it("writes the rendered body before a notebook editor takes the file", async () => {
+  it("writes the rendered body before a provided editor takes the file", async () => {
     useProject.setState({ project: { root: "/p", name: "p" } as never });
-    const path = await createFromTemplate(notebook, notebook.kinds[0]!, "/p", "analysis");
+    const path = await createFromTemplate(custom, custom.kinds[0]!, "/p", "analysis");
 
-    expect(path).toBe("/p/analysis.ipynb");
-    expect(files.get(path)).toBe(NOTEBOOK_BODY.replace("$NAME$", "analysis"));
-    expect(JSON.parse(files.get(path)!)).toMatchObject({
-      nbformat: 4,
-      cells: [{ cell_type: "markdown", source: ["# analysis"] }],
-    });
+    expect(path).toBe("/p/analysis.custom");
+    expect(files.get(path)).toBe(BODY.replace("$NAME$", "analysis"));
     expect(calls.empty).not.toHaveBeenCalled();
     // The kind owns the document, so there is no "could not insert" warning.
     expect(calls.notify).not.toHaveBeenCalled();
     expect(calls.resolve).toHaveBeenCalledWith(path);
-    // The probe's acquisitions (the notebook backend session) are released.
+    // The probe's acquisitions are released.
     expect(calls.rollback).toHaveBeenCalledTimes(1);
     expect(calls.openFile).toHaveBeenCalledWith(path);
     // The body is on disk before the editor reads it.
@@ -124,7 +105,7 @@ describe("createFromTemplate", () => {
 
   it("inserts a text template into the editor view, caret at $END$", async () => {
     const py: FileTemplate = {
-      ...notebook,
+      ...custom,
       id: "user.py",
       extension: "py",
       kinds: [{ id: "script", label: "Script", body: "print(1)\n$END$" }],
@@ -140,7 +121,7 @@ describe("createFromTemplate", () => {
   });
 
   it("creates an empty file when the template renders nothing", async () => {
-    const empty: FileTemplate = { ...notebook, kinds: [{ id: "blank", label: "Empty", body: "" }] };
+    const empty: FileTemplate = { ...custom, kinds: [{ id: "blank", label: "Empty", body: "" }] };
     const path = await createFromTemplate(empty, empty.kinds[0]!, "/p", "blank");
 
     expect(calls.empty).toHaveBeenCalledWith(path);
@@ -149,41 +130,8 @@ describe("createFromTemplate", () => {
     expect(calls.notify).not.toHaveBeenCalled();
   });
 
-  it("renders the notebook body a text template would have got", () => {
-    const { text } = renderFileTemplate(NOTEBOOK_BODY, { name: "report", fileName: "report.ipynb" });
-    expect(JSON.parse(text)).toMatchObject({
-      nbformat: 4,
-      cells: [{ cell_type: "markdown", source: ["# report"] }],
-    });
-  });
-});
-
-describe("built-in Jupyter Notebook", () => {
-  const builtin = BUILTIN_FILE_TEMPLATES.find((t) => t.id === "jupyter")!;
-
-  it("writes the titled notebook body before the notebook editor takes the file", async () => {
-    const titled = builtin.kinds.find((k) => k.id === "titled")!;
-    const path = await createFromTemplate(builtin, titled, "/p", "analysis");
-
-    expect(path).toBe("/p/analysis.ipynb");
-    expect(JSON.parse(files.get(path)!)).toMatchObject({
-      nbformat: 4,
-      cells: [{ cell_type: "markdown", source: ["# analysis"] }],
-    });
-    expect(calls.notify).not.toHaveBeenCalled();
-  });
-
-  it("is listed in the New menu with its icon, without duplicating entries", () => {
-    const dispose = activateTemplates();
-    try {
-      const items = menuGroupItems("new", { paths: ["/p"] });
-      const actions = items.filter((i) => i.kind === "action");
-      const row = actions.find((i) => i.kind === "action" && i.action === "templates.new.jupyter");
-      expect(row).toMatchObject({ label: "Jupyter Notebook", icon: "file-jupyter" });
-      const ids = actions.map((i) => i.action);
-      expect(new Set(ids).size).toBe(ids.length);
-    } finally {
-      dispose();
-    }
+  it("renders a body a text template would have got", () => {
+    const { text } = renderFileTemplate(BODY, { name: "report", fileName: "report.custom" });
+    expect(text).toBe("Title: report\n");
   });
 });

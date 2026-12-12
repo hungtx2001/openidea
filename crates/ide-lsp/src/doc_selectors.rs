@@ -67,13 +67,10 @@ impl DocumentSelectors {
 
 /// A filter of a document selector. `None`, so that it takes no document, for one of another
 /// scheme than `file`, for one that names nothing (it would take every document), and for
-/// one with a part this cannot read (a notebook's cells, a value of another type): leaving
-/// that part out would send the server documents it did not ask for.
+/// one with a part this cannot read (a value of another type): leaving that part out would
+/// send the server documents it did not ask for.
 fn parse(filter: &Value) -> Option<Filter> {
     let filter = filter.as_object()?;
-    if filter.contains_key("notebook") {
-        return None;
-    }
     // An absent part does not restrict; one of another type than the protocol's is not read.
     let text = |key: &str| match filter.get(key) {
         None | Some(Value::Null) => Some(None),
@@ -168,7 +165,6 @@ mod tests {
             json!({ "language": "yaml", "pattern": "[" }),
             json!({ "language": "yaml", "scheme": ["file"] }),
             json!({ "language": ["yaml"], "pattern": "**/*.yml" }),
-            json!({ "language": "yaml", "notebook": "jupyter-notebook" }),
             json!({ "pattern": { "baseUri": base, "pattern": 7 } }),
             json!({ "scheme": "file" }),
             json!("yaml"),

@@ -23,8 +23,6 @@ pub struct AppState {
     pub remote_dev: crate::remote_dev::Connections,
     /// Phones paired with this desktop, and their connections.
     pub mobile: Arc<crate::mobile::Mobile>,
-    /// Built-in loopback HTTP `/api/file/<path>:<line>` server.
-    pub built_in_server: crate::built_in_server::BuiltInServer,
     /// Broadcasts to every window.
     pub sink: SharedSink,
 }
@@ -135,7 +133,6 @@ impl AppState {
             sink: global_sink,
             remote_dev: crate::remote_dev::Connections::default(),
             mobile,
-            built_in_server: crate::built_in_server::BuiltInServer::default(),
             host,
             startup: Startup {
                 process_to_main,

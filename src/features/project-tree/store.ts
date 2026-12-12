@@ -1,6 +1,6 @@
 /**
  * Project view state: lazily loaded listings, expansion / selection (keyed by
- * node key: the path, namespaced below External Libraries), view options, inline editing and the internal clipboard.
+ * node key: the path, namespaced below library group nodes), view options, inline editing and the internal clipboard.
  * Kept outside React so actions (keyboard, Find Action, context menu) share it.
  */
 import { create } from "zustand";
@@ -88,8 +88,6 @@ export interface ViewOptions extends TreeOptions {
   showRootPaths: boolean;
   /** Show each file's size and modification date beside its name. */
   showFileDetails: boolean;
-  /** List Scratches and Consoles below the project in the Project pane. */
-  showScratches: boolean;
   /** Rows wider than the pane scroll sideways; off clips long names (VS Code's horizontal scrolling). */
   horizontalScroll: boolean;
 }
@@ -103,7 +101,6 @@ export const DEFAULT_VIEW_OPTIONS: ViewOptions = {
   showMembers: false,
   showRootPaths: true,
   showFileDetails: false,
-  showScratches: true,
   horizontalScroll: true,
 };
 
@@ -116,15 +113,7 @@ function storedOptions(): ViewOptions {
 }
 
 /** IDEA's Project view panes ("Project ▾" in the tool window header). */
-type BuiltinViewMode =
-  | "unity"
-  | "unreal"
-  | "project"
-  | "projectFiles"
-  | "openFiles"
-  | "changedFiles"
-  | "scratches"
-  | "scope";
+type BuiltinViewMode = "unity" | "unreal" | "project" | "projectFiles" | "openFiles" | "changedFiles" | "scope";
 
 export type ViewMode = BuiltinViewMode;
 
@@ -135,7 +124,6 @@ export const VIEW_MODES: ReadonlyArray<[BuiltinViewMode, string]> = [
   ["projectFiles", "Project Files"],
   ["openFiles", "Open Files"],
   ["changedFiles", "All Changed Files"],
-  ["scratches", "Scratches and Consoles"],
 ];
 
 /** Modes listing just some files (expanded as they appear). */
@@ -362,14 +350,6 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
   let model = EMPTY_MODEL;
   if (s.root) {
     if (s.mode === "projectFiles") model = project();
-    else if (s.mode === "scratches")
-      model = withExtraRoots(
-        EMPTY_MODEL,
-        contributed.filter((r) => r.scope === "scratches"),
-        s.listings,
-        options,
-        placeholder,
-      );
     else if (files)
       model = buildPathsModel(
         [
@@ -379,14 +359,7 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
         files,
         s.options.foldersFirst,
       );
-    else
-      model = withExtraRoots(
-        project(),
-        s.options.showScratches ? contributed : contributed.filter((r) => r.scope !== "scratches"),
-        s.listings,
-        options,
-        placeholder,
-      );
+    else model = withExtraRoots(project(), contributed, s.listings, options, placeholder);
     if (s.unity && s.mode === "unity" && model.roots[0])
       model.roots[0].detail = s.unity.editorVersion ? `Unity ${s.unity.editorVersion}` : "Unity";
     if (s.unreal && s.mode === "unreal" && model.roots[0])
@@ -401,8 +374,7 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
         : [],
     );
     model = withReadOnlyFolders(model, libraries);
-    if (nesting.enabled && !isFilteredMode(s.mode) && s.mode !== "scratches")
-      model = withFileNesting(model, nesting.rules);
+    if (nesting.enabled && !isFilteredMode(s.mode)) model = withFileNesting(model, nesting.rules);
   }
   memo = {
     unity: s.unity,
@@ -577,12 +549,6 @@ const autoExpanded = new Set<string>();
 /** "Project" restores the persisted expansion; other panes start with their roots open. */
 function initialExpanded(root: string | null, mode: ViewMode, members = get().members): Set<string> {
   if (!root || isFilteredMode(mode)) return new Set();
-  if (mode === "scratches")
-    return new Set(
-      projectViewRoots(useProjectViewRoots.getState().roots).flatMap((r) =>
-        r.scope === "scratches" && r.path ? [r.path] : [],
-      ),
-    );
   // The tree as the user left it, like IDEA: a collapsed project root stays collapsed, and
   // nodes outside it (content roots, contributed roots) stay open.
   // Keys of nodes that no longer exist are inert. Only a first open expands the roots.
@@ -1316,7 +1282,7 @@ function resolveRevealTarget(requested: string, origin?: SourceOrigin): RevealTa
     const fallback = memberRootOf(p) ?? (isSameOrInside(p, project) ? project : extraRootOf(p));
     return fallback ? { root: fallback } : null;
   };
-  // Library documents (`jdt://`, `jar:` URIs) are shown as entries of their archive under External Libraries.
+  // Library documents (`jdt://`, `jar:` URIs) are shown as entries of their archive under their library group.
   const candidates = origin ? sourceOriginEntryPaths(origin) : [requested, ...libraryEntryPaths(requested, archives)];
   for (const p of candidates) {
     const target = rootOf(p);
@@ -1536,21 +1502,12 @@ function memberRootOf(path: string): string | null {
   return found;
 }
 
-/** The contributed folder (scratches, a library root…) containing `path`, if any. */
+/** The contributed folder (a library root, a content root…) containing `path`, if any. */
 export function extraRootOf(path: string): string | null {
   for (const r of extraFolders(projectViewRoots(useProjectViewRoots.getState().roots)))
     if (r.path !== undefined && isSameOrInside(path, r.path)) return r.path;
   return null;
 }
-
-const inScratches = (path: string) =>
-  projectViewRoots(useProjectViewRoots.getState().roots).some(
-    (r) => r.scope === "scratches" && r.path !== undefined && isSameOrInside(path, r.path),
-  );
-
-/** A scratch the Project pane leaves out (Show Scratches and Consoles off); ones inside the project stay. */
-const hiddenScratch = (path: string, { options, root }: ProjectTreeState) =>
-  !options.showScratches && inScratches(path) && memberRootOf(path) === null && !isSameOrInside(path, root!);
 
 /** Whether a pane can show `path`. */
 export function modeShows(path: string, mode = get().mode): boolean {
@@ -1558,15 +1515,13 @@ export function modeShows(path: string, mode = get().mode): boolean {
   if (!state.root) return false;
   switch (mode) {
     case "unity":
-      return !!state.unity && unityPathVisible(path, treeOptions({ ...state, mode })) && !hiddenScratch(path, state);
+      return !!state.unity && unityPathVisible(path, treeOptions({ ...state, mode }));
     case "unreal":
-      return !!state.unreal && unrealPathVisible(path, treeOptions({ ...state, mode })) && !hiddenScratch(path, state);
+      return !!state.unreal && unrealPathVisible(path, treeOptions({ ...state, mode }));
     case "project":
-      return !hiddenScratch(path, state);
+      return true;
     case "projectFiles":
       return memberRootOf(path) !== null || (!state.members && isSameOrInside(path, state.root));
-    case "scratches":
-      return inScratches(path);
     default: {
       if (mode === state.mode) return currentModel().keyOfPath.has(path);
       const pane = { ...state, mode };

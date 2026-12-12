@@ -26,7 +26,7 @@ import { syntaxTree, toggleFold } from "@codemirror/language";
 import { acceptCompletion, completionStatus, moveCompletionSelection } from "@codemirror/autocomplete";
 import { executeAction, registerActions, type Action, type ActionContext } from "@/platform/actions";
 import { getContext, type ContextKeys } from "@/platform/context";
-import { focusedCellEditor, focusedDiffPane } from "@/editor/api";
+import { focusedDiffPane } from "@/editor/api";
 import { focusedSoftWrapSurface } from "@/workbench/softWrap";
 import { resetSurfaceFontZoom, stepFocusedSurfaceFontZoom, stepSurfaceFontZoomIn } from "@/workbench/contributions";
 import { editorController, useGotoLine, useTabs } from "./controller";
@@ -245,7 +245,7 @@ function withTextView(run: (view: EditorView) => unknown, editable: boolean) {
  * Search Everywhere), need no check: the dispatcher already keeps editor keys out of them.
  */
 function otherEditorFocused(ctx: ContextKeys): boolean {
-  if (ctx.diffEditorFocus || ctx.embeddedEditorFocus || focusedCellEditor()) return false;
+  if (ctx.diffEditorFocus || ctx.embeddedEditorFocus) return false;
   const el = typeof document !== "undefined" ? document.activeElement : null;
   const field = el?.closest(".cm-editor");
   return !!field && field !== activeSlot()?.view?.dom;
@@ -253,13 +253,6 @@ function otherEditorFocused(ctx: ContextKeys): boolean {
 
 function withView(run: (view: EditorView, slot: EditorSlot | null) => unknown) {
   return () => {
-    // While a notebook cell editor has focus it is the editor the action runs in
-    // (the notebook publishes the editor context keys for it), never the last text tab.
-    const cell = focusedCellEditor();
-    if (cell) {
-      run(cell, null);
-      return;
-    }
     const slot = activeSlot();
     if (!slot?.view) return;
     run(slot.view, slot);
@@ -801,7 +794,6 @@ function copyPathReferencePopup(view: EditorView, slot: EditorSlot | null) {
       void executeAction(id, arg);
     },
   });
-  // A cell's lines and symbols do not describe locations in the notebook file.
   const absoluteLine = slot ? pathWithLines(view.state, path, "absolute") : null;
   const relativeLine = slot ? pathWithLines(view.state, path) : null;
   const popup = copyPathPopup(
@@ -903,8 +895,7 @@ function activeBreadcrumbsShown(): boolean {
 
 /** IDEA's StickyLinesDisableForLangAction: the active document's known base language, if enabled. */
 function activeStickyLinesLanguage(): string | null {
-  // A notebook cell has no base document: never change the last text tab's language setting.
-  if (!appearanceSwitches.stickyLines.on() || focusedCellEditor()) return null;
+  if (!appearanceSwitches.stickyLines.on()) return null;
   return activeSlot()?.model.info?.id || null;
 }
 
@@ -950,11 +941,9 @@ const localAppearanceSwitch = (id: string, key: keyof typeof localAppearanceSwit
     category: "View",
     keywords: s.keywords,
     when: "textEditorActive",
-    enabled: () => !focusedCellEditor() && !!activeSlot(),
-    toggled: () => !focusedCellEditor() && (activeSlot()?.appearanceOn(key) ?? false),
-    run: () => {
-      if (!focusedCellEditor()) activeSlot()?.toggleLocalAppearance(key);
-    },
+    enabled: () => !!activeSlot(),
+    toggled: () => activeSlot()?.appearanceOn(key) ?? false,
+    run: () => activeSlot()?.toggleLocalAppearance(key),
   };
 };
 
@@ -1124,7 +1113,7 @@ export function registerEditorActions(): () => void {
       category: "View",
       keywords: ["highlighting level", "inspections", "syntax", "none", "problems", "hector"],
       when: "textEditorActive",
-      enabled: () => !focusedCellEditor() && !!activeSlot(),
+      enabled: () => !!activeSlot(),
       run: () => {
         const slot = activeSlot();
         if (!slot) return;
@@ -1147,7 +1136,7 @@ export function registerEditorActions(): () => void {
       category: "View",
       keywords: ["breadcrumbs", "navigation bar", "hide breadcrumbs"],
       when: "textEditorActive",
-      enabled: () => !focusedCellEditor() && !!activeSlot(),
+      enabled: () => !!activeSlot(),
       toggled: activeBreadcrumbsShown,
       run: () => {
         const slot = activeSlot();
@@ -1285,13 +1274,8 @@ export function registerEditorActions(): () => void {
       icon: "soft-wrap",
       keywords: ["word wrap", "line wrap"],
       when: "textEditorActive || softWrapSurfaceFocus",
-      // Cell editors wrap always; without the cell the setting is the active text tab's.
-      toggled: () =>
-        focusedSoftWrapSurface()?.enabled() ??
-        (focusedCellEditor() ? true : (activeSlot()?.model.softWrapOn() ?? false)),
+      toggled: () => focusedSoftWrapSurface()?.enabled() ?? activeSlot()?.model.softWrapOn() ?? false,
       run: () => {
-        // Don't flip the last text tab's setting while a notebook cell has focus.
-        if (focusedCellEditor()) return;
         const surface = focusedSoftWrapSurface();
         if (surface) surface.toggle();
         else activeSlot()?.model.toggleSoftWrap();
@@ -1303,12 +1287,8 @@ export function registerEditorActions(): () => void {
       category: "View",
       keywords: ["render documentation comments", "javadoc", "rendered doc", "comments"],
       when: "textEditorActive",
-      toggled: () => (focusedCellEditor() ? false : (activeSlot()?.model.renderedDocsOn() ?? false)),
-      run: () => {
-        // Notebook cells have no doc-comment rendering: leave it, don't toggle the last text tab's.
-        if (focusedCellEditor()) return;
-        activeSlot()?.model.toggleRenderedDocs();
-      },
+      toggled: () => activeSlot()?.model.renderedDocsOn() ?? false,
+      run: () => activeSlot()?.model.toggleRenderedDocs(),
     },
     {
       id: "editor.toggleRenderedDocsForAll",
@@ -1620,7 +1600,7 @@ export function registerEditorActions(): () => void {
       category: "Editor Actions",
       keywords: ["overwrite mode", "overtype"],
       toggled: () => {
-        const view = focusedCellEditor() ?? activeSlot()?.view;
+        const view = activeSlot()?.view;
         return view ? isOverwrite(view.state) : false;
       },
     }),
@@ -1628,7 +1608,7 @@ export function registerEditorActions(): () => void {
       category: "Editor Actions",
       keywords: ["set mark", "selection mode"],
       toggled: () => {
-        const view = focusedCellEditor() ?? activeSlot()?.view;
+        const view = activeSlot()?.view;
         return view ? isStickySelection(view.state) : false;
       },
     }),
@@ -1692,7 +1672,7 @@ export function registerEditorActions(): () => void {
       keywords: ["block selection", "rectangular selection"],
       when: "textEditorActive",
       toggled: () => {
-        const view = focusedCellEditor() ?? activeSlot()?.view;
+        const view = activeSlot()?.view;
         return view ? isColumnMode(view.state) : false;
       },
       run: withView((v) => toggleColumnMode(v)),
@@ -1752,7 +1732,7 @@ export function registerEditorActions(): () => void {
       category: "View",
       keywords: ["zoom", "font size"],
       when: "projectOpen",
-      run: () => stepEveryEditorFontZoom(focusedCellEditor() ?? activeSlot()?.view ?? null, 1),
+      run: () => stepEveryEditorFontZoom(activeSlot()?.view ?? null, 1),
     },
     {
       id: "editor.decreaseFontSizeAll",
@@ -1760,7 +1740,7 @@ export function registerEditorActions(): () => void {
       category: "View",
       keywords: ["zoom", "font size"],
       when: "projectOpen",
-      run: () => stepEveryEditorFontZoom(focusedCellEditor() ?? activeSlot()?.view ?? null, -1),
+      run: () => stepEveryEditorFontZoom(activeSlot()?.view ?? null, -1),
     },
     {
       id: "editor.increaseFontSize",
@@ -1786,8 +1766,7 @@ export function registerEditorActions(): () => void {
       when: "textEditorActive",
       run: () => {
         const slot = activeSlot();
-        // A notebook has no document model to toggle: leave it rather than the last text tab's file.
-        if (slot && !focusedCellEditor()) toggleReadOnly(slot.model);
+        if (slot) toggleReadOnly(slot.model);
       },
     },
     ...LINE_SEPARATORS.map(([id, title, lineEnding]) => ({
@@ -1796,14 +1775,14 @@ export function registerEditorActions(): () => void {
       category: "File",
       keywords: ["line separators", "line endings", "eol"],
       when: "textEditorActive",
-      // Like the status bar widget: not for a read-only file, nor for a notebook cell.
+      // Like the status bar widget: not for a read-only file.
       enabled: () => {
-        const meta = focusedCellEditor() ? null : activeSlot()?.model.getMeta();
+        const meta = activeSlot()?.model.getMeta();
         return !!meta && !meta.readOnly;
       },
       run: () => {
         const slot = activeSlot();
-        if (slot && !focusedCellEditor()) void setLineSeparators(slot.model, lineEnding);
+        if (slot) void setLineSeparators(slot.model, lineEnding);
       },
     })),
     {

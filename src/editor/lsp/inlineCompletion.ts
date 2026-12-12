@@ -23,7 +23,7 @@ import {
   type RequestId,
   unavailableText,
 } from "@/platform/ipc";
-import { activeEditor, focusedCellEditor } from "@/editor/api";
+import { activeEditor } from "@/editor/api";
 import { bindingsFor, registerKeyClaim } from "@/platform/keymap";
 import { docOf, isUnavailable, lspRequest } from "./lsp";
 import { offsetToPos, rangeToOffsets } from "./positions";
@@ -289,8 +289,7 @@ const VISIBLE = `editorTextFocus && ${CONTEXT_KEY}`;
 
 function onView(run: (view: EditorView, c?: ActionContext) => unknown): Action["run"] {
   return (c) => {
-    // A focused notebook cell editor is the editor (the notebook publishes the editor keys).
-    const view = focusedCellEditor() ?? activeEditor()?.view;
+    const view = activeEditor()?.view;
     if (view) void run(view, c);
   };
 }
@@ -309,7 +308,7 @@ function typeCharacter(view: EditorView, ch: string) {
 
 /** True when Call Inline Completion should leave a typed character alone: the language is off, or we already know no server supports it. */
 function shouldYieldTypedTrigger(): boolean {
-  const view = focusedCellEditor() ?? activeEditor()?.view;
+  const view = activeEditor()?.view;
   const doc = view && docOf(view);
   return !!doc && (!enabledFor(doc.language) || backoff.active(doc.doc));
 }

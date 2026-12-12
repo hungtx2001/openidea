@@ -98,19 +98,19 @@ describe("buildPathsModel", () => {
     const m = buildPathsModel(
       [
         { path: "/p", label: "proj", icon: "" },
-        { path: "/data/scratches", label: "Scratches", icon: "scratches" },
+        { path: "/data/generated", label: "Generated", icon: "generated" },
       ],
-      ["/p/src/b.ts", "/p/src/a/x.ts", "/p/README.md", "/data/scratches/s.py", "/tmp/out.log"],
+      ["/p/src/b.ts", "/p/src/a/x.ts", "/p/README.md", "/data/generated/s.py", "/tmp/out.log"],
     );
     expect(m.roots.map((r) => [r.label, r.root, r.icon])).toEqual([
       ["proj", true, undefined],
-      ["Scratches", true, "scratches"],
+      ["Generated", true, "generated"],
       ["/tmp", true, "folder"],
     ]);
     expect(m.children.get("/p")!.map((n) => n.label)).toEqual(["src", "README.md"]);
     expect(m.children.get("/p/src")!.map((n) => n.label)).toEqual(["a", "b.ts"]);
     expect(m.children.get("/p/src/a")!.map((n) => n.path)).toEqual(["/p/src/a/x.ts"]);
-    expect(m.keyOfPath.get("/data/scratches/s.py")).toBe("/data/scratches/s.py");
+    expect(m.keyOfPath.get("/data/generated/s.py")).toBe("/data/generated/s.py");
   });
 
   it("leaves out roots without files", () => {
@@ -144,7 +144,6 @@ describe("project view modes", () => {
       {
         "/p/src/App.kt": "x",
         "/p/README.md": "x",
-        "/data/scratches/s.py": "x",
         "/py/lib/python3.12/os.py": "x",
         "/p/.venv/pyvenv.cfg": "x",
         "/p/.venv/lib/site-packages/req/api.py": "x",
@@ -153,17 +152,7 @@ describe("project view modes", () => {
     );
     setProjectFsForTests(fs, "/p");
     initProjectTree("/p", "proj");
-    disposers = [
-      registerProjectViewRoot({
-        id: "scratches",
-        label: "Scratches",
-        icon: "scratches",
-        path: "/data/scratches",
-        order: 10,
-        scope: "scratches",
-      }),
-      registerProjectViewRoot(LIBS),
-    ];
+    disposers = [registerProjectViewRoot(LIBS)];
   });
   afterEach(() => {
     setViewMode("project");
@@ -177,54 +166,12 @@ describe("project view modes", () => {
   const labels = () => currentModel().roots.map((r) => r.label);
 
   it("switches panes and remembers the choice", () => {
-    expect(labels()).toEqual(["proj", "External Libraries", "Scratches"]);
+    expect(labels()).toEqual(["proj", "External Libraries"]);
     setViewMode("projectFiles");
     expect(labels()).toEqual(["proj"]);
-    setViewMode("scratches");
-    expect(labels()).toEqual(["Scratches"]);
-    expect(useProjectTree.getState().expanded.has("/data/scratches")).toBe(true);
-    expect(localStorage.getItem("openidea.projectTree.mode")).toBe(JSON.stringify("scratches"));
-  });
-
-  it("hides Scratches and Consoles from the Project pane only when the option is off", () => {
-    store.setViewOption("showScratches", false);
-    expect(labels()).toEqual(["proj", "External Libraries"]);
-    expect(modeShows("/data/scratches/s.py")).toBe(false);
-    expect(modeShows("/data/scratches/s.py", "scratches")).toBe(true);
-    expect(modeShows("/p/src/App.kt")).toBe(true);
-    // A scratches folder inside the project stays under the project root.
-    const inner = registerProjectViewRoot({
-      id: "inner",
-      label: "Inner",
-      icon: "scratches",
-      path: "/p/tmp",
-      scope: "scratches",
-    });
-    expect(modeShows("/p/tmp/a.txt")).toBe(true);
-    inner();
-    // The Scratches and Consoles pane and the Open Files pane still list them.
-    setViewMode("scratches");
-    expect(labels()).toEqual(["Scratches"]);
-    setOpenFiles(["/data/scratches/s.py"]);
-    setViewMode("openFiles");
-    expect(labels()).toEqual(["Scratches"]);
     setViewMode("project");
-    store.setViewOption("showScratches", true);
-    expect(labels()).toEqual(["proj", "External Libraries", "Scratches"]);
-    expect(modeShows("/data/scratches/s.py")).toBe(true);
-  });
-
-  it("selects a hidden scratch in the Scratches and Consoles pane", async () => {
-    const { selectInProjectView } = await import("./actions");
-    store.setViewOption("showScratches", false);
-    expect(selectInProjectView("/data/scratches/s.py", false)).toBe(true);
-    expect(useProjectTree.getState().mode).toBe("scratches");
-    // Project files go back to the Project pane.
-    expect(selectInProjectView("/p/src/App.kt", false)).toBe(true);
-    expect(useProjectTree.getState().mode).toBe("project");
-    store.setViewOption("showScratches", true);
-    expect(selectInProjectView("/data/scratches/s.py", false)).toBe(true);
-    expect(useProjectTree.getState().mode).toBe("project");
+    expect(labels()).toEqual(["proj", "External Libraries"]);
+    expect(localStorage.getItem("openidea.projectTree.mode")).toBe(JSON.stringify("project"));
   });
 
   it("keeps each pane's expansion", () => {
@@ -236,12 +183,12 @@ describe("project view modes", () => {
   });
 
   it("lists open and changed files, expanded once", () => {
-    setOpenFiles(["/p/src/App.kt", "/data/scratches/s.py"]);
+    setOpenFiles(["/p/src/App.kt"]);
     setChangedFiles(["/p/README.md"]);
     setViewMode("openFiles");
-    expect(labels()).toEqual(["proj", "Scratches"]);
+    expect(labels()).toEqual(["proj"]);
     autoExpand(currentModel());
-    expect([...useProjectTree.getState().expanded].sort()).toEqual(["/data/scratches", "/p", "/p/src"]);
+    expect([...useProjectTree.getState().expanded].sort()).toEqual(["/p", "/p/src"]);
     // A collapsed folder stays collapsed.
     store.setExpanded(new Set(["/p"]));
     autoExpand(currentModel());

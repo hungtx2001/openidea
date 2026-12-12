@@ -94,11 +94,6 @@ export interface EditorContribution {
    * editable side, the merge result), which get `doc: -1`. Default false.
    */
   embedded?: boolean;
-  /**
-   * Extensions for a notebook code cell's editor, whose `doc` and `path` are the cell's
-   * language-server document and URI (see {@link cellEditorExtensions}).
-   */
-  cellExtensions?: (ctx: EditorDocContext) => Extension | Extension[];
   /** Extensions for the source editor in the Find in Files dialog. */
   findPreviewExtensions?: (ctx: EditorDocContext) => Extension;
   /**
@@ -248,20 +243,6 @@ export function revisionSideExtensions(target: WorkingCopyResolver): Extension[]
   return editorContributions().flatMap((c) => c.revisionExtensions?.(target) ?? []);
 }
 
-/** The `cellExtensions` of every contribution, for the editor of a notebook code cell. */
-export function cellEditorExtensions(ctx: EditorDocContext): Extension[] {
-  const out: Extension[] = [];
-  for (const c of editorContributions()) {
-    if (!c.cellExtensions) continue;
-    try {
-      out.push(c.cellExtensions(ctx));
-    } catch (e) {
-      console.error(`editor contribution ${c.id} failed`, e);
-    }
-  }
-  return out;
-}
-
 useEditorRegistry.subscribe((s, prev) => {
   if (s.contributions === prev.contributions) return;
   const now = embeddedOf(s.contributions);
@@ -281,20 +262,6 @@ export function editorsFor(path: string): TextEditorHandle[] {
 }
 
 /**
- * While a cell editor of a custom editor (a notebook) has focus, it stands in for the
- * active editor's view: the notebook publishes the editor context keys for it and
- * editor actions resolve to it, like a text tab's view. The owner keeps this current
- * on focus changes (see `_setFocusedCellEditor`); editor/core re-reads it whenever it
- * republishes contexts, so actions never fall back to the last text tab.
- */
-let focusedCell: EditorView | null = null;
-
-/** The focused cell editor standing in for the active editor's view, if any. */
-export function focusedCellEditor(): EditorView | null {
-  return focusedCell;
-}
-
-/**
  * The text pane that has focus in a diff or merge editor, or a preview (`embeddedEditorFocus`)
  * (`editable`: only one that can be edited). Text actions that need nothing but the view run
  * there, as in a file editor.
@@ -306,7 +273,7 @@ export function focusedDiffPane(editable: boolean): EditorView | null {
 }
 
 /**
- * For a preview of a file outside the editor tabs (TODO, Find in Files): while it has focus it
+ * For a preview of a file outside the editor tabs (Find in Files): while it has focus it
  * publishes `embeddedEditorFocus`, so the text actions that need only the view run on it, as in a
  * diff pane, and the others stay off instead of running on the editor tab behind it.
  */
@@ -321,11 +288,6 @@ export const embeddedEditorFocus: Extension = ViewPlugin.fromClass(
     }
   },
 );
-
-/** Published by the custom editor owning the cell editors (a notebook); `null` once none has focus. */
-export function _setFocusedCellEditor(view: EditorView | null) {
-  focusedCell = view;
-}
 
 // --- called by editor/core only ---------------------------------------------
 
@@ -380,48 +342,13 @@ export const documentSynced = Facet.define<() => Promise<void>, (() => Promise<v
   combine: (values) => values[0] ?? null,
 });
 
-/**
- * Undo / Redo of an editor whose history is kept outside CodeMirror (notebook cells share
- * the notebook's backend history). Commands that would call CodeMirror's history (Vim's
- * `u` / `Ctrl-R`) go through it instead.
- */
-export interface ExternalHistory {
-  undo(): void;
-  redo(): void;
-}
-
-export const externalHistory = Facet.define<ExternalHistory, ExternalHistory | null>({
-  combine: (values) => values[0] ?? null,
-});
-
-/**
- * Provided by a host of several editors in a column (notebook cells): moves the caret into the
- * editor before (`-1`) or after (`1`) this one, at `column` of its nearest line, when a line
- * motion leaves this editor's first or last line. Returns false when there is none.
- */
-export type AdjacentEditor = (direction: 1 | -1, column: number) => boolean;
-
-export const adjacentEditor = Facet.define<AdjacentEditor, AdjacentEditor | null>({
-  combine: (values) => values[0] ?? null,
-});
-
 export function whenSynced(view: EditorView): Promise<void> {
   return view.state.facet(documentSynced)?.() ?? Promise.resolve();
 }
 
-/** Edits made outside text editors (notebook cells) that language servers must have before a request. */
-const pendingEdits = new Set<() => Promise<void>>();
-
-/** `settled` resolves once the owner's edits reached the backend; included in {@link whenAllSynced}. */
-export function registerPendingEdits(settled: () => Promise<void>): () => void {
-  pendingEdits.add(settled);
-  return () => void pendingEdits.delete(settled);
-}
-
 /** Every open editor's edits reached the backend (language servers answer from its copy). */
 export function whenAllSynced(): Promise<void> {
-  const editors = useEditorRegistry.getState().editors;
-  const waits = [...[...editors].map((e) => whenSynced(e.view)), ...[...pendingEdits].map((settled) => settled())];
+  const waits = [...useEditorRegistry.getState().editors].map((e) => whenSynced(e.view));
   return waits.length ? Promise.all(waits).then(() => {}) : Promise.resolve();
 }
 

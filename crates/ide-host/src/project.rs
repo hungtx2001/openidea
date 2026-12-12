@@ -92,12 +92,6 @@ pub struct Project {
     pub(crate) kotlin_debug_notices: Mutex<HashSet<&'static str>>,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
-    /// HTTP Client responses (IDEA's `.idea/httpRequests`), in the app data dir.
-    pub http_history: Arc<ide_http::History>,
-    /// Session variables from `client.global.set` in `.http` response handlers.
-    pub http_globals: Arc<Mutex<std::collections::HashMap<String, String>>>,
-    /// Native notebooks and owned kernels, scoped to this project incarnation.
-    pub notebooks: Arc<crate::notebook::NotebookService>,
     /// Flutter's devices; its daemon starts when the UI first asks for them.
     pub(crate) flutter: ide_flutter::FlutterDaemon,
     /// Flutter DevTools; its server starts when the UI first asks for it.
@@ -114,11 +108,8 @@ pub struct Project {
     /// Watchers of folders outside the project that language servers registered file
     /// watchers for (a virtualenv elsewhere, a path dependency).
     lsp_watchers: Mutex<Vec<(PathBuf, Watcher)>>,
-    pub(crate) _scratch_watcher: Option<Watcher>,
     /// Git metadata of repositories whose git directory lies outside the project folder.
     pub(crate) git_metadata: Option<Arc<ide_vcs::MetadataWatch>>,
-    /// The Plots tool window's folder watch, started by the first Python run ([`crate::ops::plots`]).
-    pub(crate) plots_watch: Mutex<Option<notify::RecommendedWatcher>>,
     /// Coalesces overlapping `run_configs` detections for this project.
     pub(crate) run_configs_flight: Arc<RunConfigsFlight>,
     /// Coalesces overlapping full `vcs_status` walks for this project.
@@ -956,26 +947,6 @@ impl Host {
             *library_watch.lock() = Some(ide_sdk::libraries::watch_library_root(&root));
         }
 
-        // Scratch files live outside the project; watch them too so the
-        // Project view and open editors follow changes made there.
-        let scratch_watcher = {
-            let dir = self.data_dir.join("scratches");
-            let documents = documents.clone();
-            std::fs::create_dir_all(&dir).ok().and_then(|()| {
-                Watcher::start(
-                    &dir,
-                    Vec::new(),
-                    sink.clone(),
-                    Box::new(move |batch| {
-                        let changed: Vec<PathBuf> = batch.created.iter().chain(&batch.modified).cloned().collect();
-                        documents.on_disk_changed(&changed);
-                    }),
-                )
-                .map_err(|e| tracing::warn!("scratches watcher: {e}"))
-                .ok()
-            })
-        };
-
         let content_watchers = extra_roots
             .iter()
             .filter_map(|r| {
@@ -1012,12 +983,6 @@ impl Host {
         mark("git");
         tracing::info!("opened {} in window {window} in {} ms {laps:?}", root.display(), started.elapsed().as_millis());
 
-        let http_history = self.project_services(&project_key);
-        let notebooks = crate::notebook::NotebookService::new(
-            self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
-            sink.clone(),
-        );
-        notebooks.set_observer(Arc::new(NotebookLspObserver(lsp.clone())));
         let closed = CancellationToken::new();
         let project = Arc::new(Project {
             trusted,
@@ -1060,9 +1025,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            http_history,
-            http_globals: Arc::default(),
-            notebooks,
             kotlin_bridge: Some(kotlin_bridge),
             phpstan: Some(phpstan),
             swiftlint: Some(swiftlint),
@@ -1070,9 +1032,7 @@ impl Host {
             watcher,
             content_watchers: Mutex::new(content_watchers),
             lsp_watchers: Mutex::new(Vec::new()),
-            _scratch_watcher: scratch_watcher,
             git_metadata,
-            plots_watch: Mutex::default(),
             run_configs_flight,
             vcs_status_flight,
             libraries_flight,
@@ -1142,11 +1102,6 @@ impl Host {
         crate::ops::sdk::container_python::ensure(self, &project);
         Ok(project)
     }
-
-    /// HTTP Client history of the project.
-    pub(crate) fn project_services(&self, project_key: &str) -> Arc<ide_http::History> {
-        Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)))
-    }
 }
 
 impl Host {
@@ -1214,11 +1169,6 @@ impl Host {
             }
         };
         let project_key = project_key(&dir);
-        let http_history = self.project_services(&project_key);
-        let notebooks = crate::notebook::NotebookService::new(
-            self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
-            sink.clone(),
-        );
         let closed = CancellationToken::new();
         let project = Arc::new(Project {
             trusted: Arc::new(AtomicBool::new(false)),
@@ -1260,9 +1210,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            http_history,
-            http_globals: Arc::default(),
-            notebooks,
             kotlin_bridge: None,
             phpstan: None,
             swiftlint: None,
@@ -1270,9 +1217,7 @@ impl Host {
             watcher: Arc::new(watcher),
             content_watchers: Mutex::new(Vec::new()),
             lsp_watchers: Mutex::new(Vec::new()),
-            _scratch_watcher: None,
             git_metadata: None,
-            plots_watch: Mutex::default(),
             run_configs_flight: Arc::default(),
             vcs_status_flight: Arc::default(),
             libraries_flight: Arc::default(),
@@ -1303,15 +1248,12 @@ impl Project {
     }
 
     fn is_covered_by_watchers(&self, path: &Path) -> bool {
-        self.watcher.covers_file(path)
-            || self.content_watchers.lock().iter().any(|(_, w)| w.covers_file(path))
-            || self._scratch_watcher.as_ref().is_some_and(|w| w.covers_file(path))
+        self.watcher.covers_file(path) || self.content_watchers.lock().iter().any(|(_, w)| w.covers_file(path))
     }
 
     fn is_covered_by_watchers_nonblocking(&self, path: &Path) -> bool {
         self.watcher.covers_file(path)
             || self.content_watchers.try_lock().is_some_and(|w| w.iter().any(|(_, w)| w.covers_file(path)))
-            || self._scratch_watcher.as_ref().is_some_and(|w| w.covers_file(path))
     }
 
     #[cfg(test)]
@@ -3013,25 +2955,6 @@ impl DocumentObserver for LspObserver {
     }
     fn closed(&self, doc: ide_core::DocId, _path: &Path) {
         self.0.did_close(doc);
-    }
-}
-
-/// Feeds the code cells of open notebooks to the Python language servers that sync notebooks.
-struct NotebookLspObserver(Arc<LspManager>);
-
-impl crate::notebook::NotebookObserver for NotebookLspObserver {
-    fn changed(&self, path: &Path, snapshot: &ide_notebook::NotebookSnapshot) {
-        let cells: Vec<ide_lsp::NotebookCell> = snapshot
-            .cells
-            .iter()
-            .filter(|c| c.cell_type == "code")
-            .map(|c| ide_lsp::NotebookCell { id: c.id.clone(), source: c.source.clone() })
-            .collect();
-        // Notebooks run Python kernels only.
-        self.0.sync_notebook(path, &LanguageId::new("python"), &cells);
-    }
-    fn closed(&self, path: &Path) {
-        self.0.close_notebook(path);
     }
 }
 

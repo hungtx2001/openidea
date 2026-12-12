@@ -7,7 +7,6 @@ import {
   activeEditor,
   attachDocument,
   editorsFor,
-  focusedCellEditor,
   registerSaveParticipant,
   whenSynced,
   type DocumentAttachment,
@@ -89,13 +88,6 @@ export const GENERATE_KEY_WHEN = GENERATE_LANGUAGES.map((id) => `editorLangId ==
 
 function withEditor(run: (view: EditorView) => unknown): Action["run"] {
   return () => {
-    // While a notebook cell editor has focus it is the editor the action runs in
-    // (the notebook publishes the editor context keys for it), never the last text tab.
-    const cell = focusedCellEditor();
-    if (cell) {
-      void run(cell);
-      return;
-    }
     const ed = activeEditor();
     if (!ed) return;
     void run(ed.view);
@@ -548,9 +540,6 @@ export function registerLspActions(): () => void {
       category: "Refactor",
       when: "projectOpen",
       run: ({ ctx }) => {
-        // A focused notebook cell is the editor here, like for Show Context Actions.
-        const cell = focusedCellEditor();
-        if (cell && evaluateWhen(EDITOR_WHEN, ctx)) return refactorThis(cell, startRename);
         const ed = activeEditor();
         if (ed && evaluateWhen(EDITOR_WHEN, ctx)) return refactorThis(ed.view, startRename);
         showNothingHere();

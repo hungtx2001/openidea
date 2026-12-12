@@ -323,7 +323,7 @@ export function RubyPage() {
           emptyDetail=".ruby-version / mise / asdf, else ruby on PATH"
           browseTitle="Select Ruby Interpreter"
           aria-label="Ruby interpreter"
-          hint="Runs the ruby, rake and rspec configurations and lists the standard library and gems under External Libraries. Installs from rbenv, rvm, chruby, mise and asdf are detected."
+          hint="Runs the ruby, rake and rspec configurations. Installs from rbenv, rvm, chruby, mise and asdf are detected."
         />
       </Section>
     </div>
@@ -917,7 +917,7 @@ export function ZigPage() {
           directory
           browseTitle="Select Zig Directory"
           aria-label="Zig toolchain"
-          hint="Zig whose standard library and build.zig.zon packages appear under External Libraries. ZLS must match this Zig version. PATH, Homebrew, zvm and mise / asdf installs are detected."
+          hint="Zig whose standard library and build.zig.zon packages the language server indexes. ZLS must match this Zig version. PATH, Homebrew, zvm and mise / asdf installs are detected."
         />
       </Section>
     </div>

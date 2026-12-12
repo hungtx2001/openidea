@@ -10,7 +10,6 @@ use ide_core::{IdeEvent, TaskId};
 use ide_jsonrpc::{Handler, codes};
 use lsp_types as lsp;
 use serde_json::{Value, json};
-use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -417,9 +416,7 @@ impl ClientHandler {
         };
         params.diagnostics = lenient_diagnostics(&self.server.name, raw.unwrap_or(Value::Null));
         drop_compiler_duplicates(&mut params.diagnostics);
-        let Some(path) = uri_to_path(params.uri.as_str())
-            .or_else(|| crate::notebook::is_cell_uri(params.uri.as_str()).then(|| PathBuf::from(params.uri.as_str())))
-        else {
+        let Some(path) = uri_to_path(params.uri.as_str()) else {
             return;
         };
         // Problems of a Git revision's text the file is swapped to (diff navigation) belong to

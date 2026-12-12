@@ -49,7 +49,6 @@ describe("IDEA keymap parity", () => {
     ["run.expandAllTests", ["Meta+="], ["Ctrl+="]],
     ["run.collapseAllTests", ["Meta+-"], ["Ctrl+-"]],
     ["navigate.searchText", ["Meta+Alt+Shift+E"], ["Ctrl+Alt+Shift+E"]],
-    ["python.console.executeSelection", ["Alt+Shift+E"], ["Alt+Shift+E"]],
     ["window.next", ["Meta+Alt+`"], ["Ctrl+Alt+]"]],
     ["window.previous", ["Meta+Alt+Shift+`"], ["Ctrl+Alt+["]],
     ["code.commentBlock", ["Meta+Alt+/", "Ctrl+Shift+/"], ["Ctrl+Shift+/"]],
@@ -204,7 +203,6 @@ describe("IDEA keymap parity", () => {
   };
 
   it.each([intellijMacos, intellijWindows])("lets scoped actions win shared keys", (km) => {
-    order(km, "code.splitLine", "http.runRequest");
     order(km, "editor.copyPathReference", "project.copyAbsolutePath");
     order(km, "file.reloadFromDisk", "project.reloadFromDisk");
     order(km, "code.unfold", "project.expandAll");

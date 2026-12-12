@@ -25,9 +25,9 @@ describe("navigation bar popup model", () => {
     expect(segs[2]).toMatchObject({ path: "/p/src/a" });
   });
 
-  it("shows only the parent folder outside the project (scratches)", () => {
-    expect(navSegments({ root: "/p", name: "proj" }, "/data/scratches/scratch.py", []).map((s) => s.label)).toEqual([
-      "scratches",
+  it("shows only the parent folder outside the project (external)", () => {
+    expect(navSegments({ root: "/p", name: "proj" }, "/data/external/scratch.py", []).map((s) => s.label)).toEqual([
+      "external",
       "scratch.py",
     ]);
   });

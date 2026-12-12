@@ -499,19 +499,10 @@ fn real_project_path(path: &Path, root: &Path) -> Option<PathBuf> {
 }
 
 /// The file whose folder a path typed in `doc` resolves against.
-///
-/// A notebook's cell is a document of the language servers only, and its own uri names no file:
-/// a relative path typed there has to resolve from the notebook, as it does from a text file.
 #[command(trust = always)]
 pub async fn nav_document_file(host: &Host, window: &str, doc: DocId) -> IdeResult<Option<IpcPath>> {
     let project = host.project(window)?;
-    blocking(move || {
-        if let Ok(snap) = project.documents.snapshot(doc) {
-            return Ok(Some(snap.path));
-        }
-        Ok(project.lsp.cell_text(doc).map(|cell| IpcPath::from(cell.path)))
-    })
-    .await
+    blocking(move || Ok(project.documents.snapshot(doc).ok().map(|snap| snap.path))).await
 }
 
 /// Files and folders that continue `prefix`, a path being typed in `from`.
@@ -638,15 +629,8 @@ pub async fn nav_python_library_imports(
     let config_dir = host.config_dir.clone();
     let token = host.begin_request(request);
     let result = blocking(move || {
-        // A notebook cell is a document of the language servers only: `documents` holds what the
-        // editor opened, so ⌥↵ on a cell's unresolved name used to answer nothing.
-        let (language, path) = match project.documents.snapshot(doc) {
-            Ok(snap) => (snap.language, snap.path.0),
-            Err(e) => match project.lsp.cell_text(doc) {
-                Some(cell) => (cell.language, cell.path),
-                None => return Err(e),
-            },
-        };
+        let snap = project.documents.snapshot(doc)?;
+        let (language, path) = (snap.language, snap.path.0);
         if language.as_str() != "python" {
             return Ok(Vec::new());
         }

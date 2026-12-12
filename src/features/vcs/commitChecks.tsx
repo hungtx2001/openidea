@@ -2,8 +2,8 @@
  * Commit checks (Settings › Version Control › Commit / Git): before-commit
  * modifications (Reformat code, Optimize imports, Cleanup, Ruff safe fixes)
  * applied through the language servers or Ruff, then the checks registered through
- * `commitCheckRegistry` (Analyze code, Check TODO) and the Git warnings
- * (detached HEAD / rebase, file names, large files, CRLF line separators).
+ * `commitCheckRegistry` (Analyze code) and the Git warnings (detached HEAD /
+ * rebase, file names, large files, CRLF line separators).
  */
 import type { ReactNode } from "react";
 import { ChangeSet, Text } from "@codemirror/state";
@@ -29,7 +29,6 @@ import { analyzeCommit, problemCounts } from "./commitAnalysis";
 import { baseName, effectiveKind, relTo, repoLabel, rootOf, stripSlash } from "./model";
 import { logConsole } from "./ops";
 import { useVcs } from "./store";
-import { commitTodoRules, todoCheckResult, todosForCommit } from "./commitTodo";
 import { commitTestSelection, runCommitTests } from "./commitTests";
 import { stopPendingPostCommitTests } from "./postCommitChecks";
 import { hunkKeys, lineStarts, rollbackEdit } from "./hunks";
@@ -602,18 +601,6 @@ const builtinChecks: readonly CommitCheck[] = [
     run: async (ctx) => {
       if (!ctx.settings.commit.analyzeCode || !isTauri() || !ctx.included.length) return null;
       return analyzeCommit(ctx);
-    },
-  },
-  {
-    id: "vcs.todo",
-    title: "TODO",
-    order: 50,
-    run: async (ctx) => {
-      if (!ctx.settings.commit.checkTodo || !isTauri() || !ctx.included.length) return null;
-      const rules = commitTodoRules();
-      const selection = await ctx.selection();
-      const subject = selection.message.trim().split(/\r?\n/, 1)[0] ?? "";
-      return todoCheckResult(await todosForCommit(ctx.included, selection, rules), subject);
     },
   },
   {

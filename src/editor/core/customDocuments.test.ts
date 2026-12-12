@@ -73,7 +73,7 @@ class TestDocument implements EditorDocumentLifecycle {
 const input = (name = "a"): EditorInput => ({
   kind: "lifecycle-test",
   key: `custom:${name}`,
-  path: `/p/${name}.ipynb`,
+  path: `/p/${name}.custom`,
 });
 let ctrl: EditorController;
 let documents: Map<string, TestDocument>;

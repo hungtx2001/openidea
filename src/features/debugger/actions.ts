@@ -62,7 +62,7 @@ import { stopRecording, traceStreamChain } from "./streams/streamState";
 import { isTracing, useStreamTrace } from "./streams/streamStore";
 import { startPageProfile, stopPageProfile } from "./js/profile";
 import { activeCapturedSnapshot, openHeapDump, saveHeapDump } from "./heap/heapDumpFiles";
-import { browserLaunch, browserLaunchConfig, browserUrl, installedDebugBrowser, isBrowserConfig } from "./browser";
+import { browserLaunch, browserLaunchConfig, browserUrl, isBrowserConfig } from "./browser";
 import { warnPinnedFlutterDevice } from "@/workbench/flutterDevices";
 import { DEVTOOLS_WINDOWS, devToolsUrl, refreshDevTools, WIDGET_PREVIEW_WINDOW } from "./flutter/devTools";
 import { debugUnsupportedReason, launchConfigFor, withEnvFiles } from "./launch";
@@ -414,7 +414,7 @@ async function debugInBrowser(arg: unknown) {
   if (!root || !url) return;
   const name = new URL(url).host || url;
   if (browserUnavailable(name)) return;
-  await startBrowserSession(browserLaunch(name, url, await installedDebugBrowser(), root));
+  await startBrowserSession(browserLaunch(name, url, "chrome", root));
 }
 
 /** Preparation belongs to a session from the moment the action begins. */

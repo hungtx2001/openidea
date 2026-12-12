@@ -3,14 +3,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { history, selectAll } from "@codemirror/commands";
 import { getCM, Vim } from "@replit/codemirror-vim";
-import {
-  adjacentEditor,
-  embeddedEditorExtensions,
-  externalHistory,
-  transientChange,
-  useEditorRegistry,
-  onEditorEvent,
-} from "@/editor/api";
+import { embeddedEditorExtensions, transientChange, useEditorRegistry, onEditorEvent } from "@/editor/api";
 import { executeAction, registerAction } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { editCommand } from "../../app/appActions";
@@ -206,19 +199,6 @@ describe("Vim engine", () => {
     } finally {
       Vim.setOption("clipboard", "ideaput,autoselect");
     }
-  });
-
-  it("sends u and Ctrl-R to an editor's own history (notebook cells)", () => {
-    const history = { undo: vi.fn(), redo: vi.fn() };
-    const view = makeView([vimExtension(), externalHistory.of(history)]);
-    const cm = getCM(view)!;
-    Vim.handleKey(cm as never, "u", "user");
-    Vim.handleKey(cm as never, "<C-r>", "user");
-    Vim.handleKey(cm as never, "2", "user");
-    Vim.handleKey(cm as never, "u", "user");
-    expect(history.undo).toHaveBeenCalledTimes(3);
-    expect(history.redo).toHaveBeenCalledTimes(1);
-    view.destroy();
   });
 
   it("applies insert-mode mappings, accepting <esc> in any case", () => {
@@ -738,47 +718,5 @@ describe("Vim Ctrl+V", () => {
 
     expect(view.state.doc.toString()).toBe("PASTEDone two\nthree");
     expect(view.dom.getAttribute("data-vim-mode")).toBe("insert");
-  });
-});
-
-describe("line motions across editors", () => {
-  const key = (view: EditorView, k: string) =>
-    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
-
-  it("continue into the host's neighbouring editor past the first or last line", () => {
-    const moves: [number, number][] = [];
-    const view = makeView([
-      vimExtension(),
-      adjacentEditor.of((direction, column) => (moves.push([direction, column]), true)),
-    ]);
-    // "one two\nthree": on line 1, `k` leaves upwards; `j` stays inside.
-    view.dispatch({ selection: { anchor: 2 } });
-    key(view, "k");
-    key(view, "j");
-    expect(view.state.selection.main.head).toBe(10);
-    key(view, "ArrowDown");
-    expect(moves).toEqual([
-      [-1, 2],
-      [1, 2],
-    ]);
-    view.destroy();
-  });
-
-  it("keep counts, operators and editors without a host inside the editor", () => {
-    const moves: number[] = [];
-    const view = makeView([vimExtension(), adjacentEditor.of((direction) => (moves.push(direction), true))]);
-    view.dispatch({ selection: { anchor: 9 } });
-    key(view, "2");
-    key(view, "j");
-    key(view, "d");
-    key(view, "j");
-    expect(moves).toEqual([]);
-    view.destroy();
-
-    const alone = makeView();
-    alone.dispatch({ selection: { anchor: 9 } });
-    key(alone, "j");
-    expect(alone.state.selection.main.head).toBe(12);
-    alone.destroy();
   });
 });

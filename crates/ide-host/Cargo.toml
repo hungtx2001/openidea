@@ -50,9 +50,7 @@ getrandom = "0.3"
 globset.workspace = true
 ide-ssh.workspace = true
 ide-remote.workspace = true
-ide-web.workspace = true
 ide-jsonrpc.workspace = true
-ide-notebook.workspace = true
 ide-tools = { path = "../ide-tools" }
 ide-scaffold.workspace = true
 ide-docker = { path = "../ide-docker" }

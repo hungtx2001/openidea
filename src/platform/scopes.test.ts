@@ -142,12 +142,11 @@ describe("scope expressions", () => {
   });
 
   it("knows the built-in scopes", () => {
-    const c = ctx([], { ownFolders: ["/scratches"] });
+    const c = ctx([]);
     expect(inScope("Tests", "/p/src/test/A.java", c)).toBe(true);
     expect(inScope("Production", "/p/src/main/A.java", c)).toBe(true);
     expect(inScope("Project Files", "/p/build/out.class", c)).toBe(false);
     expect(inScope("Non-Project Files", "/lib/rt.jar", c)).toBe(true);
-    expect(inScope("Non-Project Files", "/scratches/a.sql", c)).toBe(false);
     expect(inScope("Non-Project Files", "/p/a.ts", c)).toBe(false);
   });
 

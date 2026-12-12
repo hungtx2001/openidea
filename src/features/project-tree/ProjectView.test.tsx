@@ -1124,26 +1124,25 @@ describe("ProjectView", () => {
     expect(getContext().focusedDirectory).toBeUndefined();
   });
 
-  it("publishes Scratches paths through the same Project tree", async () => {
-    fs.nodes.set("/scratches", { kind: "dir" });
-    fs.nodes.set("/scratches/note.txt", { kind: "file", size: 0 });
+  it("publishes contributed root paths through the same Project tree", async () => {
+    fs.nodes.set("/extra", { kind: "dir" });
+    fs.nodes.set("/extra/note.txt", { kind: "file", size: 0 });
     const remove = registerProjectViewRoot({
-      id: "scratch-test",
-      path: "/scratches",
-      label: "Scratches",
-      icon: "scratches",
-      scope: "scratches",
+      id: "extra-root-test",
+      path: "/extra",
+      label: "Extra",
+      icon: "folder",
     });
     try {
       const { tree, row, rows } = setup();
-      await waitFor(() => expect(rows()).toContain("Scratches"));
-      fireEvent.mouseDown(row("Scratches"));
+      await waitFor(() => expect(rows()).toContain("Extra"));
+      fireEvent.mouseDown(row("Extra"));
       tree.focus();
-      expect(getContext().focusedDirectory).toBe("/scratches");
+      expect(getContext().focusedDirectory).toBe("/extra");
       fireEvent.keyDown(tree, { key: "ArrowRight" });
       await waitFor(() => expect(rows()).toContain("note.txt"));
       fireEvent.mouseDown(row("note.txt"));
-      expect(getContext().focusedDirectory).toBe("/scratches");
+      expect(getContext().focusedDirectory).toBe("/extra");
     } finally {
       act(() => remove());
     }
