@@ -3,6 +3,7 @@ export const BUILTIN_THEMES = [
   { id: "light", label: "Islands Light", kind: "light" },
   { id: "dark", label: "Islands Dark", kind: "dark" },
   { id: "dark-hc", label: "High Contrast", kind: "dark" },
+  { id: "dracula", label: "Dracula", kind: "dark" },
   { id: "solarized-light", label: "Solarized Light", kind: "light" },
   { id: "solarized-dark", label: "Solarized Dark", kind: "dark" },
 ] as const;

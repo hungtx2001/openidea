@@ -1607,6 +1607,65 @@ html[data-os="windows"] {
 }
 
 /*
+ * Dracula, after the official IntelliJ Dracula scheme. The shared palette
+ * mapping above covers every colour token; UI-only states use mixes of the
+ * palette where the source theme has no separate component.
+ */
+:root[data-color-theme="dracula"] {
+  --palette-yellow: #f1fa8c;
+  --palette-orange: #ffb86c;
+  --palette-red: #ff5555;
+  --palette-magenta: #ff79c6;
+  --palette-violet: #bd93f9;
+  --palette-blue: #8be9fd;
+  --palette-cyan: #8be9fd;
+  --palette-green: #50fa7b;
+  --palette-bg: #282a36;
+  --palette-panel: #21222c;
+  --palette-popup: #21222c;
+  --palette-fg: #f8f8f2;
+  --palette-muted: #9aa5ce;
+  --palette-border: #44475a;
+  --palette-hover: #44475a;
+  --palette-selection: #44475a;
+  --palette-line: #343746;
+  --palette-accent: #bd93f9;
+  --palette-on-accent: #282a36;
+  --palette-keyword: #ff79c6;
+  --palette-type: #8be9fd;
+  --palette-number: #bd93f9;
+  --palette-variable: #f8f8f2;
+  --palette-property: #8be9fd;
+  --palette-comment: #6272a4;
+  --palette-ansi-black: #21222c;
+  --palette-ansi-red: #ff5555;
+  --palette-ansi-green: #50fa7b;
+  --palette-ansi-yellow: #f1fa8c;
+  --palette-ansi-blue: #bd93f9;
+  --palette-ansi-magenta: #ff79c6;
+  --palette-ansi-cyan: #8be9fd;
+  --palette-ansi-white: #f8f8f2;
+  --palette-ansi-bright-black: #6272a4;
+  --palette-ansi-bright-red: #ff6e6e;
+  --palette-ansi-bright-green: #69ff94;
+  --palette-ansi-bright-yellow: #ffffa5;
+  --palette-ansi-bright-blue: #d6acff;
+  --palette-ansi-bright-magenta: #ff92df;
+  --palette-ansi-bright-cyan: #a4ffff;
+  --palette-ansi-bright-white: #ffffff;
+  --syn-go-package: #8be9fd;
+  --syn-go-type: #8be9fd;
+  --syn-go-call: #50fa7b;
+  --syn-string: #f1fa8c;
+  --syn-docstring: #f1fa8c;
+  --syn-markup-code: #f1fa8c;
+  --syn-tag: #ff79c6;
+  --syn-escape: #ff79c6;
+  --bg-editor-selection: #44475a;
+  --bg-editor-selection-inactive: #44475a;
+}
+
+/*
  * Appearance options (Settings › Appearance), applied as attributes on :root
  * by the settings runtime.
  */
