@@ -118,23 +118,10 @@ Unity 按名字调用 `Awake`、`Start`、`Update`、`OnCollisionEnter`、`OnVal
 
 如果 Unity 事件函数仍然变灰，请在生成的 `.csproj` 中搜索 `Microsoft.Unity.Analyzers`。没有的话，在 VS Code 中安装 Unity 扩展，然后重新生成项目文件（见[上文](#生成-c-项目文件)）。
 
-## 调试
-
-OpenIDEA 通过 [Unity 调试器](https://github.com/Unity-Technologies/vscode-unity-debug)（`unity-debug`）附加到正在运行的 Unity 编辑器。
-
-1. 在 Unity 中启用 **Editor Attaching**（位于 **External Tools**），并把编辑器切换到 **Debug Mode**。
-2. 在 OpenIDEA 中选择 **Unity 编辑器** 运行配置（每个 Unity 项目都会有）并点击 **调试**；或在 **查找操作…** 中执行 **附加到 Unity 进程**。
-3. 在弹出的列表中选择编辑器进程（列表为空时点 **刷新**），点击 **附加**。
-
-缺少 Unity 调试器时，弹窗会提供 **安装 Unity 调试器**，也可以在 **设置 › 语言与框架 › 语言服务器** 中安装。在 Windows 以外的系统上还需要 [Mono](https://www.mono-project.com)，并确保 `mono` 在 `PATH` 上。
-
-C# 脚本中的断点与其他调试会话一样工作。停止会话只会断开连接，不会关闭 Unity。列表只包含 Unity 编辑器进程，不包含 Unity Hub 和播放器构建。
-
 ## 限制
 
 - OpenIDEA 不会生成 Unity 的 C# 项目文件，需要由 Unity 在选中 Visual Studio Code 时生成（见[上文](#生成-c-项目文件)）。
 - 测试覆盖的是用测试项目复现的 Visual Studio Editor 包生成的项目（含 Microsoft.Unity.Analyzers）；Unity 的源生成器和 Rider Editor 包生成的文件不在覆盖范围内。
-- 调试器只能附加到正在运行的 Unity 编辑器（见上文），不支持附加到播放器构建。
 - 除上述分析器外没有 Unity 专用的检查，也没有专用的运行配置。
 - ShaderLab（`.shader`）和 HLSL（`.hlsl`、`.cginc`、`.compute`）文件只提供语法高亮、注释和缩进；没有接入语言服务器，因此没有补全、跳转和错误检查。
 - 从 Unity 打开文件只支持本地项目，不支持 WSL 中的项目。

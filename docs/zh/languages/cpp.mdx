@@ -1,16 +1,16 @@
 ---
 title: "C 与 C++"
-description: "基于 clangd 的代码智能，CMake 与 Makefile 运行配置，单文件运行，以及通过 lldb-dap、CodeLLDB 或 GDB 进行原生调试。"
+description: "基于 clangd 的代码智能，CMake 与 Makefile 运行配置，以及单文件运行。"
 ---
 
 OpenIDEA 通过 [clangd](https://clangd.llvm.org) 支持 C、C++、Objective-C 和 Objective-C++。语法高亮、折叠和结构视图无需任何配置即可使用；补全、导航、诊断和重构由 clangd 提供，效果取决于 clangd 能否拿到正确的编译参数。其他语言见[语言支持总览](/zh/languages/index)。
 
-| 语言          | 扩展名                                                                                                | 语言服务器 | 默认调试器 |
-| ------------- | ----------------------------------------------------------------------------------------------------- | ---------- | ---------- |
-| C             | `.c`、`.h`                                                                                            | clangd     | lldb-dap   |
-| C++           | `.cpp`、`.cc`、`.cxx`、`.c++`、`.hpp`、`.hh`、`.hxx`、`.h++`、`.ipp`、`.tpp`、`.inl`、`.ixx`、`.cppm` | clangd     | lldb-dap   |
-| Objective-C   | `.m`                                                                                                  | clangd     | lldb-dap   |
-| Objective-C++ | `.mm`                                                                                                 | clangd     | lldb-dap   |
+| 语言          | 扩展名                                                                                                | 语言服务器 |
+| ------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
+| C             | `.c`、`.h`                                                                                            | clangd     |
+| C++           | `.cpp`、`.cc`、`.cxx`、`.c++`、`.hpp`、`.hh`、`.hxx`、`.h++`、`.ipp`、`.tpp`、`.inl`、`.ixx`、`.cppm` | clangd     |
+| Objective-C   | `.m`                                                                                                  | clangd     |
+| Objective-C++ | `.mm`                                                                                                 | clangd     |
 
 `.h` 文件默认按 C 打开。如果希望头文件按 C++ 处理，或把 Objective-C 头文件按 Objective-C 处理（这样结构视图能列出其中的 `@interface` 和 `@protocol`），在 **设置 › 编辑器 › 文件类型** 中修改关联。
 
@@ -73,14 +73,11 @@ Xcode 和 Command Line Tools 自带的 `clangd` 不运行 clang-tidy。如果项
 
 缺少 clangd 时，打开 C/C++ 文件会弹出“clangd 未安装”的通知，点 **安装** 即可。也可以在 **设置 › 语言和框架 › 语言服务器** 中安装。
 
-| 工具     | 安装方式                                                       | 说明                                                                                                      |
-| -------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| clangd   | 从 `clangd/clangd` 的 GitHub Release 下载到 IDE 自己的工具目录 | 提供 macOS、Linux x64 和 Windows x64 的预编译包。其他平台请自行安装（例如 `apt install clangd`）。        |
-| CodeLLDB | 从 `vadimcn/codelldb` 的 GitHub Release 下载                   | 可选，见下文“调试”一节。                                                                                  |
-| lldb-dap | IDE 不负责安装                                                 | 随 LLVM 提供（`brew install llvm`）。在 macOS 上 IDE 还会通过 `xcrun -f lldb-dap` 找到 Xcode 自带的版本。 |
-| GDB      | IDE 不负责安装                                                 | 需要 GDB 14 或更高版本。                                                                                  |
+| 工具   | 安装方式                                                       | 说明                                                                                               |
+| ------ | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| clangd | 从 `clangd/clangd` 的 GitHub Release 下载到 IDE 自己的工具目录 | 提供 macOS、Linux x64 和 Windows x64 的预编译包。其他平台请自行安装（例如 `apt install clangd`）。 |
 
-`PATH` 上已有的 clangd 或调试器会直接使用。如需指定某个可执行文件，在 **设置 › 语言和框架 › 语言服务器** 中该工具的页面里选择。
+`PATH` 上已有的 clangd 会直接使用。如需指定某个可执行文件，在 **设置 › 语言和框架 › 语言服务器** 中该工具的页面里选择。
 
 编译器不由 IDE 管理。单文件运行时，C 依次在 `PATH` 上查找 `clang`、`gcc`、`cc`，C++ 查找 `clang++`、`g++`、`c++`。
 
@@ -137,9 +134,9 @@ IDE 支持 `include`、`inherits` 和各种条件（`equals`、`inList`、`match
 
 **设置 › 构建、执行、部署 › 工具链** 列出所有项目共用的工具链，第一个为默认工具链。工具链分为 **System**（使用指定路径中的工具，否则使用 `PATH` 中的工具）、**MinGW**（MinGW 或 MSYS2 目录：其 `bin` 放在 `PATH` 最前面，`gcc`、`g++`、`mingw32-make` 和 `gdb` 都取自该目录；除非构建工具是 Ninja，否则使用 `MinGW Makefiles` 生成器）和 **Visual Studio**（Windows：带 C++ 工具的 Visual Studio 或 Build Tools 安装）。**检测工具链**会添加在常见位置找到的 MSYS2 环境、MinGW 安装和 Visual Studio 安装。
 
-Visual Studio 工具链指定安装位置，以及传给它 `vcvarsall.bat` 的**架构**（`x64`、`x86`、`arm64`，或交叉编译用的 `宿主_目标`，例如 `x64_arm64`；留空表示本机架构）。配置、构建、CTest 和运行会使用得到的环境；Ninja 等生成器需要这个环境才能找到 `cl.exe` 以及系统头文件和库。每个安装和架构的环境只获取一次，配置自己的环境变量优先。已配置的构建目录切换工具链或架构后，请删除其中的 `CMakeCache.txt`，让 CMake 重新选择编译器。调试会话暂不使用工具链的环境。
+Visual Studio 工具链指定安装位置，以及传给它 `vcvarsall.bat` 的**架构**（`x64`、`x86`、`arm64`，或交叉编译用的 `宿主_目标`，例如 `x64_arm64`；留空表示本机架构）。配置、构建、CTest 和运行会使用得到的环境；Ninja 等生成器需要这个环境才能找到 `cl.exe` 以及系统头文件和库。每个安装和架构的环境只获取一次，配置自己的环境变量优先。已配置的构建目录切换工具链或架构后，请删除其中的 `CMakeCache.txt`，让 CMake 重新选择编译器。
 
-每个工具都可以单独设置：**CMake**（用于配置、构建，以及同目录下的 `ctest`）、**构建工具**（`CMAKE_MAKE_PROGRAM`）、**C 编译器**和 **C++ 编译器**（`CMAKE_C_COMPILER`、`CMAKE_CXX_COMPILER`），以及**调试器**（该配置的运行配置会优先使用它，而不是 lldb-dap）。页面会在每个工具下方显示解析到的可执行文件及其版本。工具链不会覆盖配置自身设置的内容：其 CMake 选项或预设 `cacheVariables` 中的变量；配置指定了工具链文件时的编译器和构建工具；以及生成器无法使用该构建工具时的构建工具（Visual Studio、Xcode，或 Ninja 搭配 make）。
+每个工具都可以单独设置：**CMake**（用于配置、构建，以及同目录下的 `ctest`）、**构建工具**（`CMAKE_MAKE_PROGRAM`）、**C 编译器**和 **C++ 编译器**（`CMAKE_C_COMPILER`、`CMAKE_CXX_COMPILER`）。页面会在每个工具下方显示解析到的可执行文件及其版本。工具链不会覆盖配置自身设置的内容：其 CMake 选项或预设 `cacheVariables` 中的变量；配置指定了工具链文件时的编译器和构建工具；以及生成器无法使用该构建工具时的构建工具（Visual Studio、Xcode，或 Ninja 搭配 make）。
 
 #### 测试可执行文件
 
@@ -156,18 +153,6 @@ Visual Studio 工具链指定安装位置，以及传给它 `vcvarsall.bat` 的*
 带 `main` 函数的 C/C++ 文件不需要构建系统也能运行：使用 **运行上下文配置**（`⌃⇧R` / `Ctrl+Shift+F10`）或 **调试上下文配置**（macOS 上为 `⌃⇧D`）。IDE 会带调试信息（`-g`，C++ 另加 `-std=c++17`）把文件编译到临时目录再运行。
 
 通用用法见[运行配置](/zh/guide/run)和[测试](/zh/guide/testing)。
-
-## 调试
-
-调试通过 DAP 适配器完成。C 和 C++ 配置默认使用 **lldb-dap**，如需更换，打开运行配置修改 **调试适配器**：
-
-- **lldb-dap (C, C++, Swift)**：LLVM 提供的适配器，默认选项。IDE 不负责安装。
-- **CodeLLDB (Rust, C, C++)**：IDE 可以安装；开始调试时如果缺失，会弹出通知提供安装。
-- **GDB（C、C++）**：GDB 自带的 DAP 模式（`gdb -i dap`），需要 GDB 14 或更高版本，版本过低会提示并拒绝启动。
-
-**附加到进程…** 也会列出原生进程。已安装 CodeLLDB 时用它附加，否则用 lldb-dap。
-
-断点、单步和变量视图等内容见[调试](/zh/guide/debugging)。
 
 ## Arduino
 

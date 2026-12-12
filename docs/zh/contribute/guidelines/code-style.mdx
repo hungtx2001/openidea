@@ -60,12 +60,10 @@ description: "Rust 与 TypeScript 的格式化、lint 和死代码检查，以�
 
 以下文件禁止手改，要重新生成：
 
-| 文件                                                  | 命令                                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------ |
-| `src/bindings.ts`                                     | `pnpm gen:bindings`                                                |
-| `src/editor/core/cm/{angular,jsp,astro}/parser.ts`    | `pnpm gen:angular-grammar`、`gen:jsp-grammar`、`gen:astro-grammar` |
-| `plugins/themes.md` 中的 token 参考                   | `pnpm gen:theme-docs`                                              |
-| `crates/ide-plugin/tests/fixtures/*/dist/plugin.wasm` | `plugins/build.sh`                                                 |
+| 文件                                               | 命令                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| `src/bindings.ts`                                  | `pnpm gen:bindings`                                                |
+| `src/editor/core/cm/{angular,jsp,astro}/parser.ts` | `pnpm gen:angular-grammar`、`gen:jsp-grammar`、`gen:astro-grammar` |
 
 ## 提交与 PR 标题
 

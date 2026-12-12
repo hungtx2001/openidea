@@ -13,7 +13,7 @@ The frontend is React 19 with zustand stores and CodeMirror 6 for editors, bundl
 | `workbench/`       | The shell: title bar, tool window stripes, editor area, status bar, overlays, notifications, and `contributions.ts` — the extension points and cross-feature services.                                                     |
 | `ui/`              | Design-system primitives (`Button`, `Dialog`, `Menu`, `Popup`, `Tree`, `List`, `Select`, `Tooltip`, `T`…) and `icons.tsx`.                                                                                                 |
 | `editor/`          | `core` (EditorView creation, document sync with the backend, tabs and splits), `api.ts` (the contract other code extends editors through), `lsp` (language-server editor features), `refactor`, `navigation`, `structure`. |
-| `features/<name>/` | One feature each (`search`, `vcs`, `debugger`, `run`, `terminal`, `database`, `plugins`…), exporting `activate()`.                                                                                                         |
+| `features/<name>/` | One feature each (`search`, `vcs`, `run`, `terminal`, `settings`…), exporting `activate()`.                                                                                                                                |
 | `bindings.ts`      | Generated IPC bindings. Never edit.                                                                                                                                                                                        |
 
 ## Features and `activate()`
@@ -22,22 +22,18 @@ Each feature exports `activate(): void | (() => void)`. It registers actions, to
 
 A whole feature can be this small:
 
-```ts src/features/logcat/index.ts
+```ts src/features/terminal/index.ts
 export function activate(): () => void {
-  const dispose = registerToolWindow({
-    id: "logcat",
-    title: "Logcat",
-    icon: "toolwindow-logcat",
+  return registerToolWindow({
+    id: "terminal",
+    title: "Terminal",
+    icon: "toolwindow-terminal",
     anchor: "bottom",
     stripe: "onUse",
     order: 26,
-    component: lazyComponent(() => import("./LogcatView").then((m) => m.LogcatView)),
+    component: lazyComponent(() => import("./TerminalView").then((m) => m.TerminalView)),
     requiresProject: false,
   });
-  return () => {
-    dispose();
-    resetLogcat();
-  };
 }
 ```
 
@@ -73,7 +69,7 @@ Main fields:
 
 | Field                              | Meaning                                                                                                                                 |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                               | Stable dotted id, e.g. `navigate.searchEverywhere`. Keymaps, menus, plugins and tests refer to it, so don't rename it casually.         |
+| `id`                               | Stable dotted id, e.g. `navigate.searchEverywhere`. Keymaps, menus and tests refer to it, so don't rename it casually.                  |
 | `title`, `category`, `description` | English; translated through `action.<id>` catalog keys or the source-text catalog (see [Localization](/en/contribute/guidelines/i18n)). |
 | `when`                             | Enablement, a `when` clause over context keys.                                                                                          |
 | `enabled`                          | Extra enablement for a parameterised action or the current selection.                                                                   |
@@ -117,14 +113,14 @@ Suspended keyboard and mouse dispatch clears pending chords and modifier taps, p
 Components publish facts as context keys (`src/platform/context.ts`); actions and keybindings are enabled by a `when` expression over them.
 
 ```ts
-// the debugger publishes its state
-setContext("debugSessionPaused", s?.status === "paused");
+// the run feature publishes its state
+setContext("runConfigurationRunning", state.running);
 
-// and its step actions are enabled only while paused
-{ id: "debug.stepOver", title: "Step Over", category: "Debug", when: "debugSessionPaused", run }
+// and Stop is enabled only while a process runs
+{ id: "run.stop", title: "Stop", category: "Run", when: "runConfigurationRunning", run }
 ```
 
-Grammar: `||`, `&&`, `!`, parentheses, and `key`, `key == value`, `key != value`. An empty clause is always true. Clauses are compiled once and cached. Plugin menu items use the same clauses.
+Grammar: `||`, `&&`, `!`, parentheses, and `key`, `key == value`, `key != value`. An empty clause is always true. Clauses are compiled once and cached.
 
 ## Contributions
 
@@ -136,14 +132,11 @@ Grammar: `||`, `&&`, `!`, parentheses, and `key`, `key == value`, `key != value`
 | `registerStatusItem`                                                                     | A status bar item.                                                                                     |
 | `registerOverlay`                                                                        | Popups and dialogs rendered above the workbench (Search Everywhere, Settings…).                        |
 | `registerEditorKind`, `registerFileEditorProvider`                                       | Editor tab types other than text files (diff viewer, settings, welcome…) and which files open in them. |
-| `registerTitleItem`                                                                      | A title bar widget (VCS branch, run configuration, run/debug buttons…).                                |
-| `registerServiceView`, `registerServiceProvider`                                         | Content of the Services tool window.                                                                   |
+| `registerTitleItem`                                                                      | A title bar widget (VCS branch, run configuration, run buttons…).                                      |
 | `registerWorkbenchBanner`                                                                | A banner component in the workbench.                                                                   |
 | `registerCommitCheckProvider`, `registerEditorDropHandler`, `registerTextEditorWrapper`… | Narrower points used by specific features.                                                             |
 
-Editors are extended through `src/editor/api.ts`: `registerEditorContribution({ id, extensions })` adds CodeMirror extensions per document. `editor/core` owns the views; LSP, VCS gutters, breakpoints and inline debug values are all contributions and never import editor internals.
-
-Plugin UI contributions reach these same functions: the backend validates them, and `src/features/plugins/projection.ts` maps each one onto an existing `register*` call. See [Plugin host](/en/contribute/architecture/plugin-host).
+Editors are extended through `src/editor/api.ts`: `registerEditorContribution({ id, extensions })` adds CodeMirror extensions per document. `editor/core` owns the views; LSP and VCS gutters are contributions and never import editor internals.
 
 ## Services
 

@@ -10,9 +10,6 @@ OpenIDEA works with containers in two ways:
 - **Docker and Docker Compose run targets**: the project stays local and only a run configuration runs in a
   container.
 
-To list, start, stop and inspect containers, images and Compose services, use the [Services](/en/guide/services)
-tool window.
-
 ## Dev containers
 
 ### Requirements
@@ -53,32 +50,10 @@ a notification. The message includes the end of the CLI's log when available.
 - `forwardPorts`: forwarded to your machine automatically. Forward more in the **Ports** tool window, as in an
   [SSH window](/en/guide/remote/ssh#forward-ports).
 - `hostRequirements` (`cpus`, `memory`, `storage`): checked against this machine and the Docker VM before building.
-  When they fall short, **Reopen in Container** (and MCP `devcontainer_up`) warns before running `devcontainer up`.
-- Resource limits in `runArgs` (`--cpus`, `--memory` / `-m`, `--cpu-quota`) and Compose `deploy.resources.limits`:
-  read-only — OpenIDEA displays them alongside live usage without rewriting `devcontainer.json` or Compose files.
+  When they fall short, **Reopen in Container** warns before running `devcontainer up`.
 
-Language servers and debuggers that OpenIDEA installs go into the container, under the container user's
+Language servers and other tools that OpenIDEA installs go into the container, under the container user's
 `~/.openidea/data`.
-
-### Resource limits, usage and out-of-memory exits
-
-- **While the container runs:** **Services › Docker › Dev Containers** and the remote window's status bar resources
-  widget show the container's CPU and memory limits next to current usage (`docker stats`), together with where the
-  limit is set (`Local override`, `devcontainer.json`, Docker Compose, or the Docker VM). The MCP `devcontainer_status`
-  tool returns the same limits, local override, pending limit removals, usage, `hostRequirements` check and OOM state.
-- **Change limits from the IDE:** Choose **Change Limits…** on a running dev container in **Services › Docker › Dev
-  Containers** (dashboard or context menu) or in the remote window's status bar resources widget. OpenIDEA validates
-  the new CPUs and memory against the Docker VM and current memory usage, saves the override per project on this
-  machine, and applies positive changes immediately with `docker update` (preserving the container's swap allowance).
-  Saved overrides are re-applied automatically after every start or rebuild (**Reopen in Container**, `devcontainer_up`,
-  or **Start** / **Restart** in Services). `devcontainer.json` and Compose files stay the default and are never
-  rewritten. Clicking **Remove Limits** reverts immediately to what the configuration specifies; if no limit is
-  configured, Docker cannot clear an active limit on a running container, so the removal is saved and takes effect on
-  the next **Rebuild Container**.
-- **When the container hits its memory limit:** If Docker reports `OOMKilled`, OpenIDEA explains
-  it in plain words (for example, _"The dev container ran out of its 4 GB memory limit."_) in the disconnect
-  notification and in **Services › Docker › Dev Containers**, with an action to open the `devcontainer.json` or Compose
-  file that sets the limit.
 
 ### Limits
 
@@ -121,8 +96,7 @@ Container target options:
 Two run configurations can use the same Compose service without competing for the host port. Under **Run on**, clear
 **Inherit ports and run options from target** in one configuration. Both fields start with the target's current values;
 replace `127.0.0.1:8019:8069` with `127.0.0.1:8020:8069`, for example. Leaving a field empty clears that setting for
-this configuration. An empty port list also turns off automatic development-server publishing; a debugger can still
-request its own loopback port. Check the box again to discard both replacements and follow the target.
+this configuration. An empty port list also turns off automatic development-server publishing. Check the box again to discard both replacements and follow the target.
 
 A container target can also be the project's Python interpreter, so the editor resolves the packages installed in the
 image; see [Python](/en/languages/python#a-docker-or-compose-run-target-as-the-interpreter).

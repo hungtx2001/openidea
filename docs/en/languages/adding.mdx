@@ -1,13 +1,13 @@
 ---
 title: "Add a language"
-description: "The language definition format: file detection, comments, highlighting, language servers, debugger and formatter."
+description: "The language definition format: file detection, comments, highlighting, language servers and formatter."
 ---
 
 Every language OpenIDEA knows is a TOML file in the format described here. You can use it in three ways:
 
 - **Change a built-in language for yourself**: put a file with the same `id` in the `languages` folder of the configuration directory. It replaces the built-in definition as a whole (fields are not merged), so start from a copy of the built-in file.
 - **Add a language for yourself**: put a new file with a new `id` in the same folder.
-- **Ship a language to others**: add it to a plugin (see [Contributing a language from a plugin](#contributing-a-language-from-a-plugin)), or to the repository's `languages/` folder.
+- **Ship a language to others**: add it to the repository's `languages/` folder.
 
 The configuration directory is:
 
@@ -21,7 +21,7 @@ The folder is read once at startup, so restart the IDE after changing a file. A 
 
 ## Example
 
-A complete definition for a language with a tree-sitter grammar, a language server and a debugger:
+A complete definition for a language with a tree-sitter grammar and a language server:
 
 ```toml languages/zig.toml
 id = "zig"
@@ -36,13 +36,6 @@ name = "zls"
 command = "zls"
 root-markers = ["build.zig", "build.zig.zon"]
 install-hint = "Install ZLS matching your Zig version (https://github.com/zigtools/zls/releases)"
-
-[debugger]
-adapter = "codelldb"
-command = "codelldb"
-args = ["--port", "${port}"]
-transport = "tcp"
-install-hint = "Install CodeLLDB in Settings › Languages & Frameworks › Language Servers"
 ```
 
 All keys are kebab-case. Only `id` and `name` are required; a definition with nothing else still gives the files a name in the UI.
@@ -63,12 +56,10 @@ All keys are kebab-case. Only `id` and `name` are required; a definition with no
 | `framework-ui-modes` | array of tables | Modes that replace `ui-mode` in a framework's projects; see below.                                                                                                                                                                                   |
 | `tree-sitter`        | string          | Bundled tree-sitter grammar for outline, folding and project symbols. When there is no `ui-mode`, it also highlights. See the list below.                                                                                                            |
 | `language-servers`   | array of tables | Language servers, in order; see below.                                                                                                                                                                                                               |
-| `debugger`           | table           | Debug adapter; see below.                                                                                                                                                                                                                            |
 | `formatter`          | table           | External formatter; see below.                                                                                                                                                                                                                       |
-| `scratch-template`   | string          | Content of a new scratch file of this language. `$END$` marks where the caret goes.                                                                                                                                                                  |
 | `rainbow-brackets`   | table           | Syntax nodes whose angle brackets rainbow brackets colour; see below.                                                                                                                                                                                |
 
-Bundled tree-sitter grammars: `bash`, `c`, `cmake`, `cpp`, `csharp`, `css`, `dart`, `elixir`, `fsharp`, `fsharp_signature`, `gdscript`, `go`, `graphql`, `haskell`, `hcl`, `html`, `java`, `javascript`, `json`, `kotlin`, `lua`, `make`, `markdown`, `nix`, `ocaml`, `ocaml_interface`, `php`, `prisma`, `proto`, `python`, `ruby`, `rust`, `scala`, `swift`, `toml`, `tsx`, `typescript`, `xml`, `yaml`, `zig`. A new grammar has to be compiled into the IDE; a plugin can provide highlighting and structure for a language without a grammar instead (see [Language features](/en/plugins/guides/language-features)).
+Bundled tree-sitter grammars: `bash`, `c`, `cmake`, `cpp`, `csharp`, `css`, `dart`, `elixir`, `fsharp`, `fsharp_signature`, `gdscript`, `go`, `graphql`, `haskell`, `hcl`, `html`, `java`, `javascript`, `json`, `kotlin`, `lua`, `make`, `markdown`, `nix`, `ocaml`, `ocaml_interface`, `php`, `prisma`, `proto`, `python`, `ruby`, `rust`, `scala`, `swift`, `toml`, `tsx`, `typescript`, `xml`, `yaml`, `zig`. A new grammar has to be compiled into the IDE.
 
 ### `[[framework-ui-modes]]`
 
@@ -161,19 +152,6 @@ connect = "127.0.0.1:6005"
 root-markers = ["project.godot"]
 ```
 
-## `[debugger]`
-
-| Field          | Type         | Description                                                                                                                                                  |
-| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `adapter`      | string       | Debug adapter name, e.g. `codelldb`, `debugpy`, `js-debug`, `delve`. It also selects the IDE's installer when one exists.                                    |
-| `command`      | string       | Executable that starts the adapter.                                                                                                                          |
-| `args`         | string array | Arguments. With `tcp`, `${port}` is replaced by a free port.                                                                                                 |
-| `transport`    | string       | `stdio` (default) or `tcp`.                                                                                                                                  |
-| `connect`      | string       | `tcp` only: `host:port` of an adapter that runs inside another program (the Godot editor). Used when it accepts connections; otherwise `command` is started. |
-| `install-hint` | string       | Shown when the adapter is missing.                                                                                                                           |
-
-A language with a `[debugger]` lets you set breakpoints in its files.
-
 ## `formatter`
 
 An external formatter, used when no language server can format the file, or when selected in settings:
@@ -187,17 +165,6 @@ formatter = { tool = "prettier", parser = "typescript", range = true }
 | `tool`   | string | `prettier`, `oxfmt` or `ruff`.                                                               |
 | `parser` | string | The tool's parser for this language (Prettier's `--parser`, e.g. `css`, `markdown`, `yaml`). |
 | `range`  | bool   | The tool can format a selection. Prettier and Ruff only; oxfmt always formats whole files.   |
-
-## Contributing a language from a plugin
-
-A plugin ships the same file and declares it in its manifest:
-
-```toml plugin.toml
-[[contributes.languages]]
-path = "languages/solidity.toml"
-```
-
-Every program the definition starts (`language-servers.command`, `debugger.command`) needs a `process:<program>` capability; a server whose program is not granted is left out, while the language itself still works. Built-in and user definitions win: a plugin cannot reuse their ids, extensions or file names. See [Language features](/en/plugins/guides/language-features) for the plugin side.
 
 ## Adding a built-in language
 

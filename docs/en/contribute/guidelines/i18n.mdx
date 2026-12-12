@@ -17,9 +17,8 @@ Every user-visible string goes through a catalog. English and Simplified Chinese
 Most text is written in English at the call site. The UI primitives (labels, buttons, menus, dialogs, tooltips) pass the strings they are given through the source-text catalog, so this is translated automatically:
 
 ```tsx
-<Button>Retry Loading Conversation</Button>;
+<Button>Retry Loading Project</Button>;
 registerAction({ id: "project.trust", title: "Trust Project", category: "Project", run });
-notifications().notify({ title: "Plugin update available", body: names });
 ```
 
 The text catalog test treats a string as translatable when it reaches the translation layer directly: the argument of `tx` / `txTemplate`, the text children of `T`, `Button` and `Dialog`, and props or object keys such as `label`, `title`, `description`, `tooltip`, `placeholder`, `message`, `hint`, `aria-label`.
@@ -73,7 +72,3 @@ Run them on their own while iterating:
 ```sh
 pnpm vitest run src/platform/locales
 ```
-
-## Plugins
-
-Plugins ship their own translations in the package; that mechanism is documented for plugin authors in `plugins/README.md` (_Translations_). The rules on this page apply to the IDE's own UI.

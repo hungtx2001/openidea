@@ -36,7 +36,7 @@ Output streams into the **Build** tool window (bottom). Compiler errors and warn
 
 When the project has a `pom.xml`, a **Maven** tool window appears on the right. On first open, OpenIDEA imports the project with Maven in the background (effective POMs and dependency trees).
 
-The tree shows **Profiles**, then each project with **Lifecycle**, **Plugins** (expand to see goals), **Dependencies**, **Run Configurations** and its modules. Double-click a goal to run it, or select several and run them together. Right-click a goal for **Run '…'**, **Debug '…'** and **Create Run Configuration…**. Running a goal from the tree creates a temporary run configuration.
+The tree shows **Profiles**, then each project with **Lifecycle**, **Plugins** (expand to see goals), **Dependencies**, **Run Configurations** and its modules. Double-click a goal to run it, or select several and run them together. Right-click a goal for **Run '…'** and **Create Run Configuration…**. Running a goal from the tree creates a temporary run configuration.
 
 Toolbar:
 
@@ -64,7 +64,7 @@ When you edit a POM in the editor, the tool window shows **Build files changed s
 
 | Setting                                     | What it does                                                                                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Delegate IDE build/run actions to Maven** | Run and Debug build Maven modules with Maven (`javac`) instead of jdtls                                                                                                  |
+| **Delegate IDE build/run actions to Maven** | Run builds Maven modules with Maven (`javac`) instead of jdtls                                                                                                           |
 | **Run tests using**                         | **OpenIDEA** (default): a JUnit 5 test run from the gutter starts on jdtls' test classpath, without Maven, with the module's Surefire configuration. **Maven**: Surefire |
 | **JRE**                                     | JDK for Maven sync, builds, goals and tests                                                                                                                              |
 | **Maven home path**                         | A Maven installation to use instead of the project's `mvnw`                                                                                                              |

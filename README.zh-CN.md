@@ -20,8 +20,6 @@
   &nbsp;·&nbsp;
   <a href="#性能对比">性能对比</a>
   &nbsp;·&nbsp;
-  <a href="#插件">插件</a>
-  &nbsp;·&nbsp;
   <a href="#社区">社区</a>
   &nbsp;·&nbsp;
   <a href="#赞助">赞助</a>
@@ -32,7 +30,7 @@ https://github.com/user-attachments/assets/234dd54c-1255-4b3a-b35c-533d78d737c0
 OpenIDEA 把 IntelliJ IDEA 的使用方式（快捷键、工具窗口、随处搜索的习惯）带到一个以 Rust
 为核心的原生桌面应用里。
 
-编辑器、代码洞察、调试器、Git、终端、数据库客户端和 HTTP 客户端，支持 60 多种语言。
+编辑器、代码洞察、Git、终端，以及运行和测试项目，支持 60 多种语言。
 提供 macOS、Windows 和 Linux 版本。
 
 在 macOS 上也可以用 Homebrew 安装：
@@ -67,14 +65,6 @@ brew install --cask l0ng-ai/tap/openidea
 测试使用 `main` 分支的 OpenIDEA release 构建，以及默认设置和插件的 IDEA，环境为 Windows 11、
 32 核 AMD、62 GB 内存。IDEA 对 Python 的分析更深入，所以两边的“就绪”并不代表完成了同样多的工作。
 两者都以相同方式从外部测量：可以用 [`perf/compare`](perf/compare) 在自己的机器和项目上复现。
-
-## 插件
-
-插件可以添加操作、补全、快速修复、工具窗口、自定义编辑器、主题、文件图标和语言。插件以沙箱化的
-WebAssembly 组件运行；主题、图标主题和语言无需编写代码。
-
-在“设置 › 插件”中安装，或用 `openidea-plugin new` 创建自己的插件：参见
-[编写 OpenIDEA 插件](https://openidea.sh/zh/plugins)。插件 API 目前仍是预览版。
 
 ## 社区
 

@@ -1,17 +1,17 @@
 ---
 title: "Godot"
-description: "Edit GDScript with the Godot editor's language server, run and debug scenes, and open scripts from Godot in OpenIDEA."
+description: "Edit GDScript with the Godot editor's language server, run scenes, and open scripts from Godot in OpenIDEA."
 ---
 
-OpenIDEA works with Godot 4 projects (folders with a `project.godot` file). GDScript code intelligence and debugging come from the Godot editor itself: its language server and debug adapter run inside the editor, and OpenIDEA connects to them. Nothing has to be installed besides Godot.
+OpenIDEA works with Godot 4 projects (folders with a `project.godot` file). GDScript code intelligence comes from the Godot editor itself: its language server runs inside the editor, and OpenIDEA connects to it. Nothing has to be installed besides Godot.
 
 ## Supported files
 
-| Files                                                                                             | Language       | What you get                                                                                                               |
-| ------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `.gd`                                                                                             | GDScript       | Highlighting, outline and folding (tree-sitter), code intelligence from Godot, breakpoints. Indents with tabs, like Godot. |
-| `.gdshader`, `.gdshaderinc`                                                                       | Godot Shader   | Highlighting (C-like) and comments. No language server.                                                                    |
-| `.tscn`, `.tres`, `.godot`, `.import`, `export_presets.cfg`, `override.cfg`, `extension_list.cfg` | Godot Resource | INI-style highlighting. Scenes (`.tscn`) can be run directly.                                                              |
+| Files                                                                                             | Language       | What you get                                                                                                      |
+| ------------------------------------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `.gd`                                                                                             | GDScript       | Highlighting, outline and folding (tree-sitter), and code intelligence from Godot. Indents with tabs, like Godot. |
+| `.gdshader`, `.gdshaderinc`                                                                       | Godot Shader   | Highlighting (C-like) and comments. No language server.                                                           |
+| `.tscn`, `.tres`, `.godot`, `.import`, `export_presets.cfg`, `override.cfg`, `extension_list.cfg` | Godot Resource | INI-style highlighting. Scenes (`.tscn`) can be run directly.                                                     |
 
 C# scripts in a Godot .NET project are handled like any other C# code; see [C# and .NET](/en/languages/csharp).
 
@@ -53,20 +53,6 @@ You can also add a **Godot** configuration in **Run › Edit Configurations…**
 | **Scene**             | A scene such as `res://levels/level_1.tscn`. Empty runs the main scene. |
 | **Arguments**         | Extra Godot command-line options, e.g. `--debug-collisions`.            |
 
-## Debug
-
-Debugging GDScript goes through the Godot editor's debug adapter (DAP over TCP).
-
-- **Debug a Godot configuration.** OpenIDEA connects to an editor listening on `127.0.0.1:6006`, Godot's default debug adapter port. If none is running, it starts a headless editor for the project on a free port. The editor then plays the scene with its own run settings. A headless editor started this way ends with the debug session.
-- **Attach to Godot.** This configuration type (debug only, defaults `localhost` and port `6006`) debugs the game the Godot editor is already running. Open the project in the Godot editor, play a scene (F5 / F6), then start the configuration. The port is set in Godot under **Editor Settings › Network › Debug Adapter**.
-
-Breakpoints, the call stack, variables and stepping work as with other languages; see [Debugging](/en/guide/debugging).
-
-<Note>
-  Godot matches scripts by their real path. OpenIDEA resolves symlinks in the project path before it sends breakpoints,
-  so a project opened through a symlinked folder (such as `/tmp` on macOS) still stops at breakpoints.
-</Note>
-
 ## Open scripts from Godot
 
 To make Godot open scripts in OpenIDEA, use Godot's external editor setting (**Editor Settings › Text Editor › External**): turn on **Use External Editor**, set **Exec Path** to the OpenIDEA executable (on macOS, the executable inside `OpenIDEA.app/Contents/MacOS/`), and set **Exec Flags** to:
@@ -81,4 +67,3 @@ OpenIDEA then opens the project and puts the caret at the given position. The ar
 
 - GDScript code intelligence needs a Godot 4 editor, either running or startable headless. There is no built-in GDScript analysis without it.
 - Godot Shader and resource files have highlighting only.
-- Debugging works through the editor's adapter only; there is no debugging of exported builds.

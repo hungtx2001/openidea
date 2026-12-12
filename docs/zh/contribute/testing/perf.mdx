@@ -74,7 +74,6 @@ pnpm perf:rust -- --package ide-text --save-baseline
 | `syntax_2mb/…` | `ide-language` | 在缓存的语法树上以及一次增量按键之后的选区、大纲和折叠           |
 | `index_100k/…` | `ide-index`    | 在 10 万文件的索引上查询文件、目录和符号                         |
 | `search_5k/…`  | `ide-search`   | 在 5 千个文件中做字面量、正则和密集匹配搜索                      |
-| `plugins/…`    | `ide-host`     | 加载 50 个插件、冷激活、2 千行文件的语法高亮                     |
 
 预期 ID 及其所属包在 `perf/lib/rust.ts` 中独立于收集到的产物声明。选中的包必须提供全部预期 ID，包括仅观察的指标。`--package` 同时限定收集范围和必需预算，使用 `--no-run` 时也如此；未知包会在启动 Cargo 前报错。
 

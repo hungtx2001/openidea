@@ -5,9 +5,6 @@ description: "The IDE you know, rebuilt in Rust. Open source, native, and fast o
 mode: "custom"
 ---
 
-import { pluginCatalog } from "/snippets/plugin-catalog.jsx";
-import { FeaturedPlugins } from "/snippets/marketplace.jsx";
-
 export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
 
 <div className="oi-home">
@@ -146,17 +143,17 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
       <a className="oi-feature" href="/en/guide/refactoring">
         <Icon icon="wand-magic-sparkles" size={18} />
         <h3>Refactor with confidence</h3>
-        <p>Rename, extract, inline, change signature and safe delete, plus inspections with quick fixes.</p>
+        <p>Rename, extract, inline, change signature and safe delete.</p>
       </a>
-      <a className="oi-feature" href="/en/guide/debugging">
-        <Icon icon="bug" size={18} />
-        <h3>Run, test, debug</h3>
-        <p>Debugger, test runner, coverage and profiler, each in its own tool window.</p>
+      <a className="oi-feature" href="/en/guide/run">
+        <Icon icon="person-running" size={18} />
+        <h3>Run and test</h3>
+        <p>Run configurations detected from your build files, and a test runner in its own tool window.</p>
       </a>
       <a className="oi-feature" href="/en/guide/vcs">
         <Icon icon="code-branch" size={18} />
-        <h3>Git, terminal, database</h3>
-        <p>Commit, log and branches, a real terminal, a database client and an HTTP client built in.</p>
+        <h3>Git and terminal</h3>
+        <p>Commit, log and branches, plus a real terminal built in.</p>
       </a>
       <a className="oi-feature" href="/en/guide/remote/ssh">
         <Icon icon="server" size={18} />
@@ -165,36 +162,7 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
           Work on a machine over SSH or in a dev container, backed by <code>openidea-server</code>.
         </p>
       </a>
-      <a className="oi-feature" href="/en/guide/agents">
-        <Icon icon="sparkles" size={18} />
-        <h3>AI agents</h3>
-        <p>Run coding agents in a tool window and give them the IDE's own tools through the built-in MCP server.</p>
-      </a>
-      <a className="oi-feature" href="/en/plugins/index">
-        <Icon icon="puzzle-piece" size={18} />
-        <h3>WebAssembly plugins</h3>
-        <p>Sandboxed plugins add actions, completion, tool windows and editors. Themes and languages need no code.</p>
-      </a>
     </div>
-  </div>
-</section>
-
-<section className="oi-section">
-  <div className="oi-wrap">
-    <div className="oi-plug-head">
-      <div>
-        <div className="oi-eyebrow">Plugin Marketplace</div>
-        <h2 className="oi-h2">{pluginCatalog.plugins.length} plugins and counting.</h2>
-        <p className="oi-sub">
-          Spring, Laravel, Symfony, Kubernetes, AI commit messages, themes and more, from {pluginCatalog.publishers}{" "}
-          publishers. Every package is signed and runs in a WebAssembly sandbox.
-        </p>
-      </div>
-      <a className="oi-btn oi-btn-ghost" href="/plugins">
-        Browse the marketplace →
-      </a>
-    </div>
-    <FeaturedPlugins catalog={pluginCatalog} href="/plugins" />
   </div>
 </section>
 
@@ -244,10 +212,9 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
       <div className="oi-key-row">
         <span>
           <Kbd>⌃</Kbd>
-          <Kbd>⇧</Kbd>
-          <Kbd>D</Kbd>
+          <Kbd>R</Kbd>
         </span>
-        Debug
+        Run
       </div>
     </div>
   </div>

@@ -56,11 +56,3 @@ export function formatUptime(ms: number | null | undefined): string {
   if (h < 24) return `${h}h ${pad(m % 60)}m`;
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
-
-/** `1,234` style grouping without locale surprises. */
-export function formatCount(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return "–";
-  return Math.round(n)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}

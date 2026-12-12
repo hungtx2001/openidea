@@ -19,11 +19,8 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
   overlays, editor kinds) and cross-feature services (editor, tool windows, notifications).
 - `src/ui/` — design-system primitives. `src/features/<name>/` — one feature each,
   exporting `activate()` registered in `src/features/index.ts`.
-- `languages/<id>.toml` — language definitions (detection, comments, LSP, DAP).
-- `crates/ide-host` — the `openidea-server` binary for remote development and the
-  `openidea-plugin` CLI (plugin starter templates live in its `templates.rs`).
-- `wit/` — plugin interface definitions; `plugins/` — sample and bundled plugins.
-  Plugin docs: `plugins/README.md`, `plugins/themes.md`.
+- `languages/<id>.toml` — language definitions (detection, comments, LSP).
+- `crates/ide-host` — the `openidea-server` binary for remote development.
 - `java/` — JDT LS extension bundles (`java-usages`, `kotlin-bridge`) and the patched
   Lombok agent, embedded into the app by `ide-sdk` / `ide-tools`.
 - `e2e/` — Playwright UI tests (`pnpm e2e`). `evals/` — code-intelligence evals (`pnpm eval`).
@@ -72,7 +69,6 @@ A change to what users see or how they interact must look and behave like the re
   popup or dialog closes. Icon-only buttons have an `aria-label` and a tooltip.
 - Follow the conventions users of this kind of IDE already know: the same action keeps the
   same name, place and shortcut across views. Don't invent a new pattern for an existing one.
-- Agent and MCP features follow good agent-tool practice: restrained, predictable, reversible.
 - Restructuring a page layout or navigation, or changing a default behaviour, needs a
   maintainer's decision first: ask in the issue and label it `needs-decision`.
 - The Impeccable design skills may be used for design critique and polish; they read
@@ -94,12 +90,11 @@ Every PR carries evidence a reviewer can accept without re-running everything, i
 | Visible UI                                      | Before/after screenshots at the same state and window size; each theme the change touches                                              |
 | Interaction (multi-step, drag, keyboard, focus) | A short recording or numbered screenshots                                                                                              |
 | Code intelligence / language support            | The fixture used and `language_smoke` output; `pnpm eval` numbers for Java                                                             |
-| Run / debug                                     | `pnpm smoke smoke/run.test.ts` / `smoke/debug.test.ts -t <language>` output                                                            |
+| Run                                             | `pnpm smoke smoke/run.test.ts -t <language>` output                                                                                    |
 | Performance                                     | Before/after numbers on the same machine (`pnpm perf`, `pnpm perf:rust` or a stated measurement), plus proof the results are unchanged |
 | Windows / Linux only                            | The platform's CI job, and a screenshot or log from a real machine                                                                     |
 | Backend / IPC                                   | Test output; regenerated `src/bindings.ts` when types changed                                                                          |
 | Remote development                              | The flow against a real `openidea-server` host                                                                                         |
-| Plugin API / `wit/`                             | `plugins/build.sh` run and `dist/` committed; a sample plugin using the change                                                         |
 | Settings / persisted data                       | Behaviour when starting from data written by the previous version                                                                      |
 | Copy, docs, refactor                            | The commands run; "No visible change" when nothing users see changed                                                                   |
 
@@ -130,9 +125,6 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
   on `fixtures/` with that language's real server installed (CI: `Language smoke`, pinned versions).
 - `pnpm smoke smoke/run.test.ts -t <language>` — run and test that language's fixture through the
   run store and a real `openidea-server` (build it first: `cargo build -p ide-host --bin openidea-server`).
-- `pnpm smoke smoke/debug.test.ts -t <language>` — debug that fixture's entry point the same way, with
-  the debugger the IDE installs (on macOS, CodeLLDB and Delve may need Developer Mode:
-  `sudo DevToolsSecurity -enable`).
 - `pnpm test`, `pnpm e2e`, `pnpm lint`, `pnpm format:check`, `pnpm knip`, `pnpm typecheck`,
   `pnpm gen:bindings`.
 - `pnpm perf` (UI interaction latency / frames / leaks), `pnpm perf:rust` (criterion
@@ -142,8 +134,8 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
   jdtls: time to feedback / first result / complete, results vs `evals/<language>/golden/`.
   Report: `target/eval/report.json`. Goldens and `evals/budgets.json` are changed by people only.
   Tool versions: `.github/tool-versions.env` (shared with Language smoke).
-- `pnpm release:prepare <version>` — the release commit's changes: app version everywhere,
-  `Cargo.lock`, and the plugin API snapshot when `wit/` moved to a new version.
+- `pnpm release:prepare <version>` — the release commit's changes: app version everywhere and
+  `Cargo.lock`.
 
 ## Before opening a PR
 
@@ -155,7 +147,6 @@ Run what CI runs for the parts you touched:
 - Frontend: `pnpm typecheck` (vitest does not type-check), `pnpm lint`, `pnpm format:check`,
   `pnpm knip`, `pnpm test`, `pnpm build`, and every `e2e/` spec of the feature you touched.
 - New text keys: `src/platform/locales/textCatalog.test.ts` and `src/platform/i18n.test.ts`.
-  New or renamed tokens: `pnpm gen:theme-docs`.
 - Changed a `pub fn` signature in a crate: run that crate's whole `cargo test`, not one test.
 - UI or runtime behaviour: verify in the running app (`.agents/skills/verify`) and collect
   the evidence above (`.agents/skills/pr`).

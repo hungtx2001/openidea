@@ -660,23 +660,6 @@ export function ToolWindowHeader({
   );
 }
 
-/** Makes the tab strips in `children`, rendered in a tool window's content, the ones Close Tab (⌘W) acts on. */
-export function ToolWindowContentTabs({ children }: { children: ReactNode }) {
-  const tw = useContext(ToolWindowFrame)?.tw;
-  const registry = useMemo(() => (tw ? contentTabRegistry(tw.id) : null), [tw]);
-  return <TabStripRegistry.Provider value={registry}>{children}</TabStripRegistry.Provider>;
-}
-
-/**
- * The Options (`⋮` Move To / Maximize / Hide) and Hide (`—`) buttons of a tool
- * window that uses `useOwnToolWindowHeader` without a full `ToolWindowHeader`.
- */
-export function ToolWindowCornerActions({ className }: { className?: string }) {
-  const tw = useContext(ToolWindowFrame)?.tw;
-  if (!tw) return null;
-  return <ToolWindowActionsBar tw={tw} className={className} />;
-}
-
 function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; className?: string }) {
   const maximized = useToolWindowLayout((s) => s.maximized === tw.anchor);
   const viewMode = useToolWindowLayout((s) => viewModeOf(tw.id, s.viewModes));

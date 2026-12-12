@@ -1,9 +1,9 @@
 ---
 title: "Rust"
-description: "基于 rust-analyzer 的 Rust 代码智能、工具链与 Linter 设置、cargo run 和 cargo test 运行配置，以及基于 CodeLLDB 的调试。"
+description: "基于 rust-analyzer 的 Rust 代码智能、工具链与 Linter 设置，以及 cargo run 和 cargo test 运行配置。"
 ---
 
-OpenIDEA 用 rust-analyzer 提供 Rust 代码智能，用 cargo 运行和测试 crate，用 CodeLLDB 调试，支持 Cargo 工作区。其他语言的情况见[支持矩阵](/zh/languages/index)。
+OpenIDEA 用 rust-analyzer 提供 Rust 代码智能，用 cargo 运行和测试 crate，支持 Cargo 工作区。其他语言的情况见[支持矩阵](/zh/languages/index)。
 
 ## 语言服务器
 
@@ -50,7 +50,7 @@ OpenIDEA 读取 `Cargo.toml`（以及 `[workspace]` 的成员），自动识别�
 | `cargo test`           | 总是生成（工作区中带 `--workspace`）                                                       |
 | `cargo build`          | 总是生成                                                                                   |
 
-编辑器左侧栏的图标可以运行或调试：
+编辑器左侧栏的图标可以运行：
 
 - `src/main.rs`、`src/bin/*.rs` 和 `examples/*.rs` 中的 `fn main`；
 - 标注了 `#[test]`、`#[tokio::test]`、`#[async_std::test]`、`#[actix_rt::test]`、`#[rstest]` 或 `#[test_case]` 的函数；
@@ -61,21 +61,10 @@ OpenIDEA 读取 `Cargo.toml`（以及 `[workspace]` 的成员），自动识别�
 | 操作           | macOS | Windows / Linux  |
 | -------------- | ----- | ---------------- |
 | 运行上下文配置 | `⌃⇧R` | `Ctrl+Shift+F10` |
-| 调试上下文配置 | `⌃⇧D` | 无               |
 | 构建项目       | `⌘F9` | `Ctrl+F9`        |
 
 **构建项目** 执行 `cargo build --all-targets`，**重新构建项目** 会先执行 `cargo clean`，**构建工件** 执行 `cargo build --release`。编译信息显示在构建工具窗口和编辑器中。
 
-**使用覆盖率运行** 对 `cargo test`、`cargo run` 和 `cargo nextest` 配置使用 `cargo llvm-cov`。缺少时 IDE 会给出 `cargo install cargo-llvm-cov` 命令（还需要 rustup 组件 `llvm-tools-preview`）。见[覆盖率](/zh/guide/coverage)。
-
-## 调试
-
-Rust 调试使用 CodeLLDB。开始调试时如果缺少 CodeLLDB，OpenIDEA 会提示安装，从 GitHub 下载 CodeLLDB 发行版到工具文件夹。cargo 运行 / 测试配置和左侧栏图标都可以调试：CodeLLDB 先用 cargo 构建目标，再启动生成的二进制文件。
-
-**附加到进程…**（`⌥⇧F5` / `Ctrl+Alt+F5`）会在 **Native (LLDB)** 分组下列出本机原生进程。详见[调试](/zh/guide/debugging)。
-
 ## 限制
 
-- CodeLLDB 没有发布 Windows ARM64 版本，IDE 无法在该平台上安装它。
 - rust-analyzer 自己的扩展命令（如 Expand Macro、View Syntax Tree）没有作为 IDE 操作提供。
-- 性能分析器只在 Linux 上（借助 `perf`）支持 `cargo run`。见[性能分析](/zh/guide/profiler)。

@@ -3,12 +3,12 @@ title: "Unit and E2E tests"
 description: "Running and writing Rust tests with cargo nextest, frontend tests with Vitest, and UI flows with Playwright."
 ---
 
-| Layer                                        | Runner                              | Command                                         |
-| -------------------------------------------- | ----------------------------------- | ----------------------------------------------- |
-| Rust crates                                  | cargo-nextest (or `cargo test`)     | `cargo nextest run --workspace`                 |
-| Frontend modules and components              | Vitest + jsdom + Testing Library    | `pnpm test`, or `pnpm vitest run <path>`        |
-| UI flows                                     | Playwright (Chromium)               | `pnpm e2e`                                      |
-| Real language servers, toolchains, debuggers | ignored Rust tests and `pnpm smoke` | see [Smoke tests](/en/contribute/testing/smoke) |
+| Layer                                | Runner                              | Command                                         |
+| ------------------------------------ | ----------------------------------- | ----------------------------------------------- |
+| Rust crates                          | cargo-nextest (or `cargo test`)     | `cargo nextest run --workspace`                 |
+| Frontend modules and components      | Vitest + jsdom + Testing Library    | `pnpm test`, or `pnpm vitest run <path>`        |
+| UI flows                             | Playwright (Chromium)               | `pnpm e2e`                                      |
+| Real language servers and toolchains | ignored Rust tests and `pnpm smoke` | see [Smoke tests](/en/contribute/testing/smoke) |
 
 ## Rust
 
@@ -18,13 +18,11 @@ cargo nextest run -p ide-text              # one crate
 cargo nextest run -p ide-host --test integration vcs_flow::   # one integration test module
 ```
 
-- Unit tests sit next to the code (`#[cfg(test)]` modules or a `tests.rs`); integration tests in `crates/<crate>/tests/`. `ide-host` has the most: opening projects, trust, VCS flows, run configurations, plugins, the remote protocol.
+- Unit tests sit next to the code (`#[cfg(test)]` modules or a `tests.rs`); integration tests in `crates/<crate>/tests/`. `ide-host` has the most: opening projects, trust, VCS flows, run configurations and the remote protocol.
 - Tests that need real external tools (language servers, Docker, build tools) are `#[ignore]`d with a reason and run explicitly with `-- --ignored`.
 - Use `NullSink` when a crate wants an `EventSink` and the test doesn't care about events.
 - CI runs the suite on macOS, Ubuntu 22.04 and Windows with `--no-fail-fast`. Test fixtures write LF files, so CI sets `git config --global core.autocrlf false`; do the same on Windows if fixture comparisons fail.
 - The CI test run also regenerates `src/bindings.ts` (the `export_bindings` test) and fails if it differs from the committed file.
-
-Plugins have their own workspaces: see [Plugin host › Testing the host](/en/contribute/architecture/plugin-host#testing-the-host).
 
 ## Frontend unit tests
 
@@ -45,7 +43,7 @@ What to know when writing them:
 - Tests live next to the module (`foo.test.ts`) or in a feature's `__tests__/` folder.
 - `src/test/setup.ts` makes jsdom look like macOS (so ⌘ keymaps apply; opt into Windows explicitly) and gives elements a size so virtualized lists render rows.
 - Outside Tauri, `isTauri()` is false and features use their in-memory backends. To simulate a backend event, use `emitLocalIdeEvent` from `@/platform/ipc`.
-- Some tests are repository checks rather than unit tests: the text catalogs (`src/platform/locales/*.test.ts`), WebKit compatibility (`src/platform/webkitCompatibility.test.ts`), the theme token reference (`scripts/theme/theme.test.ts`). They run in `pnpm test` too.
+- Some tests are repository checks rather than unit tests: the text catalogs (`src/platform/locales/*.test.ts`) and WebKit compatibility (`src/platform/webkitCompatibility.test.ts`). They run in `pnpm test` too.
 
 ## End-to-end tests
 

@@ -18,9 +18,7 @@ Settings are combined from three layers, each overriding the one before:
 
 A file holds only the values that differ from the layer below. Tables merge key by key; a value or array in a higher layer replaces the lower one entirely (for example, setting `files.exclude` in a project replaces the global list).
 
-Some settings are ignored in the project file: `mcpServer`, imported color schemes (`editor.customSchemes`) and `agents.newTaskApprovals` are global only. Project trust is never read from settings.
-
-A project file can't loosen what coding agents may do: `agentSecurity.allowedCommands` and `agents.defaults` are global only, and `agentSecurity.blockedCommands` in a project adds to the global list rather than replacing it. An MCP server in the project's `agents.mcpServers` stays off until you turn it on in **Settings › Agents › MCP › External Servers**, and again after its definition changes.
+Some settings are ignored in the project file: imported color schemes (`editor.customSchemes`) are global only. Project trust is never read from settings.
 
 ## File format
 
@@ -47,19 +45,16 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 ## Settings pages
 
-| Group                        | Pages                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Appearance & Behavior        | Appearance; System Settings (Language and Region, Date Formats, HTTP Proxy, Updates); Notifications                                                                                                                                                                                                                                                                             |
-| Keymap                       | Keymap                                                                                                                                                                                                                                                                                                                                                                          |
-| Editor                       | General (Auto Import, Appearance, Breadcrumbs, Code Completion, Code Folding, Editor Tabs, Gutter Icons, Inline Completion, Postfix Completion, Rich-Text Copy, Smart Keys, Sticky Lines); Code Editing; Font; Color Scheme; Code Style; Inspections; Natural Languages (Spelling); File and Code Templates; File Encodings; Live Templates; File Types; Inlay Hints; TODO; Vim |
-| Plugins                      | Plugins                                                                                                                                                                                                                                                                                                                                                                         |
-| Version Control              | Commit; Confirmation; Directory Mappings; Issue Navigation; Log; Shelf; Git; GitHub                                                                                                                                                                                                                                                                                             |
-| Build, Execution, Deployment | CMake; Gradle; Maven; Console; Debugger (Data Views, Stepping); Python Debugger; Run/Debug; Run Targets; Deployment (Options)                                                                                                                                                                                                                                                   |
-| Languages & Frameworks       | Language Servers; Go (Build Tags, Go Modules); Java; Markdown; Node.js; PHP; Python Interpreter; Prettier; oxfmt; Biome; dprint; Ruff; Black formatter; Ruby; Rust; TypeScript                                                                                                                                                                                                  |
-| Tools                        | Agents (Chat); Terminal; Actions on Save; External Tools; SSH Configurations; MCP Server                                                                                                                                                                                                                                                                                        |
-| Security                     | Project Trust                                                                                                                                                                                                                                                                                                                                                                   |
-
-Installed plugins can add pages, and file icon themes with options add one each. Plugin settings are stored under `[plugins.<plugin-id>]`.
+| Group                        | Pages                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Appearance & Behavior        | Appearance; System Settings (Language and Region, Date Formats, HTTP Proxy, Updates); Notifications                                                                                                                                                                                                                                                     |
+| Keymap                       | Keymap                                                                                                                                                                                                                                                                                                                                                  |
+| Editor                       | General (Auto Import, Appearance, Breadcrumbs, Code Completion, Code Folding, Editor Tabs, Gutter Icons, Inline Completion, Postfix Completion, Rich-Text Copy, Smart Keys, Sticky Lines); Code Editing; Font; Color Scheme; Code Style; Natural Languages (Spelling); File and Code Templates; File Encodings; Live Templates; File Types; Inlay Hints |
+| Version Control              | Commit; Confirmation; Directory Mappings; Issue Navigation; Log; Shelf; Git; GitHub                                                                                                                                                                                                                                                                     |
+| Build, Execution, Deployment | CMake; Gradle; Maven; Console; Run Targets                                                                                                                                                                                                                                                                                                              |
+| Languages & Frameworks       | Language Servers; Go (Build Tags, Go Modules); Java; Markdown; Node.js; PHP; Python Interpreter; Prettier; oxfmt; Biome; dprint; Ruff; Black formatter; Ruby; Rust; TypeScript                                                                                                                                                                          |
+| Tools                        | Terminal; Actions on Save; External Tools; SSH Configurations                                                                                                                                                                                                                                                                                           |
+| Security                     | Project Trust                                                                                                                                                                                                                                                                                                                                           |
 
 ## Common keys
 
@@ -97,28 +92,27 @@ Settings › Appearance & Behavior › System Settings, unless noted.
 
 Settings › Appearance & Behavior › Appearance, unless noted.
 
-| Key                                          | Default              | Description                                                                                                                                                           |
-| -------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme`                                      | `"light"`            | `light` (Islands Light), `dark` (Islands Dark), `dark-hc` (High Contrast), `solarized-light`, `solarized-dark`, or a plugin theme as `plugin:<plugin-id>/<theme-id>`. |
-| `syncWithOs`                                 | `false`              | **Sync with OS**.                                                                                                                                                     |
-| `preferredLightTheme` / `preferredDarkTheme` | `"light"` / `"dark"` | Themes used with **Sync with OS**.                                                                                                                                    |
-| `accent`                                     | `"#3871e1"`          | **Accent color**.                                                                                                                                                     |
-| `fileIconTheme`                              | `""`                 | A plugin's file icon theme as `<plugin-id>/<theme-id>`; empty uses the built-in icons.                                                                                |
-| `zoom`                                       | `100`                | **Zoom**, in percent (50 to 300).                                                                                                                                     |
-| `useCustomFont`                              | `false`              | **Use custom font:** apply `uiFontFamily` and `uiFontSize`.                                                                                                           |
-| `uiFontFamily` / `uiFontSize`                | `"Inter"` / `13`     | UI font.                                                                                                                                                              |
-| `uiFontFallback`                             | `""`                 | **UI fallback font**.                                                                                                                                                 |
-| `contrastScrollbars`                         | `false`              | **Use contrast scrollbars**.                                                                                                                                          |
-| `redGreenVision`                             | `false`              | **Adjust colors for red-green vision deficiency**.                                                                                                                    |
-| `backgroundImage`                            | `opacity: 15`        | **Background Image**: `path` (empty: none), `opacity` (0–100), `fill` (`scale` / `plain` / `tile`), `anchor` (`center`, `top-left`, …).                               |
-| `compactMode`                                | `false`              | **Compact mode**.                                                                                                                                                     |
-| `showMainToolbar` / `showStatusBar`          | `true` / `true`      | **Show main toolbar**, **Show status bar**.                                                                                                                           |
-| `showProjectTabs`                            | `true`               | **Show project window tabs**.                                                                                                                                         |
-| `showProjectWindowRail`                      | `false`              | **Show open project windows in the sidebar**.                                                                                                                         |
-| `navigationBar`                              | `"statusBar"`        | **Navigation bar**: `top`, `statusBar` or `hidden`.                                                                                                                   |
-| `mainMenuStyle`                              | `"hamburger"`        | **Main menu**: `hamburger` or `merged` (with the main toolbar).                                                                                                       |
-| `ideAntialiasing` / `editorAntialiasing`     | `"greyscale"`        | `subpixel`, `greyscale` or `none`.                                                                                                                                    |
-| `locale`                                     | `"en"`               | **Language** (Language and Region page): `en`, `zh`, `ko`, `fr`, `pl`, `pt`, `es`.                                                                                    |
+| Key                                          | Default              | Description                                                                                                                             |
+| -------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`                                      | `"light"`            | `light` (Islands Light), `dark` (Islands Dark), `dark-hc` (High Contrast), `solarized-light` or `solarized-dark`.                       |
+| `syncWithOs`                                 | `false`              | **Sync with OS**.                                                                                                                       |
+| `preferredLightTheme` / `preferredDarkTheme` | `"light"` / `"dark"` | Themes used with **Sync with OS**.                                                                                                      |
+| `accent`                                     | `"#3871e1"`          | **Accent color**.                                                                                                                       |
+| `zoom`                                       | `100`                | **Zoom**, in percent (50 to 300).                                                                                                       |
+| `useCustomFont`                              | `false`              | **Use custom font:** apply `uiFontFamily` and `uiFontSize`.                                                                             |
+| `uiFontFamily` / `uiFontSize`                | `"Inter"` / `13`     | UI font.                                                                                                                                |
+| `uiFontFallback`                             | `""`                 | **UI fallback font**.                                                                                                                   |
+| `contrastScrollbars`                         | `false`              | **Use contrast scrollbars**.                                                                                                            |
+| `redGreenVision`                             | `false`              | **Adjust colors for red-green vision deficiency**.                                                                                      |
+| `backgroundImage`                            | `opacity: 15`        | **Background Image**: `path` (empty: none), `opacity` (0–100), `fill` (`scale` / `plain` / `tile`), `anchor` (`center`, `top-left`, …). |
+| `compactMode`                                | `false`              | **Compact mode**.                                                                                                                       |
+| `showMainToolbar` / `showStatusBar`          | `true` / `true`      | **Show main toolbar**, **Show status bar**.                                                                                             |
+| `showProjectTabs`                            | `true`               | **Show project window tabs**.                                                                                                           |
+| `showProjectWindowRail`                      | `false`              | **Show open project windows in the sidebar**.                                                                                           |
+| `navigationBar`                              | `"statusBar"`        | **Navigation bar**: `top`, `statusBar` or `hidden`.                                                                                     |
+| `mainMenuStyle`                              | `"hamburger"`        | **Main menu**: `hamburger` or `merged` (with the main toolbar).                                                                         |
+| `ideAntialiasing` / `editorAntialiasing`     | `"greyscale"`        | `subpixel`, `greyscale` or `none`.                                                                                                      |
+| `locale`                                     | `"en"`               | **Language** (Language and Region page): `en`, `zh`, `ko`, `fr`, `pl`, `pt`, `es`.                                                      |
 
 ### `[editor]`
 
@@ -199,7 +193,7 @@ Settings › Tools › Terminal.
 
 ### `[proxy]`
 
-Settings › Appearance & Behavior › System Settings › HTTP Proxy. Used by the IDE's own downloads, the updater and the HTTP client; with a manual proxy, processes started by the IDE get `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`.
+Settings › Appearance & Behavior › System Settings › HTTP Proxy. Used by the IDE's own downloads and updater; with a manual proxy, processes started by the IDE get `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`.
 
 | Key                      | Default        | Description                                                                                   |
 | ------------------------ | -------------- | --------------------------------------------------------------------------------------------- |
@@ -211,21 +205,18 @@ Settings › Appearance & Behavior › System Settings › HTTP Proxy. Used by t
 
 ### Other sections
 
-| Key                                              | Description                                                                                                                        |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `[actionsOnSave]`                                | `optimizeImports`, `rearrange`, `cleanup` (Tools › Actions on Save).                                                               |
-| `[mcpServer]`                                    | `enabled`, `backgroundProjects` and the related options (Agents › MCP › IDE Server, global only). See [MCP server](/en/guide/mcp). |
-| `[agents]`                                       | What agent task headers show (Agents › General).                                                                                   |
-| `[languages]`                                    | Interpreters, SDKs and options per language, e.g. `[languages.java]`, `[languages.python]`, `[languages.go]`.                      |
-| `[languages.ruff]`                               | Ruff `path`, `configurationDirectory`, `languages`, `prefer`, formatting `runOnSave`, and safe-fix `fixOnSave` (default `false`).  |
-| `[vcs.commit]`                                   | Before-commit checks and modifications, including `fixOnCommit` for Ruff safe lint fixes (default `false`).                        |
-| `[languageServers]`                              | Per language server, by name: launch and protocol options, or a server defined here.                                               |
-| `[tools]`                                        | Language servers and debug adapters at a location you chose, by command name.                                                      |
-| `[vcs]`, `[console]`, `[debugger]`, `[run]`      | Version Control, Console, Debugger and Run/Debug pages.                                                                            |
-| `[inspections]`, `[spelling]`                    | Editor › Inspections, Editor › Natural Languages › Spelling.                                                                       |
-| `[ssh]`, `[deployment]`, `runTargets`, `[cmake]` | SSH Configurations, Deployment, Run Targets, CMake.                                                                                |
-| `[projectStructure]`                             | Source, test, resource and excluded folders, and excluded files (Project Structure).                                               |
-| `externalTools`                                  | Tools › External Tools entries.                                                                                                    |
-| `[plugins.<plugin-id>]`                          | Settings that plugins declare.                                                                                                     |
+| Key                              | Description                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `[actionsOnSave]`                | `optimizeImports`, `rearrange`, `cleanup` (Tools › Actions on Save).                                                              |
+| `[languages]`                    | Interpreters, SDKs and options per language, e.g. `[languages.java]`, `[languages.python]`, `[languages.go]`.                     |
+| `[languages.ruff]`               | Ruff `path`, `configurationDirectory`, `languages`, `prefer`, formatting `runOnSave`, and safe-fix `fixOnSave` (default `false`). |
+| `[vcs.commit]`                   | Before-commit checks and modifications, including `fixOnCommit` for Ruff safe lint fixes (default `false`).                       |
+| `[languageServers]`              | Per language server, by name: launch and protocol options, or a server defined here.                                              |
+| `[tools]`                        | Language servers at a location you chose, by command name.                                                                        |
+| `[vcs]`, `[console]`, `[run]`    | Version Control, Console and Run pages.                                                                                           |
+| `[spelling]`                     | Editor › Natural Languages › Spelling.                                                                                            |
+| `[ssh]`, `runTargets`, `[cmake]` | SSH Configurations, Run Targets, CMake.                                                                                           |
+| `[projectStructure]`             | Source, test, resource and excluded folders, and excluded files (Project Structure).                                              |
+| `externalTools`                  | Tools › External Tools entries.                                                                                                   |
 
 The complete list of keys and their defaults is in the source: [`crates/ide-core/src/settings.rs`](https://github.com/l0ng-ai/openidea/blob/main/crates/ide-core/src/settings.rs) and the other `*_settings.rs` files next to it.

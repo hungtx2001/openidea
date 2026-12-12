@@ -12,8 +12,6 @@ const RANGE_CONCURRENCY = 4;
 const MAX_CACHED_MEDIA_FILES = 6;
 const MAX_CACHED_MEDIA_BYTES = 64 * 1024 * 1024;
 
-export const MDX_MEDIA_SENTINEL_PREFIX = "mdx-media://";
-
 const DOC_ROOT_MARKERS = [
   "docs.json",
   "mint.json",
@@ -193,16 +191,6 @@ export function mediaBlobUrl(absPath: string): Promise<string> {
     mediaBlobCache.set(absPath, pending);
   }
   return pending;
-}
-
-export function invalidateMediaCache(): void {
-  mediaBytesCache.clear();
-  cachedTotalBytes = 0;
-  mediaBlobCache.clear();
-  for (const url of activeBlobUrls) {
-    URL.revokeObjectURL(url);
-  }
-  activeBlobUrls.clear();
 }
 
 function joinPosix(dir: string, rel: string): string {

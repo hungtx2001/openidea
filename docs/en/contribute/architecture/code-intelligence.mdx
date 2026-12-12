@@ -1,22 +1,21 @@
 ---
 title: "Code intelligence"
-description: "Where completion, navigation and other language features come from: language servers, the IDE's own index, tree-sitter syntax and plugins, and how their results are combined."
+description: "Where completion, navigation and other language features come from: language servers, the IDE's own index and tree-sitter syntax, and how their results are combined."
 ---
 
-OpenIDEA's language features come from four sources, layered so that something useful is always available and the most precise source wins when it can answer.
+OpenIDEA's language features come from three sources, layered so that something useful is always available and the most precise source wins when it can answer.
 
-| Source                     | Crates / code                                             | Gives                                                                                                                                                           |
-| -------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Language servers (LSP)** | `ide-lsp`, `ide-jsonrpc`, `ide-tools` (installer)         | Semantic features: completion, go to definition, find usages, hover, diagnostics and quick fixes, rename, formatting, inlay hints, semantic tokens…             |
-| **The IDE's own index**    | `ide-index`                                               | Files and symbols of the whole project: Go to File / Class / Symbol and Search Everywhere, also before a server is ready.                                       |
-| **Tree-sitter syntax**     | `ide-language`, `ide-syntax`, `ide-analysis`, `ide-spell` | Outline, folding, highlighting for languages without an editor mode, structural fallbacks, duplicates and structural search, spell checking.                    |
-| **Plugins**                | `ide-host::plugins`                                       | Providers for the languages a plugin declares: completion, code actions, definitions, line markers, hover, inlay hints, semantic tokens, diagnostics, indexers. |
+| Source                     | Crates / code                                     | Gives                                                                                                                                               |
+| -------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Language servers (LSP)** | `ide-lsp`, `ide-jsonrpc`, `ide-tools` (installer) | Semantic features: completion, go to definition, find usages, hover, diagnostics and quick fixes, rename, formatting, inlay hints, semantic tokens… |
+| **The IDE's own index**    | `ide-index`                                       | Files and symbols of the whole project: Go to File / Class / Symbol and Search Everywhere, also before a server is ready.                           |
+| **Tree-sitter syntax**     | `ide-language`, `ide-syntax`, `ide-spell`         | Outline, folding, highlighting for languages without an editor mode, structural fallbacks and spell checking.                                       |
 
 The editor itself adds CodeMirror language modes for immediate highlighting (`ui-mode` in a language definition), before any backend answer arrives.
 
 ## Language definitions
 
-Every language is a TOML file in `languages/` (embedded at build time; users can add more in their config directory). It names detection, comments, the tree-sitter grammar, the editor mode, and the language servers and debugger to start:
+Every language is a TOML file in `languages/` (embedded at build time; users can add more in their config directory). It names detection, comments, the tree-sitter grammar, the editor mode, and the language servers to start:
 
 ```toml languages/rust.toml
 id = "rust"
@@ -32,10 +31,6 @@ name = "rust-analyzer"
 command = "rust-analyzer"
 root-markers = ["Cargo.toml", "rust-project.json"]
 install-hint = "rustup component add rust-analyzer"
-
-[debugger]
-adapter = "codelldb"
-command = "codelldb"
 ```
 
 A language can list several `[[language-servers]]` (for example `vtsls` and `eslint` for TypeScript). `ide-tools` has a registry of installable servers keyed by the same `name`, and installs them into the app's managed tools directory without `sudo`.
@@ -67,16 +62,15 @@ Indexing never blocks: queries answer from whatever is indexed so far, and `IdeE
 
 The structure service is a **fallback**: features use it only when the language server is unavailable, not ready or failing, or when a refactoring came back empty over code that doesn't parse. Its answers are purely syntactic and only claim what is certain — ambiguous cases are flagged (`certain: false`, `exact: false`, candidate lists) rather than guessed.
 
-`ide-analysis` (Locate Duplicates, structural search and replace) and `ide-spell` (identifiers, comments and strings) also work on these trees.
+`ide-spell` (identifiers, comments and strings) also works on these trees.
 
 ## How results are combined
 
-| Where                                                   | What is merged                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ide-lsp`                                               | Results of all servers serving a language. Locations are de-duplicated by file and start; rename edits are merged into one workspace edit.                                                                                                                        |
-| `ide-host::ops::lsp`                                    | Plugin providers' results are added to the servers': plugin completion items are appended to the server's list, plugin locations and highlights are added if not already present. Plugins are called only when their declaration matches the document's language. |
-| Search Everywhere (`src/features/search/everywhere/`)   | Symbols from the IDE's index and the language servers' workspace symbols, merged and ranked in the UI. The index answers immediately; server results join when they arrive.                                                                                       |
-| Editor navigation (`src/editor/navigationProviders.ts`) | Optional asynchronous providers contributed by features, versioned by the editor text so stale answers are dropped.                                                                                                                                               |
+| Where                                                   | What is merged                                                                                                                                                              |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ide-lsp`                                               | Results of all servers serving a language. Locations are de-duplicated by file and start; rename edits are merged into one workspace edit.                                  |
+| Search Everywhere (`src/features/search/everywhere/`)   | Symbols from the IDE's index and the language servers' workspace symbols, merged and ranked in the UI. The index answers immediately; server results join when they arrive. |
+| Editor navigation (`src/editor/navigationProviders.ts`) | Optional asynchronous providers contributed by features, versioned by the editor text so stale answers are dropped.                                                         |
 
 ## LSP instead of a PSI-like model
 
@@ -87,7 +81,7 @@ What that means in practice:
 - **Breadth comes from existing servers.** Supporting a language is mostly a language definition plus a server the IDE can install, not a parser and resolver written inside the IDE.
 - **Depth is bounded by the server.** Find usages, rename, refactorings, inspections and quick fixes are as good as the server's implementation of the LSP request. Where a server lacks a feature, the IDE says so (`unavailable`) instead of inventing an answer.
 - **No cross-language semantic model.** Refactorings that need to understand several languages at once, or structural search that matches on resolved types, are not possible on this architecture. The [roadmap](/en/roadmap) states this scope, and each [language page](/en/languages/index) lists its limits.
-- **Extensions fill gaps per language.** When a server can be extended (JDT LS bundles above) or a plugin adds providers, the IDE goes further for that language without a general semantic model.
+- **Extensions fill gaps per language.** When a server can be extended (JDT LS bundles above), the IDE goes further for that language without a general semantic model.
 - **Syntactic fallbacks are conservative.** The tree-sitter layer never guesses semantics; it marks what it can't be sure of.
 
 ## Testing it

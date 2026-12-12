@@ -62,13 +62,12 @@ description: "issue 如何分流、PR 需要包含什么、验证说明如何检
 
 ### 要跑的检查
 
-| 改动范围            | 运行                                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Rust                | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo nextest run --workspace`     |
-| IPC 类型            | `pnpm gen:bindings`，并提交 `src/bindings.ts`                                                                           |
-| 前端                | `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、`pnpm knip`、`pnpm test`、`pnpm build`；涉及 UI 流程再跑 `pnpm e2e` |
-| 插件、SDK 或 `wit/` | `plugins/build.sh`、`cargo test -p ide-host --test plugins`                                                             |
-| UI 或运行时行为     | 在运行中的应用里验证（`pnpm tauri dev`）                                                                                |
+| 改动范围        | 运行                                                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Rust            | `cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo nextest run --workspace`     |
+| IPC 类型        | `pnpm gen:bindings`，并提交 `src/bindings.ts`                                                                           |
+| 前端            | `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、`pnpm knip`、`pnpm test`、`pnpm build`；涉及 UI 流程再跑 `pnpm e2e` |
+| UI 或运行时行为 | 在运行中的应用里验证（`pnpm tauri dev`）                                                                                |
 
 细节见[单元测试与 E2E](/zh/contribute/testing/unit-e2e)。
 
@@ -78,20 +77,15 @@ description: "issue 如何分流、PR 需要包含什么、验证说明如何检
 
 - **Rust**：在 macOS、Ubuntu、Windows 上运行 `cargo fmt --check`（仅 Linux）、带 `-D warnings` 的 clippy、`cargo nextest run --workspace`，并检查 `src/bindings.ts` 是否最新。
 - **Remote server**：`openidea-server` 的静态 Linux（musl）构建。
-- **Plugins**：SDK 和测试夹具的格式、clippy（宿主与 `wasm32-wasip2`）和测试；`plugins/build.sh --check`。
 - **Cargo deny**：`cargo deny check`（许可证、安全公告、依赖来源）。
 - **Frontend**：类型检查、lint、格式检查、knip、测试、构建。
 - **E2E**：在 Chromium 中运行 `pnpm e2e`。
 
-当 crates、`languages/`、`fixtures/`、运行/调试功能、`src/platform/` 或 `smoke/` 有改动时，`.github/workflows/language-smoke.yml` 会运行[语言冒烟测试](/zh/contribute/testing/smoke)。
+当 crates、`languages/`、`fixtures/`、运行功能、`src/platform/` 或 `smoke/` 有改动时，`.github/workflows/language-smoke.yml` 会运行[语言冒烟测试](/zh/contribute/testing/smoke)。
 
 ## 产品决策
 
 如果改动涉及你无法拍板的产品决策（用户可感知的行为、方案取舍、范围），在 issue 里提问并停下来，不要自己猜。维护者答复前，issue 会挂着 `needs-decision`。
-
-## 插件
-
-向本仓库提的插件 PR 只限于修改插件 API、SDK 和宿主。插件本身放在作者自己的仓库，通过 [l0ng-ai/openidea-plugins](https://github.com/l0ng-ai/openidea-plugins) 收录。见[发布插件](/zh/plugins/publishing/marketplace)。
 
 ## 评审与合并
 

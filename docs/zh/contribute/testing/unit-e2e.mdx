@@ -3,12 +3,12 @@ title: "单元测试与 E2E"
 description: "用 cargo nextest 运行和编写 Rust 测试，用 Vitest 测前端，用 Playwright 测 UI 流程。"
 ---
 
-| 层次                             | 运行器                                | 命令                                       |
-| -------------------------------- | ------------------------------------- | ------------------------------------------ |
-| Rust crate                       | cargo-nextest（或 `cargo test`）      | `cargo nextest run --workspace`            |
-| 前端模块与组件                   | Vitest + jsdom + Testing Library      | `pnpm test`，或 `pnpm vitest run <path>`   |
-| UI 流程                          | Playwright（Chromium）                | `pnpm e2e`                                 |
-| 真实的语言服务器、工具链、调试器 | 被 ignore 的 Rust 测试和 `pnpm smoke` | 见[冒烟测试](/zh/contribute/testing/smoke) |
+| 层次                     | 运行器                                | 命令                                       |
+| ------------------------ | ------------------------------------- | ------------------------------------------ |
+| Rust crate               | cargo-nextest（或 `cargo test`）      | `cargo nextest run --workspace`            |
+| 前端模块与组件           | Vitest + jsdom + Testing Library      | `pnpm test`，或 `pnpm vitest run <path>`   |
+| UI 流程                  | Playwright（Chromium）                | `pnpm e2e`                                 |
+| 真实的语言服务器和工具链 | 被 ignore 的 Rust 测试和 `pnpm smoke` | 见[冒烟测试](/zh/contribute/testing/smoke) |
 
 ## Rust
 
@@ -23,8 +23,6 @@ cargo nextest run -p ide-host --test integration vcs_flow::   # 单个集成测�
 - crate 需要 `EventSink` 而测试不关心事件时，用 `NullSink`。
 - CI 在 macOS、Ubuntu 22.04 和 Windows 上用 `--no-fail-fast` 运行整套测试。测试夹具写出的是 LF 文件，所以 CI 会设置 `git config --global core.autocrlf false`；在 Windows 上如果夹具比较失败，请同样设置。
 - CI 跑测试时还会重新生成 `src/bindings.ts`（`export_bindings` 测试），与提交的文件不同就失败。
-
-插件有自己的 workspace，见[插件宿主 › 测试宿主](/zh/contribute/architecture/plugin-host)。
 
 ## 前端单元测试
 
@@ -45,7 +43,7 @@ pnpm test:watch                            # 监听模式
 - 测试放在模块旁边（`foo.test.ts`），或功能目录下的 `__tests__/`。
 - `src/test/setup.ts` 让 jsdom 看起来像 macOS（因此使用 ⌘ keymap；需要 Windows 时显式切换），并给元素设置尺寸，让虚拟列表能渲染出行。
 - 不在 Tauri 中时 `isTauri()` 为 false，各功能使用内存版后端。要模拟后端事件，用 `@/platform/ipc` 中的 `emitLocalIdeEvent`。
-- 有些测试其实是仓库级检查：文本目录（`src/platform/locales/*.test.ts`）、WebKit 兼容性（`src/platform/webkitCompatibility.test.ts`）、主题 token 参考（`scripts/theme/theme.test.ts`）。它们也包含在 `pnpm test` 里。
+- 有些测试其实是仓库级检查：文本目录（`src/platform/locales/*.test.ts`）、WebKit 兼容性（`src/platform/webkitCompatibility.test.ts`）。它们也包含在 `pnpm test` 里。
 
 ## 端到端测试
 

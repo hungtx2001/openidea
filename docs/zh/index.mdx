@@ -5,9 +5,6 @@ description: "熟悉的 IDE，用 Rust 重新打造。开源、原生，在 macO
 mode: "custom"
 ---
 
-import { pluginCatalog } from "/snippets/plugin-catalog.jsx";
-import { FeaturedPlugins } from "/snippets/marketplace.jsx";
-
 export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
 
 <div className="oi-home">
@@ -142,17 +139,17 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
       <a className="oi-feature" href="/zh/guide/refactoring">
         <Icon icon="wand-magic-sparkles" size={18} />
         <h3>放心重构</h3>
-        <p>重命名、提取、内联、更改签名和安全删除，还有带快速修复的代码检查。</p>
+        <p>重命名、提取、内联、更改签名和安全删除。</p>
       </a>
-      <a className="oi-feature" href="/zh/guide/debugging">
-        <Icon icon="bug" size={18} />
-        <h3>运行、测试、调试</h3>
-        <p>调试器、测试运行器、覆盖率和性能分析器，各有自己的工具窗口。</p>
+      <a className="oi-feature" href="/zh/guide/run">
+        <Icon icon="person-running" size={18} />
+        <h3>运行与测试</h3>
+        <p>从构建文件自动识别运行配置，测试运行器拥有独立的工具窗口。</p>
       </a>
       <a className="oi-feature" href="/zh/guide/vcs">
         <Icon icon="code-branch" size={18} />
-        <h3>Git、终端、数据库</h3>
-        <p>提交、日志和分支，真正的终端，内置数据库客户端和 HTTP 客户端。</p>
+        <h3>Git 与终端</h3>
+        <p>提交、日志和分支，以及内置的真正终端。</p>
       </a>
       <a className="oi-feature" href="/zh/guide/remote/ssh">
         <Icon icon="server" size={18} />
@@ -161,36 +158,7 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
           通过 SSH 连到远程机器，或在开发容器中工作，后端是 <code>openidea-server</code>。
         </p>
       </a>
-      <a className="oi-feature" href="/zh/guide/agents">
-        <Icon icon="sparkles" size={18} />
-        <h3>AI 智能体</h3>
-        <p>在工具窗口中运行编码智能体，并通过内置 MCP 服务器把 IDE 自身的工具交给它们。</p>
-      </a>
-      <a className="oi-feature" href="/zh/plugins/index">
-        <Icon icon="puzzle-piece" size={18} />
-        <h3>WebAssembly 插件</h3>
-        <p>沙箱化的插件可以添加操作、补全、工具窗口和编辑器。主题和语言无需写代码。</p>
-      </a>
     </div>
-  </div>
-</section>
-
-<section className="oi-section">
-  <div className="oi-wrap">
-    <div className="oi-plug-head">
-      <div>
-        <div className="oi-eyebrow">插件市场</div>
-        <h2 className="oi-h2">{pluginCatalog.plugins.length} 个插件，还在增加。</h2>
-        <p className="oi-sub">
-          Spring、Laravel、Symfony、Kubernetes、AI 提交信息、主题等等，来自 {pluginCatalog.publishers}{" "}
-          位发布者。每个插件包都经过签名，运行在 WebAssembly 沙箱中。
-        </p>
-      </div>
-      <a className="oi-btn oi-btn-ghost" href="/plugins">
-        浏览插件市场 →
-      </a>
-    </div>
-    <FeaturedPlugins catalog={pluginCatalog} href="/zh/plugins" />
   </div>
 </section>
 
@@ -239,10 +207,9 @@ export const Kbd = ({ children }) => <span className="oi-kbd">{children}</span>;
       <div className="oi-key-row">
         <span>
           <Kbd>⌃</Kbd>
-          <Kbd>⇧</Kbd>
-          <Kbd>D</Kbd>
+          <Kbd>R</Kbd>
         </span>
-        调试
+        运行
       </div>
     </div>
   </div>

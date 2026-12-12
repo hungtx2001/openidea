@@ -5,7 +5,7 @@ description: "Open a project that lives on an SSH host or in a WSL distribution,
 
 Remote development opens a project folder on another machine in a normal OpenIDEA window. The UI stays on your
 desktop; the IDE backend, [`openidea-server`](/en/guide/remote/server), runs on the remote host. Indexing, language
-servers, terminals, run configurations, debuggers, build tools and Git all run there, next to the code.
+servers, terminals, run configurations, build tools and Git all run there, next to the code.
 
 OpenIDEA connects over SSH, or on Windows directly into a WSL distribution. For dev containers, see
 [Containers](/en/guide/remote/containers).
@@ -20,7 +20,7 @@ OpenIDEA connects over SSH, or on Windows directly into a WSL distribution. For 
 
 ## Add an SSH configuration
 
-Remote development, run targets, data source tunnels, deployment servers and **Start SSH Session…** all connect
+Remote development, run targets and **Start SSH Session…** all connect
 through the app-wide SSH configurations.
 
 <Steps>
@@ -116,11 +116,10 @@ After the project opens you are asked whether to trust it, as for a local folder
   **Remote Development** dialog.
 - Next to **SSH: `<host>`**, the **Remote Host Resources** indicator shows CPU and memory usage of the remote host (and highlights network or disk pressure when saturated). Click it — or run **Show Remote Host Resources** — to open a dashboard with rolling CPU, memory, network (including SSH round-trip latency) and disk graphs, plus running remote processes with **End Process**.
 - Remote projects appear in the recent projects list on the Welcome screen, so you can reopen them from there.
-- Language servers, debuggers and other tools that OpenIDEA installs go to the remote host, under
+- Language servers and other tools that OpenIDEA installs go to the remote host, under
   `~/.openidea/data`.
 - Your keymap, appearance, editor font and colour scheme stay on the desktop. Project and tool settings live on the
   host.
-- Your code plugins are synced to the server and run next to the project.
 - **Keep Backend Running** when closing a remote window, or **File › Disconnect from Remote Host**, leaves the remote IDE backend and its workloads running. Reopen the project to reattach.
 - **Stop Backend** when closing the window, or **File › Stop Remote Backend**, shuts down the backend and its workloads. See [Stopping a remote backend](/en/guide/remote/server#closing-or-stopping-a-remote-backend) for idle timeout and manual cleanup.
 
@@ -172,15 +171,12 @@ distribution is installed) and pick the **WSL distribution**. A configuration wi
 `wsl.exe -d <distribution> --cd <folder> --exec <program> <arguments>`. Project paths become their `/mnt/<drive>`
 paths (`C:\work\app` is `/mnt/c/work/app`); set **Project folder in WSL** when the distribution mounts drives
 elsewhere. Interpreters left empty are looked up on the distribution's `PATH` (`python3`, `node`, `java`, `php`). Environment
-variables reach the distribution through `WSLENV`. Debugging, coverage and profiling are not available on a WSL
-target.
+variables reach the distribution through `WSLENV`.
 
 ## Other uses of SSH configurations
 
 - **Run targets** (**Settings › Build, Execution, Deployment › Run Targets**) run a configuration on an SSH host. See
   [Run configurations](/en/guide/run).
-- **Data sources** can connect through an SSH tunnel. See [Database](/en/guide/database).
-- **Tools › Deployment** uploads, downloads and syncs project files with a server over SFTP, FTP or FTPS.
 
 ## Limits
 

@@ -143,7 +143,7 @@ The visual language is the JetBrains new UI in its **Islands** form, and this do
 
 Every panel sits on a grey frame as a rounded island (10px corners, 6px gaps). Depth comes from that tonal step, not from decoration. The density is that of a professional desktop tool: 13px UI text, 24px rows, 28px controls, with a compact mode that tightens all of them.
 
-The tokens are a theming contract, not one palette. The built-in themes are Islands Light (the default), Islands Dark, High Contrast, Solarized Light and Solarized Dark. Users can also change the accent colour, give tool windows a different background from the editor, set a background image, use contrast scrollbars, or adjust colours for red-green vision deficiency. Imported IntelliJ themes and plugin themes set the same tokens at runtime. A component that looks right only in Islands Light is broken.
+The tokens are a theming contract, not one palette. The built-in themes are Islands Light (the default), Islands Dark, High Contrast, Solarized Light and Solarized Dark. Users can also change the accent colour, give tool windows a different background from the editor, set a background image, use contrast scrollbars, or adjust colours for red-green vision deficiency. Imported IntelliJ themes set the same tokens at runtime. A component that looks right only in Islands Light is broken.
 
 Expression is kept to precise details: one blue accent, controls with no frame until they're hovered, hairline frames on fields and secondary buttons, and fast state transitions. Three things are rejected outright. It must not look like a web app: no big rounded cards, airy marketing whitespace, decorative gradients or illustrations. It has no second accent colour. And it has no eye-catching animation.
 
@@ -159,11 +159,11 @@ Expression is kept to precise details: one blue accent, controls with no frame u
 - High density on a 4px grid. Compact mode is a first-class variant.
 - Controls are quiet at rest: toolbar buttons and chips have no frame until hover.
 - Semantic colour (status, VCS, diff, syntax) carries meaning and is never decoration.
-- Every colour and metric is a token in `src/styles/tokens.css`. Tokens are the public theme API for plugins.
+- Every colour and metric is a token in `src/styles/tokens.css`. Tokens are the theming contract for built-in and imported themes.
 
 ## Colors
 
-A near-neutral grey ramp with one cool blue accent. Status, VCS and syntax colours are functional vocabularies with fixed meanings. Values in the frontmatter are Islands Light (the default), and `-dark` keys are the Islands Dark counterparts. High Contrast, the Solarized themes, imported IntelliJ themes and plugin themes override the same tokens, so the names describe roles, not hexes.
+A near-neutral grey ramp with one cool blue accent. Status, VCS and syntax colours are functional vocabularies with fixed meanings. Values in the frontmatter are Islands Light (the default), and `-dark` keys are the Islands Dark counterparts. High Contrast, the Solarized themes and imported IntelliJ themes override the same tokens, so the names describe roles, not hexes.
 
 ### Project colour
 
@@ -187,13 +187,13 @@ A near-neutral grey ramp with one cool blue accent. Status, VCS and syntax colou
 
 - **Status:** `--danger`, `--warning`, `--success` and `--info`, each with `--bg-feedback-*` and `--border-feedback-*` pairs for banners.
 - **VCS and diff:** `--vcs-*` for file status in trees and tabs, `--gutter-*` for gutter marks, and `--diff-*` for diff fills and their error-stripe marks.
-- **Syntax:** `--syn-*`, from the editor colour scheme. Users and plugins replace these per scheme.
+- **Syntax:** `--syn-*`, from the editor colour scheme. Imported colour schemes replace these per scheme.
 
 ### Named Rules
 
 **The One Accent Rule.** Workbench Blue is the only accent. Every other hue in the UI belongs to a functional vocabulary (status, VCS, diff, syntax, charts) and means something specific. If a new colour has no meaning to carry, it doesn't ship.
 
-**The Token Only Rule.** Components never contain hex, `rgb()` or named colour literals. A new colour is a new token with a value in every theme variant, named for its purpose. Run `pnpm gen:theme-docs` afterwards.
+**The Token Only Rule.** Components never contain hex, `rgb()` or named colour literals. A new colour is a new token with a value in every theme variant, named for its purpose. Add it to the token reference in this document.
 
 ## Typography
 
@@ -226,7 +226,7 @@ Spacing follows a 4px grid (`--space-0-5` to `--space-4`, 2–16px). It is used 
 
 **Compact mode** (`data-compact`) is a full variant, not an afterthought. Rows drop to 22px, fields and buttons to 24px, the titlebar and headers to 32px, the status bar to 24px, the island gap to 4px and island corners to 8px, and chrome text gets 1px smaller. Every layout must hold in both modes.
 
-The app is a desktop window. It is never a scrolling page: the document never scrolls, and every scroll region is its own scroller inside an island. Dialogs open about 10vh from the top and below the titlebar. Wide reading surfaces, such as an agent conversation, cap their width (900px) inside the island.
+The app is a desktop window. It is never a scrolling page: the document never scrolls, and every scroll region is its own scroller inside an island. Dialogs open about 10vh from the top and below the titlebar. Wide reading surfaces cap their width (900px) inside the island.
 
 ## Elevation & Depth
 

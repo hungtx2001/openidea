@@ -46,24 +46,11 @@ A confirmation lists what will be imported before anything changes:
 
 The confirmation shows imported and skipped live-template counts before anything is written. Cancelling changes nothing. Imported templates join the per-user custom templates without replacing built-ins or unrelated templates; importing again updates the same `jetbrains.*` ids instead of adding duplicates. Unknown or ambiguous contexts are listed as skipped rather than made global. Unsupported macro expressions are preserved as text for editing but are not evaluated; imported defaults still apply, otherwise the field remains editable.
 
-Inspection profiles, plugins and code style options other than Tabs and Indents are not imported; the confirmation lists them as skipped. Imported settings go to the global settings layer.
-
-### Import a theme
-
-With a project open, go to **Settings › Plugins**, open the gear menu and choose:
-
-- **Import Theme from JetBrains IDE…** to pick a theme plugin installed in your JetBrains IDEs, or
-- **Import IntelliJ Theme from File…** for a theme plugin `.jar`, a Marketplace `.zip`, a plugin folder or a `.theme.json` file.
-
-The theme is converted into an OpenIDEA theme plugin and installed. Select it in **Settings › Appearance & Behavior › Appearance › Theme**. See [Themes and fonts](/en/guide/themes).
+Code style options other than Tabs and Indents are not imported; the confirmation lists them as skipped. Imported settings go to the global settings layer.
 
 ### Import run configurations
 
 Run **Import Run Configurations from JetBrains (.run, .idea)** from Find Action, or use the import link in **Run › Edit Configurations…**. OpenIDEA reads the project's `.run` and `.idea` run configurations it can map; a notification says how many came in and why others were left out.
-
-### IdeaVim
-
-Vim mode reads `~/.ideavimrc` (or `~/.openideavimrc`). Turn it on with **Tools › Vim**. See [Vim mode](/en/guide/vim).
 
 ## From VS Code
 
@@ -77,7 +64,6 @@ Pick **VS Code (macOS)** or **VS Code (Windows)** as the keymap; then `⇧⌘P` 
 | Problems panel       | **Problems** tool window (`⌘6` / `Alt+6`)                                                                      |
 | Integrated terminal  | **Terminal** tool window (`⌥F12` / `Alt+F12`)                                                                  |
 | Source Control       | **Commit** tool window (`⌘0` / `Alt+0`) and **Git** tool window (`⌘9` / `Alt+9`)                               |
-| Extensions           | **Settings › Plugins**                                                                                         |
 | `settings.json`      | **Settings** (`⌘,` / `Ctrl+Alt+S`), stored in `settings.toml`; per-project values in `.openidea/settings.toml` |
 | `launch.json`        | Run configurations: **Import Run Configurations from .vscode/launch.json**                                     |
 | Multi-root workspace | **File › New › Workspace…** and **Attach Project…**                                                            |
@@ -94,10 +80,10 @@ Pick **Eclipse (macOS)** or **Eclipse** as the keymap.
 
 ## Concepts at a glance
 
-| Concept           | In OpenIDEA                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- |
-| Project           | A folder you open. Project settings and shared run configurations live in its `.openidea/` folder.          |
-| Tool window       | A panel at the window edge: Project, Git, Run, Debug, Terminal and others. Toggle with its number shortcut. |
-| Action            | Every command has an action you can run from **Find Action** and bind in **Settings › Keymap**.             |
-| Run configuration | What to run or debug and how; see [Run configurations](/en/guide/run).                                      |
-| Language server   | The process that provides code insight for a language; see [Languages](/en/languages/index).                |
+| Concept           | In OpenIDEA                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| Project           | A folder you open. Project settings and shared run configurations live in its `.openidea/` folder.   |
+| Tool window       | A panel at the window edge: Project, Git, Run, Terminal and others. Toggle with its number shortcut. |
+| Action            | Every command has an action you can run from **Find Action** and bind in **Settings › Keymap**.      |
+| Run configuration | What to run and how; see [Run configurations](/en/guide/run).                                        |
+| Language server   | The process that provides code insight for a language; see [Languages](/en/languages/index).         |

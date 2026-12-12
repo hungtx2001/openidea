@@ -20,8 +20,6 @@
   &nbsp;·&nbsp;
   <a href="#performans-karşılaştırması">Performans</a>
   &nbsp;·&nbsp;
-  <a href="#eklentiler">Eklentiler</a>
-  &nbsp;·&nbsp;
   <a href="#topluluk">Topluluk</a>
 </p>
 
@@ -30,7 +28,7 @@ https://github.com/user-attachments/assets/234dd54c-1255-4b3a-b35c-533d78d737c0
 OpenIDEA, IntelliJ IDEA'nın çalışma biçimini (kısayol tuşlarını, araç pencerelerini,
 her şeyi arama alışkanlığını) çekirdeği Rust ile yazılmış yerel bir uygulamaya taşır.
 
-Editör, kod analizi, hata ayıklayıcı (debugger), Git, terminal, veritabanı ve HTTP istemcileri;
+Editör, kod analizi, Git, terminal, projeleri çalıştırma ve test etme;
 60'tan fazla dil için. macOS, Windows ve Linux sürümleri var.
 
 macOS'ta Homebrew ile de kurabilirsiniz:
@@ -58,16 +56,6 @@ Windows 11, 32 çekirdekli AMD, 62 GB RAM.
 IDEA, Python'u daha derinlemesine analiz eder; yani "hazır" iki tarafta aynı işi ifade etmez.
 İkisi de dışarıdan, aynı yöntemle ölçüldü: kendi makinende ve projelerinde denemek için
 [`perf/compare`](perf/compare) klasörüne bak.
-
-## Eklentiler
-
-Eklentiler; eylemler, kod tamamlama, hızlı düzeltmeler, araç pencereleri, özel editörler,
-temalar, dosya simgeleri ve diller ekler. Korumalı (sandbox) WebAssembly bileşenleri olarak çalışırlar;
-temalar, simge temaları ve diller için hiç kod yazmak gerekmez.
-
-Eklentileri Ayarlar › Eklentiler (Settings › Plugins) bölümünden kur ya da
-`openidea-plugin new` ile kendininkini başlat. Ayrıntılar için [OpenIDEA eklentisi yazmak](https://openidea.sh/en/plugins) sayfasına
-bak. Eklenti API'si hâlâ önizleme aşamasında.
 
 ## Topluluk
 

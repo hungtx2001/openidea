@@ -1,9 +1,9 @@
 ---
 title: "Python"
-description: "Python code intelligence with basedpyright and Ruff, interpreter and virtualenv detection, pytest and Django runs, and debugging with debugpy."
+description: "Python code intelligence with basedpyright and Ruff, interpreter and virtualenv detection, and pytest and Django runs."
 ---
 
-OpenIDEA edits Python through a type-checking language server (basedpyright by default) and, in projects configured for Ruff, the Ruff server next to it. The IDE finds your interpreters and virtualenvs, runs scripts, pytest and Django tests with the project interpreter, and debugs them with debugpy. For other languages, see the [support matrix](/en/languages/index).
+OpenIDEA edits Python through a type-checking language server (basedpyright by default) and, in projects configured for Ruff, the Ruff server next to it. The IDE finds your interpreters and virtualenvs, and runs scripts, pytest and Django tests with the project interpreter. For other languages, see the [support matrix](/en/languages/index).
 
 ## Language server
 
@@ -55,7 +55,7 @@ The **Python Interpreter** item in the status bar shows the current interpreter.
 
 ### Interpreter paths
 
-**Settings › Languages & Frameworks › Python › All Interpreters › Show Paths for Selected Interpreter** lists the interpreter's `sys.path` and lets you add folders outside the project to it, such as a checkout of a shared library. The added folders are saved per interpreter in the IDE settings, so they apply to every project that uses it. basedpyright and Pyright get them as `extraPaths`, runs, debug sessions, tests and the Python Console get them on `PYTHONPATH`, and they are listed under **External Libraries**. At run time they are searched before the interpreter's own entries. A folder that no longer exists is marked as missing and skipped, and so is one that `PYTHONPATH` cannot hold (not absolute, or with its separator in the name). A folder inside the project is not listed under External Libraries, so its files stay editable. The interpreter's own entries cannot be removed, and a Docker or Compose run target has no paths of its own to edit.
+**Settings › Languages & Frameworks › Python › All Interpreters › Show Paths for Selected Interpreter** lists the interpreter's `sys.path` and lets you add folders outside the project to it, such as a checkout of a shared library. The added folders are saved per interpreter in the IDE settings, so they apply to every project that uses it. basedpyright and Pyright get them as `extraPaths`, runs and tests get them on `PYTHONPATH`, and they are listed under **External Libraries**. At run time they are searched before the interpreter's own entries. A folder that no longer exists is marked as missing and skipped, and so is one that `PYTHONPATH` cannot hold (not absolute, or with its separator in the name). A folder inside the project is not listed under External Libraries, so its files stay editable. The interpreter's own entries cannot be removed, and a Docker or Compose run target has no paths of its own to edit.
 
 ### A Docker or Compose run target as the interpreter
 
@@ -129,9 +129,9 @@ OpenIDEA detects run configurations in folders that contain `pyproject.toml`, `s
 
 Tools run through the project's manager: `uv run` when there is a `uv.lock`, `poetry run` with a `poetry.lock`, `pdm run` with a `pdm.lock`, the tools of `.venv` or `venv`, or `pixi run` for a pixi environment. When you select an interpreter in settings, the configurations use it directly.
 
-When that interpreter belongs to a conda environment, runs, tests and debug sessions get what `conda activate` sets: `CONDA_PREFIX`, `CONDA_DEFAULT_ENV` and the environment's folders at the front of `PATH` (on Windows also `Library\bin`, which holds the DLLs packages such as numpy load). The environment's `etc/conda/activate.d` scripts are not run, so variables they set (for example `GDAL_DATA` or `JAVA_HOME`) are missing; add them to the run configuration's environment variables.
+When that interpreter belongs to a conda environment, runs and tests get what `conda activate` sets: `CONDA_PREFIX`, `CONDA_DEFAULT_ENV` and the environment's folders at the front of `PATH` (on Windows also `Library\bin`, which holds the DLLs packages such as numpy load). The environment's `etc/conda/activate.d` scripts are not run, so variables they set (for example `GDAL_DATA` or `JAVA_HOME`) are missing; add them to the run configuration's environment variables.
 
-In the editor, gutter icons run or debug:
+In the editor, gutter icons run:
 
 - a file's `if __name__ == "__main__":` block,
 - pytest functions `test_*` and classes `Test*`,
@@ -141,51 +141,17 @@ A test file runs with pytest even when the project declares no test setup (`pyth
 
 You can also create **Python** (a script or module), **pytest** and **Django tests** configurations in **Run › Edit Configurations…**. See [Run configurations](/en/guide/run) and [Testing](/en/guide/testing).
 
-| Action                      | macOS | Windows / Linux  |
-| --------------------------- | ----- | ---------------- |
-| Run Context Configuration   | `⌃⇧R` | `Ctrl+Shift+F10` |
-| Debug Context Configuration | `⌃⇧D` | none             |
-
-Run with Coverage uses coverage.py in the project interpreter, and Profile uses yappi, py-spy or the standard library's cProfile. When one is missing, the IDE says so and offers the command that installs it (for example `uv add --dev coverage` in a uv project). See [Coverage](/en/guide/coverage) and [Profiler](/en/guide/profiler).
-
-Jupyter notebooks (`.ipynb`) run on a Python interpreter; see [Notebooks](/en/guide/notebook).
-
-### Plots
-
-matplotlib figures from runs, debug sessions and the Python Console go to the **Plots** tool window (right) instead of matplotlib's own window: `plt.show()` adds every open figure, and `Figure.show()` adds that figure. The window keeps the newest 100 plots; you can save one as PNG, copy it to the clipboard or delete it.
-
-- A run that sets `MPLBACKEND` itself keeps its backend, including one inherited from the login shell or the project's `.envrc`. A `backend:` line in `matplotlibrc` is overridden.
-- The IDE's backend is found through `PYTHONPATH`. A child process that drops `PYTHONPATH` but keeps `MPLBACKEND` (`python -I`, or `subprocess` with a replaced `env`) cannot import it; unset `MPLBACKEND` for that process.
-- Turn it off with **Show plots in tool window** on **Settings › Languages & Frameworks › Python Interpreter**.
-
-## Debugging
-
-Python debugging uses debugpy. If it is missing when you start a debug session, OpenIDEA offers to install it. The IDE keeps a private copy of debugpy in its tools folder and loads it into whichever interpreter runs your program, so you do not need debugpy in the project environment.
-
-- Scripts, `python -m` modules and console scripts such as `pytest` or `uvicorn` can be debugged. Programs started through `uv run`, `poetry run`, `pdm run`, `pipenv run`, `hatch run` or `rye run` run in that manager's environment.
-- Debugging `manage.py` enables Django support in debugpy.
-- A configuration that runs on an SSH, Docker or Compose run target is debugged there: the program starts under debugpy on the target and the debugger attaches with the project folder mapped onto the target's. On an SSH host, debugpy listens on the host's loopback interface and the IDE connects through the SSH connection. When the host's interpreter has no debugpy, the IDE uploads its own copy to `~/.openidea/debug` on the host (once per debugpy version). As with `debugpy --listen`, other users of the host can connect to that port until the debugger has attached.
-- **Attach to Process…** (`⌥⇧F5` / `Ctrl+Alt+F5`) lists local Python processes under **Python (debugpy)**.
-- The **Python Remote Debug (debugpy)** configuration attaches to a process started with `python -m debugpy --listen`, locally or on another machine, with local and remote root mapping.
-- The **Python Debug Server** configuration works the other way round: the IDE listens and the program connects with `import debugpy; debugpy.connect(("localhost", 5678)); debugpy.wait_for_client()`, from a container or another machine too. Install the IDE debugger's debugpy version where the program runs; the Debug console warns when they differ. A VS Code `attach` with `"listen"` imports as this configuration; its `listen.host` `0.0.0.0` is where VS Code binds, so it imports as `localhost`. For a program in a container or on another machine, set the IDE host name to an address it can reach, such as `host.docker.internal`.
-
-Options:
-
-- **Settings › Build, Execution, Deployment › Python Debugger**: **Attach to subprocess automatically while debugging** and **Gevent compatible**.
-- **Settings › Build, Execution, Deployment › Debugger › Stepping**: **Do not step into library scripts** (debugpy's `justMyCode`).
-
-See [Debugging](/en/guide/debugging) for breakpoints, stepping and the debugger tool window.
+| Action                    | macOS | Windows / Linux  |
+| ------------------------- | ----- | ---------------- |
+| Run Context Configuration | `⌃⇧R` | `Ctrl+Shift+F10` |
 
 ## Framework support
 
-Django has the `manage.py runserver` and `manage.py test` configurations, the **Django tests** configuration type (target, settings module, options), running single `TestCase` tests from the gutter, and Django mode in the debugger. Other frameworks run as ordinary scripts or console scripts, except Flask and FastAPI below.
+Django has the `manage.py runserver` and `manage.py test` configurations, the **Django tests** configuration type (target, settings module, options), running single `TestCase` tests from the gutter. Other frameworks run as ordinary scripts or console scripts, except Flask and FastAPI below.
 
 ### Flask and FastAPI
 
-The **Flask server** configuration runs `python -m flask run` with `FLASK_APP` and `FLASK_DEBUG` set, which every Flask version reads: **Application** is the `FLASK_APP` value (a module or file, optionally with the app or factory, `hello:create_app()`; empty finds `app.py` or `wsgi.py`), **Debug mode** sets `FLASK_DEBUG=1` (reloader and the in-browser debugger), and **Host**, **Port** and **Additional options** go to `flask run`. The **FastAPI** configuration runs `python -m uvicorn <module:app>` with **Reload on code changes** (`--reload`), **Host**, **Port** and further uvicorn options. Both use the Interpreter choice of Python configurations and debug with debugpy; Jinja2 template breakpoints work under Flask.
-
-Under the debugger, Flask runs with `--no-debugger`, so exceptions reach debugpy instead of the in-browser debugger. With a reloader, requests are served by a child process: breakpoints stop there while **Attach to subprocess automatically while debugging** is on (the default, under **Settings › Build, Execution, Deployment › Python Debugger**); with it off, debugging runs without the reloader (`--no-reload`, no `--reload`).
-
+The **Flask server** configuration runs `python -m flask run` with `FLASK_APP` and `FLASK_DEBUG` set, which every Flask version reads: **Application** is the `FLASK_APP` value (a module or file, optionally with the app or factory, `hello:create_app()`; empty finds `app.py` or `wsgi.py`), **Debug mode** sets `FLASK_DEBUG=1` (reloader and Flask's debug pages), and **Host**, **Port** and **Additional options** go to `flask run`. The **FastAPI** configuration runs `python -m uvicorn <module:app>` with **Reload on code changes** (`--reload`), **Host**, **Port** and further uvicorn options. Both use the Interpreter choice of Python configurations.
 A top-level `app.py`, `wsgi.py` or `main.py`, or `app/main.py`, also under `src/`, that assigns `Flask(...)` or `FastAPI(...)` (or `flask.Flask(...)`, `fastapi.FastAPI(...)`) to a module-level name gets one of these configurations detected (`flask run` with `FLASK_APP=app`, `uvicorn app.main:app --reload`). An app created inside a factory function is not detected; add the configuration by hand. Detection doesn't check that Flask or uvicorn is installed.
 
 ### Django templates
@@ -206,15 +172,13 @@ In Jinja2 templates, the template names of `{% extends %}`, `{% include %}`, `{%
 
 ### Celery
 
-The **Celery** configuration type (**Run › Edit Configurations…**) runs a worker, `python -m celery -A <app> worker`, with the Celery Beat scheduler when **Run Beat scheduler** is on (`-B`). In **Enqueue task** mode it sends one task to the broker with `celery call`: the task's module and name, its arguments as a JSON list and keyword arguments as a JSON object. **Parameters** go after the command (`--loglevel INFO`, `-P solo`). Both run on the project interpreter and can be debugged; breakpoints in tasks stop in the worker's pool processes when **Attach to subprocess automatically while debugging** is on.
+The **Celery** configuration type (**Run › Edit Configurations…**) runs a worker, `python -m celery -A <app> worker`, with the Celery Beat scheduler when **Run Beat scheduler** is on (`-B`). In **Enqueue task** mode it sends one task to the broker with `celery call`: the task's module and name, its arguments as a JSON list and keyword arguments as a JSON object. **Parameters** go after the command (`--loglevel INFO`, `-P solo`). Both run on the project interpreter.
 
 - When **Celery app** is empty, a task is sent with its own module as the app (`-A proj.tasks`). Tasks declared with `@shared_task` in a module that doesn't import the app need **Celery app** set (`proj`).
 - On Windows the default prefork pool doesn't work: add `-P solo` to **Parameters**. Celery also refuses `-B` there, so run Beat as its own process (`celery -A proj beat`) instead of **Run Beat scheduler**.
-- Each pool process the debugger attaches to shows up as its own debug session. With `-P solo` tasks run in the worker process itself, so there is only one.
 
 ## Limitations
 
 - Only one type checker runs at a time. Ruff runs only in projects with a Ruff configuration.
 - Code intelligence and diagnostics come from the language server; the IDE has no Python analysis of its own.
-- Coverage and profiling need coverage.py (and yappi or py-spy for the better profilers) in your environment; the IDE does not keep its own copies of them.
 - Gutter run icons come from a line-based scan, so unusual test layouts may not get an icon. They can still run through a pytest configuration.

@@ -24,8 +24,6 @@ OpenIDEA 的应用 id 是 `ai.l0ng.openidea`，下面所有目录都以它命名
 
 ### 用户数据
 
-- `plugins/`：已安装的插件。
-- `scratches/`：临时文件。
 - `history/`：所有项目的本地历史记录。
 - `project-trust.json`：受信任的项目和位置。
 
@@ -33,13 +31,12 @@ OpenIDEA 的应用 id 是 `ai.l0ng.openidea`，下面所有目录都以它命名
 
 这里的内容都可以重新下载或重建，所以在 OpenIDEA 关闭时删除是安全的：
 
-- `tools/`：OpenIDEA 安装的语言服务器、调试适配器、格式化工具和 JDK。
+- `tools/`：OpenIDEA 安装的语言服务器、格式化工具和 JDK。
 - `language-server-runtimes/`：运行语言服务器所用的运行时。
 - `index/`：每个项目的符号索引。
 - `cache/`：构建工具（Maven、Gradle）的同步结果和其他缓存。
 - `lsp/`：语言服务器的工作区，例如 Java 服务器的导入数据。
-- `notebook-runtime/`、`server/`：Notebook 运行时和远程开发服务器的下载。
-- `agents/tools/`、`agents/registry.json`：智能体工具和智能体注册表。
+- `server/`：远程开发服务器的下载。
 
 想在 IDE 内清理缓存，使用 **文件 › 清除缓存…**。符号索引和语法缓存总会重建；还可以勾选 **清除文件系统缓存和本地历史记录**、**清除语言服务器工作区（Java 导入数据和索引）** 和 **清除构建工具缓存（Maven / Gradle 同步结果）**。选择 **清除并重启** 后，这些缓存会在下次启动、打开任何项目之前删除。
 
@@ -50,7 +47,6 @@ OpenIDEA 的应用 id 是 `ai.l0ng.openidea`，下面所有目录都以它命名
 - `settings.toml`：选中 **此项目** 时保存的设置。
 - `run.toml`：作为项目文件保存的运行配置，适合提交到版本库。
 - `run.local.toml`：只给自己用的运行配置，OpenIDEA 会把它加入 `.openidea/.gitignore`。
-- `data-source-folders.toml`：随项目保存的数据库数据源文件夹。
 - `workspace.json`：工作区包含的项目。
 
 ## 移动本地数据
@@ -67,7 +63,7 @@ setx OPENIDEA_LOCAL_DATA_DIR "E:\OpenIDEA"
 
 - 如果路径是相对路径或不可写，OpenIDEA 会显示错误并退出，而不会退回默认位置。
 - 配置、用户数据和日志的位置不变，除非也移动它们（见下文）。即使变量设置有误，日志仍会写入，方便排查原因。
-- 已有数据不会自动迁移。可以让 OpenIDEA 重新下载和重建；也可以先退出 OpenIDEA，只移动 `tools/`、`language-server-runtimes/`、`index/`、`cache/`、`lsp/`、`notebook-runtime/`、`server/`、`logs/`、`agents/tools/`、`agents/registry.json` 以及顶层的 `java-usages-*.jar` / `java-usages-*.tmp` 文件，并保持相对路径不变。其他内容请留在原处。
+- 已有数据不会自动迁移。可以让 OpenIDEA 重新下载和重建；也可以先退出 OpenIDEA，只移动 `tools/`、`language-server-runtimes/`、`index/`、`cache/`、`lsp/`、`server/`、`logs/` 以及顶层的 `java-usages-*.jar` / `java-usages-*.tmp` 文件，并保持相对路径不变。其他内容请留在原处。
 
 ## 移动配置、用户数据或日志
 
@@ -81,7 +77,7 @@ setx OPENIDEA_LOCAL_DATA_DIR "E:\OpenIDEA"
 
 - 只设置想移动的那几个，其余仍在默认位置。几个变量指向同一路径也可以。
 - 如果配置或用户数据的路径是相对路径或不可用，OpenIDEA 会显示错误并退出，而不会退回默认位置；日志路径有误只会不写日志文件。
-- 已有文件不会自动迁移。想保留设置、插件和历史记录，先退出 OpenIDEA，把原文件夹里的内容复制到新位置。
+- 已有文件不会自动迁移。想保留设置和历史记录，先退出 OpenIDEA，把原文件夹里的内容复制到新位置。
 
 ## 便携安装
 

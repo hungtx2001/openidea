@@ -20,8 +20,6 @@
   &nbsp;·&nbsp;
   <a href="#benchmark">Benchmark</a>
   &nbsp;·&nbsp;
-  <a href="#plugins">Plugins</a>
-  &nbsp;·&nbsp;
   <a href="#community">Community</a>
 </p>
 
@@ -30,7 +28,7 @@ https://github.com/user-attachments/assets/234dd54c-1255-4b3a-b35c-533d78d737c0
 OpenIDEA brings the IntelliJ IDEA way of working — its keymap, its tool windows,
 its search-everything habits — to a native app with a Rust core.
 
-Editor, code insight, debugger, Git, terminal, database and HTTP clients,
+Editor, code insight, Git, terminal, and running and testing projects,
 for 60+ languages. Builds for macOS, Windows and Linux.
 
 On macOS you can also install it with Homebrew:
@@ -67,16 +65,6 @@ Windows 11, 32-core AMD, 62 GB RAM.
 IDEA analyses Python more deeply, so "ready" doesn't mean the same work on
 both sides. Both are measured from the outside, the same way: see
 [`perf/compare`](perf/compare) to run it on your machine and projects.
-
-## Plugins
-
-Plugins add actions, completion, quick fixes, tool windows, custom editors,
-themes, file icons and languages. They run as sandboxed WebAssembly components;
-themes, icon themes and languages need no code at all.
-
-Install them from Settings › Plugins, or start your own with
-`openidea-plugin new` — see [Writing OpenIDEA plugins](https://openidea.sh/en/plugins).
-The plugin API is still a preview.
 
 ## Community
 

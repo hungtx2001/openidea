@@ -13,7 +13,7 @@ description: "React 工作台的组织方式：带 activate() 的功能模块、
 | `workbench/`       | 外壳：标题栏、工具窗口条、编辑区、状态栏、浮层、通知，以及 `contributions.ts`——扩展点和跨功能服务。                                                                               |
 | `ui/`              | 设计系统基础组件（`Button`、`Dialog`、`Menu`、`Popup`、`Tree`、`List`、`Select`、`Tooltip`、`T` 等）和 `icons.tsx`。                                                              |
 | `editor/`          | `core`（创建 EditorView、与后端同步文档、标签页和分屏）、`api.ts`（其他代码扩展编辑器时遵循的契约）、`lsp`（基于语言服务器的编辑器功能）、`refactor`、`navigation`、`structure`。 |
-| `features/<name>/` | 每个目录一个功能（`search`、`vcs`、`debugger`、`run`、`terminal`、`database`、`plugins` 等），导出 `activate()`。                                                                 |
+| `features/<name>/` | 每个目录一个功能（`search`、`vcs`、`run`、`terminal`、`settings` 等），导出 `activate()`。                                                                                        |
 | `bindings.ts`      | 生成的 IPC 绑定，禁止手改。                                                                                                                                                       |
 
 ## 功能与 `activate()`
@@ -22,22 +22,18 @@ description: "React 工作台的组织方式：带 activate() 的功能模块、
 
 一个完整的功能可以小到这样：
 
-```ts src/features/logcat/index.ts
+```ts src/features/terminal/index.ts
 export function activate(): () => void {
-  const dispose = registerToolWindow({
-    id: "logcat",
-    title: "Logcat",
-    icon: "toolwindow-logcat",
+  return registerToolWindow({
+    id: "terminal",
+    title: "Terminal",
+    icon: "toolwindow-terminal",
     anchor: "bottom",
     stripe: "onUse",
     order: 26,
-    component: lazyComponent(() => import("./LogcatView").then((m) => m.LogcatView)),
+    component: lazyComponent(() => import("./TerminalView").then((m) => m.TerminalView)),
     requiresProject: false,
   });
-  return () => {
-    dispose();
-    resetLogcat();
-  };
 }
 ```
 
@@ -73,7 +69,7 @@ registerAction({
 
 | 字段                               | 含义                                                                                                |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `id`                               | 稳定的点分 id，如 `navigate.searchEverywhere`。keymap、菜单、插件和测试都引用它，不要随意改名。     |
+| `id`                               | 稳定的点分 id，如 `navigate.searchEverywhere`。keymap、菜单和测试都引用它，不要随意改名。           |
 | `title`、`category`、`description` | 用英文写；通过 `action.<id>` 消息键或源文本目录翻译（见[本地化](/zh/contribute/guidelines/i18n)）。 |
 | `when`                             | 启用条件，基于上下文键的 `when` 子句。                                                              |
 | `enabled`                          | 针对带参数的 action 或当前选区的额外启用判断。                                                      |
@@ -117,14 +113,14 @@ export const intellijMacos: Record<string, string[]> = {
 组件把事实发布为上下文键（`src/platform/context.ts`）；action 和快捷键通过基于这些键的 `when` 表达式决定是否启用。
 
 ```ts
-// 调试器发布自身状态
-setContext("debugSessionPaused", s?.status === "paused");
+// 运行功能发布自身状态
+setContext("runConfigurationRunning", state.running);
 
-// 单步 action 只在暂停时启用
-{ id: "debug.stepOver", title: "Step Over", category: "Debug", when: "debugSessionPaused", run }
+// 只有进程运行时才启用“停止”
+{ id: "run.stop", title: "Stop", category: "Run", when: "runConfigurationRunning", run }
 ```
 
-语法：`||`、`&&`、`!`、括号，以及 `key`、`key == value`、`key != value`。空子句恒为真。子句编译一次后缓存。插件的菜单项使用同样的子句。
+语法：`||`、`&&`、`!`、括号，以及 `key`、`key == value`、`key != value`。空子句恒为真。子句编译一次后缓存。
 
 ## 扩展点（Contribution）
 
@@ -136,14 +132,11 @@ setContext("debugSessionPaused", s?.status === "paused");
 | `registerStatusItem`                                                                       | 状态栏项。                                                                              |
 | `registerOverlay`                                                                          | 渲染在工作台之上的弹出框和对话框（Search Everywhere、Settings 等）。                    |
 | `registerEditorKind`、`registerFileEditorProvider`                                         | 文本文件以外的编辑器标签页类型（diff 查看器、设置、欢迎页等），以及哪些文件用它们打开。 |
-| `registerTitleItem`                                                                        | 标题栏组件（VCS 分支、运行配置、运行/调试按钮等）。                                     |
-| `registerServiceView`、`registerServiceProvider`                                           | Services 工具窗口的内容。                                                               |
+| `registerTitleItem`                                                                        | 标题栏组件（VCS 分支、运行配置、运行按钮等）。                                          |
 | `registerWorkbenchBanner`                                                                  | 工作台中的横幅组件。                                                                    |
 | `registerCommitCheckProvider`、`registerEditorDropHandler`、`registerTextEditorWrapper` 等 | 供特定功能使用的更细的扩展点。                                                          |
 
-编辑器通过 `src/editor/api.ts` 扩展：`registerEditorContribution({ id, extensions })` 为每个文档添加 CodeMirror 扩展。`editor/core` 持有视图；LSP、VCS 装订线、断点、行内调试值都是 contribution，从不 import 编辑器内部实现。
-
-插件的 UI 贡献最终也落到这些函数上：后端先校验，`src/features/plugins/projection.ts` 再把每一项映射到现有的 `register*` 调用。见[插件宿主](/zh/contribute/architecture/plugin-host)。
+编辑器通过 `src/editor/api.ts` 扩展：`registerEditorContribution({ id, extensions })` 为每个文档添加 CodeMirror 扩展。`editor/core` 持有视图；LSP、VCS 装订线都是 contribution，从不 import 编辑器内部实现。
 
 ## 服务
 

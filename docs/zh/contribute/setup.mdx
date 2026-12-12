@@ -22,9 +22,8 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librs
 
 以下按需安装，只在改动相关部分时才需要：
 
-- `rustup target add wasm32-wasip2`：构建插件和插件 SDK（`plugins/build.sh`）。
 - `cargo install cargo-nextest`：CI 使用的测试运行器（直接 `cargo test` 也可以）。
-- 某个语言的语言服务器、调试器和工具链：跑它的[冒烟测试](/zh/contribute/testing/smoke)时需要。
+- 某个语言的语言服务器和工具链：跑它的[冒烟测试](/zh/contribute/testing/smoke)时需要。
 
 构建不需要 JDK：`java/` 下的 Java 扩展包以 jar 形式提交在仓库里，构建时直接嵌入。
 

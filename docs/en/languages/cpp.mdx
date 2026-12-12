@@ -1,16 +1,16 @@
 ---
 title: "C and C++"
-description: "Code intelligence with clangd, CMake and Makefile run configurations, single-file runs and native debugging with lldb-dap, CodeLLDB or GDB."
+description: "Code intelligence with clangd, CMake and Makefile run configurations, and single-file runs."
 ---
 
 OpenIDEA supports C, C++, Objective-C and Objective-C++ through [clangd](https://clangd.llvm.org). Highlighting, folding and the outline work without any setup. Completion, navigation, diagnostics and refactorings come from clangd, and how good they are depends on clangd knowing your compile flags. For the other languages, see the [support matrix](/en/languages/index).
 
-| Language      | Extensions                                                                                            | Language server | Debugger (default) |
-| ------------- | ----------------------------------------------------------------------------------------------------- | --------------- | ------------------ |
-| C             | `.c`, `.h`                                                                                            | clangd          | lldb-dap           |
-| C++           | `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`, `.tpp`, `.inl`, `.ixx`, `.cppm` | clangd          | lldb-dap           |
-| Objective-C   | `.m`                                                                                                  | clangd          | lldb-dap           |
-| Objective-C++ | `.mm`                                                                                                 | clangd          | lldb-dap           |
+| Language      | Extensions                                                                                            | Language server |
+| ------------- | ----------------------------------------------------------------------------------------------------- | --------------- |
+| C             | `.c`, `.h`                                                                                            | clangd          |
+| C++           | `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`, `.tpp`, `.inl`, `.ixx`, `.cppm` | clangd          |
+| Objective-C   | `.m`                                                                                                  | clangd          |
+| Objective-C++ | `.mm`                                                                                                 | clangd          |
 
 `.h` files open as C. To treat headers as C++, or Objective-C headers as Objective-C so the outline shows their `@interface` and `@protocol` blocks, change the association in **Settings › Editor › File Types**.
 
@@ -73,14 +73,11 @@ Code that an `#if`, `#ifdef` or `#else` branch leaves out for the current compil
 
 When clangd is missing, opening a C or C++ file shows a "clangd is not installed" notification with **Install**. You can also install it from **Settings › Languages & Frameworks › Language Servers**.
 
-| Tool     | How it is installed                                                             | Notes                                                                                                                          |
-| -------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| clangd   | Downloaded from the `clangd/clangd` GitHub releases into the IDE's tools folder | Prebuilt for macOS, Linux x64 and Windows x64. On other platforms, install clangd yourself (for example `apt install clangd`). |
-| CodeLLDB | Downloaded from the `vadimcn/codelldb` GitHub releases                          | Optional, see [Debugging](#debugging).                                                                                         |
-| lldb-dap | Not installed by the IDE                                                        | Comes with LLVM (`brew install llvm`). On macOS the IDE also finds Xcode's copy through `xcrun -f lldb-dap`.                   |
-| GDB      | Not installed by the IDE                                                        | Needs GDB 14 or newer.                                                                                                         |
+| Tool   | How it is installed                                                             | Notes                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| clangd | Downloaded from the `clangd/clangd` GitHub releases into the IDE's tools folder | Prebuilt for macOS, Linux x64 and Windows x64. On other platforms, install clangd yourself (for example `apt install clangd`). |
 
-A clangd or debugger already on your `PATH` is used as is. To use a specific binary, select it on the tool's page in **Settings › Languages & Frameworks › Language Servers**.
+A clangd already on your `PATH` is used as is. To use a specific binary, select it on the tool's page in **Settings › Languages & Frameworks › Language Servers**.
 
 The compiler is not managed by the IDE. Single-file runs look for `clang`, `gcc` or `cc` (C) and `clang++`, `g++` or `c++` (C++) on `PATH`.
 
@@ -137,9 +134,9 @@ The IDE follows `include`, `inherits` and conditions (`equals`, `inList`, `match
 
 **Settings › Build, Execution, Deployment › Toolchains** lists the toolchains for every project; the first is the default. A toolchain is **System** (tools from the paths you give, else from `PATH`), **MinGW** (a MinGW or MSYS2 directory: its `bin` goes first on `PATH`, with `gcc`, `g++`, `mingw32-make` and `gdb` from there, and the `MinGW Makefiles` generator unless the build tool is Ninja) or **Visual Studio** (Windows: an installation or Build Tools with the C++ tools). **Detect toolchains** adds the MSYS2 environments, MinGW installs and Visual Studio installations found in their usual places.
 
-A Visual Studio toolchain names the installation and the **Architecture** passed to its `vcvarsall.bat` (`x64`, `x86`, `arm64`, or `host_target` such as `x64_arm64`; empty is the machine's own). Configure, build, CTest and run use the resulting environment, which is what generators such as Ninja need to find `cl.exe` and the system headers and libraries. The environment is captured once per installation and architecture, and the profile's own environment variables take precedence. After switching toolchain or architecture in a configured build directory, delete its `CMakeCache.txt` so CMake picks the new compiler. Debug sessions do not use the toolchain's environment yet.
+A Visual Studio toolchain names the installation and the **Architecture** passed to its `vcvarsall.bat` (`x64`, `x86`, `arm64`, or `host_target` such as `x64_arm64`; empty is the machine's own). Configure, build, CTest and run use the resulting environment, which is what generators such as Ninja need to find `cl.exe` and the system headers and libraries. The environment is captured once per installation and architecture, and the profile's own environment variables take precedence. After switching toolchain or architecture in a configured build directory, delete its `CMakeCache.txt` so CMake picks the new compiler.
 
-Each tool can be set: **CMake** (configure, build, and the `ctest` next to it), **Build Tool** (`CMAKE_MAKE_PROGRAM`), **C Compiler** and **C++ Compiler** (`CMAKE_C_COMPILER`, `CMAKE_CXX_COMPILER`), and **Debugger** (preferred over lldb-dap for the profile's run configurations). Under each one the page shows the executable it resolves to and its version. A toolchain never overrides what the profile sets itself: a variable among its CMake options or its preset's `cacheVariables`, the compilers and build tool when it names a toolchain file, and the build tool when its generator cannot use it (Visual Studio, Xcode, or Ninja with a make).
+Each tool can be set: **CMake** (configure, build, and the `ctest` next to it), **Build Tool** (`CMAKE_MAKE_PROGRAM`), **C Compiler** and **C++ Compiler** (`CMAKE_C_COMPILER`, `CMAKE_CXX_COMPILER`). Under each one the page shows the executable it resolves to and its version. A toolchain never overrides what the profile sets itself: a variable among its CMake options or its preset's `cacheVariables`, the compilers and build tool when it names a toolchain file, and the build tool when its generator cannot use it (Visual Studio, Xcode, or Ninja with a make).
 
 #### Test executables
 
@@ -153,21 +150,9 @@ A `Makefile`, `makefile` or `GNUmakefile` gives one `make <target>` configuratio
 
 ### Single files
 
-A C or C++ file with a `main` function can be run without a build system: use **Run Context Configuration** (`⌃⇧R` / `Ctrl+Shift+F10`) or **Debug Context Configuration** (`⌃⇧D` on macOS). The IDE compiles the file with debug info (`-g`, and `-std=c++17` for C++) into a temporary folder and runs it.
+A C or C++ file with a `main` function can be run without a build system: use **Run Context Configuration** (`⌃⇧R` / `Ctrl+Shift+F10`). The IDE compiles the file with debug info (`-g`, and `-std=c++17` for C++) into a temporary folder and runs it.
 
 See [Run configurations](/en/guide/run) and [Testing](/en/guide/testing) for the general workflow.
-
-## Debugging
-
-Debugging uses a DAP adapter. C and C++ configurations default to **lldb-dap**. To use another one, open the run configuration and change **Debug adapter**:
-
-- **lldb-dap (C, C++, Swift)**: LLVM's adapter, the default. The IDE does not install it.
-- **CodeLLDB (Rust, C, C++)**: the IDE can install it; if it is missing when you start debugging, a notification offers to install it.
-- **GDB (C, C++)**: GDB's own DAP mode (`gdb -i dap`). It needs GDB 14 or newer; older versions are refused with a message.
-
-**Attach to Process…** lists native processes too. It attaches with CodeLLDB when it is installed, otherwise with lldb-dap.
-
-See [Debugging](/en/guide/debugging) for breakpoints, stepping and the variables view.
 
 ## Arduino
 

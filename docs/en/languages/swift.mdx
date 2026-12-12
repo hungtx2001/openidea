@@ -1,13 +1,13 @@
 ---
 title: "Swift"
-description: "Swift code intelligence with sourcekit-lsp for SwiftPM and Xcode projects, formatting, SwiftLint, single-file runs and debugging with lldb-dap."
+description: "Swift code intelligence with sourcekit-lsp for SwiftPM and Xcode projects, formatting, SwiftLint and single-file runs."
 ---
 
 OpenIDEA supports Swift through [sourcekit-lsp](https://github.com/swiftlang/sourcekit-lsp), the language server that ships with the Swift toolchain. Highlighting, folding and the outline work without any setup. Completion, navigation, diagnostics, refactorings and formatting come from sourcekit-lsp. For the other languages, see the [support matrix](/en/languages/index).
 
-| Language | Extensions                  | Language server | Debugger |
-| -------- | --------------------------- | --------------- | -------- |
-| Swift    | `.swift`, `.swiftinterface` | sourcekit-lsp   | lldb-dap |
+| Language | Extensions                  | Language server |
+| -------- | --------------------------- | --------------- |
+| Swift    | `.swift`, `.swiftinterface` | sourcekit-lsp   |
 
 ## Setup
 
@@ -102,7 +102,7 @@ To use a specific Xcode in a project, choose it under **Xcode** in **Settings �
 xcode = "/Applications/Xcode-beta.app"
 ```
 
-Everything the IDE starts in the project gets it as `DEVELOPER_DIR`: sourcekit-lsp, `xcodebuild` (run, test, Clean Build Folder), `simctl`, lldb-dap, coverage reports and new terminals. It also overrides a `DEVELOPER_DIR` from `.envrc`. Changing it restarts sourcekit-lsp. Empty uses the Xcode chosen with `xcode-select`.
+Everything the IDE starts in the project gets it as `DEVELOPER_DIR`: sourcekit-lsp, `xcodebuild` (run, test, Clean Build Folder), `simctl` and new terminals. It also overrides a `DEVELOPER_DIR` from `.envrc`. Changing it restarts sourcekit-lsp. Empty uses the Xcode chosen with `xcode-select`.
 
 ## Formatting
 
@@ -119,7 +119,7 @@ In a project with a `.swiftlint.yml`, the IDE checks Swift files with [SwiftLint
 
 To fix what SwiftLint can correct, run `swiftlint --fix` in the terminal. The IDE does not offer SwiftLint quick fixes yet.
 
-## Run and debug
+## Run
 
 ### Single files
 
@@ -138,18 +138,6 @@ Each scheme of a `.xcodeproj` or `.xcworkspace` in the project root gets an **Xc
 - **Apps that support both** run on the simulator. Set **Simulator** to `macos` to run them on the Mac instead.
 
 As in Xcode, the Run console shows the app's output, not the build's. The `xcodebuild` output goes to a build log that the console links after the build (`Build log: …`); a failed build also prints its error lines there. Errors and warnings reach **Problems** either way. The simulator's `Class … is implemented in both` warnings and `simctl`'s `<bundle id>: <pid>` line are left out.
-
-### Coverage of Xcode tests
-
-**Run › Run with Coverage** on an Xcode test configuration runs `xcodebuild test -enableCodeCoverage YES` and reads the result bundle with `xcrun xccov`. The [Coverage](/en/guide/coverage) tool window and the editor gutter show the app and framework sources of the project; files that only test targets (`.xctest` bundles) compile and files outside the project, such as the SDK and DerivedData, are left out. Covered lines with a region that never ran (an `if` whose `else` was skipped) are marked partial.
-
-### Debugging
-
-Debugging uses lldb-dap. On macOS the IDE finds Xcode's copy through `xcrun -f lldb-dap`; elsewhere it comes with the Swift toolchain on `PATH`.
-
-Start a **swift run \<product\>** configuration with **Debug** (`⌃D` / `Shift+F9`). The before launch task builds the product as for **Run**, the IDE asks `swift build --show-bin-path` where it was written (with the configuration's build options, such as `-c release`), and lldb-dap launches it with the configuration's arguments, environment and working folder. Program output goes to the **Debug** console. Debugging `swift test` runs is not supported yet.
-
-To debug another Swift executable, add a **Program** configuration with **Executable** set to its path and **Debug adapter** set to **lldb-dap (C, C++, Swift)**. **Attach to Process…** also attaches to a running Swift program with lldb-dap when CodeLLDB is not installed. See [Debugging](/en/guide/debugging) for breakpoints, stepping and the variables view.
 
 ## Limitations
 

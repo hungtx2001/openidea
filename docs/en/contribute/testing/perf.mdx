@@ -74,7 +74,6 @@ The benches live in `crates/<crate>/benches/`:
 | `syntax_2mb/…` | `ide-language` | selection, outline and folding on a cached tree and after an incremental keystroke                 |
 | `index_100k/…` | `ide-index`    | file, directory and symbol queries on a 100k-file index                                            |
 | `search_5k/…`  | `ide-search`   | literal, regex and dense-match search over 5k files                                                |
-| `plugins/…`    | `ide-host`     | loading 50 plugins, cold activation, syntax highlights of a 2k-line file                           |
 
 Expected IDs and package ownership are declared independently of collected artifacts in `perf/lib/rust.ts`. A selected package must produce every expected ID, including observe-only measurements. `--package` scopes both collection and required budgets, also with `--no-run`; unknown packages fail before Cargo starts.
 

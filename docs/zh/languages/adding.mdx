@@ -1,13 +1,13 @@
 ---
 title: "添加新语言"
-description: "语言定义文件的格式：文件识别、注释、高亮、语言服务器、调试器和格式化工具。"
+description: "语言定义文件的格式：文件识别、注释、高亮、语言服务器和格式化工具。"
 ---
 
 OpenIDEA 认识的每种语言都是一个 TOML 文件，格式如本页所述。有三种用法：
 
 - **为自己修改内置语言**：在配置目录的 `languages` 文件夹里放一个 `id` 相同的文件。它会整体替换内置定义（字段不会合并），所以最好从内置文件复制一份再改。
 - **为自己添加语言**：在同一个文件夹里放一个使用新 `id` 的文件。
-- **把语言提供给别人**：放进插件（见 [通过插件提供语言](#通过插件提供语言)），或者加到仓库的 `languages/` 目录。
+- **把语言提供给别人**：加到仓库的 `languages/` 目录。
 
 配置目录位置：
 
@@ -21,7 +21,7 @@ OpenIDEA 认识的每种语言都是一个 TOML 文件，格式如本页所述�
 
 ## 示例
 
-一个完整的定义，包含 tree-sitter 语法、语言服务器和调试器：
+一个完整的定义，包含 tree-sitter 语法和语言服务器：
 
 ```toml languages/zig.toml
 id = "zig"
@@ -36,13 +36,6 @@ name = "zls"
 command = "zls"
 root-markers = ["build.zig", "build.zig.zon"]
 install-hint = "Install ZLS matching your Zig version (https://github.com/zigtools/zls/releases)"
-
-[debugger]
-adapter = "codelldb"
-command = "codelldb"
-args = ["--port", "${port}"]
-transport = "tcp"
-install-hint = "Install CodeLLDB in Settings › Languages & Frameworks › Language Servers"
 ```
 
 所有键都使用 kebab-case。只有 `id` 和 `name` 是必填的；只写这两项时，这类文件至少会在界面上显示正确的语言名。
@@ -63,12 +56,10 @@ install-hint = "Install CodeLLDB in Settings › Languages & Frameworks › Lang
 | `framework-ui-modes` | 表数组         | 在某个框架的项目中替换 `ui-mode` 的模式，见下文。                                                                                                                                                                      |
 | `tree-sitter`        | 字符串         | 内置的 tree-sitter 语法，用于大纲、折叠和项目符号。没有 `ui-mode` 时也用它高亮。可用语法见下方列表。                                                                                                                   |
 | `language-servers`   | 表数组         | 语言服务器，按顺序排列，见下文。                                                                                                                                                                                       |
-| `debugger`           | 表             | 调试适配器，见下文。                                                                                                                                                                                                   |
 | `formatter`          | 表             | 外部格式化工具，见下文。                                                                                                                                                                                               |
-| `scratch-template`   | 字符串         | 新建该语言草稿文件时的内容，`$END$` 表示光标位置。                                                                                                                                                                     |
 | `rainbow-brackets`   | 表             | 彩虹括号为其尖括号着色的语法节点，见下文。                                                                                                                                                                             |
 
-内置的 tree-sitter 语法：`bash`、`c`、`cmake`、`cpp`、`csharp`、`css`、`dart`、`elixir`、`fsharp`、`fsharp_signature`、`gdscript`、`go`、`graphql`、`haskell`、`hcl`、`html`、`java`、`javascript`、`json`、`kotlin`、`lua`、`make`、`markdown`、`nix`、`ocaml`、`ocaml_interface`、`php`、`prisma`、`proto`、`python`、`ruby`、`rust`、`scala`、`swift`、`toml`、`tsx`、`typescript`、`xml`、`yaml`、`zig`。新的语法需要编译进 IDE；没有语法的语言可以改由插件提供高亮和结构（见 [语言功能](/zh/plugins/guides/language-features)）。
+内置的 tree-sitter 语法：`bash`、`c`、`cmake`、`cpp`、`csharp`、`css`、`dart`、`elixir`、`fsharp`、`fsharp_signature`、`gdscript`、`go`、`graphql`、`haskell`、`hcl`、`html`、`java`、`javascript`、`json`、`kotlin`、`lua`、`make`、`markdown`、`nix`、`ocaml`、`ocaml_interface`、`php`、`prisma`、`proto`、`python`、`ruby`、`rust`、`scala`、`swift`、`toml`、`tsx`、`typescript`、`xml`、`yaml`、`zig`。新的语法需要编译进 IDE。
 
 ### `[[framework-ui-modes]]`
 
@@ -161,19 +152,6 @@ connect = "127.0.0.1:6005"
 root-markers = ["project.godot"]
 ```
 
-## `[debugger]`
-
-| 字段           | 类型       | 说明                                                                                                            |
-| -------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| `adapter`      | 字符串     | 调试适配器名称，例如 `codelldb`、`debugpy`、`js-debug`、`delve`。IDE 有对应安装程序时也靠它选择。               |
-| `command`      | 字符串     | 启动适配器的可执行文件。                                                                                        |
-| `args`         | 字符串数组 | 参数。使用 `tcp` 时，`${port}` 会替换为一个空闲端口。                                                           |
-| `transport`    | 字符串     | `stdio`（默认）或 `tcp`。                                                                                       |
-| `connect`      | 字符串     | 仅 `tcp`：运行在其他程序（如 Godot 编辑器）内部的适配器地址 `host:port`。能连上时直接使用，否则启动 `command`。 |
-| `install-hint` | 字符串     | 适配器缺失时显示的提示。                                                                                        |
-
-配置了 `[debugger]` 的语言，可以在其文件中设置断点。
-
 ## `formatter`
 
 外部格式化工具，在没有语言服务器能格式化该文件、或在设置中选择了它时使用：
@@ -187,17 +165,6 @@ formatter = { tool = "prettier", parser = "typescript", range = true }
 | `tool`   | 字符串 | `prettier`、`oxfmt` 或 `ruff`。                                                        |
 | `parser` | 字符串 | 该工具针对这种语言的解析器（Prettier 的 `--parser`，例如 `css`、`markdown`、`yaml`）。 |
 | `range`  | 布尔   | 该工具能格式化选区。仅 Prettier 和 Ruff 支持；oxfmt 总是格式化整个文件。               |
-
-## 通过插件提供语言
-
-插件附带同样格式的文件，并在清单中声明：
-
-```toml plugin.toml
-[[contributes.languages]]
-path = "languages/solidity.toml"
-```
-
-定义里启动的每个程序（`language-servers.command`、`debugger.command`）都需要 `process:<program>` 权限；未获授权的服务器会被忽略，但语言本身仍然可用。内置定义和用户定义优先：插件不能占用它们的 id、扩展名或文件名。插件侧的写法见 [语言功能](/zh/plugins/guides/language-features)。
 
 ## 添加内置语言
 

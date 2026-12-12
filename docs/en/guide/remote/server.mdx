@@ -5,27 +5,26 @@ description: "The IDE backend that runs on the remote host: how the desktop app 
 
 `openidea-server` is the OpenIDEA backend without a UI. In a remote window it runs where the project is (an SSH host,
 a WSL distribution or a dev container) and does the work the desktop app would do locally: file system, indexing,
-language servers, terminals, runs, debugging, build tools and Git. The desktop window only shows the UI and sends
+language servers, terminals, runs, build tools and Git. The desktop window only shows the UI and sends
 commands to it.
 
 You don't start it yourself. When you open a remote project ([SSH](/en/guide/remote/ssh),
 [Containers](/en/guide/remote/containers)), the desktop app installs the server on the host if needed, runs
 `openidea-server --attach <project>` over the SSH connection (or `wsl.exe` / `docker exec`) to attach to a persistent
 daemon over a private Unix socket, and talks to it over stdin and stdout. One daemon serves every project you open on
-the host: windows on the same project share its documents, language servers, terminals and agent sessions, even
+the host: windows on the same project share its documents, language servers and terminals, even
 from different computers.
 
 ## Closing or stopping a remote backend
 
 - **Keep Backend Running** (the default when closing a remote window) disconnects the window without interrupting
-  terminal sessions, runs, indexing or agent turns. Reopen the same project to reattach. A network drop also leaves
+  terminal sessions, runs or indexing. Reopen the same project to reattach. A network drop also leaves
   the backend running.
 - **Stop Backend** on close, or **File › Stop Remote Backend**, stops the project and its workloads on the host. The
   backend exits once it serves no other project and no paired phone.
   Active Run configurations with a stop command, such as `docker compose down`, run that command first. Stopping the
   IDE backend in a dev container does not stop the dev container itself.
-- By default, a backend stops after **3 hours** with no connected window, live terminal, run, debug session, or agent
-  work. In a connected window, open **Settings › Tools › Remote Development › Stop backend when idle**. Pick a
+- By default, a backend stops after **3 hours** with no connected window, live terminal or run. In a connected window, open **Settings › Tools › Remote Development › Stop backend when idle**. Pick a
   preset, choose **Custom…** to enter minutes, hours, or days, or choose **Never** to keep an idle project running.
   **Apply** saves the choice for your user on that host. It takes effect the next time a backend becomes idle, without a restart.
   **Never** does not prevent **Stop Backend**, and backends that never opened a project still clean themselves up.
@@ -121,20 +120,14 @@ Build on, or cross-compile for, the host's platform, then point `OPENIDEA_SERVER
 
 The flags are meant for the desktop app, but `--version` is handy for checking an installed build.
 
-| Flag                            | Meaning                                                                                                        |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `--version`                     | Print the server version and protocol version, then exit.                                                      |
-| `--attach <project>`            | Start or attach to the host's persistent daemon and bridge stdin / stdout to its Unix socket.                  |
-| `--stdio`                       | Serve a single desktop client directly over stdin / stdout and exit on EOF. Logs go to stderr.                 |
-| `--mcp-stdio [--project <dir>]` | Relay stdio MCP traffic to the running `openidea-server` MCP server on this host.                              |
-| `--connect <host> <port>`       | Relay one TCP connection to `<host>:<port>` over stdin / stdout. Used for port forwarding into dev containers. |
+| Flag                      | Meaning                                                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `--version`               | Print the server version and protocol version, then exit.                                                      |
+| `--attach <project>`      | Start or attach to the host's persistent daemon and bridge stdin / stdout to its Unix socket.                  |
+| `--stdio`                 | Serve a single desktop client directly over stdin / stdout and exit on EOF. Logs go to stderr.                 |
+| `--connect <host> <port>` | Relay one TCP connection to `<host>:<port>` over stdin / stdout. Used for port forwarding into dev containers. |
 
 ```bash
 ls ~/.openidea/server/*/*/openidea-server
 ~/.openidea/server/<version>/<build>/openidea-server --version
 ```
-
-## Plugins
-
-The desktop's code plugins and the languages they contribute are sent to the server when the window connects, and
-the plugins run there, next to the project.

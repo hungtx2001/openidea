@@ -1,9 +1,9 @@
 ---
 title: "PHP"
-description: "Intelephense, PHPantom and Phoxite, PHP interpreters and language level, Composer, PHPUnit and Pest, PHPStan, Xdebug debugging, Blade and Twig templates, and Laravel, Symfony and other framework support."
+description: "Intelephense, PHPantom and Phoxite, PHP interpreters and language level, Composer, PHPUnit and Pest, PHPStan, Blade and Twig templates, and Laravel, Symfony and other framework support."
 ---
 
-OpenIDEA highlights PHP files (`.php`, `.phtml`, `.phpt` and older `.php3`–`.php5`, plus files starting with `<?php` or a `php` shebang), Blade views (`.blade.php`) and Twig templates (`.twig`) out of the box. Completion, navigation, refactoring and diagnostics come from Intelephense. Composer scripts, PHPUnit/Pest suites and Laravel's development server are detected as run configurations, and Xdebug sessions run through the PHP Debug adapter. See the [support matrix](/en/languages/index) for other languages.
+OpenIDEA highlights PHP files (`.php`, `.phtml`, `.phpt` and older `.php3`–`.php5`, plus files starting with `<?php` or a `php` shebang), Blade views (`.blade.php`) and Twig templates (`.twig`) out of the box. Completion, navigation, refactoring and diagnostics come from Intelephense. Composer scripts, PHPUnit/Pest suites and Laravel's development server are detected as run configurations. See the [support matrix](/en/languages/index) for other languages.
 
 ## Language servers
 
@@ -43,15 +43,14 @@ Intelephense checks code against the project's PHP version (see [Language level]
 
 When a `.php` file opens and Intelephense is missing, a notification offers **Install**. The IDE installs it with npm into its own tools folder (needs `npm` or `pnpm` on `PATH`). Everything is also listed in **Settings › Languages & Frameworks › Language Servers**.
 
-| Tool               | Installed with                                                     |
-| ------------------ | ------------------------------------------------------------------ |
-| Intelephense       | npm (`intelephense`)                                               |
-| PHPantom           | GitHub release (`PHPantom-dev/phpantom_lsp`)                       |
-| Phpactor           | GitHub release (`phpactor/phpactor`, `phpactor.phar`); runs on PHP |
-| Laravel LSP        | GitHub release (`laravel/lsp`)                                     |
-| Phoxite            | GitHub release (`samehelhawary/phoxite`)                           |
-| DEVSENSE           | npm (`devsense-php-ls`); needs Node.js to launch                   |
-| PHP Debug (Xdebug) | Open VSX (`xdebug.php-debug`); needs Node.js to run                |
+| Tool         | Installed with                                                     |
+| ------------ | ------------------------------------------------------------------ |
+| Intelephense | npm (`intelephense`)                                               |
+| PHPantom     | GitHub release (`PHPantom-dev/phpantom_lsp`)                       |
+| Phpactor     | GitHub release (`phpactor/phpactor`, `phpactor.phar`); runs on PHP |
+| Laravel LSP  | GitHub release (`laravel/lsp`)                                     |
+| Phoxite      | GitHub release (`samehelhawary/phoxite`)                           |
+| DEVSENSE     | npm (`devsense-php-ls`); needs Node.js to launch                   |
 
 ### PHP interpreter
 
@@ -97,25 +96,13 @@ The PHPUnit run configuration type has **Target**, **Configuration file**, **Tes
 
 **Run Context Configuration** (`⌃⇧R` / `Ctrl+Shift+F10`) runs a `*Test.php` file through the PHPUnit configuration, and any other PHP file with the selected interpreter. In `*Test.php` files and files under `test/` or `tests/`, gutter icons run a single test class or method, or a Pest test. Results appear in the test tree with **Rerun Failed Tests**. See [Testing](/en/guide/testing).
 
-## Debugging
-
-- **Symfony server** in Symfony applications (`symfony/framework-bundle`, `bin/console` and `public/index.php`): PHP's own web server, `php -S 127.0.0.1:8000 -t public`. The Symfony CLI is not needed.
-
-Debugging uses PHP Debug (vscode-php-debug) with Xdebug. The selected PHP must load the Xdebug extension; the PHP settings page shows whether it does.
-
-- **Debug** works on PHP files, PHPUnit/Pest, `artisan serve` and the Symfony server. The IDE turns on Xdebug for the session with `-d` options and a free port, so you don't need to edit `php.ini`, and another IDE listening on 9003 doesn't conflict.
-- **In a Docker or Docker Compose run target** (**Run in target**), Debug works on the same configurations. The debugger listens on a free port first, then the run starts in a new container with `XDEBUG_MODE=debug`, `XDEBUG_SESSION=1` and `XDEBUG_CONFIG` pointing Xdebug at `host.docker.internal` and that port; the folders the container mounts are mapped onto their folders here. The image's PHP must load Xdebug 3 (the PHP settings page shows whether it does). Docker Desktop resolves `host.docker.internal`; on Linux a Docker target gets it with `--add-host`, and a Compose service needs `extra_hosts: ["host.docker.internal:host-gateway"]`. PHP on an SSH run target is not debugged this way: use PHP Remote Debug.
-- **PHP Remote Debug (Xdebug)** is a run configuration type that listens for incoming Xdebug connections (default port 9003), for requests served elsewhere such as php-fpm or a container. Its **Start the remote side with** field shows the matching `php -dxdebug.mode=debug …` command; for web requests use the `XDEBUG_SESSION` cookie or query parameter. Set **Local root** and **Remote root** to map paths.
-
-See [Debugging](/en/guide/debugging).
-
 ## Frameworks
 
 Run configurations and template highlighting work with any PHP server. The names a framework gives things (routes, views, services, configuration keys, hooks) are understood by PHPantom and Phoxite: where a section says "with PHPantom" or "with Phoxite", pick that server as the PHP server in **Settings › Languages & Frameworks › Language Servers**. Both find the frameworks of a project from the project itself and need no setup.
 
 ### Laravel
 
-- **Run and debug**: an `artisan serve` configuration.
+- **Run**: an `artisan serve` configuration.
 - **Blade views** (`.blade.php`) are highlighted: HTML, directives, `{{ }}` and `{!! !!}` echoes and the PHP inside them, with `{{-- --}}` comments.
 - **Laravel LSP**, with Intelephense: hover, definition and completion inside `config('…')`, `route('…')` and `view('…')`.
 - **With PHPantom**: completion, navigation, Find Usages and "unknown" warnings for route names, views, config keys, translation keys, middleware, gates and policies, Eloquent relations, scopes and columns, Livewire components and Folio pages; completion, hover, navigation and problems inside Blade views, with the types of the variables a view is rendered with.
@@ -148,6 +135,4 @@ With PHPantom: completion, hover, navigation and problems inside `.view.php` tem
 ## Limitations
 
 - With Intelephense, Phpactor or DEVSENSE, Blade views and Twig templates are highlighted but get no code insight of their own (a Blade view is read as PHP); with PHPantom or Phoxite they do.
-- Run with Coverage is not available for PHPUnit.
-- Debugging needs the Xdebug extension in your PHP; the IDE does not install it.
 - With **Run in target** set to a Docker or Compose target, the language servers still run on this machine and read the mounted files; Phpactor still needs a local `php`.

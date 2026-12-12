@@ -17,9 +17,8 @@ description: "用户可见文本如何翻译：源文本目录、带键的消息
 大部分文本直接在调用处用英文书写。UI 基础组件（标签、按钮、菜单、对话框、提示）会把收到的字符串送进源文本目录，所以下面这些都会自动翻译：
 
 ```tsx
-<Button>Retry Loading Conversation</Button>;
+<Button>Retry Loading Project</Button>;
 registerAction({ id: "project.trust", title: "Trust Project", category: "Project", run });
-notifications().notify({ title: "Plugin update available", body: names });
 ```
 
 文本目录测试把直接到达翻译层的字符串视为可翻译文本：`tx` / `txTemplate` 的参数，`T`、`Button`、`Dialog` 的文本子节点，以及 `label`、`title`、`description`、`tooltip`、`placeholder`、`message`、`hint`、`aria-label` 等属性或对象键。
@@ -73,7 +72,3 @@ t("app.unsaved.body", { count: 3, project: "openidea" });
 ```sh
 pnpm vitest run src/platform/locales
 ```
-
-## 插件
-
-插件在自己的包里携带翻译，机制在 `plugins/README.md` 的 _Translations_ 一节中面向插件作者说明。本页的规则针对 IDE 自身的 UI。
