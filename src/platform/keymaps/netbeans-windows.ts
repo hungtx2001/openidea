@@ -6,8 +6,7 @@
  *
  * Ctrl+Y is intentionally not bound here: NetBeans uses it for Redo, which
  * CodeMirror handles when the keystroke reaches the editor. Delete Line moves
- * to Ctrl+E, and the database Delete Rows action drops Ctrl+Y for the same
- * reason.
+ * to Ctrl+E.
  */
 import { intellijWindows } from "./intellij-windows";
 
@@ -24,9 +23,6 @@ export const netbeansWindows: Record<string, string[]> = {
   "vcs.reformatCommitMessage": ["Alt+Shift+F"],
   "code.shrinkSelection": ["Alt+Shift+,"],
   "code.smartTypeCompletion": ["Ctrl+Shift+Space", "Ctrl+Shift+\\"],
-  "db.deleteRows": ["Alt+Delete"],
-  "db.nextResultTab": ["Ctrl+PageDown"],
-  "db.previousResultTab": ["Ctrl+PageUp"],
   "editor.closeAllTabs": ["Ctrl+Shift+W", "Ctrl+Shift+F4"],
   "editor.closeTab": ["Ctrl+F4", "Ctrl+W"],
   "editor.moveToPageBottom": ["Alt+Shift+End"],

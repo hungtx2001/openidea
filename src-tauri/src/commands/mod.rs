@@ -11,7 +11,6 @@ pub mod android;
 pub mod app;
 pub mod caches;
 pub mod clipboard;
-pub mod db;
 pub mod debug;
 pub mod doc;
 pub mod file_dialog;
@@ -191,7 +190,6 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop app;
         desktop caches;
         desktop clipboard;
-        desktop db;
         desktop debug;
         desktop file_dialog;
         desktop fonts;

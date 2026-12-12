@@ -848,10 +848,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
         act("http.newRequest", "New HTTP Request"),
         act("http.showToolWindow", "HTTP Client"),
         SEP,
-        act("db.showToolWindow", "Database"),
-        act("db.newDataSource", "New Data Source…"),
-        act("db.openConsole", "Open Query Console"),
-        SEP,
         act("ssh.startSession", "Start SSH Session…"),
         act("ssh.configurations", "SSH Configurations…"),
         sub(

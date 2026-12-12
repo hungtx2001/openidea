@@ -18,7 +18,6 @@ describe("NetBeans keymap", () => {
 
   it("leaves Ctrl+Y to CodeMirror's Redo and moves Delete Line to Ctrl+E", () => {
     expect(netbeansWindows["code.deleteLine"]).toEqual(["Ctrl+E"]);
-    expect(netbeansWindows["db.deleteRows"]).toEqual(["Alt+Delete"]);
     const bound = Object.entries(netbeansWindows).flatMap(([, keys]) => keys);
     expect(bound).not.toContain("Ctrl+Y");
   });

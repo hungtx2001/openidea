@@ -49,9 +49,6 @@ describe("IDEA keymap parity", () => {
     ["run.expandAllTests", ["Meta+="], ["Ctrl+="]],
     ["run.collapseAllTests", ["Meta+-"], ["Ctrl+-"]],
     ["navigate.searchText", ["Meta+Alt+Shift+E"], ["Ctrl+Alt+Shift+E"]],
-    ["db.showDiagram", ["Meta+Alt+Shift+U"], ["Ctrl+Alt+Shift+U"]],
-    // ShowUmlDiagramPopup shares Unshelve Silently's shortcut, which needs the Shelf to have focus.
-    ["db.showDiagramPopup", ["Meta+Alt+U"], ["Ctrl+Alt+U"]],
     ["python.console.executeSelection", ["Alt+Shift+E"], ["Alt+Shift+E"]],
     ["window.next", ["Meta+Alt+`"], ["Ctrl+Alt+]"]],
     ["window.previous", ["Meta+Alt+Shift+`"], ["Ctrl+Alt+["]],
@@ -208,7 +205,6 @@ describe("IDEA keymap parity", () => {
 
   it.each([intellijMacos, intellijWindows])("lets scoped actions win shared keys", (km) => {
     order(km, "code.splitLine", "http.runRequest");
-    order(km, "code.splitLine", "db.execute");
     order(km, "editor.copyPathReference", "project.copyAbsolutePath");
     order(km, "file.reloadFromDisk", "project.reloadFromDisk");
     order(km, "code.unfold", "project.expandAll");

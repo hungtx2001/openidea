@@ -5,18 +5,12 @@ const read = vi.fn();
 const set = vi.fn();
 const notify = vi.fn();
 const execute = vi.fn();
-const marketCall = vi.fn();
+
 const importRecent = vi.fn();
-const importDataSources = vi.fn();
-const parseDataSources = vi.fn();
 const loadRecent = vi.fn();
-const market = [
-  { id: "ruyimg.codeglance-pro", name: "CodeGlance Pro", installed: null, compatible: true },
-  { id: "solhovoy.grep-console", name: "Grep Console", installed: null, compatible: true },
-];
+
 const editor = { fontFamily: "JetBrains Mono", fontSize: 13, customSchemes: {}, colorOverrides: {} };
 
-vi.mock("@tauri-apps/api/path", () => ({ homeDir: async () => "/home/test" }));
 vi.mock("@/platform/ipc", async (original) => {
   const actual = await original<typeof import("@/platform/ipc")>();
   return {
@@ -26,9 +20,8 @@ vi.mock("@/platform/ipc", async (original) => {
       settingsReadJetbrains: (path: string) => read(path),
       settingsGetGlobal: async () => ({ editor }),
       settingsSet: (scope: string, key: string, value: string) => set(scope, key, value),
-      pluginMarket: () => marketCall(),
+
       recentImportJetbrains: (path: string, dryRun: boolean) => importRecent(path, dryRun),
-      dbImportGlobalSources: (sources: unknown) => importDataSources(sources),
     },
   };
 });
@@ -40,7 +33,6 @@ vi.mock("@/platform/actions", async (original) => ({
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   notifications: () => ({ notify }),
-  maybeDatabaseService: () => ({ parseJetBrainsDataSources: parseDataSources }),
 }));
 
 const { importJetBrainsSettings } = await import("../jetbrainsSettings");
@@ -66,10 +58,8 @@ beforeEach(() => {
     },
   });
   set.mockResolvedValue({ status: "ok", data: { editor } });
-  marketCall.mockResolvedValue({ status: "ok", data: market });
+
   importRecent.mockResolvedValue({ status: "ok", data: { imported: 0, missing: 0, groups: 0 } });
-  importDataSources.mockResolvedValue({ status: "ok", data: 1 });
-  parseDataSources.mockReturnValue({ sources: [], skipped: 0 });
   // jsdom has no canvas: the import falls back to the font size for the line height.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
@@ -84,10 +74,9 @@ it.each(["Cancel", "Import"])("confirms folder settings before applying them: %s
   expect(screen.getByText("Monaco")).toBeInTheDocument();
   expect(screen.getByText("17")).toBeInTheDocument();
   expect(screen.getAllByText("Custom")).toHaveLength(2);
-  expect(await screen.findByText(/Suggested plugins/)).toHaveTextContent("CodeGlance Pro");
+
   expect(screen.getByText("Enable Vim emulation")).toBeInTheDocument();
-  expect(screen.getByText(/Not imported:/)).toHaveTextContent("GrepConsole (disabled)");
-  expect(screen.getByText(/Plugins without a counterpart/)).toHaveTextContent("some.unknown.plugin");
+
   expect(set).not.toHaveBeenCalled();
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: button }));
@@ -114,10 +103,6 @@ it.each(["Cancel", "Import"])("confirms folder settings before applying them: %s
     });
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Settings imported" }));
     expect(execute).toHaveBeenCalledExactlyOnceWith("vim.toggle", undefined);
-    const offer = notify.mock.calls.map(([n]) => n).find((n) => n.key === "app.settingsImport.plugins");
-    expect(offer.body).toBe("CodeGlance Pro");
-    await act(async () => offer.actions[0].run());
-    expect(execute).toHaveBeenLastCalledWith("plugins.installFromMarket", "ruyimg.codeglance-pro");
   }
 });
 
@@ -152,17 +137,6 @@ it("offers an imported inspection profile for the open project", async () => {
   useProject.setState({ project: null });
 });
 
-it("says so when the plugin marketplace cannot be reached, without blaming the plugins", async () => {
-  marketCall.mockRejectedValue(new Error("offline"));
-  render(<MessagesHost />);
-  await act(async () => {
-    void importJetBrainsSettings("/settings/PyCharm2026.1");
-  });
-  expect(await screen.findByText(/Could not reach the plugin marketplace/)).toBeInTheDocument();
-  expect(screen.getByText(/Plugins without a counterpart/)).not.toHaveTextContent("CodeGlancePro");
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })));
-});
-
 it("lists an IDE's recent projects and merges them on Import", async () => {
   read.mockResolvedValue({ status: "ok", data: { entries: [], files: {} } });
   importRecent.mockResolvedValue({ status: "ok", data: { imported: 4, missing: 1, groups: 2 } });
@@ -186,32 +160,4 @@ it("lists an IDE's recent projects and merges them on Import", async () => {
       body: "Imported 4 recent projects and 2 project groups, skipped 1 whose folder is missing.",
     }),
   );
-});
-
-it.each(["Cancel", "Import"])("confirms data-source-only imports without project settings: %s", async (button) => {
-  const source = { id: "test", name: "production", host: "db", global: true };
-  const files = { "options/dataSources.xml": "<application/>", "options/dataSources.local.xml": "<application/>" };
-  read.mockResolvedValue({ status: "ok", data: { entries: Object.keys(files), files } });
-  parseDataSources.mockReturnValue({ sources: [source], skipped: 1 });
-  render(<MessagesHost />);
-  let done!: Promise<void>;
-  await act(async () => {
-    done = importJetBrainsSettings("/settings.zip");
-  });
-  expect(await screen.findByText("1 to import, 1 skipped")).toBeInTheDocument();
-  expect(parseDataSources).toHaveBeenCalledWith(
-    files["options/dataSources.xml"],
-    files["options/dataSources.local.xml"],
-    "/home/test",
-  );
-  expect(importDataSources).not.toHaveBeenCalled();
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: button }));
-    await done;
-  });
-  expect(set).not.toHaveBeenCalled();
-  if (button === "Import") {
-    expect(importDataSources).toHaveBeenCalledExactlyOnceWith([source]);
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: "Data sources added: 1" }));
-  } else expect(importDataSources).not.toHaveBeenCalled();
 });

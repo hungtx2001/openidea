@@ -419,14 +419,6 @@ export const BUILTIN_INSPECTIONS: readonly BuiltinInspection[] = [
     defaultLevel: "weakWarning",
   },
   {
-    id: "builtin:sql",
-    producer: "sql-inspections",
-    name: "Unresolved database references",
-    group: "SQL",
-    description:
-      "Reports tables, columns and aliases in query consoles that the data source's schema does not contain.",
-  },
-  {
     id: SPELLING_INSPECTION,
     producer: SPELLING_PRODUCER,
     name: "Typo",

@@ -120,7 +120,6 @@ impl AppState {
                 project_environment: false,
             })
             .with_local_desktop()
-            .with_local_database_tunnels()
             .with_subversion(true)
             .with_global_sink(global_sink.clone()),
         );

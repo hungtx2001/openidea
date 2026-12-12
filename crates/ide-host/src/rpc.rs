@@ -383,8 +383,7 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
         | IdeEvent::RemoteConnectionLost { .. }
         | IdeEvent::UpdateStatusChanged { .. }
         | IdeEvent::UpdateAvailable { .. } => false,
-        IdeEvent::DbSourcesChanged
-        | IdeEvent::PlotAdded { .. }
+        IdeEvent::PlotAdded { .. }
         | IdeEvent::ProjectTrustChanged { .. }
         | IdeEvent::Direnv { .. }
         | IdeEvent::FlutterDevices { .. }

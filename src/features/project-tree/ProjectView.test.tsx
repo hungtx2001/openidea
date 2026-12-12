@@ -1914,11 +1914,11 @@ it("shows a decoration's suffix after the root name, with icons and struck-out s
 it("shows a decoration's display label and icon in place of the physical name", async () => {
   const { row } = setup();
   await waitFor(() => expect(row("src")).toBeTruthy());
-  act(() => setFileDecorations("test-label", new Map([[`${ROOT}/src`, { label: "Orders", icon: "db-postgres" }]])));
+  act(() => setFileDecorations("test-label", new Map([[`${ROOT}/src`, { label: "Orders", icon: "file-java" }]])));
   await waitFor(() => expect(row("Orders")).toBeTruthy());
   const content = row("Orders").querySelector("[data-project-path]");
   expect(content).toHaveAttribute("data-project-path", `${ROOT}/src`);
-  expect(content).toHaveAttribute("data-project-icon", "db-postgres");
+  expect(content).toHaveAttribute("data-project-icon", "file-java");
   expect(screen.queryByText("src")).not.toBeInTheDocument();
   act(() => setFileDecorations("test-label", new Map()));
   await waitFor(() => expect(row("src")).toBeTruthy());

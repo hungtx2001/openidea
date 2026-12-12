@@ -1,7 +1,7 @@
 //! SSH configuration commands shared by the desktop shell's IPC commands and the remote
-//! server ([`crate::rpc`]). A remote window connects from the server (deployment, database
-//! tunnels, run targets, SSH sessions), so the host keys it trusts and the passwords it is
-//! given belong to the server's [`ide_ssh::SshManager`], not the desktop's.
+//! server ([`crate::rpc`]). A remote window connects from the server (deployment, run targets,
+//! SSH sessions), so the host keys it trusts and the passwords it is given belong to the
+//! server's [`ide_ssh::SshManager`], not the desktop's.
 use crate::Host;
 use ide_command::command;
 use ide_core::event::NotifyLevel;

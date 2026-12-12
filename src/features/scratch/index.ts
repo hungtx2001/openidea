@@ -59,7 +59,7 @@ export function activate(): () => void {
   const showRoot = (path: string) => {
     unregisterRoot = registerProjectViewRoot({
       id: "scratches",
-      // IDEA names the folder that holds scratch files "Scratches"; database consoles are a root of their own.
+      // IDEA names the folder that holds scratch files "Scratches".
       label: tx("Scratches"),
       icon: "scratches",
       path,

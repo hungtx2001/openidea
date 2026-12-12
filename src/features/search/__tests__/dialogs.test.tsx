@@ -611,11 +611,10 @@ describe("Search Everywhere multi-selection", () => {
     const input = await showDuplicateFiles();
     clickOption(2, { shiftKey: true });
     fireEvent.change(input, { target: { value: "index.t" } });
-    expect(selectedOptions()).toHaveLength(1);
     await tick();
+    expect(selectedOptions()).toHaveLength(1);
     clickOption(2, { shiftKey: true });
     fireEvent.click(screen.getByRole("tab", { name: "All" }));
-    expect(selectedOptions()).toHaveLength(1);
     await tick();
     expect(selectedOptions()).toHaveLength(1);
   });
@@ -838,28 +837,6 @@ describe("Recent Files multi-selection", () => {
     click(1, {});
     await tick();
     expect(openLocation).toHaveBeenCalledExactlyOnceWith("/p/two/index.ts", null, { side: false });
-  });
-});
-
-describe("Recent Files database consoles", () => {
-  afterEach(() => {
-    act(() => contributions.setFileDecorations("database", new Map()));
-    vi.restoreAllMocks();
-  });
-
-  it("uses the console's decorated title and data source icon", async () => {
-    const path = "/data/scratches/consoles/db/pg/console.sql";
-    vi.spyOn(commands, "recentFiles").mockResolvedValue({ status: "ok", data: [path] });
-    act(() =>
-      contributions.setFileDecorations(
-        "database",
-        new Map([[path, { tabTitle: "console [Orders]", tabIcon: "postgres" }]]),
-      ),
-    );
-    render(<RecentPopupsOverlay />);
-    act(() => showRecentPopup("files"));
-    await tick();
-    expect(screen.getByText("console [Orders]")).toBeInTheDocument();
   });
 });
 

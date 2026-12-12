@@ -59,7 +59,7 @@ interface Tab {
   badgeOf?: ToolWindowContribution;
 }
 
-const PAGE_TOOL_WINDOW: Partial<Record<MobilePage, string>> = { agents: "agents", database: "database" };
+const PAGE_TOOL_WINDOW: Partial<Record<MobilePage, string>> = { agents: "agents" };
 
 function Badge({ tw }: { tw: ToolWindowContribution }) {
   const value = tw.useBadge!();
@@ -164,7 +164,7 @@ function toolWindowOfGit(): string | null {
   return toolWindowOfPage("git", useMobileShell.getState().gitView, (id) => windows.has(id));
 }
 
-/** A page the bar or More can open: a fixed page (Agents, Git, Database) or a tool window. */
+/** A page the bar or More can open: a fixed page (Agents, Git) or a tool window. */
 interface Destination {
   slot: TabSlot;
   label: string;
@@ -309,7 +309,6 @@ export function MobileShell() {
       icon: "toolwindow-git",
       badgeOf: windows.get("commit"),
     },
-    windows.has("database") && { slot: "database", label: titled("database", "Database"), icon: "toolwindow-database" },
     ...[...windows.values()]
       .filter((tw) => !(tw.id in PAGE_OF_TOOL_WINDOW) && (toolWindowApplies(tw, unavailable) || tw.id === current))
       .map((tw): Destination => ({ slot: `tool:${tw.id}`, label: toolWindowTitle(tw), icon: tw.icon, badgeOf: tw })),

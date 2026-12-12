@@ -4,8 +4,6 @@ import { BuildView } from "@/features/build/BuildView";
 import { useBuildRun } from "@/features/build/store";
 import { ConsoleModel } from "@/features/run/console";
 import { ConsoleView } from "@/features/run/ConsoleView";
-import { ResultsView } from "@/features/database/ResultsView";
-import { useDatabase } from "@/features/database/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appActions } from "../appActions";
 import { registerActions } from "@/platform/actions";
@@ -149,16 +147,6 @@ describe("view-local console copy with the Windows keymap (#372)", () => {
     window.getSelection()!.addRange(range);
     expect(copy(screen.getByRole(detail ? "document" : "log")).defaultPrevented).toBe(true);
     expect(writeText).toHaveBeenCalledWith(detail ? "Compiler detail" : "Compiler output");
-  });
-
-  it("copies selected database results output", () => {
-    useDatabase.setState({ results: [], output: [{ id: 1, time: 0, kind: "info", text: "Query completed" }] });
-    render(createElement(ResultsView));
-    const range = document.createRange();
-    range.selectNodeContents(screen.getByText("Query completed"));
-    window.getSelection()!.addRange(range);
-    expect(copy(screen.getByRole("log")).defaultPrevented).toBe(true);
-    expect(writeText).toHaveBeenCalledWith("Query completed");
   });
 
   it.each(["intellij-windows", "eclipse-windows", "vscode-windows"])("copies locally in %s", (preset) => {

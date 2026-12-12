@@ -235,8 +235,6 @@ export const IDEA_ACTIONS: Readonly<Record<string, string>> = {
   CompareFileWithEditor: "diff.compareFileWithEditor",
   "ChangesView.ShelveSilently": "vcs.shelveSilently",
   "ChangesView.UnshelveSilently": "vcs.unshelveSilently",
-  ShowUmlDiagram: "db.showDiagram",
-  ShowUmlDiagramPopup: "db.showDiagramPopup",
   "Vcs.CopyCommitSubjectAction": "vcs.log.copyCommitSubject",
   "Vcs.Log.MaximizeCommitMessage": "vcs.log.maximizeCommitMessage",
   "Vcs.Log.Refresh": "vcs.log.refresh",
@@ -305,5 +303,4 @@ export const IDEA_ACTIONS: Readonly<Record<string, string>> = {
   CodeCleanup: "code.cleanup",
   "Vcs.ShowMessageHistory": "vcs.showMessageHistory",
   ActivateBuildToolWindow: "toolwindow.build",
-  ActivateDatabaseToolWindow: "toolwindow.database",
 };

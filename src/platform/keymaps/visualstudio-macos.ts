@@ -129,7 +129,6 @@ export const visualStudioMacos: Record<string, string[]> = {
   "run.stop": ["Shift+F5"],
   "toolwindow.build": ["Meta+0"],
   "toolwindow.commit": [],
-  "toolwindow.database": ["Ctrl+Meta+3"],
   "toolwindow.find": ["Meta+3", "Alt+Meta+F12"],
   "toolwindow.jumpToLast": ["Alt+Shift+F6"],
   "toolwindow.project": ["Alt+Meta+L", "Meta+1"],

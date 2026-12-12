@@ -24,8 +24,6 @@ export const netbeansMacos: Record<string, string[]> = {
   "vcs.reformatCommitMessage": ["Alt+Shift+F"],
   "code.shrinkSelection": ["Alt+Shift+,"],
   "code.smartTypeCompletion": ["Ctrl+Shift+Space", "Ctrl+Shift+\\"],
-  "db.nextResultTab": ["Ctrl+PageDown"],
-  "db.previousResultTab": ["Ctrl+PageUp"],
   "editor.closeAllTabs": ["Ctrl+Shift+W", "Ctrl+Shift+F4"],
   "editor.closeTab": ["Ctrl+F4", "Ctrl+W"],
   "editor.moveToPageBottom": ["Alt+Shift+End"],

@@ -54,7 +54,6 @@ ide-run.workspace = true
 ide-sdk.workspace = true
 ide-profiler.workspace = true
 ide-http.workspace = true
-ide-db.workspace = true
 ide-web.workspace = true
 ide-ssh.workspace = true
 ide-remote.workspace = true

@@ -34,39 +34,26 @@ const shared = [
   ["navigate.gotoClass", "terminal.new"],
   ["navigate.gotoLine", "vcs.log.focusTextFilter"],
   ["navigate.recentLocations", "project.open", "debug.jumpToSource", "diff.jumpToSource", "find.popup.openResult"],
-  [
-    "navigate.declaration",
-    "db.goToDdl",
-    "project.open",
-    "debug.jumpToSource",
-    "diff.jumpToSource",
-    "find.popup.openResult",
-  ],
-  ["navigate.typeHierarchy", "db.editData"],
-  ["navigate.fileStructure", "db.goToColumn"],
+  ["navigate.declaration", "project.open", "debug.jumpToSource", "diff.jumpToSource", "find.popup.openResult"],
   ["find.replaceInFile", "vcs.log.goToRef"],
   ["find.next", "find.popup.nextResult"],
   ["navigate.toggleBookmark", "vcs.log.toggleBookmark"],
   ["navigate.toggleBookmarkWithMnemonic", "vcs.log.toggleBookmarkWithMnemonic"],
   ["find.previous", "find.popup.previousResult"],
   ["find.usages", "project.findUsages"],
-  ["code.quickDocumentation", "db.quickDoc", "debug.setValue", "vcs.changelist.edit", "vcs.shelf.rename"],
-  ["code.reformat", "project.reformatCode", "db.reformatValue", "vcs.reformatCommitMessage"],
+  ["code.quickDocumentation", "debug.setValue", "vcs.changelist.edit", "vcs.shelf.rename"],
+  ["code.reformat", "project.reformatCode", "vcs.reformatCommitMessage"],
   ["code.optimizeImports", "project.optimizeImports"],
-  ["code.deleteLine", "db.duplicateSource", "project.compareWith", "vcs.showDiff", "vcs.log.changes.showDiff"],
+  ["code.deleteLine", "project.compareWith", "vcs.showDiff", "vcs.log.changes.showDiff"],
   ["code.moveStatementDown", "find.field.recentSearches", "find.popup.recentSearches"],
   ["code.foldAll", "project.collapseAll", "run.collapseAllTests"],
   ["project.expandAll", "run.expandAllTests"],
-  ["refactor.rename", "project.rename", "db.rename", "vcs.changelist.edit", "vcs.log.editMessage", "vcs.shelf.rename"],
-  ["refactor.changeSignature", "db.modifyTable"],
+  ["refactor.rename", "project.rename", "vcs.changelist.edit", "vcs.log.editMessage", "vcs.shelf.rename"],
   ["refactor.move", "project.move"],
   ["editor.closeTab", "toolwindow.closeContent"],
-  ["editor.nextTab", "db.nextResultTab"],
-  ["editor.prevTab", "db.previousResultTab"],
   ["run.rerun", "debug.rerun", "find.rerun", "usages.rerun"],
   [
     "debug.smartStepInto",
-    "db.refresh",
     "github.refresh",
     "github.issue.refresh",
     "github.pullRequest.refresh",
@@ -75,7 +62,6 @@ const shared = [
   ],
   [
     "debug.runToCursor",
-    "db.refresh",
     "github.refresh",
     "github.issue.refresh",
     "github.pullRequest.refresh",
@@ -229,7 +215,6 @@ it("renames in the project view although the preset shares Alt+Shift+R with the 
   const shelfRename = vi.fn();
   const editChangelist = vi.fn();
   const quickDoc = vi.fn();
-  const dbRename = vi.fn();
   const refactorRename = vi.fn();
   // The claimants as they ship: `when` + `keyWhen` exactly as registered.
   const EDITOR = "textEditorActive && (editorFocus || !toolWindowFocus)";
@@ -263,13 +248,6 @@ it("renames in the project view although the preset shares Alt+Shift+R with the 
       run: editChangelist,
     }),
     registerAction({ id: "code.quickDocumentation", title: "Quick Documentation", when: EDITOR, run: quickDoc }),
-    registerAction({
-      id: "db.rename",
-      title: "Rename…",
-      when: "projectOpen",
-      keyWhen: "databaseViewFocus",
-      run: dbRename,
-    }),
     registerAction({ id: "refactor.rename", title: "Rename…", when: EDITOR, run: refactorRename }),
   ];
   setContext("projectOpen", true);
@@ -288,7 +266,6 @@ it("renames in the project view although the preset shares Alt+Shift+R with the 
     expect(shelfRename).not.toHaveBeenCalled();
     expect(editChangelist).not.toHaveBeenCalled();
     expect(quickDoc).not.toHaveBeenCalled();
-    expect(dbRename).not.toHaveBeenCalled();
     expect(refactorRename).not.toHaveBeenCalled();
   } finally {
     uninstall();

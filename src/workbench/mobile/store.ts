@@ -1,6 +1,6 @@
 /**
  * Which page the phone shell shows. The bottom bar has fixed pages (Agents,
- * Editor, Git, Database) and More, which lists every other tool window; one of
+ * Editor, Git) and More, which lists every other tool window; one of
  * those opens as a page of its own (`tool:<id>`).
  *
  * The shell follows the tool window layout: whatever shows a tool window (an
@@ -13,14 +13,13 @@ import { useToolWindowLayout } from "../toolwindows/store";
 import { maybeEditorService } from "../contributions";
 import { recordPageUse } from "./tabs";
 
-export type MobilePage = "agents" | "editor" | "git" | "database" | "more" | `tool:${string}`;
+export type MobilePage = "agents" | "editor" | "git" | "more" | `tool:${string}`;
 
 /** Tool windows with a page of their own in the bottom bar. Git shows Commit and the log. */
 export const PAGE_OF_TOOL_WINDOW: Readonly<Record<string, MobilePage>> = {
   agents: "agents",
   commit: "git",
   git: "git",
-  database: "database",
 };
 
 export const GIT_VIEWS = ["commit", "git"] as const;
@@ -37,7 +36,7 @@ export function toolWindowOfPage(
   registered: (id: string) => boolean,
 ): string | null {
   if (page.startsWith("tool:")) return page.slice("tool:".length);
-  if (page === "agents" || page === "database") return page;
+  if (page === "agents") return page;
   if (page === "git") return registered(gitView) ? gitView : (GIT_VIEWS.find(registered) ?? null);
   return null;
 }

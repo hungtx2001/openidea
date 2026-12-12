@@ -1,6 +1,6 @@
 /**
  * The phone's bottom bar is the user's: besides Editor and More it holds up to `MAX_TABS`
- * pages they pick (Agents, Git, Database or any tool window), in the order they drag them
+ * pages they pick (Agents, Git or any tool window), in the order they drag them
  * to (More stays last). More lists the rest, the ones opened most first. Both are kept on
  * this device.
  */
@@ -14,7 +14,7 @@ export type TabSlot = Exclude<MobilePage, "editor" | "more">;
 export type BarItem = TabSlot | "editor";
 
 export const MAX_TABS = 3;
-export const DEFAULT_TABS: readonly BarItem[] = ["agents", "editor", "git", "database"];
+export const DEFAULT_TABS: readonly BarItem[] = ["agents", "editor", "git"];
 
 /** Before anything is opened: the pages people reach for first. */
 const DEFAULT_RANK: readonly TabSlot[] = [
@@ -24,7 +24,6 @@ const DEFAULT_RANK: readonly TabSlot[] = [
   "tool:terminal",
   "tool:run",
   "tool:problems",
-  "database",
   "tool:debug",
   "tool:find",
   "tool:services",
@@ -35,6 +34,10 @@ const DEFAULT_RANK: readonly TabSlot[] = [
 ];
 
 const KEY = "openidea.mobile.tabs";
+
+/** A page the bar can hold: a fixed page or one tool window. */
+const isBarItem = (page: unknown): page is BarItem =>
+  page === "editor" || page === "agents" || page === "git" || (typeof page === "string" && page.startsWith("tool:"));
 
 interface Saved {
   /** The bar's entries in order, the editor among them; More follows. */
@@ -50,7 +53,7 @@ interface State extends Saved {
 function load(): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
-    let tabs = Array.isArray(saved?.tabs) ? saved.tabs : [...DEFAULT_TABS];
+    let tabs = (Array.isArray(saved?.tabs) ? saved.tabs : [...DEFAULT_TABS]).filter(isBarItem);
     if (!tabs.includes("editor")) tabs = [...tabs.slice(0, 1), "editor", ...tabs.slice(1)];
     return {
       tabs: tabs.filter((t) => t === "editor").length === 1 ? tabs.slice(0, MAX_TABS + 1) : [...DEFAULT_TABS],

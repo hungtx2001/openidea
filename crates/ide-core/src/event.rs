@@ -21,8 +21,6 @@ pub struct IndexScan {
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum IdeEvent {
-    /// Project data source settings changed; reload the Database tree.
-    DbSourcesChanged,
     /// A Python run saved a matplotlib figure for the Plots tool window (a PNG file).
     PlotAdded {
         path: String,

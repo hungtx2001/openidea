@@ -591,101 +591,6 @@ const surround = [
   ),
 ];
 
-/*
- * SQL (IDEA's set, written as its formatter lays them out). Contexts come from
- * the query console: `sql-statement` where a statement starts, `sql-query`
- * where a query may (also subqueries), `sql-code` anywhere in SQL code.
- * `dbObjectName()` / `dbColumns()` fields open the console's completion.
- */
-const table = v("table", "dbObjectName()");
-const alias = v("alias", "complete()", '"alias"');
-const sqlQuery = group(
-  "SQL",
-  "sql",
-  ["sql-query"],
-  [
-    {
-      abbrev: "sel",
-      description: "select all rows from a table",
-      body: "select *\nfrom $table$$END$;",
-      variables: [table],
-    },
-    {
-      abbrev: "selw",
-      description: "select specific rows from a table",
-      body: "select *\nfrom $table$ $alias$\nwhere $alias$.$END$;",
-      variables: [v("table", "complete()"), alias],
-    },
-    {
-      abbrev: "selc",
-      description: "select the number of specific rows in a table",
-      body: "select count(*)\nfrom $table$ $alias$\nwhere $alias$.$END$;",
-      variables: [v("table", "complete()"), alias],
-    },
-    {
-      abbrev: "lim",
-      description: "select a limited number of rows from a table",
-      body: "select *\nfrom $table$\nlimit $size$$END$;",
-      variables: [table, v("size", undefined, '"100"')],
-    },
-  ],
-);
-const sqlStatement = group(
-  "SQL",
-  "sql",
-  ["sql-statement"],
-  [
-    {
-      abbrev: "ins",
-      description: "insert rows into a table",
-      body: "insert into $table$ ($columns$)\nvalues ($END$);",
-      variables: [table, v("columns", "dbColumns()")],
-    },
-    {
-      abbrev: "upd",
-      description: "update values in a table",
-      body: "update $table$\nset $col$ = $value$\nwhere $END$;",
-      variables: [table, v("col", "complete()"), v("value")],
-    },
-    {
-      abbrev: "del",
-      description: "delete specific rows from a table",
-      body: "delete\nfrom $table$\nwhere $END$;",
-      variables: [table],
-    },
-    {
-      abbrev: "tab",
-      description: "new table definition",
-      body: "create table $table$\n(\n    $col$ $type$ $null$$END$\n);",
-      variables: [
-        v("table", undefined, '"new_table"'),
-        v("col", undefined, '"col"'),
-        v("type", undefined, '"int"'),
-        v("null", undefined, '"not null"'),
-      ],
-    },
-    {
-      abbrev: "view",
-      description: "new view definition",
-      body: "create view $view$ as\nselect *\nfrom $table$$END$;",
-      variables: [v("view", undefined, '"new_view"'), table],
-    },
-  ],
-);
-const sqlCode = group(
-  "SQL",
-  "sql",
-  ["sql-code"],
-  [
-    {
-      abbrev: "col",
-      description: "new column definition",
-      body: "$col$ $type$ $null$$END$",
-      variables: [v("col", undefined, '"col"'), v("type", undefined, '"int"'), v("null", undefined, '"not null"')],
-    },
-  ],
-);
-
 export const BUILTIN_TEMPLATES: readonly LiveTemplate[] = [
   ...rust,
   ...ts,
@@ -699,9 +604,6 @@ export const BUILTIN_TEMPLATES: readonly LiveTemplate[] = [
   ...java,
   ...kotlin,
   ...php,
-  ...sqlQuery,
-  ...sqlStatement,
-  ...sqlCode,
   ...general,
   ...surround,
 ];

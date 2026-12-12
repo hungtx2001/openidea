@@ -28,7 +28,7 @@ test.describe("phone", () => {
   test("shows one page at a time above a bottom bar of tool windows", async ({ page }) => {
     await page.goto("/");
     const bar = page.getByRole("navigation", { name: "Tool Windows" });
-    await expect(bar.getByRole("button")).toHaveText(["Agents", "Editor", "Git", "Database", "More"]);
+    await expect(bar.getByRole("button")).toHaveText(["Agents", "Editor", "Git", "More"]);
     await expect(page.getByRole("tree", { name: "Project" })).toHaveCount(0);
 
     await bar.getByRole("button", { name: "Git" }).tap();
@@ -49,15 +49,12 @@ test.describe("phone", () => {
     await expect(editTabs).toBeVisible();
     await editTabs.tap();
     const more = page.getByRole("main");
-    const database = more.getByRole("button", { name: "Database", exact: true });
-    await expect(database).toHaveAttribute("aria-pressed", "true");
-    await database.tap();
     const projectTab = more.getByRole("button", { name: "Project", exact: true });
+    await expect(projectTab).toHaveAttribute("aria-pressed", "false");
     await projectTab.tap();
     await expect(projectTab).toHaveAttribute("aria-pressed", "true");
     await more.getByRole("button", { name: "Done", exact: true }).tap();
     await expect(bar.getByRole("button", { name: "Project", exact: true })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Database", exact: true })).toHaveCount(0);
   });
 
   test("Android Back returns from a tool window to More", async ({ page }) => {

@@ -1,6 +1,6 @@
 import { Channel } from "@tauri-apps/api/core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { call, commands, type ChannelFrame, type ExecutionEvent, type ProjectInfo, type Settings } from "./ipc";
+import { call, commands, type ChannelFrame, type ProjectInfo, type Settings } from "./ipc";
 import { useProject } from "./project";
 import { disableRemote, enableRemote, useRemote } from "./remote";
 import { encodeArgs, remoteRouting } from "./remote";
@@ -21,24 +21,22 @@ describe("remote invoke", () => {
     expect(channels.get(parsed.onEvent.$channel)).toBe(events);
   });
 
-  it("routes SQL batch progress after releasing the unused local callback", async () => {
+  it("routes streamed progress after releasing the unused local callback", async () => {
     let next = 1;
     const unregisterCallback = vi.fn();
-    const done: ExecutionEvent = { type: "done", error: null };
+    const done = "layer pulled";
     vi.stubGlobal("__TAURI_INTERNALS__", {
       transformCallback: () => next++,
       unregisterCallback,
       async invoke(command: string, call: { cmd: string; args: string; onChannel: Channel<ChannelFrame> }) {
         expect(command).toBe("remote_invoke");
-        expect(call.cmd).toBe("db_execute_stream");
-        const { onProgress, console, consoleManual } = JSON.parse(call.args) as {
-          onProgress: { $channel: number };
-          console: string;
-          consoleManual: boolean;
+        expect(call.cmd).toBe("docker_pull");
+        const { onOutput, reference } = JSON.parse(call.args) as {
+          onOutput: { $channel: number };
+          reference: string;
         };
-        expect(console).toBe("/remote/console.sql");
-        expect(consoleManual).toBe(true);
-        call.onChannel.onmessage({ id: onProgress.$channel, data: JSON.stringify(done) });
+        expect(reference).toBe("postgres:16");
+        call.onChannel.onmessage({ id: onOutput.$channel, data: JSON.stringify(done) });
         return "null";
       },
     });
@@ -47,14 +45,12 @@ describe("remote invoke", () => {
       root: "/remote",
       host: "Ubuntu",
       os: "linux",
-      commands: ["db_execute_stream"],
+      commands: ["docker_pull"],
     });
     const progress = vi.fn();
-    const channel = new Channel<ExecutionEvent>(progress);
+    const channel = new Channel<string>(progress);
     try {
-      expect(
-        await call(commands.dbExecuteStream(1, "test-db", [], 10, null, null, channel, "/remote/console.sql", true)),
-      ).toBeNull();
+      expect(await call(commands.dockerPull(1, { kind: "default" }, "postgres:16", channel))).toBeNull();
       expect(unregisterCallback).toHaveBeenCalledExactlyOnceWith(channel.id);
       expect(progress).toHaveBeenCalledExactlyOnceWith(done);
     } finally {

@@ -138,44 +138,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     let current = invoke(&peer, "project_current", json!({})).await.unwrap();
     assert_eq!(current["name"], "demo");
 
-    // A SQL batch sends each outcome precisely once before the request reply.
-    let file = project.join("test.sqlite");
-    std::fs::File::create(&file).unwrap();
-    let source = ide_db::DataSource {
-        id: "test-db".into(),
-        name: "Test database".into(),
-        file: Some(file.into()),
-        ..Default::default()
-    };
-    invoke(&peer, "db_save_sources", json!({ "sources": [source] })).await.unwrap();
-    let sql = "SELECT 1 AS n; SELECT 'second' AS n";
-    let statements =
-        invoke(&peer, "db_statements", json!({ "id": "test-db", "text": sql, "from": 0, "to": sql.len() }))
-            .await
-            .unwrap();
-    let done = invoke(
-        &peer,
-        "db_execute_stream",
-        json!({ "request": 21, "id": "test-db", "statements": statements, "maxRows": 10,
-            "schema": null, "onProgress": { "$channel": 521 } }),
-    )
-    .await
-    .unwrap();
-    assert!(done.is_null());
-    let events = client
-        .channels
-        .lock()
-        .iter()
-        .filter(|frame| frame.id == 521)
-        .map(|frame| frame.data.clone())
-        .collect::<Vec<_>>();
-    assert_eq!(events.len(), 5);
-    assert_eq!(events[0], json!({ "type": "started", "index": 0 }));
-    assert_eq!(events[1]["outcome"]["result"]["rows"], json!([["1"]]));
-    assert_eq!(events[2], json!({ "type": "started", "index": 1 }));
-    assert_eq!(events[3]["outcome"]["result"]["rows"], json!([["second"]]));
-    assert_eq!(events[4], json!({ "type": "done", "error": null }));
-
     // The built-in web server runs where the project is; the client forwards its port.
     let root = std::path::PathBuf::from(opened["root"].as_str().unwrap());
     let url = invoke(&peer, "web_url", json!({ "path": root.join("src/main.py") })).await.unwrap();
@@ -402,39 +364,6 @@ async fn local_deployment_runs_on_the_project_host() {
         "http_curl",
         "http_environment_file",
         "http_variable_definitions",
-        "db_source_folders",
-        "db_save_source_folders",
-        "db_sources",
-        "db_save_sources",
-        "db_set_password",
-        "db_test",
-        "db_test_tunnel",
-        "db_set_ssh_secret",
-        "db_trust_ssh_host",
-        "db_connected",
-        "db_connect",
-        "db_set_manual_commit",
-        "db_finish_transaction",
-        "db_disconnect",
-        "db_databases",
-        "db_schemas",
-        "db_tables",
-        "db_table_details",
-        "db_table_grants",
-        "db_ddl",
-        "db_schema_objects",
-        "db_object_ddl",
-        "db_explain",
-        "db_history",
-        "db_remove_history",
-        "db_completion",
-        "db_statements",
-        "db_execute",
-        "db_table_page",
-        "db_apply_edits",
-        "db_console_path",
-        "db_consoles_dir",
-        "db_consoles",
         "ssh_test",
         "ssh_set_secret",
         "ssh_password_saved",
@@ -451,7 +380,7 @@ async fn local_deployment_runs_on_the_project_host() {
     let (cr, cw) = tokio::io::split(client_io);
     let peer = Peer::connect(cr, cw, Arc::new(Client::default()));
     // A remote window's host-key and password remedies reach the server's SSH manager,
-    // the one its deployment / database connections failed in.
+    // the one its deployment connections failed in.
     let trust = invoke(&peer, "ssh_trust_host", json!({"id": "nothing-pending"})).await.unwrap_err();
     assert!(trust.message.contains("no host key to trust"), "{trust:?}");
     invoke(&peer, "ssh_set_secret", json!({"id": "deploy", "secret": "pw", "save": false})).await.unwrap();

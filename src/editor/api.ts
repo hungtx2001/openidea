@@ -576,9 +576,9 @@ export function editorCorner(view: EditorView): HTMLElement {
 
 /**
  * Language-data keys through which a feature answers editor requests for its
- * documents before the language server is asked (the database console's SQL):
+ * documents before the language server is asked:
  *
- *   EditorState.languageData.of(() => [{ [CONTRIBUTED_HOVER]: sqlHover }])
+ *   EditorState.languageData.of(() => [{ [CONTRIBUTED_HOVER]: ownHover }])
  */
 export const CONTRIBUTED_FORMAT = "openideaFormat";
 export const CONTRIBUTED_DEFINITION = "openideaDefinition";
@@ -617,8 +617,8 @@ export function contributedAtAll<T>(state: EditorState, key: string, pos: number
 }
 
 /**
- * A problem a feature marks on its own text (the database console's run errors
- * and unsafe-query warnings): the editor's hover shows it like a diagnostic.
+ * A problem a feature marks on its own text: the editor's hover shows it like a
+ * diagnostic.
  *
  *   problemProviders.of((state) => state.field(myField).problems)
  */

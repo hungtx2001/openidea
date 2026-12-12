@@ -54,8 +54,8 @@ it("turns a named profile into an IDE-level copy, and lists what has no counterp
 
 it("merges Default into the Default profile and replaces an earlier import by name", () => {
   const current = {
-    default: { "builtin:sql": { enabled: false }, "builtin:spelling": { enabled: true } },
-    ideProfiles: { strict: { name: "Strict", overrides: { "builtin:sql": { enabled: false } } } },
+    default: { "builtin:syntax": { enabled: false }, "builtin:spelling": { enabled: true } },
+    ideProfiles: { strict: { name: "Strict", overrides: { "builtin:syntax": { enabled: false } } } },
   };
   const def =
     '<profile version="1.0"><option name="myName" value="Default" />' +
@@ -67,10 +67,10 @@ it("merges Default into the Default profile and replaces an earlier import by na
   ]);
   const writes = Object.fromEntries(result.writes);
   expect(writes["inspections.default"]).toEqual({
-    "builtin:sql": { enabled: false },
+    "builtin:syntax": { enabled: false },
     "builtin:spelling": { enabled: false, severity: "typo" },
   });
   const customs = writes["inspections.ideProfiles"] as Record<string, { overrides: object }>;
   expect(Object.keys(customs)).toEqual(["strict"]);
-  expect(customs.strict!.overrides).not.toHaveProperty("builtin:sql");
+  expect(customs.strict!.overrides).not.toHaveProperty("builtin:syntax");
 });

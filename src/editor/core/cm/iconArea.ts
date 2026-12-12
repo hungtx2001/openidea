@@ -146,7 +146,7 @@ const areaGutter = gutter({
 export const GUTTER_ICON_SIZE = "clamp(10px, calc(var(--openidea-editor-font-size, var(--fs-code)) + 1px), 32px)";
 const iconSize = "var(--openidea-gutter-icon-size, 14px)";
 const smallIcon = `calc(${iconSize} * 6 / 7)`;
-/** The gutters of icons: this area, and the run columns of `.http`, GraphQL and database consoles. */
+/** The gutters of icons: this area, and the run columns of `.http` and GraphQL files. */
 const iconGutters = [
   ".cm-openidea-iconArea",
   ".cm-openidea-gutter-http",

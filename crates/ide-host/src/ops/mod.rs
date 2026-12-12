@@ -8,7 +8,6 @@ pub mod bdd;
 pub mod build;
 pub mod bytes;
 pub mod coverage;
-pub mod db;
 pub mod debug;
 pub mod dependencies;
 pub mod deploy;
@@ -93,7 +92,6 @@ ide_command::domains!(
     build: crate::ops::build,
     bytes: crate::ops::bytes,
     coverage: crate::ops::coverage,
-    db: crate::ops::db,
     debug: crate::ops::debug,
     dependencies: crate::ops::dependencies,
     deploy: crate::ops::deploy,

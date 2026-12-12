@@ -382,7 +382,6 @@ pub fn run() {
             let restart = app.try_state::<WindowsState>().is_some_and(|w| w.restart_requested());
             tracing::info!(restart, "exiting");
             if let Some(state) = app.try_state::<AppState>() {
-                ide_db::stop_external_tunnels_on_exit();
                 state.host.stop_processes_on_exit();
                 state.host.clear_workspace_edit_history_on_exit();
                 state.host.shutdown_notebooks_on_exit();

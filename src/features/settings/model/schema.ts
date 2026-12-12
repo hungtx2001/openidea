@@ -73,12 +73,6 @@ export interface ValidSettings extends WorkflowSettings {
   /** Languages & Frameworks › JSON Schema Mappings. */
   jsonSchemas: JsonSchemaMappingValid[];
   fileColors: FileColorSettings;
-  /** Database › Query Execution. */
-  database: {
-    inEditorResults: boolean;
-    outputDestination: "databaseOutput" | "services";
-    resolutionScopes: Array<{ path: string; dataSource: string; schema: string }>;
-  };
   general: {
     reopenLastProject: boolean;
     confirmExit: boolean;
@@ -192,7 +186,6 @@ export const DEFAULT_SETTINGS: ValidSettings = {
   scopes: [],
   jsonSchemas: [],
   fileColors: DEFAULT_FILE_COLORS,
-  database: { inEditorResults: false, outputDestination: "databaseOutput", resolutionScopes: [] },
   general: {
     reopenLastProject: true,
     confirmExit: true,
@@ -297,19 +290,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
     scopes: validateScopes(root.scopes),
     jsonSchemas: validateJsonSchemas(root.jsonSchemas),
     fileColors: validateFileColors(root.fileColors),
-    database: {
-      inEditorResults: bool(obj(root.database).inEditorResults, d.database.inEditorResults),
-      outputDestination:
-        obj(root.database).outputDestination === "services" ? "services" : d.database.outputDestination,
-      resolutionScopes: (Array.isArray(obj(root.database).resolutionScopes)
-        ? (obj(root.database).resolutionScopes as unknown[])
-        : []
-      ).map((r) => ({
-        path: str(obj(r).path, ""),
-        dataSource: str(obj(r).dataSource, ""),
-        schema: str(obj(r).schema, ""),
-      })),
-    },
     general: {
       ...validateGeneralExtras(g),
       reopenLastProject: bool(g.reopenLastProject, d.general.reopenLastProject),

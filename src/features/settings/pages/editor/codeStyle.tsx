@@ -11,13 +11,7 @@ import { useId, useState } from "react";
 import { Button, Checkbox, Input, type SelectOption, T } from "@/ui";
 import { commands, isTauri, type LanguageInfo_Serialize as LanguageInfo } from "@/platform/ipc";
 import { choosePath } from "@/platform/choosePath";
-import {
-  ENCODING_CHOICES,
-  lineCommentDefaults,
-  sqlCaseOf,
-  type LanguageCodeStyle,
-  type SqlWordCase,
-} from "@/platform/editorSettings";
+import { ENCODING_CHOICES, lineCommentDefaults, type LanguageCodeStyle } from "@/platform/editorSettings";
 import { NATIVE_TO_ASCII_ACTION } from "../../nativeToAscii";
 import { FormGroup, GlobListEditor, NumberInput, Row, Select, Toggle } from "../../components/Form";
 import { useSetting } from "../../components/context";
@@ -224,12 +218,6 @@ const IMPORT_ENDINGS: SelectOption<NonNullable<LanguageCodeStyle["importModuleSp
   { value: "minimal", label: "Minimal (./components)" },
   { value: "index", label: "Index file (./components/index)" },
   { value: "js", label: "Extension (./components/index.js)" },
-];
-
-const WORD_CASES: SelectOption<SqlWordCase>[] = [
-  { value: "upper", label: "To upper" },
-  { value: "lower", label: "To lower" },
-  { value: "keep", label: "Do not change" },
 ];
 
 /** Code Style overrides on top of the language definition. */
@@ -445,32 +433,6 @@ function LanguageStyle({ lang }: { lang: LanguageInfo }) {
         ),
       },
     );
-  }
-  if (lang.id === "sql") {
-    const wordCase = sqlCaseOf(own);
-    tabs.push({
-      ...CASE,
-      content: (
-        <FormGroup>
-          <Row label="Keywords">
-            <Select
-              value={wordCase.keywords}
-              options={WORD_CASES}
-              onChange={(keywordCase) => set({ keywordCase })}
-              aria-label="Keywords"
-            />
-          </Row>
-          <Row label="Identifiers" hint="Unquoted table, column and alias names; ClickHouse names keep their case.">
-            <Select
-              value={wordCase.identifiers}
-              options={WORD_CASES}
-              onChange={(identifierCase) => set({ identifierCase })}
-              aria-label="Identifiers"
-            />
-          </Row>
-        </FormGroup>
-      ),
-    });
   }
   return (
     <div className={styles.page}>

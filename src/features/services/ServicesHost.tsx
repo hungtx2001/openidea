@@ -1,6 +1,6 @@
 /**
  * The Services tool window hosts the service views features contribute
- * (Docker here, HTTP requests, database consoles…), one header tab each.
+ * (Docker here, HTTP requests…), one header tab each.
  */
 import { useMemo } from "react";
 import { Tabs } from "@/ui";

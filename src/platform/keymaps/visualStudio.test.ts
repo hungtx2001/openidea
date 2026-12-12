@@ -73,9 +73,7 @@ describe("Visual Studio and ReSharper keymaps", () => {
     // Alt+Shift+L is otherwise free on these presets.
     expect(owners(resharperWindows, "Alt+Shift+L")).toEqual(["project.selectOpenedFile"]);
     expect(owners(visualStudioWindows, "Alt+Shift+L")).toEqual(["project.selectOpenedFile"]);
-    // Ctrl+Alt+Shift+B is also Generate DDL to Query Console, which only runs
-    // while the Database tree has focus (keyWhen: databaseViewFocus).
-    expect(owners(resharperWindows, "Ctrl+Alt+Shift+B")).toEqual(["db.ddlToConsole", "navigate.implementation"]);
-    expect(owners(visualStudioWindows, "Ctrl+Alt+Shift+B")).toEqual(["db.ddlToConsole", "navigate.implementation"]);
+    expect(owners(resharperWindows, "Ctrl+Alt+Shift+B")).toEqual(["navigate.implementation"]);
+    expect(owners(visualStudioWindows, "Ctrl+Alt+Shift+B")).toEqual(["navigate.implementation"]);
   });
 });

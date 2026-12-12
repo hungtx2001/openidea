@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import type { DataSource } from "@/bindings";
 import { notifyEach } from "@/platform/listeners";
 import type { MenuItem } from "@/ui/Menu";
 import type { TreeReorder } from "@/ui/Tree";
@@ -158,22 +157,6 @@ export function showServiceView(id: string, focus = false) {
   toolWindowService().show(SERVICES_WINDOW, focus);
 }
 
-export interface DatabaseService {
-  parseJetBrainsDataSources(
-    xml: string | undefined,
-    localXml?: string,
-    home?: string,
-  ): { sources: DataSource[]; skipped: number };
-  openConsole(sourceId: string, schema?: string): Promise<void>;
-  /** The console with `sql` filled in, not run. */
-  openConsoleWith(sourceId: string, sql: string, schema?: string): Promise<void>;
-  openTableData(sourceId: string, schema: string, table: string, catalog?: string): void;
-}
-
-let databaseServiceImpl: DatabaseService | undefined;
-export const provideDatabaseService = (s: DatabaseService | undefined) => void (databaseServiceImpl = s);
-export const maybeDatabaseService = (): DatabaseService | undefined => databaseServiceImpl;
-
 export interface ServicesActionOptions {
   /** When true, returns false if no matching action is enabled (allowing global fallbacks). */
   onlyEnabled?: boolean;
@@ -188,98 +171,6 @@ let servicesActionServiceImpl: ServicesActionService | undefined;
 export const provideServicesActionService = (s: ServicesActionService | undefined) =>
   void (servicesActionServiceImpl = s);
 export const maybeServicesActionService = (): ServicesActionService | undefined => servicesActionServiceImpl;
-
-/** The non-secret identity of a table or view selected in the Database tool window. */
-export interface DatabaseTableContext {
-  sourceId: string;
-  catalog: string | null;
-  schema: string;
-  table: string;
-  kind: string;
-  driver: string;
-}
-
-/** Contributed entries of a table's context menu in the Database tool window (plugins'). */
-export type DatabaseTableMenuProvider = (tables: readonly DatabaseTableContext[]) => MenuItem[];
-
-const databaseTableMenuProviders = new Set<DatabaseTableMenuProvider>();
-
-export function registerDatabaseTableMenuProvider(provider: DatabaseTableMenuProvider): () => void {
-  databaseTableMenuProviders.add(provider);
-  return () => void databaseTableMenuProviders.delete(provider);
-}
-
-/** The contributed entries for the selected `tables`, in registration order. */
-export function databaseTableMenuItems(tables: readonly DatabaseTableContext[]): MenuItem[] {
-  return [...databaseTableMenuProviders].flatMap((provider) => provider(tables));
-}
-
-/** The non-secret identity of a data source selected in the Database tool window (API 1.21). */
-export interface DatabaseSourceContext {
-  sourceId: string;
-  name: string;
-  driver: string;
-  readOnly: boolean;
-}
-
-export type DatabaseSourceMenuProvider = (sources: readonly DatabaseSourceContext[]) => MenuItem[];
-const databaseSourceMenuProviders = new Set<DatabaseSourceMenuProvider>();
-
-export function registerDatabaseSourceMenuProvider(provider: DatabaseSourceMenuProvider): () => void {
-  databaseSourceMenuProviders.add(provider);
-  return () => void databaseSourceMenuProviders.delete(provider);
-}
-
-export function databaseSourceMenuItems(sources: readonly DatabaseSourceContext[]): MenuItem[] {
-  return [...databaseSourceMenuProviders].flatMap((provider) => provider(sources));
-}
-
-/** The non-secret identity of a database or schema node selected in the Database tool window (API 1.21). */
-export interface DatabaseSchemaContext {
-  sourceId: string;
-  catalog: string | null;
-  schema: string;
-  kind: "database" | "schema";
-  driver: string;
-}
-
-export type DatabaseSchemaMenuProvider = (schemas: readonly DatabaseSchemaContext[]) => MenuItem[];
-const databaseSchemaMenuProviders = new Set<DatabaseSchemaMenuProvider>();
-
-export function registerDatabaseSchemaMenuProvider(provider: DatabaseSchemaMenuProvider): () => void {
-  databaseSchemaMenuProviders.add(provider);
-  return () => void databaseSchemaMenuProviders.delete(provider);
-}
-
-export function databaseSchemaMenuItems(schemas: readonly DatabaseSchemaContext[]): MenuItem[] {
-  return [...databaseSchemaMenuProviders].flatMap((provider) => provider(schemas));
-}
-
-/** The non-secret identity of a column node selected in the Database tool window (API 1.21). */
-export interface DatabaseColumnContext {
-  sourceId: string;
-  catalog: string | null;
-  schema: string;
-  table: string;
-  column: string;
-  typeName: string;
-  nullable: boolean;
-  primaryKey: boolean;
-  foreignKey: boolean;
-  driver: string;
-}
-
-export type DatabaseColumnMenuProvider = (columns: readonly DatabaseColumnContext[]) => MenuItem[];
-const databaseColumnMenuProviders = new Set<DatabaseColumnMenuProvider>();
-
-export function registerDatabaseColumnMenuProvider(provider: DatabaseColumnMenuProvider): () => void {
-  databaseColumnMenuProviders.add(provider);
-  return () => void databaseColumnMenuProviders.delete(provider);
-}
-
-export function databaseColumnMenuItems(columns: readonly DatabaseColumnContext[]): MenuItem[] {
-  return [...databaseColumnMenuProviders].flatMap((provider) => provider(columns));
-}
 
 // ---------------------------------------------------------------------------
 // Project endpoints supplied by framework features for request-path search.

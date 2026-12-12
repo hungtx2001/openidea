@@ -68,23 +68,6 @@ export interface LanguageCodeStyle {
 /** IDEA's SQL word case: To upper / To lower / Do not change. */
 export type SqlWordCase = "upper" | "lower" | "keep";
 
-export interface SqlCaseStyle {
-  keywords: SqlWordCase;
-  identifiers: SqlWordCase;
-}
-
-/** SQL › Case of Code Style; unset, keywords become upper case and identifiers stay as written (IDEA's defaults). */
-export function sqlCaseStyle(prefs: EditorExtras): SqlCaseStyle {
-  return sqlCaseOf(prefs.codeStyle.languages.sql);
-}
-
-/** The SQL › Case of the SQL code style `own`, defaults filled in. */
-export function sqlCaseOf(own: LanguageCodeStyle | undefined): SqlCaseStyle {
-  const pick = (v: unknown, def: SqlWordCase): SqlWordCase =>
-    v === "upper" || v === "lower" || v === "keep" ? v : def;
-  return { keywords: pick(own?.keywordCase, "upper"), identifiers: pick(own?.identifierCase, "keep") };
-}
-
 /**
  * IDEA's per-language Comment Code defaults: line comments at the first column
  * without a space, except where the language's code

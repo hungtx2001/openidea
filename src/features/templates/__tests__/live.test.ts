@@ -118,7 +118,7 @@ describe("expansion", () => {
     const e = expandTemplate({
       body: "update $table$ set $col$ = $value$ where $END$",
       variables: [
-        { name: "table", expression: "dbObjectName()" },
+        { name: "table", expression: "complete()" },
         { name: "col", expression: "complete()" },
         { name: "value" },
       ],

@@ -1,4 +1,4 @@
-/** Problems a feature marks on its own text (database console) show in the editor hover like diagnostics. */
+/** Problems a feature marks on its own text show in the editor hover like diagnostics. */
 import { afterEach, describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";

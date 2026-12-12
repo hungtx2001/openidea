@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import { installLocaleSync } from "./features/app/locale";
-import { activateSettingsPages as databasePages } from "./features/database/settingsPages";
 import { activateSettingsPages as githubPages } from "./features/github/settingsPages";
 import { activate as projectTrust } from "./features/project-trust";
 import { activateSettingsWindow } from "./features/settings/settingsWindow";
@@ -40,7 +39,6 @@ export function bootSettingsWindow(parent: string): ComponentType {
     ["vim", vimPages],
     ["vcs", vcsPages],
     ["github", githubPages],
-    ["database", databasePages],
     // Test Connection may ask for an SSH key's passphrase here.
     ["askpass", activateAskpassPrompts],
   ]);

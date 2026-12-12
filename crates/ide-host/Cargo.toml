@@ -48,7 +48,6 @@ ignore.workspace = true
 base64.workspace = true
 getrandom = "0.3"
 globset.workspace = true
-ide-db.workspace = true
 ide-ssh.workspace = true
 ide-remote.workspace = true
 ide-web.workspace = true

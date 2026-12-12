@@ -180,8 +180,6 @@ export interface CommitChanges {
   patch: string;
 }
 
-/** Opening database views, provided by the Database feature (plugins' `database.open-*`). */
-
 let commitServiceImpl: CommitService | undefined;
 export const provideCommitService = (s: CommitService | undefined) => void (commitServiceImpl = s);
 export const maybeCommitService = (): CommitService | undefined => commitServiceImpl;

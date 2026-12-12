@@ -1755,16 +1755,6 @@ pub fn usages_bundle(data_dir: &Path) -> Option<PathBuf> {
     )
 }
 
-/// Extracts the JDBC bridge into the application's data directory.
-pub fn jdbc_bridge_jar(data_dir: &Path) -> Option<PathBuf> {
-    install_bundle(
-        data_dir,
-        "jdbc-bridge",
-        "2.0.0",
-        include_bytes!("../../../java/jdbc-bridge/openidea-jdbc-bridge.jar"),
-    )
-}
-
 /// Extracts the JUnit test runner (`java/junit-runner`; JUnit Platform and JUnit 4) into the application's data directory.
 pub fn junit_runner_jar(data_dir: &Path) -> Option<PathBuf> {
     install_bundle(

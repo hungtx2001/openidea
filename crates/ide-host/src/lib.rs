@@ -100,7 +100,6 @@ impl HostConfig {
 
 pub struct Host {
     pub(crate) local_desktop: bool,
-    local_database_tunnels: bool,
     /// Finders of non-Git working copies ([`Host::with_vcs_provider`]); Git is built in.
     pub(crate) vcs_providers: Vec<Arc<dyn ide_vcs::BackendProvider>>,
     /// Subversion is on ([`Host::with_subversion`]); `Some(true)` shows svn's prompts in dialogs.
@@ -221,12 +220,6 @@ impl Host {
         self
     }
 
-    /// Enables user-approved database helper processes on the local desktop.
-    pub fn with_local_database_tunnels(mut self) -> Self {
-        self.local_database_tunnels = true;
-        self
-    }
-
     /// Adds a version control system besides Git: projects opened afterwards look for its
     /// working copies (when trusted) and route the Changes view, status and log to them.
     pub fn with_vcs_provider(mut self, provider: Arc<dyn ide_vcs::BackendProvider>) -> Self {
@@ -280,7 +273,6 @@ impl Host {
         let global_sink = (sink_for)("main");
         let host = Self {
             local_desktop: false,
-            local_database_tunnels: false,
             vcs_providers: Vec::new(),
             subversion: None,
             diagnostics,

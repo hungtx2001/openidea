@@ -92,8 +92,6 @@ pub struct Project {
     pub(crate) kotlin_debug_notices: Mutex<HashSet<&'static str>>,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
-    /// Database tool window: data sources and their connections.
-    pub db: Arc<ide_db::DbManager>,
     /// HTTP Client responses (IDEA's `.idea/httpRequests`), in the app data dir.
     pub http_history: Arc<ide_http::History>,
     /// Session variables from `client.global.set` in `.http` response handlers.
@@ -119,8 +117,6 @@ pub struct Project {
     pub(crate) _scratch_watcher: Option<Watcher>,
     /// Git metadata of repositories whose git directory lies outside the project folder.
     pub(crate) git_metadata: Option<Arc<ide_vcs::MetadataWatch>>,
-    /// Picks up data sources edited on disk outside the Database tool window.
-    _db_sources_watch: Option<ide_db::SourcesWatch>,
     /// The Plots tool window's folder watch, started by the first Python run ([`crate::ops::plots`]).
     pub(crate) plots_watch: Mutex<Option<notify::RecommendedWatcher>>,
     /// Coalesces overlapping `run_configs` detections for this project.
@@ -1016,8 +1012,7 @@ impl Host {
         mark("git");
         tracing::info!("opened {} in window {window} in {} ms {laps:?}", root.display(), started.elapsed().as_millis());
 
-        let (db, http_history) = self.project_services(&root, &project_key);
-        let db_sources_watch = db_sources_watch(&db, &sink, &self.runtime);
+        let http_history = self.project_services(&project_key);
         let notebooks = crate::notebook::NotebookService::new(
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
             sink.clone(),
@@ -1065,7 +1060,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            db,
             http_history,
             http_globals: Arc::default(),
             notebooks,
@@ -1078,7 +1072,6 @@ impl Host {
             lsp_watchers: Mutex::new(Vec::new()),
             _scratch_watcher: scratch_watcher,
             git_metadata,
-            _db_sources_watch: db_sources_watch,
             plots_watch: Mutex::default(),
             run_configs_flight,
             vcs_status_flight,
@@ -1150,24 +1143,9 @@ impl Host {
         Ok(project)
     }
 
-    /// Database connections and HTTP Client history of the project at `root`.
-    pub(crate) fn project_services(
-        &self,
-        root: &Path,
-        project_key: &str,
-    ) -> (Arc<ide_db::DbManager>, Arc<ide_http::History>) {
-        let db = Arc::new(
-            ide_db::DbManager::new(
-                root.to_path_buf(),
-                self.data_dir.join("db-passwords.json"),
-                self.data_dir.join("db-history.json"),
-                self.ssh.clone(),
-            )
-            .with_global_sources(self.data_dir.clone())
-            .with_local_external_tunnels(self.local_database_tunnels),
-        );
-        let http_history = Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)));
-        (db, http_history)
+    /// HTTP Client history of the project.
+    pub(crate) fn project_services(&self, project_key: &str) -> Arc<ide_http::History> {
+        Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)))
     }
 }
 
@@ -1236,7 +1214,7 @@ impl Host {
             }
         };
         let project_key = project_key(&dir);
-        let (db, http_history) = self.project_services(&dir, &project_key);
+        let http_history = self.project_services(&project_key);
         let notebooks = crate::notebook::NotebookService::new(
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
             sink.clone(),
@@ -1282,7 +1260,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            db,
             http_history,
             http_globals: Arc::default(),
             notebooks,
@@ -1295,7 +1272,6 @@ impl Host {
             lsp_watchers: Mutex::new(Vec::new()),
             _scratch_watcher: None,
             git_metadata: None,
-            _db_sources_watch: None,
             plots_watch: Mutex::default(),
             run_configs_flight: Arc::default(),
             vcs_status_flight: Arc::default(),
@@ -1418,27 +1394,6 @@ fn documents(sink: &SharedSink, languages: &Arc<LanguageRegistry>, root: Option<
                 modes.framework_ui_mode(lang, p, root.as_deref())
             })),
     )
-}
-
-/// Data sources edited on disk outside the Database tool window (by hand or another
-/// tool): connections made with the old settings close and the tree re-reads them,
-/// without reopening the project.
-fn db_sources_watch(
-    db: &Arc<ide_db::DbManager>,
-    sink: &SharedSink,
-    runtime: &tokio::runtime::Handle,
-) -> Option<ide_db::SourcesWatch> {
-    let (weak, sink, runtime) = (Arc::downgrade(db), sink.clone(), runtime.clone());
-    db.watch_sources(Box::new(move || {
-        let Some(db) = weak.upgrade() else { return };
-        let sink = sink.clone();
-        runtime.spawn(async move {
-            db.reconcile_sources().await;
-            sink.emit(IdeEvent::DbSourcesChanged);
-        });
-    }))
-    .inspect_err(|e| tracing::warn!("{}", e.message))
-    .ok()
 }
 
 fn light_watcher(

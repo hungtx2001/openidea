@@ -51,7 +51,6 @@ import { activate as rails } from "./rails";
 import { activate as aspnet } from "./aspnet";
 import { activate as thymeleaf } from "./thymeleaf";
 import { activate as jni } from "./jni";
-import { activate as database } from "./database";
 import { activate as graphql } from "./graphql";
 import { activate as deployment } from "./deployment";
 import { activate as vim } from "./vim";
@@ -112,7 +111,6 @@ const features: Array<[string, Activate]> = [
   ["aspnet", aspnet],
   ["thymeleaf", thymeleaf],
   ["jni", jni],
-  ["database", database],
   ["graphql", graphql],
   ["deployment", deployment],
   ["vim", vim],
@@ -136,7 +134,7 @@ function activateAll(what: string, list: Array<[string, Activate]>): () => void 
 }
 
 /**
- * What the phone's fixed pages (Agents, Editor, Git, Database) and its header need. The rest
+ * What the phone's fixed pages (Agents, Editor, Git) and its header need. The rest
  * start when the user first reaches for them, so opening a project asks the desktop only for
  * what is on screen.
  */
@@ -152,7 +150,6 @@ const PHONE_STARTUP = new Set([
   "search",
   "vcs",
   "settings",
-  "database",
 ]);
 
 export function activateFeatures(): () => void {

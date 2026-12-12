@@ -1478,7 +1478,6 @@ pub async fn remote_invoke(
         .remote_dev
         .get(&label)
         .ok_or_else(|| IdeError::unavailable("this window is not connected to a remote host"))?;
-    let batch_execution = cmd == "db_execute_stream";
     let mut finite_channel = None;
     if let Value::Object(map) = &mut args {
         for (name, v) in map {
@@ -1487,8 +1486,7 @@ pub async fn remote_invoke(
                 let own = c.open_channel(Arc::new(move |data: Value| {
                     let _ = channel.send(ChannelFrame { id, data: data.to_string() });
                 }));
-                if (batch_execution && name == "onProgress")
-                    || (cmd == "vcs_watch_commit_messages" && name == "onMessages")
+                if (cmd == "vcs_watch_commit_messages" && name == "onMessages")
                     || cmd.starts_with("docker_")
                     || cmd.starts_with("gh_")
                 {
@@ -1506,18 +1504,7 @@ pub async fn remote_invoke(
     if let Some(id) = finite_channel {
         c.channels.lock().remove(&id);
     }
-    let mut result = reply.map_err(|e| {
-        if batch_execution
-            && !c.peer.is_closed()
-            && e.kind == ide_core::error::ErrorKind::Protocol
-            && e.message == "command db_execute_stream is not available remotely"
-        {
-            // The console can use the old command. This rejection happens before execution.
-            e
-        } else {
-            lost_connection_error(older_server_error(e, &c.server_version, &c.host), &c)
-        }
-    })?;
+    let mut result = reply.map_err(|e| lost_connection_error(older_server_error(e, &c.server_version, &c.host), &c))?;
     if web_url && let Some(url) = result.as_str() {
         result = Value::String(forward_web_url(&c, url).await?);
     }

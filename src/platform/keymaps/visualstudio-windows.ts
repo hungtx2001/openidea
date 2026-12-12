@@ -139,7 +139,6 @@ export const visualStudioWindows: Record<string, string[]> = {
   "run.stop": ["Shift+F5"],
   "toolwindow.build": ["Alt+0"],
   "toolwindow.commit": [],
-  "toolwindow.database": ["Ctrl+Alt+3"],
   "toolwindow.find": ["Alt+3", "Ctrl+Alt+F12"],
   "toolwindow.jumpToLast": ["Ctrl+Alt+Backspace", "Alt+Shift+F6"],
   "toolwindow.project": ["Ctrl+Alt+L", "Alt+1"],

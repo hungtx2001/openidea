@@ -74,8 +74,6 @@ pub struct Settings {
     pub scopes: Vec<NamedScope>,
     /// Appearance & Behavior › File Colors.
     pub file_colors: FileColorSettings,
-    /// Database › Query Execution, Languages & Frameworks › SQL Resolution Scopes.
-    pub database: DatabaseSettings,
     /// Settings › Settings Sync (global only, never synced itself).
     pub settings_sync: SettingsSyncSettings,
 }
@@ -433,7 +431,6 @@ impl Default for Settings {
             scopes: Vec::new(),
             json_schemas: Vec::new(),
             file_colors: FileColorSettings::default(),
-            database: DatabaseSettings::default(),
             settings_sync: SettingsSyncSettings::default(),
         }
     }
@@ -2037,19 +2034,6 @@ mod tests {
         assert!(!off.appearance.smooth_scrolling);
         let json = serde_json::to_value(&off).unwrap();
         assert_eq!(json["appearance"]["smoothScrolling"], false);
-    }
-
-    #[test]
-    fn database_output_destination_defaults_and_round_trips() {
-        let old: Settings = serde_json::from_str(r#"{"database":{"inEditorResults":true}}"#).unwrap();
-        assert_eq!(old.database.output_destination, DatabaseOutputDestination::DatabaseOutput);
-        assert!(old.database.in_editor_results);
-
-        let services: Settings = serde_json::from_str(r#"{"database":{"outputDestination":"services"}}"#).unwrap();
-        assert_eq!(services.database.output_destination, DatabaseOutputDestination::Services);
-        let saved = serde_json::to_value(&services).unwrap();
-        assert_eq!(saved["database"]["outputDestination"], "services");
-        assert_eq!(serde_json::from_value::<Settings>(saved).unwrap().database, services.database);
     }
 
     #[test]

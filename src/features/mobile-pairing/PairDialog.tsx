@@ -105,7 +105,7 @@ function PairDialog() {
               <T>Open OpenIDEA on your phone and scan this code.</T>
             </p>
             <p className={styles.hint}>
-              <T>The phone works with this computer's projects, agents, databases and repositories.</T>
+              <T>The phone works with this computer's projects, agents and repositories.</T>
             </p>
             <p className={styles.hint}>
               {expired ? (

@@ -221,9 +221,6 @@ const PURE_FUNCTIONS: TemplateFunctions = {
   // Interactive helpers: no value, the field stays a plain tab stop.
   complete: () => "",
   completeSmart: () => "",
-  // IDEA's database macros: the editor completes the object / columns at the field.
-  dbObjectName: () => "",
-  dbColumns: () => "",
   showParameterInfo: () => "",
   enum: (...a) => a[0] ?? "",
 };
@@ -342,7 +339,7 @@ function commonPrefix(a: string, b: string): string {
 }
 
 /** Expressions whose field is filled through completion. */
-const COMPLETING = /\b(complete|completeSmart|dbObjectName|dbColumns)\(\)/;
+const COMPLETING = /\b(complete|completeSmart)\(\)/;
 
 /** Converts a template to a CodeMirror snippet with linked fields and a final caret. */
 export function expandTemplate(t: Pick<LiveTemplate, "body" | "variables">, env: ExpansionEnv = {}): Expansion {
