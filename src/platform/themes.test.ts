@@ -48,6 +48,9 @@ describe("built-in palettes", () => {
     expect(schemeTokens("solarized-dark").get("--bg-editor")).toBe("#002b36");
     expect(schemeTokens("solarized-dark").get("--syn-string")).toBe("#2aa198");
     expect(schemeTokens("solarized-light").get("--ansi-bright-blue")).toBe("#839496");
+    expect(schemeTokens("dracula").get("--bg-editor")).toBe("#282a36");
+    expect(schemeTokens("dracula").get("--syn-function")).toBe("#50fa7b");
+    expect(schemeTokens("dracula").get("--syn-function-call")).toBe("#50fa7b");
   });
 
   it("keeps explicit editor schemes and per-scheme edits independent of UI palettes", () => {

@@ -1656,6 +1656,8 @@ html[data-os="windows"] {
   --syn-go-package: #8be9fd;
   --syn-go-type: #8be9fd;
   --syn-go-call: #50fa7b;
+  --syn-function: var(--palette-green);
+  --syn-function-call: var(--palette-green);
   --syn-string: #f1fa8c;
   --syn-docstring: #f1fa8c;
   --syn-markup-code: #f1fa8c;
