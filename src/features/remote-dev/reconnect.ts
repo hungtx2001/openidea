@@ -2,7 +2,6 @@
  * A remote window whose connection ends on its own (network loss, sleep, the host or its server
  * went away): marks it lost, reconnects a few times in the background, then offers Reconnect.
  */
-import { executeAction } from "@/platform/actions";
 import { onIdeEvent } from "@/platform/ipc";
 import { setContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
@@ -46,10 +45,7 @@ function notifyOomKilled(message: string, configPath: string | null | undefined,
       run: () => void openDevContainerConfig(configPath, localFolder),
     });
   }
-  actions.push(
-    { label: tx("Open Services"), run: () => void executeAction("services.show") },
-    { label: tx("Reconnect"), run: () => void reconnectNow() },
-  );
+  actions.push({ label: tx("Reconnect"), run: () => void reconnectNow() });
   notifications().notify({
     key: KEY,
     group: "remote",

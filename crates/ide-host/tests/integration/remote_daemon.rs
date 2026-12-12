@@ -796,14 +796,6 @@ async fn initialize_as(peer: &Peer, client: &str) -> ServerInfo {
     .unwrap()
 }
 
-async fn invoke_in(peer: &Peer, window: &str, cmd: &str, args: Value) -> Result<Value, ide_core::IdeError> {
-    let call = Invoke { window: window.into(), cmd: cmd.into(), args };
-    tokio::time::timeout(Duration::from_secs(15), peer.request::<_, Value>("invoke", call, None))
-        .await
-        .unwrap_or_else(|_| panic!("timed out calling {cmd}"))
-        .map_err(rpc::error_from_reply)
-}
-
 fn events_for(client: &Client, window: &str, kind: &str) -> usize {
     client
         .events
@@ -886,74 +878,4 @@ async fn the_projects_of_a_host_and_their_windows_share_one_daemon() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     shutdown(&two).await;
     until("the daemon removed its socket", || !guard.0.exists()).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_phone_the_desktop_lets_in_connects_to_the_host_directly() {
-    let tmp = tempfile::tempdir().unwrap();
-    let tmp_path = tmp.path().canonicalize().unwrap();
-    let home = tmp_path.join("h");
-    let base = tmp_path.join("s");
-    let project = home.join("demo");
-    std::fs::create_dir_all(&project).unwrap();
-    std::fs::write(project.join("app.py"), "print(1)\n").unwrap();
-    let guard = DaemonGuard(ide_host::daemon::host_paths(&base).unwrap().socket);
-    let client = Arc::new(Client::default());
-    let args = vec!["--attach".to_owned(), "~/demo".to_owned()];
-    let mut env = server_env(&home, &base, 1).to_vec();
-    env.push(("OPENIDEA_PAIR_LOOPBACK".into(), "1".into()));
-    let desktop = Peer::spawn(SERVER, &args, &home, &env, client, Box::new(|line| eprintln!("{line}"))).unwrap();
-    initialize_as(&desktop, "laptop.main").await;
-    invoke(&desktop, "open_project", json!({ "path": project })).await.unwrap();
-
-    let endpoint = ide_pair::bind_local(false).await;
-    let device = endpoint.id().to_string();
-    let scope = ide_pair::scope_for(&device);
-    let allowed = invoke(&desktop, "phone_allow", json!({ "device": device, "name": "Pixel" })).await.unwrap();
-    let addr: ide_pair::EndpointAddr = serde_json::from_value(allowed["addr"].clone()).unwrap();
-
-    // The desktop goes away; the phone still reaches the host, which stays up for it.
-    desktop.kill();
-    desktop.exited().await;
-    tokio::time::sleep(Duration::from_millis(2300)).await;
-    assert!(guard.0.exists(), "the daemon left with a paired phone");
-
-    let (_link, welcome, send, recv) = ide_pair::connect(&endpoint, addr, "Pixel", None).await.unwrap();
-    assert_eq!(welcome.desktop, allowed["name"]);
-    let phone_client = Arc::new(Client::default());
-    let phone = Peer::connect(recv, send, phone_client.clone());
-    initialize(&phone).await;
-    let window = format!("{scope}main");
-    let recent = invoke_in(&phone, &window, "recent_projects", json!({})).await.unwrap();
-    assert_eq!(recent[0]["path"], json!(project));
-    let opened = invoke_in(&phone, &window, "open_project", json!({ "path": project })).await.unwrap();
-    assert_eq!(opened["root"], json!(project));
-    assert!(invoke_in(&phone, "main", "project_current", json!({})).await.is_err(), "named another client's window");
-    let denied = invoke_in(&phone, &window, "phone_allow", json!({ "device": "x", "name": "y" })).await;
-    assert!(denied.is_err());
-
-    // The desktop comes back to the same project: the phone's window sees its edit.
-    let (back, _) = attach_client(&home, &base, "~/demo", 1);
-    initialize_as(&back, "laptop.main").await;
-    let doc = invoke(&back, "doc_open", json!({ "path": project.join("app.py") })).await.unwrap();
-    invoke_in(&phone, &window, "doc_open", json!({ "path": project.join("app.py") })).await.unwrap();
-    invoke(
-        &back,
-        "doc_edit",
-        json!({
-            "doc": doc["id"],
-            "baseVersion": doc["version"],
-            "changes": { "changes": [{ "from": 0, "to": 0, "insert": "# from the desktop\n" }] }
-        }),
-    )
-    .await
-    .unwrap();
-    until("the edit reached the phone", || events_for(&phone_client, &window, "docPatched") > 0).await;
-
-    // The desktop takes the phone's access back: its connection ends.
-    assert_eq!(invoke(&back, "phone_revoke", json!({ "device": device })).await.unwrap(), json!(true));
-    tokio::time::timeout(Duration::from_secs(5), phone.closed()).await.expect("a revoked phone stayed connected");
-    back.kill();
-    back.exited().await;
-    endpoint.close().await;
 }

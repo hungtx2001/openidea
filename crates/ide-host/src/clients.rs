@@ -1,11 +1,10 @@
 //! The clients of a persistent `openidea-server` (`daemon`): desktop windows on any of the host's
-//! projects, and paired phones connected to the host directly (`phones`).
+//! projects.
 //!
 //! A desktop client names itself in `initialize` (`client`), and the server knows its windows as
 //! `<client>|<window>`, so windows of different desktops never meet. A client that gives no
 //! name (an earlier version) uses its window names as they are, and a new one replaces it. A
-//! phone names only windows of its own scope (`mobile-<device>-…`). A window's events go to the
-//! client that names it.
+//! window's events go to the client that names it.
 
 use crate::Host;
 use crate::rpc::{EventMessage, PeerHandle};
@@ -26,8 +25,6 @@ pub enum ClientKind {
     Pending,
     /// A desktop's window (`Some`: the name it gave), or an earlier desktop that gives none.
     Desktop(Option<String>),
-    /// A paired phone, by the scope of its windows.
-    Phone(String),
 }
 
 impl ClientKind {
@@ -37,11 +34,6 @@ impl ClientKind {
             Self::Pending => Err(IdeError::invalid("initialize the connection first")),
             Self::Desktop(Some(name)) => Ok(format!("{name}{SEPARATOR}{window}")),
             Self::Desktop(None) => Ok(window.to_owned()),
-            Self::Phone(scope) if window.starts_with(scope.as_str()) => Ok(window.to_owned()),
-            Self::Phone(_) => Err(IdeError::new(
-                ide_core::error::ErrorKind::PermissionDenied,
-                format!("window {window} belongs to another client"),
-            )),
         }
     }
 
@@ -53,7 +45,6 @@ impl ClientKind {
                 window.strip_prefix(name.as_str()).and_then(|rest| rest.strip_prefix(SEPARATOR))
             }
             Self::Desktop(None) => (!window.contains(SEPARATOR)).then_some(window),
-            Self::Phone(scope) => window.starts_with(scope.as_str()).then_some(window),
         }
     }
 }
@@ -72,8 +63,6 @@ pub struct Clients {
     /// Serializes the cleanup after a client with the client replacing it, so a reconnecting
     /// window's attach never races the cleanup of the connection it replaces.
     transitions: Mutex<()>,
-    /// What keeps the daemon running without clients, besides its projects' work (paired phones).
-    keep_alive: parking_lot::RwLock<Option<Arc<dyn Fn() -> bool + Send + Sync>>>,
 }
 
 impl Clients {
@@ -138,14 +127,6 @@ impl Clients {
         self.inner.read().iter().map(|c| c.peer.clone()).collect()
     }
 
-    pub fn set_keep_alive(&self, keep_alive: Arc<dyn Fn() -> bool + Send + Sync>) {
-        *self.keep_alive.write() = Some(keep_alive);
-    }
-
-    pub fn keep_alive(&self) -> bool {
-        self.keep_alive.read().as_ref().is_some_and(|f| f())
-    }
-
     /// Whether server window `window` belongs to a connected client.
     pub fn connected(&self, window: &str) -> bool {
         self.inner.read().iter().any(|c| c.kind.own_window(window).is_some())
@@ -177,11 +158,9 @@ impl Clients {
 
     fn route(&self, window: &str, event: IdeEvent) {
         let inner = self.inner.read();
-        // A desktop's own name wins over a phone's scope: a phone's window opened through a desktop is the desktop's.
         let target = inner
             .iter()
             .filter(|c| matches!(c.kind, ClientKind::Desktop(Some(_))))
-            .chain(inner.iter().filter(|c| matches!(c.kind, ClientKind::Phone(_))))
             .chain(inner.iter().filter(|c| c.kind == ClientKind::Desktop(None)))
             .find_map(|c| Some((c, c.kind.own_window(window)?)));
         if let Some((client, own)) = target {
@@ -224,14 +203,11 @@ mod tests {
     fn each_client_names_only_its_own_windows() {
         let desktop = ClientKind::Desktop(Some("laptop.main".into()));
         let earlier = ClientKind::Desktop(None);
-        let phone = ClientKind::Phone("mobile-abc-".into());
         assert_eq!(desktop.server_window("main").unwrap(), "laptop.main|main");
-        assert_eq!(desktop.own_window("laptop.main|mobile-abc-main"), Some("mobile-abc-main"));
+        assert_eq!(desktop.own_window("laptop.main|settings-main"), Some("settings-main"));
         assert_eq!(desktop.own_window("other|main"), None);
         assert_eq!(earlier.server_window("main").unwrap(), "main");
         assert_eq!(earlier.own_window("laptop.main|main"), None);
-        assert!(phone.server_window("main").is_err());
-        assert_eq!(phone.own_window("mobile-abc-main"), Some("mobile-abc-main"));
         assert!(ClientKind::Pending.server_window("main").is_err());
     }
 }

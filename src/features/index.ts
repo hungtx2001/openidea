@@ -19,7 +19,6 @@ import { activate as dotnet } from "./dotnet";
 import { activate as runAnything } from "./run-anything";
 import { activate as macros } from "./macros";
 import { activate as colorPreview } from "./color-preview";
-import { activate as logcat } from "./logcat";
 import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
 import { activate as templates } from "./templates";
@@ -30,8 +29,6 @@ import { activate as viewers } from "./viewers";
 import { activate as django } from "./django";
 import { activate as jinja } from "./jinja";
 import { activate as pythonPackages } from "./python-packages";
-import { activate as analysis } from "./analysis";
-import { activate as services } from "./services";
 import { activate as github } from "./github";
 import { activate as cucumber } from "./cucumber";
 import { activate as pytest } from "./pytest";
@@ -39,11 +36,8 @@ import { activate as rails } from "./rails";
 import { activate as aspnet } from "./aspnet";
 import { activate as thymeleaf } from "./thymeleaf";
 import { activate as jni } from "./jni";
-import { activate as deployment } from "./deployment";
-import { activate as vim } from "./vim";
 import { activate as ssh } from "./ssh";
 import { activate as lspMessages } from "./lsp-messages";
-import { activate as mobilePairing } from "./mobile-pairing";
 import { activate as remoteDev } from "./remote-dev";
 
 type Activate = () => void | (() => void);
@@ -65,7 +59,6 @@ const features: Array<[string, Activate]> = [
   ["run-anything", runAnything],
   ["macros", macros],
   ["color-preview", colorPreview],
-  ["logcat", logcat],
   ["build-tools", buildTools],
   ["build", build],
   ["templates", templates],
@@ -75,8 +68,6 @@ const features: Array<[string, Activate]> = [
   ["jinja", jinja],
   ["python-packages", pythonPackages],
   ["viewers", viewers],
-  ["analysis", analysis],
-  ["services", services],
   ["github", github],
   ["cucumber", cucumber],
   ["pytest", pytest],
@@ -84,12 +75,9 @@ const features: Array<[string, Activate]> = [
   ["aspnet", aspnet],
   ["thymeleaf", thymeleaf],
   ["jni", jni],
-  ["deployment", deployment],
-  ["vim", vim],
   ["ssh", ssh],
   ["lsp-messages", lspMessages],
   ["remote-dev", remoteDev],
-  ["mobile-pairing", mobilePairing],
 ];
 
 function activateAll(what: string, list: Array<[string, Activate]>): () => void {
@@ -105,70 +93,6 @@ function activateAll(what: string, list: Array<[string, Activate]>): () => void 
   return () => disposers.reverse().forEach((d) => d());
 }
 
-/**
- * What the phone's fixed pages (Agents, Editor, Git) and its header need. The rest
- * start when the user first reaches for them, so opening a project asks the desktop only for
- * what is on screen.
- */
-const PHONE_STARTUP = new Set([
-  "project-trust",
-  "editor",
-  "editor-lsp",
-  // Images, media, binary files and Markdown previews in the editor.
-  "viewers",
-  "app",
-  // The title's project popup, with Switch Project.
-  "welcome",
-  "search",
-  "vcs",
-  "settings",
-]);
-
 export function activateFeatures(): () => void {
   return activateAll("feature", features);
-}
-
-/** Features of the tool windows people pin to the phone's bar, so a pinned one starts alone. */
-const TOOL_WINDOW_FEATURE: Readonly<Record<string, string>> = {
-  project: "project-tree",
-  terminal: "terminal",
-  run: "run",
-  services: "services",
-  problems: "code-insight",
-  usages: "code-insight",
-  hierarchy: "code-insight",
-  build: "build",
-  // Already started with the fixed pages.
-  find: "search",
-  structure: "search",
-  bookmarks: "search",
-  notifications: "app",
-  commit: "vcs",
-  git: "vcs",
-};
-
-/**
- * The phone's features: the fixed pages' now. `start(toolWindow)` starts the feature of that
- * tool window, or every other one when it is not known (More lists them all).
- */
-export function activatePhoneFeatures(): { dispose: () => void; start: (toolWindow?: string) => void } {
-  const started = new Set(PHONE_STARTUP);
-  const disposers = [
-    activateAll(
-      "feature",
-      features.filter(([name]) => started.has(name)),
-    ),
-  ];
-  const startOnly = (names: (name: string) => boolean) => {
-    const list = features.filter(([name]) => !started.has(name) && names(name));
-    list.forEach(([name]) => started.add(name));
-    if (list.length) disposers.push(activateAll("feature", list));
-  };
-  return {
-    dispose: () => disposers.reverse().forEach((d) => d()),
-    start: (toolWindow) => {
-      const feature = toolWindow && TOOL_WINDOW_FEATURE[toolWindow];
-      startOnly(feature ? (name) => name === feature : () => true);
-    },
-  };
 }

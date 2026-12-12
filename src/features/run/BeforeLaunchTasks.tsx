@@ -9,7 +9,6 @@ import { useContributions } from "@/workbench/contributions";
 import { toolWindowTitle } from "@/workbench/toolwindows/title";
 import { TASK_LABELS, taskLabel, type BeforeLaunchKind } from "./beforeLaunch";
 import { configIcon } from "./configs";
-import { TOMCAT_BUILD_TASK } from "./tomcat";
 import { COMPOUND } from "./types";
 import styles from "./Run.module.css";
 
@@ -19,7 +18,6 @@ const TASK_ICONS: Readonly<Partial<Record<string, string>>> = {
   buildModule: "build-project",
   buildArtifacts: "build-rebuild",
   dotnetBuild: "build-project",
-  [TOMCAT_BUILD_TASK]: "build-project",
   run: "run",
   tool: "settings",
   command: "terminal",
@@ -85,13 +83,11 @@ export function BeforeLaunchTasks({
   all,
   tasks,
   onChange,
-  tomcatBuild,
 }: {
   config: RunConfig;
   all: readonly RunConfig[];
   tasks: readonly BeforeLaunchTask[];
   onChange: (tasks: BeforeLaunchTask[]) => void;
-  tomcatBuild?: boolean;
 }) {
   const tx = useTx();
   const txTemplate = useTxTemplate();
@@ -115,8 +111,7 @@ export function BeforeLaunchTasks({
   }
 
   const add = (task: BeforeLaunchTask) => {
-    if (tasks.at(-1)?.kind === TOMCAT_BUILD_TASK) onChange([...tasks.slice(0, -1), task, tasks.at(-1)!]);
-    else onChange([...tasks, task]);
+    onChange([...tasks, task]);
   };
   const addTask = (kind: BeforeLaunchKind, target = "") => add({ kind, target });
   const replace = (index: number, task: BeforeLaunchTask) =>
@@ -138,15 +133,6 @@ export function BeforeLaunchTasks({
         run: () => addTask("run", c.id),
       })),
     },
-    ...(tomcatBuild && !tasks.some((task) => task.kind === TOMCAT_BUILD_TASK)
-      ? [
-          {
-            label: TASK_LABELS[TOMCAT_BUILD_TASK],
-            icon: TASK_ICONS[TOMCAT_BUILD_TASK],
-            run: () => addTask(TOMCAT_BUILD_TASK),
-          },
-        ]
-      : []),
     { label: TASK_LABELS.build, icon: TASK_ICONS.build, run: () => addTask("build") },
     {
       label: TASK_LABELS.buildModule,

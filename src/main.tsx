@@ -6,15 +6,11 @@ await initWebRuntime();
 await installCommonWindowBoot();
 
 // Auxiliary windows (`settings-<parent>`, `comparison-<parent>-<n>`, `diff-<parent>-<n>`,
-// `deployment-<parent>`, `new-project-<parent>`, `clone-<parent>`, `connect-<parent>`) load only their own module graph, without Workbench or CodeMirror
+// `new-project-<parent>`, `clone-<parent>`, `connect-<parent>`) load only their own module graph, without Workbench or CodeMirror
 // when not needed.
 const aux = auxiliaryWindow();
 
-if (import.meta.env.VITE_OPENIDEA_PHONE) {
-  // The phone app (`mobile/`): a client of a paired desktop.
-  const { bootPhone } = await import("./phone/boot");
-  bootPhone();
-} else if (aux) {
+if (aux) {
   const { bootAuxiliaryWindow } = await import("./auxiliaryBoot");
   await bootAuxiliaryWindow(aux);
 } else {

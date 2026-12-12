@@ -95,8 +95,6 @@ pub async fn window_drag_files(window: WebviewWindow, paths: Vec<PathBuf>) -> Id
 pub enum RemoteDragSource {
     /// Active SSH remote development project of this window.
     RemoteProject,
-    /// Desktop-managed filesystem connection (Remote Host: Deployment server or SSH configuration).
-    Connection { connection: ide_ssh::FsConnection },
 }
 
 /// One remote file or folder offered to another app as a file promise.
@@ -106,11 +104,6 @@ pub struct RemoteDragItem {
     pub path: String,
     pub name: String,
     pub is_dir: bool,
-}
-
-enum ResolvedRemoteDrag {
-    SshSession(Arc<ide_ssh::Session>),
-    Connection { remote: Arc<ide_remote::RemoteService>, connection: ide_ssh::FsConnection },
 }
 
 /// Drops duplicate paths and any item nested inside another selected directory so a multi-select
@@ -230,25 +223,16 @@ pub async fn window_drag_remote_files(
         items.iter().map(|item| ide_drag_out::PromiseItem { name: item.name.clone(), is_dir: item.is_dir }).collect();
     let promised = ide_drag_out::validate_promise_items(promised)?;
 
-    let resolved = match source {
-        RemoteDragSource::RemoteProject => {
-            let label = AppState::owner_window(window.label());
-            let conn =
-                state.remote_dev.get(label).ok_or_else(|| IdeError::unavailable("Remote project is disconnected"))?;
-            let session = conn
-                .ssh_session()
-                .ok_or_else(|| IdeError::unavailable("Dragging remote files out is only supported over SSH"))?;
-            ResolvedRemoteDrag::SshSession(session)
-        }
-        RemoteDragSource::Connection { connection } => {
-            ResolvedRemoteDrag::Connection { remote: state.remote.clone(), connection }
-        }
-    };
+    let RemoteDragSource::RemoteProject = source;
+    let label = AppState::owner_window(window.label());
+    let conn = state.remote_dev.get(label).ok_or_else(|| IdeError::unavailable("Remote project is disconnected"))?;
+    let resolved = conn
+        .ssh_session()
+        .ok_or_else(|| IdeError::unavailable("Dragging remote files out is only supported over SSH"))?;
 
     let sink = state.host.window_sink(window.label());
     let transfer = PromiseTransfer::new(sink);
     let runtime = tokio::runtime::Handle::current();
-    let resolved = Arc::new(resolved);
     let items = Arc::new(items);
 
     let writer: ide_drag_out::PromiseWriter = Arc::new(move |index, dest| {
@@ -260,24 +244,12 @@ pub async fn window_drag_remote_files(
             let mut on_progress = |path: &str, done: usize, total: usize| {
                 transfer.progress(path, done, total);
             };
-            match &*resolved {
-                ResolvedRemoteDrag::SshSession(session) => {
-                    let fs = ide_ssh::RemoteFs::new(session.sftp().await?);
-                    let res = ide_remote::service::download_entry_to(
-                        &fs,
-                        &item.path,
-                        &dest,
-                        &transfer.cancel,
-                        &mut on_progress,
-                    )
+            let fs = ide_ssh::RemoteFs::new(resolved.sftp().await?);
+            let res =
+                ide_remote::transfer::download_entry_to(&fs, &item.path, &dest, &transfer.cancel, &mut on_progress)
                     .await;
-                    fs.close().await;
-                    res
-                }
-                ResolvedRemoteDrag::Connection { remote, connection } => {
-                    remote.download_entry_to(connection, &item.path, &dest, &transfer.cancel, &mut on_progress).await
-                }
-            }
+            fs.close().await;
+            res
         });
         transfer.finish();
         match result {

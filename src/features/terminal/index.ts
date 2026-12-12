@@ -41,7 +41,7 @@ import type { SessionOptions } from "./session";
 
 /**
  * Loads the terminal when project `root` has live PTYs to show: a remote daemon's, or those the
- * project's other windows opened (a paired phone shares the desktop's project).
+ * project's other windows opened.
  */
 function loadForLiveTerminals(root: string) {
   if (!isTauri()) return;
@@ -438,7 +438,7 @@ export function activate(): () => void {
       terminalRuntime()?.applySettingsToAll();
       terminalRuntime()?.applySettingsToClis();
     }),
-    // Another window of the project (a paired phone) opened a terminal: it shows here too.
+    // Another window of the project opened a terminal: it shows here too.
     onIdeEvent("terminalOpened", (e) => {
       const rt = terminalRuntime();
       if (rt) rt.adoptTerminal(e.terminal, e.title);

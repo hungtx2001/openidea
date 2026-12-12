@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { matchActions } from "@/features/search/everywhere/model";
-import { resolveActionId } from "@/features/vim/rc";
 import { allActions, executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { _resetI18nForTests, setLocale } from "@/platform/i18n";
@@ -15,6 +14,8 @@ import { useProject } from "@/platform/project";
 import { registerEditorActions } from "./actions";
 import { stickySelectionField } from "./cm/stickySelection";
 import { visibleGoalColumns } from "./cm/verticalMotion";
+
+const resolveActionId = (id: string) => IDEA_ACTIONS[id] ?? id;
 
 const ACTIONS = [
   ["editor.up", "EditorUp", "Move Caret Up"],

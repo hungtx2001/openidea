@@ -532,16 +532,16 @@ describe("project view context menu", () => {
     }
   });
 
-  it("offers Reformat Code for a directory and a multiple selection, through the Reformat Code dialog", () => {
+  it("offers Reformat Code for a single file only", () => {
     const calls: Array<[string, unknown]> = [];
     disposers.push(
-      registerActions(
-        ["code.reformatFile", "code.reformatFiles"].map((id) => ({
-          id,
-          title: id,
-          run: ({ arg }) => void calls.push([id, arg]),
-        })),
-      ),
+      registerActions([
+        {
+          id: "code.reformatFile",
+          title: "code.reformatFile",
+          run: ({ arg }) => void calls.push(["code.reformatFile", arg]),
+        },
+      ]),
     );
     const reformat = (nodes: ProjectNode[]) => {
       const item = resolveMenuItems(contextMenuItems(nodes)).find((r) => r.label === "Reformat Code");
@@ -549,16 +549,9 @@ describe("project view context menu", () => {
       return calls.pop();
     };
     expect(reformat([node("/p/a.py")])).toEqual(["code.reformatFile", { path: "/p/a.py" }]);
-    expect(reformat([node("/p/bin", true)])).toEqual(["code.reformatFiles", { files: [], directories: ["/p/bin"] }]);
-    expect(reformat([node("/p/a.sh"), node("/p/b.sh")])).toEqual([
-      "code.reformatFiles",
-      { files: ["/p/a.sh", "/p/b.sh"], directories: [] },
-    ]);
-    expect(reformat([node("/p/a.sh"), node("/p/lib", true)])).toEqual([
-      "code.reformatFiles",
-      { files: ["/p/a.sh"], directories: ["/p/lib"] },
-    ]);
-    expect(reformat([node(ROOT, true, true)])).toEqual(["code.reformatFiles", { files: [], directories: [ROOT] }]);
+    expect(reformat([node("/p/bin", true)])).toBeUndefined();
+    expect(reformat([node("/p/a.sh"), node("/p/b.sh")])).toBeUndefined();
+    expect(reformat([node(ROOT, true, true)])).toBeUndefined();
   });
 
   it("offers Import Module from Existing Sources on the project root only", () => {

@@ -44,8 +44,6 @@ const DIFF_SIZE: (f64, f64) = (1100.0, 720.0);
 const DIFF_MIN_SIZE: (f64, f64) = (640.0, 360.0);
 const EDITOR_SIZE: (f64, f64) = (1100.0, 720.0);
 const EDITOR_MIN_SIZE: (f64, f64) = (640.0, 360.0);
-const DEPLOYMENT_SIZE: (f64, f64) = (1400.0, 900.0);
-const DEPLOYMENT_MIN_SIZE: (f64, f64) = (800.0, 500.0);
 const NEW_PROJECT_SIZE: (f64, f64) = (860.0, 620.0);
 const NEW_PROJECT_MIN_SIZE: (f64, f64) = (720.0, 480.0);
 const CLONE_SIZE: (f64, f64) = (920.0, 620.0);
@@ -83,9 +81,6 @@ pub struct Launch {
     /// Files requested after the pending diff take focus after it opens.
     #[serde(default)]
     pub diff_before_files: bool,
-    /// Deployment windows: the server and local selection to compare.
-    #[serde(default)]
-    pub deployment: Option<DeploymentLaunch>,
     /// Editor windows: the file to show (Open in New Window → lightweight aux editor).
     #[serde(default)]
     pub editor: Option<Box<EditorLaunch>>,
@@ -112,14 +107,6 @@ pub struct EditorLaunch {
     pub end_line: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_column: Option<u32>,
-}
-
-/// Local files to compare with a deployment server (Sync with Deployed).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct DeploymentLaunch {
-    /// Deployment server id.
-    pub server: String,
-    pub paths: Vec<ide_core::IpcPath>,
 }
 
 /// A Git revision and how the comparison window names it.
@@ -657,7 +644,6 @@ pub enum AuxKind {
     Comparison,
     Diff,
     Editor,
-    Deployment,
     ToolWindow,
     NewProject,
     Clone,
@@ -665,12 +651,11 @@ pub enum AuxKind {
 }
 
 impl AuxKind {
-    const ALL: [AuxKind; 9] = [
+    const ALL: [AuxKind; 8] = [
         AuxKind::Settings,
         AuxKind::Comparison,
         AuxKind::Diff,
         AuxKind::Editor,
-        AuxKind::Deployment,
         AuxKind::ToolWindow,
         AuxKind::NewProject,
         AuxKind::Clone,
@@ -684,7 +669,6 @@ impl AuxKind {
             AuxKind::Comparison => "comparison",
             AuxKind::Diff => "diff",
             AuxKind::Editor => "editor",
-            AuxKind::Deployment => "deployment",
             AuxKind::ToolWindow => "toolwindow",
             AuxKind::NewProject => "new-project",
             AuxKind::Clone => "clone",
@@ -725,7 +709,6 @@ impl AuxKind {
             AuxKind::Comparison => COMPARISON_MIN_SIZE,
             AuxKind::Diff => DIFF_MIN_SIZE,
             AuxKind::Editor => EDITOR_MIN_SIZE,
-            AuxKind::Deployment => DEPLOYMENT_MIN_SIZE,
             AuxKind::ToolWindow => (200.0, 120.0),
             AuxKind::NewProject => NEW_PROJECT_MIN_SIZE,
             AuxKind::Clone => CLONE_MIN_SIZE,
@@ -739,7 +722,6 @@ impl AuxKind {
             AuxKind::Comparison => COMPARISON_SIZE,
             AuxKind::Diff => DIFF_SIZE,
             AuxKind::Editor => EDITOR_SIZE,
-            AuxKind::Deployment => DEPLOYMENT_SIZE,
             AuxKind::ToolWindow => (560.0, 420.0),
             AuxKind::NewProject => NEW_PROJECT_SIZE,
             AuxKind::Clone => CLONE_SIZE,
@@ -2220,7 +2202,7 @@ pub fn open_auxiliary_window(app: &AppHandle, caller: &WebviewWindow, aux: AuxWi
     // parent link. AppKit child windows can disappear when dragged to another
     // display's Space, so macOS keeps it too. Linux links only dialogs: the
     // window manager keeps a child above its parent, so a diff, comparison,
-    // editor or deployment window would cover the project window that Jump to
+    // editor window would cover the project window that Jump to
     // Source raises and focuses (IDEA's diff windows are independent frames).
     #[cfg(target_os = "linux")]
     let builder = builder.and_then(|b| if aux.kind.dialog() { b.parent(&parent) } else { Ok(b) });
@@ -2415,30 +2397,6 @@ pub fn open_editor_window(
             size: AuxKind::Editor.default_size(),
             min_size: AuxKind::Editor.min_size(),
             launch: Launch { editor: Some(Box::new(editor)), ..Default::default() },
-            background,
-        },
-    )
-}
-
-/// Opens (or focuses and hands over to) the project window's Sync with Deployed window: local
-/// files next to their copies on a deployment server, like IDEA's.
-pub fn open_deployment_window(
-    app: &AppHandle,
-    parent: &WebviewWindow,
-    server: String,
-    paths: Vec<PathBuf>,
-    background: Option<String>,
-) -> IdeResult<()> {
-    let paths = paths.into_iter().map(Into::into).collect();
-    open_auxiliary_window(
-        app,
-        parent,
-        AuxWindow {
-            kind: AuxKind::Deployment,
-            title: "Sync with Deployed",
-            size: AuxKind::Deployment.default_size(),
-            min_size: AuxKind::Deployment.min_size(),
-            launch: Launch { deployment: Some(DeploymentLaunch { server, paths }), ..Default::default() },
             background,
         },
     )
@@ -4066,7 +4024,6 @@ mod tests {
         assert_eq!(auxiliary("comparison-project-2-14"), Some((AuxKind::Comparison, "project-2")));
         assert_eq!(auxiliary("diff-project-2-3"), Some((AuxKind::Diff, "project-2")));
         assert_eq!(auxiliary("editor-project-2-3"), Some((AuxKind::Editor, "project-2")));
-        assert_eq!(auxiliary("deployment-project-2"), Some((AuxKind::Deployment, "project-2")));
         assert_eq!(auxiliary("new-project-project-2"), Some((AuxKind::NewProject, "project-2")));
         assert_eq!(auxiliary("new-project-main"), Some((AuxKind::NewProject, "main")));
         assert_eq!(auxiliary("clone-project-2"), Some((AuxKind::Clone, "project-2")));
@@ -4078,15 +4035,7 @@ mod tests {
         assert_eq!(state_key("diff-main-3"), "diff");
         assert_eq!(state_key("editor-main-3"), "editor");
         assert_eq!(state_key("project-3"), "project-3");
-        let labels = [
-            "comparison-main-0",
-            "diff-main-1",
-            "editor-main-2",
-            "project-2",
-            "main",
-            "settings-main",
-            "deployment-project-2",
-        ];
+        let labels = ["comparison-main-0", "diff-main-1", "editor-main-2", "project-2", "main", "settings-main"];
         assert_eq!(sorted_labels(labels.into_iter().filter(|l| auxiliary_parent(l).is_none())), ["main", "project-2"]);
     }
 
@@ -4109,9 +4058,6 @@ mod tests {
             ("comparison-main-0", "app.quit", Parent { label: "main", raise: false }),
             ("comparison-main-0", "editor.closeTab", Close),
             ("diff-main-1", "vcs.diff.next", Own),
-            // Its page has no About: before, choosing it there did nothing.
-            ("deployment-main", "app.about", Parent { label: "main", raise: true }),
-            ("deployment-main", "vcs.diff.next", Own),
             // ⌘` from any window, its page's actions and a dialog's parent notwithstanding.
             ("main", "window.next", Own),
             ("diff-main-1", "window.next", CycleWindows { forward: true }),
@@ -4121,7 +4067,6 @@ mod tests {
             // Application actions no auxiliary page registers run in its project window.
             ("diff-main-1", "app.about", Parent { label: "main", raise: true }),
             ("editor-project-2-4", "file.openFile", Parent { label: "project-2", raise: true }),
-            ("deployment-main", "help.showLog", Parent { label: "main", raise: true }),
             ("comparison-main-0", "file.openRecentProject", Parent { label: "main", raise: true }),
             ("diff-main-1", "view.toggleTheme", Parent { label: "main", raise: false }),
             ("main", "app.about", Own),
@@ -4188,11 +4133,9 @@ mod tests {
             "settings",
             "comparison",
             "diff",
-            "deployment",
             "settings-main",
             "comparison-project-2-0",
             "diff-main-9",
-            "deployment-main",
             "new-project-main",
             "clone-main",
             "connect-main",

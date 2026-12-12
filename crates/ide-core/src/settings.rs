@@ -62,8 +62,6 @@ pub struct Settings {
     /// Tools › SSH Configurations.
     pub ssh: SshSettings,
     pub remote_development: RemoteDevelopmentSettings,
-    /// Build, Execution, Deployment › Deployment.
-    pub deployment: DeploymentSettings,
     /// Build, Execution, Deployment › Run Targets.
     pub run_targets: Vec<RunTarget>,
     pub cmake: CMakeSettings,
@@ -417,7 +415,6 @@ impl Default for Settings {
             spelling: SpellingSettings::default(),
             ssh: SshSettings::default(),
             remote_development: RemoteDevelopmentSettings::default(),
-            deployment: DeploymentSettings::default(),
             run_targets: Vec::new(),
             cmake: CMakeSettings::default(),
             toolchains: Vec::new(),

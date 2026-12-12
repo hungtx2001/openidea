@@ -3,7 +3,6 @@ import type { MenuItem } from "@/ui/Menu";
 import type { DragData } from "@/ui/pointerDrag";
 import { create } from "zustand";
 import type { EditorKindContribution } from "./editor";
-import type { ServiceViewContribution } from "./services";
 
 export type ToolWindowAnchor = "left" | "right" | "bottom";
 
@@ -58,7 +57,7 @@ export interface ToolWindowContribution {
   stripe?: "shown" | "onUse";
   /**
    * Whether the open project uses it (a .NET or Android one): when not, it stays out of the
-   * stripe's "…" and the phone's More (`toolwindows/availability`); actions still open it.
+   * stripe's "…" (`toolwindows/availability`); actions still open it.
    */
   appliesToProject?: () => Promise<boolean>;
   /**
@@ -129,7 +128,6 @@ interface Contributions {
   overlays: Map<string, OverlayContribution>;
   editorKinds: Map<string, EditorKindContribution>;
   titleItems: Map<string, TitleItemContribution>;
-  serviceViews: Map<string, ServiceViewContribution>;
 }
 
 export const useContributions = create<Contributions>(() => ({
@@ -139,7 +137,6 @@ export const useContributions = create<Contributions>(() => ({
   overlays: new Map(),
   editorKinds: new Map(),
   titleItems: new Map(),
-  serviceViews: new Map(),
 }));
 
 function register<K extends keyof Contributions>(
@@ -168,7 +165,6 @@ export const registerOverlay = (c: OverlayContribution) => register("overlays", 
 
 export const registerEditorKind = (c: EditorKindContribution) => register("editorKinds", c.kind, c);
 export const registerTitleItem = (c: TitleItemContribution) => register("titleItems", c.id, c);
-export const registerServiceView = (c: ServiceViewContribution) => register("serviceViews", c.id, c);
 
 // ---------------------------------------------------------------------------
 // Workbench slots: single components owned by one feature.

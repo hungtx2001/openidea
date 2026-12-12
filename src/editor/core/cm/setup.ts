@@ -71,7 +71,6 @@ import { overwriteField } from "./overwrite";
 import { imeSyllableSpaces } from "./imeCommit";
 import { stickySelectionField } from "./stickySelection";
 import { horizontalScrollHold } from "./horizontalScrollHold";
-import { shownLineNumbers } from "./lineNumberOptions";
 import { lineNumberMarkersOnly, relativeLineNumbers } from "./relativeLineNumbers";
 import { clipboardDocumentPath, clipboardFilesExtension } from "./clipboard";
 import { primarySelectionYield } from "./primarySelection";
@@ -269,7 +268,7 @@ export function heavyExtension(
 }
 
 export function lineNumbersExtension(settings: EditorSettings | undefined, override?: boolean | null): Extension {
-  const a = shownLineNumbers(prefsOf(settings).appearance);
+  const a = prefsOf(settings).appearance;
   if (isDistractionFree()) return [];
   if (!(override ?? a.lineNumbers)) return lineNumberMarkersOnly();
   return a.lineNumberMode === "relative" || a.lineNumberMode === "hybrid"

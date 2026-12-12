@@ -1,18 +1,16 @@
 /**
  * A hidden tab keeps its view, detached (`slot.ts`). Changes made while it is hidden go into
- * that view, so everything living in it (plugins, Vim, held references) carries on, and a
+ * that view, so everything living in it (plugins, held references) carries on, and a
  * reload replacing the whole text must not make the detached view draw every line.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagnosticCount } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
-import { getCM, Vim } from "@replit/codemirror-vim";
 import type { Diagnostic } from "@/bindings";
 import { registerEditorContribution, type EditorDocContext } from "@/editor/api";
 import * as lsp from "@/editor/lsp/lsp";
 import { diagnosticsExtension, setFileDiagnostics } from "@/editor/lsp/diagnostics";
 import { formatDocument } from "@/editor/lsp/format";
-import { vimExtension } from "@/features/vim/engine";
 import { createMemoryBackend } from "../backend";
 import { _resetLanguages } from "../cm/languages";
 import { DocumentManager, useDocMeta } from "./document";
@@ -137,18 +135,6 @@ describe("a hidden tab's kept view", () => {
     const shown = slot.mount(document.body);
     await settle();
     expect(diagnosticCount(shown.state)).toBe(0);
-  });
-
-  it("keeps Vim's insert mode across a hidden reload", async () => {
-    const { slot, reload } = await open("/p/a.txt", "one\ntwo\n", (ctx) => vimExtension(ctx));
-    const view = slot.mount(document.body);
-    const cm = getCM(view)!;
-    Vim.handleKey(cm as never, "i", "user");
-    expect(cm.state.vim?.insertMode).toBe(true);
-    slot.unmount();
-    reload("one\ntwo\nthree\n");
-    const shown = slot.mount(document.body);
-    expect(getCM(shown)?.state.vim?.insertMode).toBe(true);
   });
 
   it("shows the same view again at its scroll offset", async () => {

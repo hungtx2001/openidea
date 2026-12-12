@@ -53,7 +53,6 @@ import { EnvDialog } from "./EnvDialog";
 import { useBuildModel } from "@/platform/buildModel";
 import { COMPOUND, formParams, terminalApplies, withParams } from "./types";
 import { frameworkFor } from "./testing";
-import { TomcatSettings } from "./TomcatSettings";
 import styles from "./Run.module.css";
 
 /** Options "Modify options" adds to the form: value fields (shown once added) and flags (chips). */
@@ -343,7 +342,7 @@ export function ConfigForm({
   }
 
   const compound = config.kind === COMPOUND;
-  const fullCustomForm = config.kind === "tomcat" || (!!type?.customForm && type.customFormLayout === "full");
+  const fullCustomForm = !!type?.customForm && type.customFormLayout === "full";
   const buildPolicyApplies = (c: RunConfig) => isJvmApplication(c) || c.kind === "maven" || c.kind === "gradle";
   // A compound starts no process of its own.
   const noProcess = compound;
@@ -430,7 +429,7 @@ export function ConfigForm({
       )}
       {!template && (
         <div className={clsx(styles.formHeader, fullCustomForm && styles.formHeaderTomcat)}>
-          <Field label={config.kind === "tomcat" ? "Name:" : "Name"} error={errors.name}>
+          <Field label="Name" error={errors.name}>
             <div className={styles.nameControl}>
               <Input
                 value={config.name}
@@ -450,9 +449,7 @@ export function ConfigForm({
           </Field>
         </div>
       )}
-      {config.kind === "tomcat" ? (
-        <TomcatSettings config={config} all={all} onChange={onChange} />
-      ) : CustomForm && type?.customFormLayout === "full" ? (
+      {CustomForm && type?.customFormLayout === "full" ? (
         <CustomForm
           config={config}
           all={all}

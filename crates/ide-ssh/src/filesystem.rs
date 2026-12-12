@@ -1,31 +1,20 @@
-//! Filesystem operations shared by deployment and remote development bootstrap.
-use crate::ftp::FtpFs;
+//! Filesystem operations of remote development bootstrap.
 use crate::sftp::{RemoteEntry, SftpFs};
-use ide_core::remote_settings::FtpConnection;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use russh_sftp::client::SftpSession;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::Path;
 
+/// Where a remote file browser reads from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FsConnection {
-    Sftp {
-        ssh: String,
-    },
-    /// `server`: the deployment server whose saved password is used.
-    Ftp {
-        server: String,
-        secure: bool,
-        ftp: FtpConnection,
-    },
-    Local,
+    Sftp { ssh: String },
 }
 
 pub enum RemoteFs {
     Sftp(SftpFs),
-    Ftp(FtpFs),
     Local,
 }
 
@@ -47,14 +36,13 @@ impl RemoteFs {
     pub async fn tree(&self, dir: &str, prune: &[String]) -> Option<Vec<RemoteEntry>> {
         match self {
             Self::Sftp(fs) => fs.tree(dir, prune).await,
-            Self::Ftp(_) | Self::Local => None,
+            Self::Local => None,
         }
     }
 
     pub async fn home(&self) -> IdeResult<String> {
         match self {
             Self::Sftp(fs) => fs.home().await,
-            Self::Ftp(fs) => Ok(fs.home()),
             Self::Local => {
                 dirs::home_dir().map(|p| path_string(&p)).ok_or_else(|| IdeError::invalid("Home folder is unavailable"))
             }
@@ -64,7 +52,6 @@ impl RemoteFs {
     pub async fn resolve(&self, path: &str) -> IdeResult<String> {
         match self {
             Self::Sftp(fs) => fs.resolve(path).await,
-            Self::Ftp(fs) => Ok(fs.resolve(path)),
             Self::Local => {
                 let expanded = crate::expand(path.trim());
                 let path = if path.trim().is_empty() || path.trim() == "~" {
@@ -81,7 +68,6 @@ impl RemoteFs {
     pub async fn stat(&self, path: &str) -> IdeResult<Option<RemoteEntry>> {
         match self {
             Self::Sftp(fs) => fs.stat(path).await,
-            Self::Ftp(fs) => fs.stat(path).await,
             Self::Local => match tokio::fs::metadata(path).await {
                 Ok(meta) => Ok(Some(local_entry(path, meta).await?)),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -93,7 +79,6 @@ impl RemoteFs {
     pub async fn list(&self, dir: &str) -> IdeResult<Vec<RemoteEntry>> {
         match self {
             Self::Sftp(fs) => fs.list(dir).await,
-            Self::Ftp(fs) => fs.list(dir).await,
             Self::Local => {
                 let mut read = tokio::fs::read_dir(dir).await?;
                 let mut entries = Vec::new();
@@ -112,7 +97,6 @@ impl RemoteFs {
     pub async fn read(&self, path: &str) -> IdeResult<Vec<u8>> {
         match self {
             Self::Sftp(fs) => fs.read(path).await,
-            Self::Ftp(fs) => fs.read(path).await,
             Self::Local => Ok(tokio::fs::read(path).await?),
         }
     }
@@ -120,7 +104,6 @@ impl RemoteFs {
     pub async fn write(&self, path: &str, data: &[u8], mtime: Option<u32>) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.write(path, data, mtime).await,
-            Self::Ftp(fs) => fs.write(path, data, mtime).await,
             Self::Local => {
                 if let Some(parent) = Path::new(path).parent() {
                     tokio::fs::create_dir_all(parent).await?;
@@ -137,7 +120,6 @@ impl RemoteFs {
     pub async fn upload(&self, local: &Path, remote: &str, preserve_time: bool) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.upload(local, remote, preserve_time).await,
-            Self::Ftp(fs) => fs.upload(local, remote, preserve_time).await,
             Self::Local => {
                 reject_same_file(local, Path::new(remote)).await?;
                 copy_file(local, Path::new(remote)).await?;
@@ -156,7 +138,6 @@ impl RemoteFs {
         }
         match self {
             Self::Sftp(fs) => fs.upload_new(local, remote, cancel).await,
-            Self::Ftp(fs) => fs.upload_new(local, remote, cancel).await,
             Self::Local => {
                 let mut input = tokio::fs::File::open(local).await?;
                 let mut output = tokio::fs::OpenOptions::new().write(true).create_new(true).open(remote).await?;
@@ -180,7 +161,6 @@ impl RemoteFs {
     pub async fn symlink(&self, target: &str, link: &str) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.symlink(target, link).await,
-            Self::Ftp(_) => Err(IdeError::invalid("Cannot create a symbolic link over FTP")),
             #[cfg(unix)]
             Self::Local => Ok(tokio::fs::symlink(target, link).await?),
             #[cfg(not(unix))]
@@ -191,7 +171,6 @@ impl RemoteFs {
     pub async fn create_dir(&self, path: &str) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.create_dir(path).await,
-            Self::Ftp(fs) => fs.create_dir(path).await,
             Self::Local => Ok(tokio::fs::create_dir(path).await?),
         }
     }
@@ -199,7 +178,6 @@ impl RemoteFs {
     pub async fn download(&self, remote: &str, local: &Path) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.download(remote, local).await,
-            Self::Ftp(fs) => fs.download(remote, local).await,
             Self::Local => {
                 reject_same_file(Path::new(remote), local).await?;
                 copy_file(Path::new(remote), local).await
@@ -213,17 +191,6 @@ impl RemoteFs {
         }
         match self {
             Self::Sftp(fs) => fs.download_cancellable(remote, local, cancel).await,
-            Self::Ftp(fs) => {
-                let result = tokio::select! {
-                    biased;
-                    _ = cancel.cancelled() => Err(IdeError::cancelled()),
-                    r = fs.download(remote, local) => r,
-                };
-                if result.is_err() {
-                    let _ = tokio::fs::remove_file(local).await;
-                }
-                result
-            }
             Self::Local => {
                 reject_same_file(Path::new(remote), local).await?;
                 if let Some(parent) = local.parent() {
@@ -246,7 +213,6 @@ impl RemoteFs {
     pub async fn mkdir_all(&self, path: &str) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.mkdir_all(path).await,
-            Self::Ftp(fs) => fs.mkdir_all(path).await,
             Self::Local => Ok(tokio::fs::create_dir_all(path).await?),
         }
     }
@@ -254,7 +220,6 @@ impl RemoteFs {
     pub async fn remove(&self, path: &str) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.remove(path).await,
-            Self::Ftp(fs) => fs.remove(path).await,
             Self::Local => {
                 let meta = tokio::fs::symlink_metadata(path).await?;
                 if meta.is_dir() {
@@ -270,7 +235,6 @@ impl RemoteFs {
     pub async fn rename(&self, from: &str, to: &str) -> IdeResult<()> {
         match self {
             Self::Sftp(fs) => fs.rename(from, to).await,
-            Self::Ftp(fs) => fs.rename(from, to).await,
             Self::Local => Ok(tokio::fs::rename(from, to).await?),
         }
     }
@@ -316,7 +280,6 @@ impl RemoteFs {
     pub async fn close(&self) {
         match self {
             Self::Sftp(fs) => fs.close().await,
-            Self::Ftp(fs) => fs.close().await,
             Self::Local => {}
         }
     }
@@ -344,7 +307,7 @@ pub(crate) async fn copy_stream(
     }
 }
 
-/// Copies without holding the file in memory: deployments can include large archives.
+/// Copies without holding the file in memory: downloads and imports can include large archives.
 async fn copy_file(from: &Path, to: &Path) -> IdeResult<()> {
     if let Some(parent) = to.parent() {
         tokio::fs::create_dir_all(parent).await?;

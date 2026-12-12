@@ -312,7 +312,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
                 "diffWindow": null,
                 "diff": null,
                 "diffBeforeFiles": false,
-                "deployment": null,
                 "editor": null
             }))
         }

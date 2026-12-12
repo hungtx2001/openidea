@@ -13,8 +13,20 @@ import type { RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { ConfigForm } from "./ConfigForm";
-import { tomcatType } from "./tomcat";
 import { newConfigOfType } from "./types";
+import type { RunConfigTypeContribution } from "@/workbench/contributions";
+
+const browseType: RunConfigTypeContribution = {
+  id: "browse-fields",
+  label: "Browse Fields",
+  icon: "file",
+  defaults: { home: "/opt/home", path: "/work/app/app.war" },
+  fields: [
+    { key: "home", label: "Home directory", browse: "directory" },
+    { key: "path", label: "File path", browse: "file" },
+  ],
+  commandLine: () => null,
+};
 
 const config: RunConfig = {
   id: "app",
@@ -60,21 +72,21 @@ describe("path fields", () => {
 
   it("pick a file or a directory for a configuration type's path fields", async () => {
     useProject.setState({ project: { root: "/work/app" } as never });
-    const tomcat = { ...newConfigOfType(tomcatType, []), kind: "tomcat-fields", params: { deployment: "war" } };
+    const typed = newConfigOfType(browseType, []);
     const onChange = vi.fn();
-    render(<ConfigForm config={tomcat} all={[]} type={tomcatType} errors={{}} onChange={onChange} modifyRequest={0} />);
-    const home = screen.getByRole("textbox", { name: "Tomcat installation directory" });
-    open.mockResolvedValue("/opt/tomcat");
+    render(<ConfigForm config={typed} all={[]} type={browseType} errors={{}} onChange={onChange} modifyRequest={0} />);
+    const home = screen.getByRole("textbox", { name: "Home directory" });
+    open.mockResolvedValue("/opt/home");
     fireEvent.click(home.parentElement!.querySelector("button")!);
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(
-        expect.objectContaining({ params: expect.objectContaining({ tomcatHome: "/opt/tomcat" }) }),
+        expect.objectContaining({ params: expect.objectContaining({ home: "/opt/home" }) }),
       ),
     );
     expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ directory: true }));
-    const war = screen.getByRole("textbox", { name: "Deployment path" });
+    const file = screen.getByRole("textbox", { name: "File path" });
     open.mockResolvedValue("/work/app/build/app.war");
-    fireEvent.click(war.parentElement!.querySelector("button")!);
+    fireEvent.click(file.parentElement!.querySelector("button")!);
     await waitFor(() => expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ directory: false })));
   });
 });

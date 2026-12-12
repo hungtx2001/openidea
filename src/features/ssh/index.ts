@@ -7,14 +7,7 @@ import { executeAction, registerActions } from "@/platform/actions";
 import { useAskpass } from "./askpass";
 import { activateAskpassPrompts } from "./askpassPrompts";
 import { startPasswordMigrationNotice } from "./passwordMigration";
-import {
-  browseSshHost,
-  chooseSshHostToBrowse,
-  chooseSshSession,
-  sessionArg,
-  SSH_SETTINGS_PAGE,
-  startSshSession,
-} from "./session";
+import { chooseSshSession, sessionArg, SSH_SETTINGS_PAGE, startSshSession } from "./session";
 
 export function activate(): () => void {
   const disposers = [
@@ -33,20 +26,6 @@ export function activate(): () => void {
         run: ({ arg }) => {
           const { id, cwd } = sessionArg(arg);
           return id ? startSshSession(id, cwd) : chooseSshSession();
-        },
-      },
-      {
-        id: "ssh.browseHost",
-        title: "Browse SSH Host…",
-        description:
-          "Opens the Remote Host file browser for an SSH configuration (`arg`: its id; otherwise a chooser).",
-        category: "Tools",
-        icon: "folder",
-        keywords: ["ssh", "remote", "sftp", "files", "browser", "host", "finder"],
-        run: ({ arg }) => {
-          const { id } = sessionArg(arg);
-          if (id) browseSshHost(id);
-          else chooseSshHostToBrowse();
         },
       },
       {

@@ -13,7 +13,6 @@ import type {
   LanguageCodeStyle,
   LanguageInfo,
 } from "@/bindings";
-import { actionToggled, executeAction, getAction } from "@/platform/actions";
 import { customSchemes } from "@/platform/colorScheme";
 import { createFontProbeCanvas, fontsLoaded, monoFontFamily } from "@/platform/fonts";
 import { tx } from "@/platform/i18n";
@@ -54,8 +53,6 @@ export interface JetBrainsImportPlan {
   unmappedInspections: string[];
   /** Imported named inspection profiles, offered for the open project after the import. */
   inspectionProfiles?: { id: string; name: string }[];
-  /** The JetBrains IDE has IdeaVim enabled: turn on the built-in Vim emulation. */
-  vim?: boolean;
   /** Custom live templates are committed once after confirmation, not through settings writes. */
   liveTemplates?: JetBrainsTemplateImport;
 }
@@ -511,14 +508,6 @@ export async function planJetBrainsImport(
 
   const has = (prefix: string) => bundle.entries.some((e) => e.startsWith(prefix));
   if (has("codestyles/")) plan.skipped.push(tx("Code Style options other than Tabs and Indents"));
-  if (bundle.files["installed.txt"]) {
-    const enabled = bundle.files["installed.txt"].split(/\r?\n/).map((l) => l.trim());
-    const disabled = new Set((bundle.files["disabled_plugins.txt"] ?? "").split(/\r?\n/).map((l) => l.trim()));
-    if (enabled.includes("IdeaVIM") && !disabled.has("IdeaVIM")) {
-      plan.vim = true;
-      plan.rows.push({ label: tx("Enable Vim emulation"), value: onOff(true) });
-    }
-  }
   return plan;
 }
 
@@ -571,7 +560,7 @@ export async function importJetBrainsSettings(path: string) {
       value: tx`${imported} new, ${groups} new project groups, ${missing} skipped (folder missing)`,
     });
   }
-  if (!plan.writes.length && !plan.liveTemplates?.templates.length && !plan.vim && !hasRecent) {
+  if (!plan.writes.length && !plan.liveTemplates?.templates.length && !hasRecent) {
     const details = [...plan.invalid, ...(plan.liveTemplates?.skipped ?? [])].join(", ");
     notifications().notify({
       level: "warning",
@@ -594,7 +583,6 @@ export async function importJetBrainsSettings(path: string) {
     settings = await call(commands.settingsSet("global", key, JSON.stringify(value)));
   if (plan.liveTemplates?.templates.length) saveImportedTemplates(plan.liveTemplates.templates);
   useProject.setState({ settings });
-  if (plan.vim && !actionToggled(getAction("vim.toggle"))) void executeAction("vim.toggle");
   const imported = hasRecent ? await call(commands.recentImportJetbrains(path, false)).catch(() => null) : null;
   if (imported) void loadRecent();
   notifications().notify({

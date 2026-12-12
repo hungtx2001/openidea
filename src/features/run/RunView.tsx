@@ -59,9 +59,7 @@ import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutte
 import { configIcon } from "./configs";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
-import { SERVICES_WINDOW } from "@/workbench/contributions";
 import { ContributedToolbar } from "@/workbench/ContributedToolbar";
-import { TomcatSessionPanel } from "./TomcatSessionPanel";
 
 const TEST_SPLIT_DEFAULTS = {
   horizontal: { tests: 34, console: 66 },
@@ -75,7 +73,7 @@ function failed(s: RunSession): boolean {
 /**
  * Tab icon, IDEA's three states: the green execution arrow while the process is alive,
  * the red error badge for a failed exit, and once the process ended the run
- * configuration's own icon (Services keeps the same model, see services.tsx).
+ * configuration's own icon.
  */
 export function sessionIcon(s: RunSession): string {
   if (isLive(s)) return s.config.isTest ? "check" : "run";
@@ -84,21 +82,11 @@ export function sessionIcon(s: RunSession): string {
   return configIcon(s.config);
 }
 
-export function SessionPanel({
-  session,
-  showLifecycle = true,
-}: {
-  session: RunSession;
-  /** False in the Services detail: the window's own toolbar already offers Run/Stop for the selection. */
-  showLifecycle?: boolean;
-}) {
-  if (session.config.kind === "tomcat") {
-    return <TomcatSessionPanel session={session} showLifecycle={showLifecycle} />;
-  }
-  return <DefaultSessionPanel session={session} showLifecycle={showLifecycle} />;
+export function SessionPanel({ session }: { session: RunSession }) {
+  return <DefaultSessionPanel session={session} />;
 }
 
-function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSession; showLifecycle?: boolean }) {
+function DefaultSessionPanel({ session }: { session: RunSession }) {
   const version = useRun((s) => s.versions[session.id] ?? 0);
   const rt = runtime(session.id);
   const [follow, setFollow] = useState(true);
@@ -124,10 +112,10 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
   const fullToolbarWidth = 228 + 26 * ((hasTests ? 1 : 2) + 2 * Number(hasFlutterActions));
   useLayoutEffect(() => {
     const pane = body.current;
-    if (!hasRuntime || !pane || (!showLifecycle && !hasTests)) return;
+    if (!hasRuntime || !pane) return;
     const measure = () => {
       const width = pane.clientWidth;
-      if (showLifecycle) setCompactToolbar(width < fullToolbarWidth);
+      setCompactToolbar(width < fullToolbarWidth);
       if (hasTests) setStackedTests(width < 560);
     };
     measure();
@@ -135,7 +123,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
     const resize = new ResizeObserver(measure);
     resize.observe(pane);
     return () => resize.disconnect();
-  }, [hasRuntime, hasTests, showLifecycle, fullToolbarWidth]);
+  }, [hasRuntime, hasTests, fullToolbarWidth]);
   useLayoutEffect(() => {
     if (hasTests) testSplit.current?.setLayout(testLayouts.current[testOrientation]);
   }, [hasTests, testOrientation]);
@@ -180,7 +168,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
   }, [selectedTest, rt, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rt) return null;
-  const overflowConsoleToggles = showLifecycle && compactToolbar && !rt.terminal;
+  const overflowConsoleToggles = compactToolbar && !rt.terminal;
   const consoleToggles = [
     { label: "Scroll to End", icon: "scroll-to-end", checked: follow, run: () => setFollow((v) => !v) },
     { label: "Soft-Wrap", icon: "soft-wrap", checked: softWrap, run: () => void setConsoleSoftWrap(!softWrap) },
@@ -253,7 +241,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
             container={container}
             onClear={() => clearConsole(session.id)}
             // A test run's Previous / Next Occurrence go through its failed tests.
-            occurrences={rt.tests ? undefined : showLifecycle ? "run" : SERVICES_WINDOW}
+            occurrences={rt.tests ? undefined : "run"}
             input={
               !testModel && acceptsInput(session)
                 ? {
@@ -272,54 +260,47 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
   );
 
   return (
-    <div className={clsx(styles.session, showLifecycle && styles.topToolbarSession)}>
-      <div
-        className={styles.toolbar}
-        role="toolbar"
-        aria-orientation={showLifecycle ? "horizontal" : "vertical"}
-        aria-label={tx("Run actions")}
-      >
-        {showLifecycle && (
-          <div className={styles.toolbarGroup}>
+    <div className={clsx(styles.session, styles.topToolbarSession)}>
+      <div className={styles.toolbar} role="toolbar" aria-orientation="horizontal" aria-label={tx("Run actions")}>
+        <div className={styles.toolbarGroup}>
+          <IconButton
+            icon="rerun"
+            title="Rerun"
+            shortcut={shortcutLabel("run.rerun")}
+            onClick={() => rerunSession(session.id)}
+          />
+          {!hasFlutterActions && stopButton}
+          {rt.tests && (
             <IconButton
               icon="rerun"
-              title="Rerun"
-              shortcut={shortcutLabel("run.rerun")}
-              onClick={() => rerunSession(session.id)}
+              tone="danger"
+              title="Rerun Failed Tests"
+              shortcut={shortcutLabel("run.rerunFailed")}
+              disabled={!canRerunFailed}
+              onClick={() => void rerunFailed(session.id)}
             />
-            {!hasFlutterActions && stopButton}
-            {rt.tests && (
-              <IconButton
-                icon="rerun"
-                tone="danger"
-                title="Rerun Failed Tests"
-                shortcut={shortcutLabel("run.rerunFailed")}
-                disabled={!canRerunFailed}
-                onClick={() => void rerunFailed(session.id)}
-              />
-            )}
+          )}
 
-            {hasFlutterActions && (
-              <>
-                {stopButton}
-                <IconButton
-                  icon="hot-reload"
-                  title="Hot Reload"
-                  shortcut={shortcutLabel("run.flutterHotReload")}
-                  disabled={!reloadable}
-                  onClick={() => hotReload(session.id)}
-                />
-                <IconButton
-                  icon="refresh"
-                  title="Hot Restart"
-                  shortcut={shortcutLabel("run.flutterHotRestart")}
-                  disabled={!reloadable}
-                  onClick={() => hotRestart(session.id)}
-                />
-              </>
-            )}
-          </div>
-        )}
+          {hasFlutterActions && (
+            <>
+              {stopButton}
+              <IconButton
+                icon="hot-reload"
+                title="Hot Reload"
+                shortcut={shortcutLabel("run.flutterHotReload")}
+                disabled={!reloadable}
+                onClick={() => hotReload(session.id)}
+              />
+              <IconButton
+                icon="refresh"
+                title="Hot Restart"
+                shortcut={shortcutLabel("run.flutterHotRestart")}
+                disabled={!reloadable}
+                onClick={() => hotRestart(session.id)}
+              />
+            </>
+          )}
+        </div>
         <div className={styles.toolbarGroup}>
           {!rt.terminal && (
             <>
@@ -361,32 +342,22 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
           />
         </div>
         <div className={styles.toolbarGroup}>
-          {showLifecycle ? (
-            <>
-              <IconButton
-                ref={moreButton}
-                icon="more-horizontal"
-                title="More Actions"
-                aria-haspopup="menu"
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen((open) => !open)}
-              />
-              <Menu
-                open={moreOpen}
-                anchor={moreButton}
-                aria-label="More Actions"
-                placement="bottom-end"
-                items={moreItems}
-                onClose={() => setMoreOpen(false)}
-              />
-            </>
-          ) : (
-            <IconButton
-              icon="settings"
-              title="Edit Configurations…"
-              onClick={() => void executeAction("run.editConfigs", session.config.id)}
-            />
-          )}
+          <IconButton
+            ref={moreButton}
+            icon="more-horizontal"
+            title="More Actions"
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+          />
+          <Menu
+            open={moreOpen}
+            anchor={moreButton}
+            aria-label="More Actions"
+            placement="bottom-end"
+            items={moreItems}
+            onClose={() => setMoreOpen(false)}
+          />
         </div>
       </div>
       <div ref={body} className={styles.sessionBody}>

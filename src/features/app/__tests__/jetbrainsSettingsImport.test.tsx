@@ -75,8 +75,6 @@ it.each(["Cancel", "Import"])("confirms folder settings before applying them: %s
   expect(screen.getByText("17")).toBeInTheDocument();
   expect(screen.getAllByText("Custom")).toHaveLength(2);
 
-  expect(screen.getByText("Enable Vim emulation")).toBeInTheDocument();
-
   expect(set).not.toHaveBeenCalled();
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: button }));
@@ -102,7 +100,6 @@ it.each(["Cancel", "Import"])("confirms folder settings before applying them: %s
       "editor.lineHeight": 25,
     });
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Settings imported" }));
-    expect(execute).toHaveBeenCalledExactlyOnceWith("vim.toggle", undefined);
   }
 });
 

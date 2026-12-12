@@ -125,10 +125,3 @@ export function scrolledFromTop(target: Element | null, within: Element): boolea
   }
   return false;
 }
-
-/** iPhone and iPad, where the app gives the back swipe itself (Android's system does it). */
-export function isIOSDevice(): boolean {
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  );
-}

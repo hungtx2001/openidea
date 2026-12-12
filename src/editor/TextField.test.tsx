@@ -1,10 +1,8 @@
-/** The editor-based text field: Vim goes first on Escape, the field stays controlled. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+/** The editor-based text field: the field stays controlled and Esc leaves it. */
+import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { EditorView } from "@codemirror/view";
-import { activate as activateVim } from "@/features/vim";
-import { useVimSettings } from "@/features/vim/settings";
 import { TextField, type TextFieldHandle } from "./TextField";
 
 const contentOf = (label: string) => {
@@ -16,13 +14,6 @@ const contentOf = (label: string) => {
 const viewOf = (label: string): EditorView => {
   const view = EditorView.findFromDOM(contentOf(label));
   if (!view) throw new Error("not an editor field");
-  return view;
-};
-
-/** Waits until Vim mode's contribution has reached the field (the engine loads lazily). */
-const untilVim = async (label: string): Promise<EditorView> => {
-  const view = viewOf(label);
-  await vi.waitFor(() => expect(view.dom.getAttribute("data-openidea-vim")).toBeTruthy(), { timeout: 5000 });
   return view;
 };
 
@@ -72,10 +63,6 @@ function renderHandleField(label: string, initial: string) {
   render(<Holder />);
 }
 
-afterEach(() => {
-  useVimSettings.setState({ enabled: false, handlers: {} }, true);
-});
-
 describe("TextField", () => {
   it("is a focusable editor textbox that reports typed text", () => {
     const { onChange } = renderControlled("Field", "");
@@ -102,66 +89,13 @@ describe("TextField", () => {
     expect(view.state.doc.toString()).toBe("second");
   });
 
-  it("keeps the focus in the field while Vim is off and Esc still leaves it", () => {
+  it("keeps the focus in the field and Esc leaves it", () => {
     renderHandleField("Field", "text");
     const view = viewOf("Field");
     act(() => view.focus());
     expect(document.activeElement).toBe(view.contentDOM);
     fireEvent.keyDown(view.contentDOM, { key: "Escape" });
     expect(document.activeElement).not.toBe(view.contentDOM);
-  });
-
-  it("with Vim mode on, Esc leaves Insert mode and keeps the focus in the field", async () => {
-    useVimSettings.setState({ enabled: true, handlers: {} }, true);
-    const disposeVim = activateVim();
-    try {
-      renderHandleField("Field", "hello");
-      const view = await untilVim("Field");
-      act(() => view.focus());
-      fireEvent.keyDown(view.contentDOM, { key: "i" });
-      expect(view.dom.getAttribute("data-vim-mode")).toBe("insert");
-      fireEvent.keyDown(view.contentDOM, { key: "Escape" });
-      expect(view.dom.getAttribute("data-vim-mode")).toBe("normal");
-      expect(document.activeElement).toBe(view.contentDOM);
-    } finally {
-      disposeVim();
-    }
-  });
-
-  it("with Vim mode on, a further Esc in Normal mode returns the focus (explicit)", async () => {
-    useVimSettings.setState({ enabled: true, handlers: {} }, true);
-    const disposeVim = activateVim();
-    try {
-      renderHandleField("Field", "hello");
-      const view = await untilVim("Field");
-      act(() => view.focus());
-      fireEvent.keyDown(view.contentDOM, { key: "i" });
-      fireEvent.keyDown(view.contentDOM, { key: "Escape" });
-      expect(view.dom.getAttribute("data-vim-mode")).toBe("normal");
-      fireEvent.keyDown(view.contentDOM, { key: "Escape" });
-      expect(document.activeElement).not.toBe(view.contentDOM);
-    } finally {
-      disposeVim();
-    }
-  });
-
-  it("with Vim mode on, operators edit the field's text (dd)", async () => {
-    useVimSettings.setState({ enabled: true, handlers: {} }, true);
-    const disposeVim = activateVim();
-    try {
-      const { onChange } = renderControlled("Field", "subject\nbody");
-      const view = await untilVim("Field");
-      act(() => {
-        view.focus();
-        view.dispatch({ selection: { anchor: 0 } });
-      });
-      fireEvent.keyDown(view.contentDOM, { key: "d" });
-      fireEvent.keyDown(view.contentDOM, { key: "d" });
-      expect(view.state.doc.toString()).toBe("body");
-      expect(onChange).toHaveBeenLastCalledWith("body");
-    } finally {
-      disposeVim();
-    }
   });
 
   it("takes no edits while read-only, and reports caret moves that don't change the text", () => {
@@ -188,42 +122,6 @@ describe("TextField", () => {
     expect(contentOf("Field").getAttribute("contenteditable")).toBe("false");
     rerender(<Holder readOnly={false} />);
     expect(view.state.readOnly).toBe(false);
-  });
-
-  it("with Vim mode on, gives a key to onKeyDownFirst before Vim and to onKeyDown after it", async () => {
-    useVimSettings.setState({ enabled: true, handlers: {} }, true);
-    const disposeVim = activateVim();
-    const first = vi.fn((e: KeyboardEvent) => e.key === "ArrowDown");
-    const after = vi.fn((_e: KeyboardEvent) => false);
-    try {
-      function Holder() {
-        const [text, setText] = useState("one\ntwo");
-        return (
-          <TextField
-            path="test://field"
-            ariaLabel="Field"
-            value={text}
-            onChange={setText}
-            onKeyDownFirst={first}
-            onKeyDown={after}
-          />
-        );
-      }
-      render(<Holder />);
-      const view = await untilVim("Field");
-      act(() => view.focus());
-      act(() => view.dispatch({ selection: { anchor: 0 } }));
-      fireEvent.keyDown(view.contentDOM, { key: "ArrowDown" });
-      expect(first).toHaveBeenCalledTimes(1);
-      expect(view.state.selection.main.head).toBe(0);
-      fireEvent.keyDown(view.contentDOM, { key: "i" });
-      expect(view.dom.getAttribute("data-vim-mode")).toBe("insert");
-      fireEvent.keyDown(view.contentDOM, { key: "Escape" });
-      expect(view.dom.getAttribute("data-vim-mode")).toBe("normal");
-      expect(after.mock.calls.some(([e]) => e.key === "Escape" && !e.defaultPrevented)).toBe(false);
-    } finally {
-      disposeVim();
-    }
   });
 
   it("handles undo and redo from historyBeforeInput events", () => {

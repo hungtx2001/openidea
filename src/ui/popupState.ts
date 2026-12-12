@@ -97,19 +97,6 @@ export function isPopupOpen(): boolean {
   return layers.length + anonymous > 0;
 }
 
-/** Android Back belongs to the top layer before the mobile workbench. */
-export function backFromPopup(): boolean {
-  if (!isPopupOpen()) return false;
-  const back = layers.at(-1)?.back;
-  if (back) back();
-  else {
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-    );
-  }
-  return true;
-}
-
 export const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

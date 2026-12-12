@@ -27,7 +27,6 @@ export const EXPORTED_STORAGE = [
 /** IDE-level preferences kept in localStorage, exported with the settings as well. */
 const EXPORTED_KEYS = new Set([
   "openidea.projectTree.options",
-  "openidea.vim.v1",
   "openidea.vcs.diffOptions",
   "openidea.vcs.diffPreview",
   "openidea.vcs.branchesPopup.options",

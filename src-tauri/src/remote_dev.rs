@@ -30,7 +30,10 @@ pub async fn remote_bootstrap_list(
     ssh: String,
     path: String,
 ) -> IdeResult<Vec<ide_ssh::RemoteEntry>> {
-    state.remote.list(&ide_ssh::FsConnection::Sftp { ssh }, &path).await
+    let fs = ide_ssh::RemoteFs::new(state.ssh.session(&ssh).await?.sftp().await?);
+    let result = async { fs.list(&fs.resolve(&path).await?).await }.await;
+    fs.close().await;
+    result
 }
 
 /// Where a remote project lives and how the server there is reached.
@@ -105,13 +108,9 @@ pub struct Connection {
     pub server_version: String,
     pub commands: Vec<String>,
     /// Streaming arguments by connection-wide id: where their values go (each webview numbers
-    /// its own channels, a settings window shares this connection with its parent, and paired
-    /// phones' windows use it too).
+    /// its own channels, and a settings window shares this connection with its parent).
     channels: Channels,
     next_channel: std::sync::atomic::AtomicU64,
-    /// Paired phones' windows on this project (`mobile.rs`). The server knows them by these
-    /// labels, as views of the same project, and its events for them go to the phone.
-    pub(crate) phones: Mutex<Vec<String>>,
     /// Keeps the SSH connection alive; `None` for WSL and dev containers.
     session: Option<Arc<ide_ssh::Session>>,
     /// How to reach a dev container's ports; `None` for SSH and WSL.
@@ -209,43 +208,13 @@ impl Connection {
         self.channels.lock().insert(id, target);
         id
     }
-
-    /// Runs `cmd` on the server in `window`, one of the project's windows there.
-    pub(crate) async fn invoke(&self, window: &str, cmd: String, args: Value) -> IdeResult<Value> {
-        let call = Invoke { window: window.to_owned(), cmd, args };
-        invoke_reply(&self.peer, call)
-            .await
-            .map_err(|e| lost_connection_error(older_server_error(e, &self.server_version, &self.host), self))
-    }
 }
 
-/// An edit made in `source` (the desktop's window of `c` or one of its phones' windows) goes to
-/// the project's other windows as a patch: the server does not echo it back.
-pub(crate) fn mirror_edit(app: &AppHandle, c: &Connection, desktop: &str, source: &str, edit: MirroredEdit) {
+/// An edit made in `source` goes to the project's other windows as a patch: the server does not
+/// echo it back.
+pub(crate) fn mirror_edit(app: &AppHandle, _c: &Connection, _desktop: &str, source: &str, edit: MirroredEdit) {
     let MirroredEdit { doc, base_version, version, changes } = edit;
-    let windows = if ide_pair::scope_of(source).is_some() {
-        let mut windows = crate::events::document_edit_peers(app, desktop);
-        windows.push(desktop.to_owned());
-        windows
-    } else {
-        crate::events::document_edit_peers(app, source)
-    };
-    let phones: Vec<String> = c.phones.lock().iter().filter(|p| *p != source).cloned().collect();
-    if !phones.is_empty() {
-        let mobile = app.state::<AppState>().mobile.clone();
-        let event = ide_core::IdeEvent::DocPatched {
-            doc,
-            base_version,
-            version,
-            changes: changes.clone(),
-            workspace_edit: false,
-        };
-        for phone in phones {
-            if let Some(sink) = mobile.sink(&phone) {
-                sink.emit(event.clone());
-            }
-        }
-    }
+    let windows = crate::events::document_edit_peers(app, source);
     if !windows.is_empty() {
         crate::events::emit_document_edit(app, windows, doc, base_version, version, changes);
     }
@@ -292,11 +261,6 @@ impl Connections {
                     && (matches!(target, RemoteTarget::DevContainer { .. }) || c.root.trim_end_matches('/') == root)
             })
             .map(|(label, _)| label.clone())
-    }
-
-    /// Every connected window.
-    pub fn all(&self) -> Vec<(String, Arc<Connection>)> {
-        self.windows.lock().iter().map(|(w, c)| (w.clone(), c.clone())).collect()
     }
 
     /// Starts a connect for `window`. An older attempt can no longer publish.
@@ -473,40 +437,12 @@ struct ClientHandler {
     app: AppHandle,
     window: String,
     channels: Channels,
-    connection: Arc<std::sync::OnceLock<std::sync::Weak<Connection>>>,
     taken_over: Arc<AtomicBool>,
 }
 
 impl ClientHandler {
-    /// The server's windows are this window, and the phones' windows on its project, which it
-    /// knows by their own labels.
     fn deliver(&self, m: EventMessage) {
-        let phones = self
-            .connection
-            .get()
-            .and_then(std::sync::Weak::upgrade)
-            .map(|c| c.phones.lock().clone())
-            .unwrap_or_default();
-        let mobile = || self.app.state::<AppState>().mobile.clone();
-        match m.window.as_deref() {
-            Some(window) if ide_pair::scope_of(window).is_some() => {
-                if phones.iter().any(|p| p == window)
-                    && let Some(sink) = mobile().sink(window)
-                {
-                    sink.emit(m.event);
-                }
-            }
-            None if !phones.is_empty() => {
-                let mobile = mobile();
-                for phone in &phones {
-                    if let Some(sink) = mobile.sink(phone) {
-                        sink.emit(m.event.clone());
-                    }
-                }
-                TauriSink { app: self.app.clone(), window: Some(self.window.clone()) }.emit(m.event);
-            }
-            _ => TauriSink { app: self.app.clone(), window: Some(self.window.clone()) }.emit(m.event),
-        }
+        TauriSink { app: self.app.clone(), window: Some(self.window.clone()) }.emit(m.event);
     }
 }
 
@@ -828,13 +764,11 @@ pub async fn remote_connect(
     // the connection that one published — or put one back after it was dropped.
     let attempt = state.remote_dev.begin(&label);
     let channels: Channels = Arc::default();
-    let connection_slot: Arc<std::sync::OnceLock<std::sync::Weak<Connection>>> = Arc::default();
     let taken_over = Arc::new(AtomicBool::new(false));
     let handler = Arc::new(ClientHandler {
         app: window.app_handle().clone(),
         window: label.clone(),
         channels: channels.clone(),
-        connection: connection_slot.clone(),
         taken_over: taken_over.clone(),
     });
     let tail = crate::remote_wsl::Tail::default();
@@ -949,12 +883,10 @@ pub async fn remote_connect(
         commands: commands.clone(),
         channels,
         next_channel: std::sync::atomic::AtomicU64::new(1),
-        phones: Mutex::default(),
         session,
         forwards: Mutex::new(Vec::new()),
         exec,
     });
-    let _ = connection_slot.set(Arc::downgrade(&connection));
     if let RemoteTarget::DevContainer { folder, config } = &target {
         forward_configured_ports(&connection, folder, config).await;
     }
@@ -965,7 +897,6 @@ pub async fn remote_connect(
         return Err(IdeError::cancelled());
     }
     let _ = window.set_title(&format!("{} [{title_tag}]", project.display_name));
-    crate::mobile::remote_connected(window.app_handle(), &connection);
     state.host.close_project(&label);
     if let Err(error) = crate::window_groups::ensure_merged_into_existing(window.app_handle(), &label) {
         tracing::warn!(%error, "cannot merge remote project window into existing window");
@@ -977,9 +908,6 @@ pub async fn remote_connect(
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn(async move {
         peer.closed().await;
-        if let Some(connection) = weak.upgrade() {
-            crate::mobile::remote_closed(&app, &connection);
-        }
         let current = app.state::<AppState>().remote_dev.get(&auth_window);
         let Some(connection) = weak.upgrade() else { return };
         connection.forwards.lock().clear();
@@ -1394,7 +1322,7 @@ pub fn remote_disconnect(window: Window, state: State<'_, AppState>) {
 
 /// Stops this window's remote project on its `openidea-server`, terminating its terminals, runs,
 /// language servers, then disconnects. The server exits when it has nothing
-/// else to serve: no other window's project, and no paired phone it lets in.
+/// else to serve: no other window's project.
 ///
 /// Returns once the daemon accepts the request: from then on it refuses every command and
 /// finishes stopping its processes on its own, which can take longer than the window should wait.
@@ -1542,7 +1470,7 @@ pub async fn remote_download_local(
             let _ =
                 on_progress.send(DownloadProgress { path: path.to_owned(), done: done as u32, total: total as u32 });
         };
-        let result = ide_remote::service::download_into(&fs, &paths, &target, &cancel, &mut progress).await;
+        let result = ide_remote::transfer::download_into(&fs, &paths, &target, &cancel, &mut progress).await;
         fs.close().await;
         result
     }
@@ -1705,7 +1633,6 @@ mod tests {
             commands: Vec::new(),
             channels: Arc::default(),
             next_channel: std::sync::atomic::AtomicU64::new(1),
-            phones: Mutex::default(),
             session: None,
             exec: None,
             forwards: Mutex::new(Vec::new()),

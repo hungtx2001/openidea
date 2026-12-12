@@ -4,8 +4,6 @@ import { parseJetBrainsInspections } from "../jetbrainsInspections";
 const strict =
   '<profile version="1.0">' +
   '<option name="myName" value="Strict" />' +
-  '<inspection_tool class="PyAbstractClassInspection" enabled="true" level="ERROR" enabled_by_default="true" />' +
-  '<inspection_tool class="PyMethodMayBeStaticInspection" enabled="false" level="WEAK WARNING" enabled_by_default="false" />' +
   '<inspection_tool class="PyPep8Inspection" enabled="true" level="WEAK WARNING" enabled_by_default="true">' +
   '<option name="ignoredErrors"><list><option value="E501" /><option value="W5" /></list></option>' +
   "</inspection_tool>" +
@@ -14,7 +12,6 @@ const strict =
   '<option name="processCode" value="false" /><option name="processLiterals" value="true" />' +
   "</inspection_tool>" +
   '<inspection_tool class="PyUnresolvedReferencesInspection" enabled="false" level="WARNING" enabled_by_default="false" />' +
-  '<inspection_tool class="PyRedundantOverrideInspection" enabled="true" level="MY_SEVERITY" enabled_by_default="true" />' +
   "</profile>";
 
 it("turns a named profile into an IDE-level copy, and lists what has no counterpart", () => {
@@ -26,8 +23,6 @@ it("turns a named profile into an IDE-level copy, and lists what has no counterp
         strict: {
           name: "Strict",
           overrides: {
-            "builtin:python-abstract-method": { enabled: true, severity: "error" },
-            "builtin:python-method-may-be-static": { enabled: false, severity: "weakWarning" },
             "lsp:ruff:E501": { enabled: false },
             "lsp:pylsp:E501": { enabled: false },
             "builtin:spelling": {
@@ -35,19 +30,16 @@ it("turns a named profile into an IDE-level copy, and lists what has no counterp
               severity: "none",
               options: { processCode: false, processLiterals: true },
             },
-            // The custom severity is left out; the inspection still turns on.
-            "builtin:python-redundant-override": { enabled: true },
           },
         },
       },
     ],
   ]);
-  expect(result.profiles).toEqual([{ name: "Strict", count: 5, id: "ide:strict", replaces: false }]);
+  expect(result.profiles).toEqual([{ name: "Strict", count: 2, id: "ide:strict", replaces: false }]);
   expect(result.unmapped).toEqual([
     "PyPep8Inspection: W5",
     "SpellCheckingInspection (Tests)",
     "PyUnresolvedReferencesInspection",
-    "PyRedundantOverrideInspection (MY_SEVERITY)",
   ]);
   expect(result.invalid).toEqual(["bad.xml"]);
 });

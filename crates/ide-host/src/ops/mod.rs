@@ -2,13 +2,11 @@
 //! remote server ([`crate::rpc`]): each takes the [`Host`], the calling window
 //! and the command's arguments, and streams through [`Emit`] callbacks.
 
-pub mod analysis;
 pub mod assembly;
 pub mod bdd;
 pub mod build;
 pub mod bytes;
 pub mod dependencies;
-pub mod deploy;
 pub mod devcontainer;
 pub mod doc;
 pub mod docker;
@@ -78,12 +76,10 @@ impl<T> Clone for Channel<T> {
 
 // Every module that declares `#[command]`s, by domain name.
 ide_command::domains!(
-    analysis: crate::ops::analysis,
     assembly: crate::ops::assembly,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
     dependencies: crate::ops::dependencies,
-    deploy: crate::ops::deploy,
     doc: crate::ops::doc,
     doc_commands: crate::ops::doc::commands,
     docker: crate::ops::docker,

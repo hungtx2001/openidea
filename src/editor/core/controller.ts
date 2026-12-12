@@ -43,7 +43,6 @@ import {
   type TextEditorWrapperContribution,
 } from "@/workbench/contributions";
 import { useDistractionFree } from "@/workbench/distractionFree";
-import { useLineNumberOptions } from "./cm/lineNumberOptions";
 import { restoreMaximizedToolWindow } from "@/workbench/toolwindows/store";
 import { ask, confirm } from "@/workbench/messages";
 import { t, tx } from "@/platform/i18n";
@@ -330,7 +329,6 @@ export class EditorController implements SlotHost {
   readonly slots = new Map<string, EditorSlot>();
   private pending = new Map<string, Promise<EditorSlot | null>>();
   readonly nav = new NavigationHistory();
-  private readonly vimNav = new NavigationHistory(Date.now, true);
   readonly edits = new EditHistory();
   private navSuppress = 0;
   /** Caret explicitly placed by a user click/navigation, protected from passive `shownLine` scroll overwrites. */
@@ -503,7 +501,6 @@ export class EditorController implements SlotHost {
           this.closeCommitted = false;
           this.preparedDocuments.clear();
           this.nav.clear();
-          this.vimNav.clear();
           this.pinnedNavCaret = null;
           this.edits.clear();
           this.restoredTabs.clear();
@@ -524,8 +521,6 @@ export class EditorController implements SlotHost {
     );
     // Gutter, centred column and sticky lines follow Distraction Free Mode.
     this.disposers.push(useDistractionFree.subscribe(() => this.manager.applySettings()));
-    // Vim's `number` / `relativenumber` change every editor's line numbers.
-    this.disposers.push(useLineNumberOptions.subscribe(() => this.manager.applySettings()));
     this.disposers.push(
       useTextEditorWrappers.subscribe(({ wrappers }) => {
         this.upgradeWrappedImageTabs(wrappers);
@@ -965,7 +960,7 @@ export class EditorController implements SlotHost {
     saveOnBlur(() => !!slot.view?.hasFocus, save);
   }
 
-  onSelection(slot: EditorSlot, navigatedFrom?: { line: number; col: number }, vimOnlyJump = false) {
+  onSelection(slot: EditorSlot, navigatedFrom?: { line: number; col: number }) {
     if (slot !== this.activeSlot) return;
     if (navigatedFrom && this.navSuppress === 0 && !slot.disposed) {
       // The place left behind is where the caret was right before the navigation.
@@ -973,12 +968,8 @@ export class EditorController implements SlotHost {
       const origin = { path: slot.model.path, ...navigatedFrom, ...(paneId ? { paneId } : {}) };
       this.pinnedNavCaret = { slot, line: slot.caret().line };
       const destination = this.slotLocation(slot, true);
-      this.vimNav.update(origin);
-      this.vimNav.update(destination, true);
-      if (!vimOnlyJump) {
-        this.nav.update(origin);
-        this.nav.update(destination, true);
-      }
+      this.nav.update(origin);
+      this.nav.update(destination, true);
     }
     // The status bar reflects the view state synchronously (programmatic and
     // synthetic selection changes included); events / history are throttled.
@@ -1042,10 +1033,7 @@ export class EditorController implements SlotHost {
       col: status.col,
       offset: status.offset,
     });
-    if (this.navSuppress === 0) {
-      this.refreshCurrentPlace(this.nav);
-      this.refreshCurrentPlace(this.vimNav);
-    }
+    if (this.navSuppress === 0) this.refreshCurrentPlace(this.nav);
     this.publishContext();
   }
 
@@ -1102,7 +1090,6 @@ export class EditorController implements SlotHost {
 
   private recordLocation(loc: Omit<NavigationLocation, "time">, navigation: boolean) {
     this.nav.update(loc, navigation);
-    this.vimNav.update(loc, navigation);
   }
 
   private activeNavigationLocation(preferCaret = false): Omit<NavigationLocation, "time"> | undefined {
@@ -1163,7 +1150,6 @@ export class EditorController implements SlotHost {
 
   private async navigateTo(loc: NavigationLocation | null, history: NavigationHistory) {
     if (!loc) return;
-    const vimOrigin = history === this.nav ? this.activeNavigationLocation() : undefined;
     const gen = ++this.navGeneration;
     this.navSuppress++;
     try {
@@ -1182,13 +1168,7 @@ export class EditorController implements SlotHost {
         const slot = this.activeSlot;
         this.pinnedNavCaret = !loc.input && slot ? { slot, line: slot.caret().line } : null;
         const destination = this.activeNavigationLocation(!loc.input);
-        if (destination) {
-          history.update(destination);
-          if (vimOrigin) {
-            this.vimNav.update(vimOrigin);
-            this.vimNav.update(destination, true);
-          }
-        }
+        if (destination) history.update(destination);
       }
     }
   }
@@ -1220,11 +1200,6 @@ export class EditorController implements SlotHost {
 
   forward() {
     return this.walkNavigation(this.nav, "forward", 1);
-  }
-
-  walkVimJumps(direction: "back" | "forward", count: unknown) {
-    const steps = typeof count === "number" && Number.isInteger(count) && count > 0 ? count : 1;
-    return this.walkNavigation(this.vimNav, direction, steps);
   }
 
   /** Navigate › Last Edit Location (⇧⌘⌫): repeated, walks back through older edits. */
@@ -2397,7 +2372,6 @@ export class EditorController implements SlotHost {
       });
       if (input.path) {
         this.nav.removePath(input.path);
-        this.vimNav.removePath(input.path);
         this.edits.removePath(input.path);
       }
     }

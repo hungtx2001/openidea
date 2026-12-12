@@ -31,7 +31,6 @@ ide-vcs.workspace = true
 ide-svn.workspace = true
 ide-github.workspace = true
 ide-build.workspace = true
-ide-analysis.workspace = true
 ide-spell.workspace = true
 ide-terminal.workspace = true
 ide-run.workspace = true
@@ -74,14 +73,11 @@ zip.workspace = true
 quick-xml = "0.42"
 
 [dev-dependencies]
-ide-pair = { workspace = true, features = ["testing"] }
 ide-ssh = { workspace = true, features = ["testing"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", "test-util"] }
 
 [target.'cfg(unix)'.dependencies]
-ide-pair.workspace = true
 rustix = { version = "1.1", features = ["fs", "process", "system"] }
-rustls.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

@@ -282,7 +282,7 @@ interface SortedDecorations {
 /**
  * What disposing a session does to its PTY: `true` ends it, `false` leaves it running (a remote
  * daemon's, reattached later), `"release"` hands it to the project's other windows when the
- * project stays open in one (a desktop and a paired phone), else ends it.
+ * project stays open in another window, else ends it.
  */
 export type Dispose = boolean | "release";
 

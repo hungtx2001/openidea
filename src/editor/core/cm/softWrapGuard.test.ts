@@ -22,7 +22,6 @@ function sources(): Array<{ path: string; text: string }> {
  */
 const PLAIN_TEXT_WRAPS: Record<string, string> = {
   "src/editor/core/cm/prefs.ts": "codeSoftWraps itself",
-  "src/features/services/logEditor.tsx": "log output",
   "src/editor/TextField.tsx": "single-value text fields",
 };
 

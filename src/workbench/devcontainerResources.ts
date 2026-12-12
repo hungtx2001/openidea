@@ -324,13 +324,6 @@ export function validateLimitsDraft(input: {
   };
 }
 
-/** Plain-language OOM summary for UI surfaces that inspect container state directly. */
-export function formatOomSummary(memoryLimitBytes: number | null | undefined): string {
-  const limit = formatMemoryLimit(memoryLimitBytes);
-  if (limit) return tx`The dev container ran out of its ${limit} memory limit.`;
-  return tx("The dev container ran out of memory (killed by the OOM killer, exit 137).");
-}
-
 function normalizeSlash(p: string): string {
   return p.replace(/\\/g, "/").replace(/\/+$/, "");
 }

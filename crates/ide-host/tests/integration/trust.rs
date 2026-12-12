@@ -64,7 +64,7 @@ async fn a_commands_trust_class_decides_where_it_runs() {
 #[tokio::test]
 async fn welcome_window_browses_selected_ssh_host_without_executing_commands() {
     use ide_core::remote_settings::{SshAuth, SshConfiguration};
-    use ide_ssh::{FsConnection, SshFiles, SshManager};
+    use ide_ssh::{SshFiles, SshManager};
 
     let tmp = tempfile::tempdir().unwrap();
     let server_root = tmp.path().join("server");
@@ -90,20 +90,14 @@ async fn welcome_window_browses_selected_ssh_host_without_executing_commands() {
     let mut host = host(&tmp.path().join("app"), false);
     let state = Arc::get_mut(&mut host).unwrap();
     state.ssh = ssh;
-    state.remote = Arc::new(ide_remote::RemoteService::new(state.ssh.clone(), tmp.path().join("cache")));
+    let ssh = state.ssh.clone();
     assert!(host.project("welcome").is_err());
-    let connection = FsConnection::Sftp { ssh: "selected-host".into() };
-    let entries = host.remote.list(&connection, "/projects").await.unwrap();
+    let fs = ide_ssh::RemoteFs::new(ssh.session("selected-host").await.unwrap().sftp().await.unwrap());
+    let entries = fs.list(&fs.resolve("/projects").await.unwrap()).await.unwrap();
     assert!(entries.iter().any(|e| e.path == "/projects/demo" && e.is_dir));
     assert!(entries.iter().any(|e| e.name == "README.md" && !e.is_dir));
-    assert!(host.remote.list(&connection, "/projects/demo").await.unwrap().is_empty());
-    host.remote.test_connection(&connection, "/projects").await.unwrap();
-    let local = tmp.path().join("local-deployment");
-    std::fs::create_dir(&local).unwrap();
-    ide_host::ops::deploy::deploy_test_connection(&host, FsConnection::Local, local.to_str().unwrap().into(), None)
-        .await
-        .unwrap();
-    assert_eq!(std::fs::read_dir(local).unwrap().count(), 0, "write probe is cleaned up");
+    assert!(fs.list(&fs.resolve("/projects/demo").await.unwrap()).await.unwrap().is_empty());
+    fs.close().await;
     assert!(host.project("welcome").is_err());
     host.shutdown().await;
 }

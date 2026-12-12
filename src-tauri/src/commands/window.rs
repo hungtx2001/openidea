@@ -157,21 +157,6 @@ pub async fn window_open_editor(
     windows::open_editor_window(&app, &window, editor, background)
 }
 
-/// Opens this window's Sync with Deployed window comparing `paths` with `server` (or hands them
-/// to the open one). `background` (`#rrggbb`) paints a new window until its page has loaded.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub async fn window_open_deployment(
-    app: AppHandle,
-    window: WebviewWindow,
-    server: String,
-    paths: Vec<PathBuf>,
-    background: Option<String>,
-) -> IdeResult<()> {
-    windows::open_deployment_window(&app, &window, server, paths, background)
-}
-
 /// Opens this window's New Project window (or focuses it). `background` (`#rrggbb`) paints a new
 /// window until its page has loaded.
 #[desktop_command(trust = always)]
@@ -547,7 +532,6 @@ pub fn menu_set_remote_recent(
     projects: Vec<menu::RemoteRecent>,
 ) {
     if menu::store_remote_recent(&menu_state, projects) {
-        state.mobile.recent_projects_changed();
         menu::install(&app, &menu_state, &state.recent.list());
     }
 }
@@ -1220,7 +1204,6 @@ ide_command::desktop_domain!(
     window_open_clone,
     window_open_comparison,
     window_open_connect,
-    window_open_deployment,
     window_open_diff,
     window_open_editor,
     window_open_file_in_new_window,

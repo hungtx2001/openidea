@@ -9,15 +9,8 @@ import { invoke as __TAURI_INVOKE, Channel } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Snapshot of running host-level background tasks for newly opened windows. */
 	activeTasks: () => __TAURI_INVOKE<ActiveTask[]>("active_tasks"),
-	/**  Locate Duplicates over the files of `scope`. */
-	analysisLocateDuplicates: (request: RequestId, scope: SearchScope, options: DuplicateOptions) => typedError<DuplicatesReport, IdeError>(__TAURI_INVOKE("analysis_locate_duplicates", { request, scope, options })),
 	/**  Devices `adb` knows about, online ones first. */
 	androidDevices: () => typedError<AndroidDevice[], IdeError>(__TAURI_INVOKE("android_devices")),
-	/**
-	 *  Follows `serial`'s log until the request is cancelled, in batches of lines.
-	 *  `clear` empties the device's buffers first.
-	 */
-	androidLogcat: (request: RequestId, serial: string, clear: boolean, onLines: Channel<LogcatLine[]>) => typedError<null, IdeError>(__TAURI_INVOKE("android_logcat", { request, serial, clear, onLines })),
 	appBuildInfo: () => __TAURI_INVOKE<BuildInfo>("app_build_info"),
 	/**  A window vetoed the quit (user cancelled its unsaved-changes prompt). */
 	appCancelQuit: () => __TAURI_INVOKE<void>("app_cancel_quit"),
@@ -179,19 +172,6 @@ export const commands = {
 	/**  Cucumber feature files and step definition files, for step navigation. */
 	cucumberSources: () => typedError<StepSource[], IdeError>(__TAURI_INVOKE("cucumber_sources")),
 	dependencyVersions: (doc: DocId, offset: number | null, request: RequestId) => typedError<DependencyVersions[], IdeError>(__TAURI_INVOKE("dependency_versions", { doc, offset, request })),
-	deployCompare: (path: IpcPath, server: string | null, request: RequestId) => typedError<SyncEntry[], IdeError>(__TAURI_INVOKE("deploy_compare", { path, server, request })),
-	deployCoverage: (paths: IpcPath[]) => typedError<DeploymentCoverage[], IdeError>(__TAURI_INVOKE("deploy_coverage", { paths })),
-	deployDeleteRemote: (paths: IpcPath[], server: string | null) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("deploy_delete_remote", { paths, server })),
-	deployDownload: (paths: IpcPath[], server: string | null, request: RequestId) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("deploy_download", { paths, server, request })),
-	deployInfo: (path: IpcPath, server: string | null) => typedError<{
-	server: string,
-	remotePath: string,
-	webUrl: string | null,
-} | null, IdeError>(__TAURI_INVOKE("deploy_info", { path, server })),
-	deployServerRoot: (server: string) => typedError<DeploymentRoot, IdeError>(__TAURI_INVOKE("deploy_server_root", { server })),
-	deploySync: (steps: SyncStep[], server: string | null, request: RequestId) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("deploy_sync", { steps, server, request })),
-	deployTestConnection: (connection: FsConnection, path: string, password: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("deploy_test_connection", { connection, path, password })),
-	deployUpload: (paths: IpcPath[], server: string | null, request: RequestId) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("deploy_upload", { paths, server, request })),
 	/**
 	 *  Show Diff in External Tool: starts the tool set in the global settings (never a
 	 *  project's, which a cloned repository could carry) on the two sides, on this machine
@@ -514,17 +494,10 @@ export const commands = {
 	indexFileExtensions: () => typedError<ExtensionCount[], IdeError>(__TAURI_INVOKE("index_file_extensions")),
 	indexSetPaused: (id: TaskId, paused: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("index_set_paused", { id, paused })),
 	indexStatus: () => typedError<IndexStatus_Serialize, IdeError>(__TAURI_INVOKE("index_status")),
-	/**
-	 *  Inspect Code: diagnostics of every file in `scope` that a language server
-	 *  serves. Files stream through `on_event` as they finish; ends with `Done`.
-	 */
-	inspectCode: (request: RequestId, scope: SearchScope, onEvent: Channel<InspectEvent>) => typedError<null, IdeError>(__TAURI_INVOKE("inspect_code", { request, scope, onEvent })),
 	/**  Booted iOS Simulators; always empty off macOS. */
 	iosBootedSimulators: () => typedError<BootedSimulator[], IdeError>(__TAURI_INVOKE("ios_booted_simulators")),
 	/**  Boots a simulator; returns once it is booted. */
 	iosSimulatorBoot: (udid: string) => typedError<null, IdeError>(__TAURI_INVOKE("ios_simulator_boot", { udid })),
-	/**  Follows simulator `udid`'s unified log until the request is cancelled or it shuts down. */
-	iosSimulatorLog: (request: RequestId, udid: string, onLines: Channel<LogcatLine[]>) => typedError<null, IdeError>(__TAURI_INVOKE("ios_simulator_log", { request, udid, onLines })),
 	/**  Opens Simulator.app. */
 	iosSimulatorOpenApp: () => typedError<null, IdeError>(__TAURI_INVOKE("ios_simulator_open_app")),
 	iosSimulatorShutdown: (udid: string) => typedError<null, IdeError>(__TAURI_INVOKE("ios_simulator_shutdown", { udid })),
@@ -900,14 +873,6 @@ export const commands = {
 	menuSetDisabled: (ids: string[]) => __TAURI_INVOKE<void>("menu_set_disabled", { ids }),
 	/**  The Remote Development projects of the frontend's recent list, for Open Recent. */
 	menuSetRemoteRecent: (projects: RemoteRecent[]) => __TAURI_INVOKE<void>("menu_set_remote_recent", { projects }),
-	/**  Stops the current pairing code from pairing anything. */
-	mobileCancelPairing: () => typedError<null, IdeError>(__TAURI_INVOKE("mobile_cancel_pairing")),
-	/**  Forgets a paired phone and drops its connection; it has to pair again. */
-	mobileDeviceRemove: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("mobile_device_remove", { id })),
-	/**  The paired phones, each with whether it is connected now. */
-	mobileDevices: () => typedError<MobileDevice[], IdeError>(__TAURI_INVOKE("mobile_devices")),
-	/**  Starts accepting phones and gives the pairing code: the current one while it works, else a new one. */
-	mobilePair: () => typedError<MobilePairing, IdeError>(__TAURI_INVOKE("mobile_pair")),
 	/**  The file whose folder a path typed in `doc` resolves against. */
 	navDocumentFile: (doc: DocId) => typedError<string | null, IdeError>(__TAURI_INVOKE("nav_document_file", { doc })),
 	/**
@@ -1127,7 +1092,6 @@ export const commands = {
 	idlePolicy?: RemoteIdlePolicy | null,
 	takenOver?: boolean,
 } | null>("remote_current"),
-	remoteDelete: (connection: FsConnection, path: string) => typedError<null, IdeError>(__TAURI_INVOKE("remote_delete", { connection, path })),
 	/**
 	 *  Compares `hostRequirements` (`cpus`, `memory`, `storage`) in a local folder's `devcontainer.json`
 	 *  with this machine and the local Docker VM before building or starting the container.
@@ -1158,7 +1122,6 @@ export const commands = {
 	 */
 	remoteDevcontainerSetLimits: (cpus: number | null, memoryBytes: number | null) => typedError<DevContainerResourceStatus, IdeError>(__TAURI_INVOKE("remote_devcontainer_set_limits", { cpus, memoryBytes })),
 	remoteDisconnect: () => __TAURI_INVOKE<void>("remote_disconnect"),
-	remoteDownloadInto: (connection: FsConnection, paths: string[], target: IpcPath, request: RequestId) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("remote_download_into", { connection, paths, target, request })),
 	/**
 	 *  The project view's Download to…: remote files and folders of this window's project into the
 	 *  local folder `target`, each under its own name. Like Remote Host › Download to…, nothing is
@@ -1185,16 +1148,12 @@ export const commands = {
 	 *  `on_channel` tagged with the id.
 	 */
 	remoteInvoke: (cmd: string, args: string, onChannel: Channel<ChannelFrame>) => typedError<string, IdeError>(__TAURI_INVOKE("remote_invoke", { cmd, args, onChannel })),
+	/**  Lists a folder over `connection`, for the run target's folder picker. */
 	remoteList: (connection: FsConnection, path: string) => typedError<RemoteEntry[], IdeError>(__TAURI_INVOKE("remote_list", { connection, path })),
-	remoteMkdir: (connection: FsConnection, path: string) => typedError<null, IdeError>(__TAURI_INVOKE("remote_mkdir", { connection, path })),
-	remoteOf: (path: IpcPath) => __TAURI_INVOKE<[FsConnection, string] | null>("remote_of", { path }),
-	remoteOpen: (connection: FsConnection, path: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("remote_open", { connection, path })),
-	remoteRename: (connection: FsConnection, from: string, to: string) => typedError<null, IdeError>(__TAURI_INVOKE("remote_rename", { connection, from, to })),
-	remoteResolveRoot: (connection: FsConnection, path: string) => typedError<string, IdeError>(__TAURI_INVOKE("remote_resolve_root", { connection, path })),
 	/**
 	 *  Stops this window's remote project on its `openidea-server`, terminating its terminals, runs,
 	 *  language servers, then disconnects. The server exits when it has nothing
-	 *  else to serve: no other window's project, and no paired phone it lets in.
+	 *  else to serve: no other window's project.
 	 * 
 	 *  Returns once the daemon accepts the request: from then on it refuses every command and
 	 *  finishes stopping its processes on its own, which can take longer than the window should wait.
@@ -1208,7 +1167,6 @@ export const commands = {
 	remoteTrustSet: (trusted: boolean, folder: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("remote_trust_set", { trusted, folder })),
 	/**  This machine's trust decision for the window's remote project (see [`Connection::authorize`]). */
 	remoteTrustStatus: () => typedError<TrustStatus, IdeError>(__TAURI_INVOKE("remote_trust_status")),
-	remoteUploadInto: (connection: FsConnection, paths: IpcPath[], target: string, replace: boolean, request: RequestId) => typedError<TransferReport, IdeError>(__TAURI_INVOKE("remote_upload_into", { connection, paths, target, replace, request })),
 	removeRecent: (path: string) => typedError<null, IdeError>(__TAURI_INVOKE("remove_recent", { path })),
 	removeRecentProject: (path: string) => typedError<null, IdeError>(__TAURI_INVOKE("remove_recent_project", { path })),
 	/**
@@ -1622,24 +1580,12 @@ export const commands = {
 	 *  built-in client with the configuration's saved credentials.
 	 */
 	sshOpenTerminal: (id: string, cwd: string | null, cols: number, rows: number, onOutput: Channel<string>) => typedError<TerminalInfo, IdeError>(__TAURI_INVOKE("ssh_open_terminal", { id, cwd, cols, rows, onOutput })),
-	/**  Whether a password is saved under `key` (an FTP deployment server's). */
-	sshPasswordSaved: (key: string) => __TAURI_INVOKE<boolean>("ssh_password_saved", { key }),
 	/**  Remembers the password / passphrase of configuration `id` (`None` forgets it). */
 	sshSetSecret: (id: string, secret: string | null, save: boolean) => __TAURI_INVOKE<void>("ssh_set_secret", { id, secret, save }),
 	/**  Test Connection: connects with `config` as edited (not necessarily saved). */
 	sshTest: (config: SshConfiguration, secret: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("ssh_test", { config, secret })),
 	/**  Trusts the host key that failed the last connection of configuration `id`. */
 	sshTrustHost: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("ssh_trust_host", { id })),
-	/**  Languages Search Structurally supports (those with a bundled grammar). */
-	structuralLanguages: () => typedError<StructuralLanguage[], IdeError>(__TAURI_INVOKE("structural_languages")),
-	/**
-	 *  Search Structurally over `scope`; files with matches stream through
-	 *  `on_event`, ending with `Done`. With a replacement, matches carry their
-	 *  replacement text (applied by the UI as a workspace edit).
-	 */
-	structuralSearch: (request: RequestId, scope: SearchScope, query: StructuralQuery, onEvent: Channel<StructuralEvent>) => typedError<null, IdeError>(__TAURI_INVOKE("structural_search", { request, scope, query, onEvent })),
-	/**  Checks a structural search template (and language) while the user types. */
-	structuralValidate: (query: StructuralQuery) => typedError<null, IdeError>(__TAURI_INVOKE("structural_validate", { query })),
 	/**
 	 *  The conflicts dialog's Accept Deletion on a tree conflict whose incoming change deleted
 	 *  `path`: the conflict is resolved and the local item removed.
@@ -2256,11 +2202,6 @@ export const commands = {
 	 */
 	windowOpenConnect: (background: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_open_connect", { background })),
 	/**
-	 *  Opens this window's Sync with Deployed window comparing `paths` with `server` (or hands them
-	 *  to the open one). `background` (`#rrggbb`) paints a new window until its page has loaded.
-	 */
-	windowOpenDeployment: (server: string, paths: string[], background: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_open_deployment", { server, paths, background })),
-	/**
 	 *  Opens a window showing `diff` next to this window ("Show Diff in New Window").
 	 *  `background` (`#rrggbb`) paints it until its page has loaded.
 	 */
@@ -2359,8 +2300,6 @@ export const commands = {
 	diff: DiffFilesLaunch | null,
 	/**  Files requested after the pending diff take focus after it opens. */
 	diffBeforeFiles: boolean,
-	/**  Deployment windows: the server and local selection to compare. */
-	deployment: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor: EditorLaunch_Serialize | null,
 	/**  Get from VCS windows: the repository URL to fill in. */
@@ -2768,13 +2707,6 @@ export type AutoImportSettings = {
 	optimizeOnTheFly?: boolean,
 	importsOnPaste?: ImportsOnPaste,
 };
-
-/**  When local changes are uploaded to the default deployment server. */
-export type AutoUpload = "never" | 
-/**  Files saved with Save / Save All (⌘S). */
-"onExplicitSave" | 
-/**  Every save, including autosave and external changes. */
-"always";
 
 /**
  *  A changelist a version control system keeps itself (`svn changelist`, a Perforce
@@ -4193,91 +4125,6 @@ export type DependencyVersions = {
 	update: DependencyUpdate | null,
 };
 
-/**  Where a local file is deployed. */
-export type DeployedPath = {
-	server: string,
-	remotePath: string,
-	webUrl: string | null,
-};
-
-/**
- *  Mapping eligibility uses a common synthetic server root: mapping and exclusion
- *  paths are both relative to that root, so checking never opens a connection.
- */
-export type DeploymentCoverage = {
-	server: string,
-	paths: string[],
-	skipped: TransferError[],
-};
-
-/**  Named set of deployment servers that files are uploaded to together. */
-export type DeploymentGroup = {
-	id?: string,
-	name?: string,
-	/**  [`DeploymentServer::id`]s, in upload order. */
-	servers?: string[],
-};
-
-/**  Local files to compare with a deployment server (Sync with Deployed). */
-export type DeploymentLaunch = {
-	/**  Deployment server id. */
-	server: string,
-	paths: IpcPath[],
-};
-
-export type DeploymentMapping = {
-	/**  Project-relative folder, or absolute inside the project; empty = the project root. */
-	local?: string,
-	/**  Remote folder, relative to the server root (a leading `/` is the root too). */
-	deployment?: string,
-	/**  Web path, relative to the server's URL. */
-	web?: string,
-};
-
-/**  Resolved root and project mappings of the Remote Host browser. */
-export type DeploymentRoot = {
-	root: string,
-	mappings: ResolvedMapping[],
-};
-
-/**  A deployment filesystem and how project folders map onto it. */
-export type DeploymentServer = {
-	kind?: DeploymentType,
-	id?: string,
-	name?: string,
-	/**  [`SshConfiguration::id`]. */
-	sshConfig?: string,
-	/**  FTP / FTPS servers. */
-	ftp?: FtpConnection,
-	/**  Absolute remote folder the mappings are relative to; empty = the login directory. */
-	rootPath?: string,
-	/**  Web server URL of the root (Open in Browser on the deployed file). */
-	webUrl?: string,
-	mappings?: DeploymentMapping[],
-	/**  Remote paths (relative to the root) never touched. */
-	excludedPaths?: string[],
-};
-
-/**  Build, Execution, Deployment › Deployment (and its Options page). */
-export type DeploymentSettings = {
-	servers?: DeploymentServer[],
-	/**  Server groups: Upload to… on a group uploads to each of its servers. */
-	groups?: DeploymentGroup[],
-	/**  Server used by Upload / Download / Sync and automatic upload; empty = none. */
-	defaultServer?: string,
-	autoUpload?: AutoUpload,
-	/**  Delete remote files when their local file is deleted (automatic upload). */
-	deleteRemote?: boolean,
-	/**  Keep local modification times on uploaded files. */
-	preserveTimestamps?: boolean,
-	/**  File names never uploaded or downloaded (`*` and `?` wildcards; `;`-separated in the UI). */
-	exclude?: string[],
-};
-
-export type DeploymentType = "sftp" | "ftp" | 
-/**  FTP secured with `AUTH TLS` (explicit FTPS). */
-"ftps" | "local";
-
 /**  Running or stopped container metadata for a dev container. */
 export type DevContainerContainerSummary = {
 	id: string,
@@ -4844,34 +4691,6 @@ export type DownloadProgress = {
 	path: string,
 	done: number,
 	total: number,
-};
-
-export type DuplicateGroup = {
-	tokens: number,
-	/**  Lines of the first fragment. */
-	lines: number,
-	language: LanguageId,
-	fragments: Fragment[],
-};
-
-export type DuplicateOptions = {
-	/**  Shortest duplicate reported, in tokens. */
-	minTokens: number,
-	/**  Treat all identifiers as equal (finds copies with renamed variables). */
-	anonymizeIdentifiers: boolean,
-	/**  Treat all literals as equal. */
-	anonymizeLiterals: boolean,
-};
-
-export type DuplicatesReport = {
-	groups: DuplicateGroup[],
-	/**  Files tokenised (files without a grammar are skipped). */
-	files: number,
-	tokens: number,
-	/**  More groups were found than reported. */
-	truncated: boolean,
-	cancelled: boolean,
-	elapsedMs: number,
 };
 
 /**  An item of a frontend-listed menu slot. */
@@ -5673,11 +5492,6 @@ export type FileSettings = {
 	composeFileOverrides?: { [key in string]: ComposeFileOverride },
 };
 
-export type FileStamp = {
-	size: number,
-	mtime: number | null,
-};
-
 export type FileStatus = FileStatus_Serialize | FileStatus_Deserialize;
 
 export type FileStatus_Deserialize = {
@@ -5835,32 +5649,8 @@ export type ForwardedPort = {
 	host: string | null,
 };
 
-/**  One occurrence of a duplicated code fragment. */
-export type Fragment = {
-	path: IpcPath,
-	relPath: string,
-	range: Range,
-	/**  The fragment's source, from the start of its first line (capped). */
-	text: string,
-};
-
-export type FsConnection = { kind: "sftp"; ssh: string } | 
-/**  `server`: the deployment server whose saved password is used. */
-{ kind: "ftp"; server: string; secure: boolean; ftp: FtpConnection } | { kind: "local" };
-
-/**
- *  Host and login of an FTP / FTPS deployment server. The password is kept with
- *  the saved passwords, under the server's id.
- */
-export type FtpConnection = {
-	host?: string,
-	/**  `None`: 21. */
-	port?: number | null,
-	/**  Empty: anonymous login. */
-	user?: string,
-	/**  Passive mode (the client opens data connections); off: active mode. */
-	passive?: boolean,
-};
+/**  Where a remote file browser reads from. */
+export type FsConnection = { kind: "sftp"; ssh: string };
 
 export type GeneralSettings = {
 	reopenLastProject?: boolean,
@@ -6514,8 +6304,6 @@ export type IdeEvent = IdeEvent_Serialize | IdeEvent_Deserialize;
 export type IdeEvent_Deserialize = 
 /**  Project window membership or selection changed. */
 ({ type: "windowGroupsChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
-/**  A phone paired with this desktop, connected, disconnected or was removed. */
-({ type: "mobileDevicesChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A window entered or left full screen, itself or as a member of a full-screen window group. */
 ({ type: "windowFullscreenChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  This remote window's connection ended or another window took over the session. */
@@ -6645,8 +6433,6 @@ remember: boolean }) & { actions?: never; baseVersion?: never; body?: never; byA
 export type IdeEvent_Serialize = 
 /**  Project window membership or selection changed. */
 ({ type: "windowGroupsChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
-/**  A phone paired with this desktop, connected, disconnected or was removed. */
-({ type: "mobileDevicesChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A window entered or left full screen, itself or as a member of a full-screen window group. */
 ({ type: "windowFullscreenChanged" }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  This remote window's connection ended or another window took over the session. */
@@ -6925,30 +6711,6 @@ export type InlineCompletionSettings = {
 	onlyOnPause?: boolean,
 	pauseMs?: number,
 	disabledLanguages?: string[],
-};
-
-export type InspectEvent = 
-/**  Files about to be inspected. */
-{ type: "started"; total: number } | 
-/**  A file finished (with or without problems). */
-{ type: "file"; file: InspectedFile; done: number } | { type: "done"; summary: InspectSummary };
-
-export type InspectSummary = {
-	/**  Files inspected by a language server. */
-	files: number,
-	problems: number,
-	/**  Files in scope no language server serves. */
-	skipped: number,
-	/**  Files whose server failed or never became ready. */
-	failed: number,
-	cancelled: boolean,
-	elapsedMs: number,
-};
-
-export type InspectedFile = {
-	path: IpcPath,
-	relPath: string,
-	diagnostics: Diagnostic[],
 };
 
 /**  IDEA's highlighting levels. */
@@ -7527,8 +7289,6 @@ export type Launch_Deserialize = {
 	diff?: DiffFilesLaunch | null,
 	/**  Files requested after the pending diff take focus after it opens. */
 	diffBeforeFiles?: boolean,
-	/**  Deployment windows: the server and local selection to compare. */
-	deployment?: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor?: EditorLaunch_Deserialize | null,
 	/**  Get from VCS windows: the repository URL to fill in. */
@@ -7560,8 +7320,6 @@ export type Launch_Serialize = {
 	diff: DiffFilesLaunch | null,
 	/**  Files requested after the pending diff take focus after it opens. */
 	diffBeforeFiles: boolean,
-	/**  Deployment windows: the server and local selection to compare. */
-	deployment: DeploymentLaunch | null,
 	/**  Editor windows: the file to show (Open in New Window → lightweight aux editor). */
 	editor: EditorLaunch_Serialize | null,
 	/**  Get from VCS windows: the repository URL to fill in. */
@@ -7812,22 +7570,6 @@ export type LogQuery = {
 	summaryOnly?: boolean,
 	/**  Inclusive refresh boundary. Clients join only verified linear prefixes. */
 	stopAt?: string | null,
-};
-
-/**  The single-letter logcat priority, in increasing severity. */
-export type LogcatLevel = "verbose" | "debug" | "info" | "warn" | "error" | "fatal" | 
-/**  A line logcat prints outside the message format (`--------- beginning of main`). */
-"unknown";
-
-/**  One [`LogcatLevel`]-tagged line of `adb logcat -v threadtime`. */
-export type LogcatLine = {
-	/**  `MM-DD HH:MM:SS.mmm`, as logcat prints it (no year, device time zone). */
-	time: string,
-	pid: number,
-	tid: number,
-	level: LogcatLevel,
-	tag: string,
-	message: string,
 };
 
 export type LspRefreshKind = "inlayHints" | "semanticTokens" | "codeLens" | 
@@ -8203,25 +7945,6 @@ export type MethodSignature = {
 	isConstructor?: boolean,
 	/**  jdtls can keep the old signature as a delegating overload; java-analyzer cannot. */
 	delegateSupported?: boolean,
-};
-
-export type MobileDevice = {
-	id: string,
-	name: string,
-	/**  Milliseconds since the Unix epoch. */
-	pairedAtMs: number | null,
-	online: boolean,
-};
-
-/**  A pairing code to show as a QR code. */
-export type MobilePairing = {
-	/**  What the QR code holds (`openidea-pair:…`). */
-	ticket: string,
-	/**  The QR code as an SVG document. */
-	qrSvg: string,
-	expiresInSecs: number,
-	/**  This desktop's name, as the phone shows it. */
-	desktop: string,
 };
 
 /**  Dependency entry of a module (Project Structure › Modules › Dependencies). */
@@ -9507,9 +9230,7 @@ export type RemoteDragItem = {
 /**  Where promised remote drag-out files are downloaded from. */
 export type RemoteDragSource = 
 /**  Active SSH remote development project of this window. */
-{ kind: "remoteProject" } | 
-/**  Desktop-managed filesystem connection (Remote Host: Deployment server or SSH configuration). */
-{ kind: "connection"; connection: FsConnection };
+{ kind: "remoteProject" };
 
 /**  Manage Remotes edits. */
 export type RemoteEdit = { op: "add"; name: string; url: string } | { op: "remove"; name: string } | 
@@ -9756,12 +9477,6 @@ export type RequirementShortfall = {
 
 /**  `git reset` modes offered by Reset Current Branch to Here. */
 export type ResetMode = "soft" | "mixed" | "hard" | "keep";
-
-/**  A mapping resolved by the backend for the Remote Host browser. */
-export type ResolvedMapping = {
-	local: IpcPath,
-	deployment: string,
-};
 
 /**  Machine and Docker daemon / VM resources compared against `hostRequirements`. */
 export type ResourceEnvironment = {
@@ -10462,8 +10177,6 @@ export type Settings_Deserialize = {
 	/**  Tools › SSH Configurations. */
 	ssh?: SshSettings,
 	remoteDevelopment?: RemoteDevelopmentSettings,
-	/**  Build, Execution, Deployment › Deployment. */
-	deployment?: DeploymentSettings,
 	/**  Build, Execution, Deployment › Run Targets. */
 	runTargets?: RunTarget[],
 	cmake?: CMakeSettings_Deserialize,
@@ -10534,8 +10247,6 @@ export type Settings_Serialize = {
 	/**  Tools › SSH Configurations. */
 	ssh: SshSettings,
 	remoteDevelopment: RemoteDevelopmentSettings,
-	/**  Build, Execution, Deployment › Deployment. */
-	deployment: DeploymentSettings,
 	/**  Build, Execution, Deployment › Run Targets. */
 	runTargets: RunTarget[],
 	cmake: CMakeSettings_Serialize,
@@ -10893,39 +10604,6 @@ export type StepSource = {
 	feature: boolean,
 };
 
-export type StructuralEvent = { type: "file"; file: StructuralFile } | { type: "done"; summary: StructuralSummary };
-
-/**  All matches in one file; streamed as files complete. */
-export type StructuralFile = {
-	path: IpcPath,
-	relPath: string,
-	matches: StructuralMatch[],
-};
-
-export type StructuralLanguage = {
-	id: LanguageId,
-	name: string,
-};
-
-export type StructuralMatch = {
-	range: Range,
-	/**  The matched code (capped). */
-	text: string,
-	/**  The first line of the match, for result rows. */
-	lineText: string,
-	replacement: string | null,
-};
-
-export type StructuralQuery = {
-	pattern: string,
-	/**  Only files of this language are searched. */
-	language: LanguageId,
-	/**  Replacement template; matches then carry their replacement text. */
-	replacement: string | null,
-	/**  Stop after this many matches (0 = 5 000). */
-	maxMatches: number,
-};
-
 /**  Structural ranges around a position (selection, move / complete statement). */
 export type StructuralRanges = {
 	/**  Extend Selection chain, innermost first (shrink = walk it backwards). */
@@ -10940,14 +10618,6 @@ export type StructuralRanges = {
 	declaration: SyntaxNode | null,
 	prevDeclaration: SyntaxNode | null,
 	nextDeclaration: SyntaxNode | null,
-};
-
-export type StructuralSummary = {
-	files: number,
-	matches: number,
-	limitHit: boolean,
-	cancelled: boolean,
-	elapsedMs: number,
 };
 
 /**  What the structure service can do for a language. */
@@ -11260,32 +10930,10 @@ export type SymbolMatch = {
 	indices: number[],
 };
 
-export type SyncAction = "upload" | "download" | "deleteRemote" | "deleteLocal";
-
-/**  One file of Sync with Deployed. */
-export type SyncEntry = {
-	/**  Project-relative, `/`-separated. */
-	path: string,
-	remotePath: string,
-	local: FileStamp | null,
-	remote: FileStamp | null,
-	status: SyncStatus,
-};
-
 export type SyncProgress = {
 	message: string,
 	/**  0..1, or `None` when indeterminate. */
 	fraction: number | null,
-};
-
-export type SyncStatus = "localOnly" | "remoteOnly" | "localNewer" | "remoteNewer" | 
-/**  Same time, different size. */
-"different" | "same";
-
-export type SyncStep = {
-	/**  Project-relative, `/`-separated. */
-	path: string,
-	action: SyncAction,
 };
 
 export type SyntaxError = {

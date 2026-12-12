@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures";
 
 for (const [id, selector] of [
-  ["build.deployment", "[class*='layout'] > [class*='note']"],
   ["editor.inspections", "[class*='split'] section[class*='details']"],
   ["languages.servers", "[class*='body'] > [class*='language'][aria-label]"],
   ["plugins", "[class*='body'] [class*='details'][aria-label]"],

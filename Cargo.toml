@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "src-tauri", "mobile"]
+members = ["crates/*", "src-tauri"]
 exclude = ["vendor"]
 
 [workspace.package]
@@ -20,7 +20,6 @@ ide-index = { path = "crates/ide-index" }
 ide-syntax = { path = "crates/ide-syntax" }
 ide-search = { path = "crates/ide-search" }
 ide-jsonrpc = { path = "crates/ide-jsonrpc" }
-ide-pair = { path = "crates/ide-pair" }
 ide-lsp = { path = "crates/ide-lsp" }
 ide-vcs = { path = "crates/ide-vcs" }
 ide-svn = { path = "crates/ide-svn" }
@@ -30,7 +29,6 @@ ide-run = { path = "crates/ide-run" }
 ide-workspace = { path = "crates/ide-workspace" }
 ide-sdk = { path = "crates/ide-sdk" }
 ide-build = { path = "crates/ide-build" }
-ide-analysis = { path = "crates/ide-analysis" }
 ide-http = { path = "crates/ide-http" }
 ide-spell = { path = "crates/ide-spell" }
 ide-clipboard = { path = "crates/ide-clipboard" }
@@ -75,7 +73,6 @@ trash = "5"
 blake3 = "1"
 dunce = "1"
 dirs = "6"
-memmap2 = "0.9"
 zip = { version = "9.2.3", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"

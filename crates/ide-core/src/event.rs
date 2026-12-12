@@ -22,8 +22,6 @@ pub struct IndexScan {
 pub enum IdeEvent {
     /// Project window membership or selection changed.
     WindowGroupsChanged,
-    /// A phone paired with this desktop, connected, disconnected or was removed.
-    MobileDevicesChanged,
     /// A window entered or left full screen, itself or as a member of a full-screen window group.
     WindowFullscreenChanged,
     /// This remote window's connection ended or another window took over the session.

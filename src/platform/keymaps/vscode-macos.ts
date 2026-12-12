@@ -56,7 +56,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "code.saveAsLiveTemplate": [],
   "code.moveElementLeft": [],
   "code.moveElementRight": [],
-  "analyze.inspectFile": [],
   "project.copyElement": [],
   "run.chooseDebugConfig": [],
   "editor.nextSplitter": [],
@@ -469,7 +468,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "diff.prevDifference": ["Shift+F7"],
   "diff.jumpToSource": [],
   // Database tool window (when the tree has focus).
-  "services.addService": [],
   "github.createPullRequest": [],
   "github.refresh": [],
   "github.issue.refresh": [],

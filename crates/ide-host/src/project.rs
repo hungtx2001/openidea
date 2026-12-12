@@ -585,14 +585,6 @@ impl Host {
         documents.add_observer(Arc::new(SyntaxObserver(syntax.clone())));
         documents.add_observer(Arc::new(LspObserver(lsp.clone())));
         documents.add_observer(Arc::new(HistoryObserver::new(history.clone())));
-        documents.add_observer(Arc::new(DeployObserver {
-            remote: self.remote.clone(),
-            settings: settings.clone(),
-            root: root.clone(),
-            sink: sink.clone(),
-            runtime: self.runtime.clone(),
-            trusted: trusted.clone(),
-        }));
 
         let kotlin_bridge = crate::kotlin_bridge::KotlinBridge::new(
             root.clone(),
@@ -669,8 +661,6 @@ impl Host {
             let external_roots = external_roots.clone();
             let member_excludes = member_excludes.clone();
             let history = history.clone();
-            let remote = self.remote.clone();
-            let runtime = self.runtime.clone();
             let lsp = lsp.clone();
             let trusted = trusted.clone();
             let build_cache = build_cache.clone();
@@ -735,16 +725,6 @@ impl Host {
                         documents.redetect_languages();
                     }
                     record_external_changes(&history, &changed, &batch.removed);
-                    if trusted.load(Ordering::Acquire) && !batch.removed.is_empty() {
-                        delete_deployed(
-                            &runtime,
-                            remote.clone(),
-                            settings.clone(),
-                            root.clone(),
-                            batch.removed.clone(),
-                            sink.clone(),
-                        );
-                    }
                     // A repository was cloned / initialised / removed below the project:
                     // its `.git/HEAD` appeared or went. A linked worktree's `.git` is a
                     // plain gitfile, and that file is the only marker written inside the
@@ -3005,62 +2985,6 @@ impl DocumentObserver for HistoryObserver {
     fn closed(&self, doc: ide_core::DocId, _path: &Path) {
         self.edited.lock().remove(&doc);
     }
-}
-
-/// Uploads saved files: remote files' local copies, and automatic upload to the default server.
-struct DeployObserver {
-    trusted: Arc<AtomicBool>,
-    remote: Arc<ide_remote::RemoteService>,
-    settings: Arc<SettingsStore>,
-    root: PathBuf,
-    sink: SharedSink,
-    runtime: tokio::runtime::Handle,
-}
-
-impl DocumentObserver for DeployObserver {
-    fn saved(&self, _doc: ide_core::DocId, path: &Path, _text: &str, _bytes: &[u8]) {
-        if !self.trusted.load(Ordering::Acquire) {
-            return;
-        }
-        let (remote, settings, root, sink, path) =
-            (self.remote.clone(), self.settings.clone(), self.root.clone(), self.sink.clone(), path.to_path_buf());
-        self.runtime.spawn(async move {
-            if let Some(result) = remote.on_saved(&settings.effective(), &root, &path).await {
-                notify_transfer(&sink, "Upload", &path, result);
-            }
-        });
-    }
-}
-
-fn delete_deployed(
-    runtime: &tokio::runtime::Handle,
-    remote: Arc<ide_remote::RemoteService>,
-    settings: Arc<SettingsStore>,
-    root: PathBuf,
-    removed: Vec<PathBuf>,
-    sink: SharedSink,
-) {
-    runtime.spawn(async move {
-        if let Some(result) = remote.on_deleted(&settings.effective(), &root, &removed).await {
-            let first = removed.first().cloned().unwrap_or_default();
-            notify_transfer(&sink, "Delete on server", &first, result);
-        }
-    });
-}
-
-/// Reports a failed automatic transfer (successes stay quiet).
-fn notify_transfer(sink: &SharedSink, what: &str, path: &Path, result: IdeResult<ide_remote::TransferReport>) {
-    let body = match result {
-        Ok(r) if r.errors.is_empty() => return,
-        Ok(r) => r.errors.iter().map(|e| format!("{}: {}", e.path, e.message)).collect::<Vec<_>>().join("\n"),
-        Err(e) => e.message,
-    };
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    sink.emit(IdeEvent::Notify {
-        level: ide_core::event::NotifyLevel::Error,
-        title: format!("{what} failed: {name}"),
-        body: Some(body),
-    });
 }
 
 #[cfg(test)]

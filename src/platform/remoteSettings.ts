@@ -1,9 +1,8 @@
 /**
- * SSH configurations, deployment servers and run targets as features consume
- * them (mirrors `ide-core::remote_settings` defaults). Normalisation never throws.
+ * SSH configurations and run targets as features consume them (mirrors
+ * `ide-core::remote_settings` defaults). Normalisation never throws.
  */
 export type SshAuthValid = "password" | "keyPair" | "openSsh";
-export type AutoUploadValid = "never" | "onExplicitSave" | "always";
 
 export interface SshConfigValid {
   id: string;
@@ -14,51 +13,6 @@ export interface SshConfigValid {
   auth: SshAuthValid;
   keyFile: string;
   saveSecret: boolean;
-}
-
-export interface DeploymentMappingValid {
-  local: string;
-  deployment: string;
-  web: string;
-}
-
-/** Host and login of an FTP / FTPS server; its password is saved under the server's id. */
-export interface FtpConnectionValid {
-  host: string;
-  port: number | null;
-  /** Empty: anonymous login. */
-  user: string;
-  passive: boolean;
-}
-
-export interface DeploymentServerValid {
-  kind: "sftp" | "ftp" | "ftps" | "local";
-  id: string;
-  name: string;
-  sshConfig: string;
-  ftp: FtpConnectionValid;
-  rootPath: string;
-  webUrl: string;
-  mappings: DeploymentMappingValid[];
-  excludedPaths: string[];
-}
-
-/** Servers that Upload to… on the group uploads to, one after another. */
-export interface DeploymentGroupValid {
-  id: string;
-  name: string;
-  /** Server ids, in upload order. */
-  servers: string[];
-}
-
-export interface DeploymentSettingsValid {
-  servers: DeploymentServerValid[];
-  groups: DeploymentGroupValid[];
-  defaultServer: string;
-  autoUpload: AutoUploadValid;
-  deleteRemote: boolean;
-  preserveTimestamps: boolean;
-  exclude: string[];
 }
 
 export type RunTargetKindValid = "ssh" | "docker" | "compose" | "wsl";
@@ -89,7 +43,6 @@ export interface RunTargetValid {
 
 export interface RemoteSettings {
   ssh: { configs: SshConfigValid[] };
-  deployment: DeploymentSettingsValid;
   runTargets: RunTargetValid[];
 }
 
@@ -102,28 +55,6 @@ export const DEFAULT_SSH_CONFIG: SshConfigValid = {
   auth: "openSsh",
   keyFile: "",
   saveSecret: false,
-};
-
-export const DEFAULT_DEPLOYMENT_SERVER: DeploymentServerValid = {
-  kind: "sftp",
-  id: "",
-  name: "",
-  sshConfig: "",
-  ftp: { host: "", port: null, user: "", passive: true },
-  rootPath: "",
-  webUrl: "",
-  mappings: [{ local: "", deployment: "", web: "" }],
-  excludedPaths: [],
-};
-
-export const DEFAULT_DEPLOYMENT: DeploymentSettingsValid = {
-  servers: [],
-  groups: [],
-  defaultServer: "",
-  autoUpload: "never",
-  deleteRemote: false,
-  preserveTimestamps: true,
-  exclude: [".git", ".svn", ".hg", ".idea", ".openidea", ".DS_Store", "*.pyc", "__pycache__"],
 };
 
 export const DEFAULT_RUN_TARGET: RunTargetValid = {
@@ -150,7 +81,6 @@ export const DEFAULT_RUN_TARGET: RunTargetValid = {
 
 export const DEFAULT_REMOTE: RemoteSettings = {
   ssh: { configs: [] },
-  deployment: DEFAULT_DEPLOYMENT,
   runTargets: [],
 };
 
@@ -194,49 +124,6 @@ export function validateSshConfigs(raw: unknown): SshConfigValid[] {
   }));
 }
 
-function validateMappings(raw: unknown): DeploymentMappingValid[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((m) => {
-    const o = obj(m);
-    return { local: text(o.local, ""), deployment: text(o.deployment, ""), web: text(o.web, "") };
-  });
-}
-
-function validateFtp(raw: unknown): FtpConnectionValid {
-  const o = obj(raw);
-  return { host: text(o.host, ""), port: port(o.port), user: text(o.user, ""), passive: bool(o.passive, true) };
-}
-
-export function validateDeployment(raw: unknown): DeploymentSettingsValid {
-  const o = obj(raw);
-  const d = DEFAULT_DEPLOYMENT;
-  const servers = withIds(o.servers, "server", (s) => ({
-    kind: oneOf(s.kind, ["sftp", "ftp", "ftps", "local"] as const, "sftp"),
-    id: text(s.id, ""),
-    name: text(s.name, ""),
-    sshConfig: text(s.sshConfig, ""),
-    ftp: validateFtp(s.ftp),
-    rootPath: text(s.rootPath, ""),
-    webUrl: text(s.webUrl, ""),
-    mappings: validateMappings(s.mappings),
-    excludedPaths: strings(s.excludedPaths, []),
-  }));
-  const groups = withIds(o.groups, "group", (g) => ({
-    id: text(g.id, ""),
-    name: text(g.name, ""),
-    servers: strings(g.servers, []),
-  }));
-  return {
-    servers,
-    groups,
-    defaultServer: text(o.defaultServer, d.defaultServer),
-    autoUpload: oneOf(o.autoUpload, ["never", "onExplicitSave", "always"] as const, d.autoUpload),
-    deleteRemote: bool(o.deleteRemote, d.deleteRemote),
-    preserveTimestamps: bool(o.preserveTimestamps, d.preserveTimestamps),
-    exclude: strings(o.exclude, d.exclude),
-  };
-}
-
 export function validateRunTargets(raw: unknown): RunTargetValid[] {
   const d = DEFAULT_RUN_TARGET;
   return withIds(raw, "target", (o) => ({
@@ -266,7 +153,6 @@ export function validateRemote(root: unknown): RemoteSettings {
   const o = obj(root);
   return {
     ssh: { configs: validateSshConfigs(obj(o.ssh).configs) },
-    deployment: validateDeployment(o.deployment),
     runTargets: validateRunTargets(o.runTargets),
   };
 }
@@ -284,40 +170,3 @@ export const newRemoteId = (prefix: string) => `${prefix}-${Date.now().toString(
 
 /** Whether `target` runs configurations in a container (Docker, Compose) rather than over SSH. */
 export const inContainer = (target: { kind: string }) => target.kind === "docker" || target.kind === "compose";
-
-export type DeploymentConnection =
-  | { kind: "local" }
-  | { kind: "sftp"; ssh: string }
-  | { kind: "ftp"; server: string; secure: boolean; ftp: FtpConnectionValid };
-
-/** Backend connection descriptor for deployment and folder browsing. */
-export function deploymentConnection(server: DeploymentServerValid): DeploymentConnection {
-  switch (server.kind) {
-    case "local":
-      return { kind: "local" };
-    case "sftp":
-      return { kind: "sftp", ssh: server.sshConfig };
-    case "ftp":
-    case "ftps":
-      return { kind: "ftp", server: server.id, secure: server.kind === "ftps", ftp: server.ftp };
-  }
-}
-
-/**
- * Key of the password a connection may ask for (`sshSetSecret`): the SSH
- * configuration's id, `ftp:<server id>` for FTP, or empty when there is none.
- */
-export function connectionSecretKey(connection: { kind: string; ssh?: string; server?: string }): string {
-  if (connection.kind === "sftp") return connection.ssh ?? "";
-  if (connection.kind === "ftp") return `ftp:${connection.server ?? ""}`;
-  return "";
-}
-
-export const deploymentSecretKey = (server: DeploymentServerValid) => connectionSecretKey(deploymentConnection(server));
-
-/** Whether `server` has what it needs to connect (an SSH configuration, an FTP host). */
-export function deploymentConnectable(server: DeploymentServerValid): boolean {
-  if (server.kind === "sftp") return !!server.sshConfig;
-  if (server.kind === "ftp" || server.kind === "ftps") return !!server.ftp.host.trim();
-  return true;
-}

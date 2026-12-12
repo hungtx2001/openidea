@@ -193,7 +193,7 @@ export const SETTINGS_SYNC_PAGE: PageSpec = {
           kind: "toggle",
           key: "settingsSync.other",
           label: "Other settings",
-          hint: "Never synced: passwords and tokens, environment variables, arguments, commands and paths, proxy, SSH, deployment, run targets, the download mirror, the MCP server and agent permissions.",
+          hint: "Never synced: passwords and tokens, environment variables, arguments, commands and paths, proxy, SSH, run targets, the download mirror, the MCP server and agent permissions.",
         },
       ],
     },

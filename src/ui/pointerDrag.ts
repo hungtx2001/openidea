@@ -15,8 +15,6 @@ export interface DragData {
 
 /** Project files dragged from the Project view: `payload` is the paths joined by `\n`, folders ending with `/`. */
 export const FILES_DRAG = "application/x-openidea-files";
-/** Files and folders dragged from Remote Host: `payload` is JSON `{ server, paths }` (remote paths). */
-export const REMOTE_FILES_DRAG = "application/x-openidea-remote-files";
 /**
  * Changed files dragged from the Commit tool window's Changes tree: `payload` is the absolute
  * paths joined by `\n`. A change list takes them into it; the agent composer references them.

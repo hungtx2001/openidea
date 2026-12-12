@@ -74,10 +74,6 @@ function targetPathFor(config: RunConfig, root: string | null, gradleModels: rea
       const raw = config.module ?? (paramModule ? (paramModule === ROOT_MODULE ? "" : paramModule) : config.cwd);
       return raw != null ? resolvePath(raw, root) : null;
     }
-    case "tomcat": {
-      const raw = config.module ?? config.cwd;
-      return raw != null ? resolvePath(raw, root) : null;
-    }
     case "maven": {
       if (config.module != null) return resolvePath(config.module, root);
       const base = config.cwd ?? "";

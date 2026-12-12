@@ -7,7 +7,7 @@ import { BUILD_RUNNING } from "./store";
 import styles from "./Build.module.css";
 
 /** Run configuration kinds a project build precedes; scripts (Python, shell, Node…) have nothing to compile. */
-const COMPILED_KINDS = new Set(["", "spring-boot", "application", "junit", "tomcat", "maven", "gradle"]);
+const COMPILED_KINDS = new Set(["", "spring-boot", "application", "junit", "maven", "gradle"]);
 
 /** Main toolbar hammer, left of the run widget, targeting the selected run configuration when possible. */
 export function BuildTitleItem() {

@@ -1,5 +1,5 @@
-//! A folder open in two windows (the desktop's and a paired phone's) is one project: the same
-//! documents, index, language servers and terminals, with its events reaching both.
+//! A folder open in two windows is one project: the same documents, index, language servers
+//! and terminals, with its events reaching both.
 
 use crate::common;
 
@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const DESKTOP: &str = "main";
-const PHONE: &str = "mobile-0123456789ab-main";
+const SECOND: &str = "second-main";
 
 type Seen = Arc<Mutex<HashMap<String, Vec<IdeEvent>>>>;
 
@@ -75,43 +75,43 @@ fn a_second_window_on_the_same_folder_joins_its_project() {
         let (host, seen) = host(tmp.path());
         host.trust.decide(&root, true, false).unwrap();
         let desktop = host.open_project(DESKTOP, &root).unwrap();
-        let phone = host.open_project(PHONE, &root).unwrap();
-        assert!(Arc::ptr_eq(&desktop, &phone), "one project for both windows");
+        let second = host.open_project(SECOND, &root).unwrap();
+        assert!(Arc::ptr_eq(&desktop, &second), "one project for both windows");
         assert_eq!(host.projects().len(), 1);
-        assert_eq!(desktop.views.windows(), [DESKTOP, PHONE]);
+        assert_eq!(desktop.views.windows(), [DESKTOP, SECOND]);
 
         // Project events reach both windows.
         desktop.sink.emit(IdeEvent::VcsChanged { root: root.clone().into() });
-        for window in [DESKTOP, PHONE] {
+        for window in [DESKTOP, SECOND] {
             assert!(received(&seen, window, |e| matches!(e, IdeEvent::VcsChanged { .. })), "{window}");
         }
 
-        // An edit on the phone is the desktop's unsaved edit too, sent to it as a patch.
-        let doc = ops::doc::doc_open(&host, PHONE, root.join("a.txt")).await.unwrap();
-        let edit = ChangeSet { changes: vec![TextChange { from: 0, to: 0, insert: "phone: ".into() }] };
-        let version = ops::doc::doc_edit(&host, PHONE, doc.id, doc.version, edit).await.unwrap();
+        // An edit on the second window is the desktop's unsaved edit too, sent to it as a patch.
+        let doc = ops::doc::doc_open(&host, SECOND, root.join("a.txt")).await.unwrap();
+        let edit = ChangeSet { changes: vec![TextChange { from: 0, to: 0, insert: "second: ".into() }] };
+        let version = ops::doc::doc_edit(&host, SECOND, doc.id, doc.version, edit).await.unwrap();
         let on_desktop = ops::doc::doc_open(&host, DESKTOP, root.join("a.txt")).await.unwrap();
-        assert_eq!((on_desktop.id, on_desktop.text.as_str(), on_desktop.dirty), (doc.id, "phone: hello\n", true));
+        assert_eq!((on_desktop.id, on_desktop.text.as_str(), on_desktop.dirty), (doc.id, "second: hello\n", true));
         let patched = |e: &IdeEvent| matches!(e, IdeEvent::DocPatched { version: v, .. } if *v == version);
         assert!(received(&seen, DESKTOP, patched));
-        assert!(!received(&seen, PHONE, patched), "the phone already shows its own edit");
+        assert!(!received(&seen, SECOND, patched), "the second window already shows its own edit");
 
-        // The phone leaving keeps the project open for the desktop.
-        host.close_project(PHONE);
-        assert!(host.project(PHONE).is_err());
+        // The second window leaving keeps the project open for the desktop.
+        host.close_project(SECOND);
+        assert!(host.project(SECOND).is_err());
         let still = host.project(DESKTOP).unwrap();
         assert!(Arc::ptr_eq(&still, &desktop));
         assert_eq!(still.views.windows(), [DESKTOP]);
         assert!(still.documents.by_path(&root.join("a.txt")).is_some(), "unsaved edit kept");
         seen.lock().clear();
         still.sink.emit(IdeEvent::VcsChanged { root: root.clone().into() });
-        assert!(!received(&seen, PHONE, |_| true), "a window that left gets no more events");
+        assert!(!received(&seen, SECOND, |_| true), "a window that left gets no more events");
 
-        // Back on the phone: the same project again.
-        let again = host.open_project(PHONE, &root).unwrap();
+        // Back on the second window: the same project again.
+        let again = host.open_project(SECOND, &root).unwrap();
         assert!(Arc::ptr_eq(&again, &desktop));
         host.close_project(DESKTOP);
-        host.close_project(PHONE);
+        host.close_project(SECOND);
         assert!(host.projects().is_empty());
     });
 }
@@ -126,7 +126,7 @@ fn terminals_belong_to_the_project_and_close_with_its_last_window() {
         let (host, seen) = host(tmp.path());
         host.trust.decide(&root, true, false).unwrap();
         host.open_project(DESKTOP, &root).unwrap();
-        host.open_project(PHONE, &root).unwrap();
+        host.open_project(SECOND, &root).unwrap();
 
         let desktop_output = Arc::new(Mutex::new(String::new()));
         let into = desktop_output.clone();
@@ -139,18 +139,18 @@ fn terminals_belong_to_the_project_and_close_with_its_last_window() {
         .await
         .unwrap();
         let opened = |e: &IdeEvent| matches!(e, IdeEvent::TerminalOpened { terminal, .. } if *terminal == info.id);
-        assert!(received(&seen, PHONE, opened), "the phone hears of the desktop's terminal");
+        assert!(received(&seen, SECOND, opened), "the second window hears of the desktop's terminal");
         assert!(!received(&seen, DESKTOP, opened));
 
-        let listed = ops::term::term_list(&host, PHONE).await;
+        let listed = ops::term::term_list(&host, SECOND).await;
         assert_eq!(listed.iter().map(|s| (s.id, s.shown)).collect::<Vec<_>>(), [(info.id, false)]);
         assert!(ops::term::term_list(&host, DESKTOP).await[0].shown);
 
-        let phone_output = Arc::new(Mutex::new(String::new()));
-        let into = phone_output.clone();
+        let second_output = Arc::new(Mutex::new(String::new()));
+        let into = second_output.clone();
         ops::term::term_attach(
             &host,
-            PHONE,
+            SECOND,
             info.id,
             0,
             0,
@@ -160,18 +160,18 @@ fn terminals_belong_to_the_project_and_close_with_its_last_window() {
         .unwrap();
         ops::term::term_write(&host, info.id, "echo shared-$((40+2))\n".into()).unwrap();
         until("output in both windows", || {
-            desktop_output.lock().contains("shared-42") && phone_output.lock().contains("shared-42")
+            desktop_output.lock().contains("shared-42") && second_output.lock().contains("shared-42")
         });
 
         // The desktop leaving the project releases the terminal once it has left (its UI hears of
-        // the switch after the backend made it); the phone still shows it.
+        // the switch after the backend made it); the second window still shows it.
         host.close_project(DESKTOP);
         ops::term::term_release(&host, DESKTOP, info.id).unwrap();
-        assert!(host.terminals.contains(info.id), "the phone still shows the project");
-        assert!(!ops::term::term_list(&host, PHONE).await.is_empty());
+        assert!(host.terminals.contains(info.id), "the second window still shows the project");
+        assert!(!ops::term::term_list(&host, SECOND).await.is_empty());
         // Released by its last window, it ends.
-        ops::term::term_release(&host, PHONE, info.id).unwrap();
+        ops::term::term_release(&host, SECOND, info.id).unwrap();
         until("the terminal to close", || !host.terminals.contains(info.id));
-        host.close_project(PHONE);
+        host.close_project(SECOND);
     });
 }

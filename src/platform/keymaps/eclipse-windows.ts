@@ -19,7 +19,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "editor.closeTab": ["Ctrl+W"],
   "toolwindow.closeContent": ["Ctrl+W"],
   "editor.closeAllTabs": ["Shift+Ctrl+F4", "Shift+Ctrl+W"],
-  "analyze.inspectFile": [],
   "project.collapseAll": ["Ctrl+Shift+NumpadDivide"],
   "run.collapseAllTests": ["Ctrl+Shift+NumpadDivide"],
   "code.foldAll": ["Ctrl+Shift+NumpadDivide"],

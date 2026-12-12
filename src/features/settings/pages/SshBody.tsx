@@ -1,6 +1,6 @@
 /**
  * Tools › SSH Configurations: the app-wide SSH hosts used by data source tunnels,
- * deployment servers, run targets and Tools › Start SSH Session.
+ * run targets and Tools › Start SSH Session.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
@@ -351,7 +351,7 @@ export function SshConfigsEditor() {
       <div className={styles.note}>
         <T>
           {
-            "SSH configurations are shared by all projects: data source tunnels, deployment servers, run targets and Tools › Start SSH Session connect with them."
+            "SSH configurations are shared by all projects: data source tunnels, run targets and Tools › Start SSH Session connect with them."
           }
         </T>
       </div>

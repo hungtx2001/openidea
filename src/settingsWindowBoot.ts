@@ -8,7 +8,6 @@ import { activateSettingsPages as templatesPages } from "./features/templates/se
 import { activateAskpassPrompts } from "./features/ssh/askpassPrompts";
 import { activateSettingsPages as toolsPages } from "./features/tools/settingsPages";
 import { activateSettingsPages as vcsPages } from "./features/vcs/settingsPages";
-import { activateSettingsPages as vimPages } from "./features/vim/settingsPages";
 import { activateList } from "./windowBoot";
 import { provideEmbeddedTerminal } from "./workbench/contributions";
 
@@ -34,7 +33,6 @@ export function bootSettingsWindow(parent: string): ComponentType {
     ["templates", templatesPages],
     ["tools", toolsPages],
     ["terminal", embeddedTerminal],
-    ["vim", vimPages],
     ["vcs", vcsPages],
     ["github", githubPages],
     // Test Connection may ask for an SSH key's passphrase here.

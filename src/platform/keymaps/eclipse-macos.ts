@@ -19,7 +19,6 @@ export const eclipseMacos: Record<string, string[]> = {
   "editor.closeTab": ["Meta+W"],
   "toolwindow.closeContent": ["Meta+W"],
   "editor.closeAllTabs": ["Meta+Shift+W"],
-  "analyze.inspectFile": [],
   "project.collapseAll": ["Meta+Shift+NumpadDivide"],
   "run.collapseAllTests": ["Meta+Shift+NumpadDivide"],
   "code.foldAll": ["Meta+Shift+NumpadDivide"],

@@ -1,4 +1,4 @@
-//! Imports from the client filesystem into a remote project, without deployment mappings.
+//! Imports from the client filesystem into a remote project, without mappings.
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_ssh::RemoteFs;
 use std::path::Path;

@@ -202,7 +202,6 @@ export const intellijMacos: Record<string, string[]> = {
   "code.expandAllToLevel5": ["Meta+Shift+* 5"],
   "code.collapseBlock": ["Meta+Shift+."],
   "code.autoIndentLines": ["Ctrl+Alt+I"],
-  "analyze.inspectFile": ["Alt+Shift+I"],
   "code.showErrorDescription": ["Meta+F1"],
   "navigate.nextHighlightedUsage": ["Ctrl+Alt+Down"],
   "navigate.prevHighlightedUsage": ["Ctrl+Alt+Up"],
@@ -461,7 +460,6 @@ export const intellijMacos: Record<string, string[]> = {
   "markdown.previewOnly": [],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
-  "services.addService": ["Meta+N"],
   // Pull Requests tool window (Create in its title bar, Refresh per tab) and the review's viewed toggle.
   "github.createPullRequest": ["Meta+N"],
   "github.refresh": ["Meta+R"],

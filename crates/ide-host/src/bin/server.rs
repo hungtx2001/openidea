@@ -306,7 +306,6 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
         Mode::Daemon(socket, build) => {
             let clients = Arc::new(ide_host::clients::Clients::default());
             let sink_clients = clients.clone();
-            let phones = ide_host::phones::HostPhones::new(&config_dir, &data_dir);
             let recent = Arc::new(ide_workspace::RecentProjects::load(&config_dir));
             let host = Arc::new(
                 Host::new(HostConfig {
@@ -326,9 +325,8 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
             inherit_trust(&host);
             tracing::info!("openidea-server {} daemon ready at {}", env!("CARGO_PKG_VERSION"), socket.display());
             let mut dispatcher = Dispatcher::standard();
-            add_daemon_commands(&mut dispatcher, &phones, &recent);
+            add_daemon_commands(&mut dispatcher, &recent);
             let shutdown = ide_core::CancellationToken::new();
-            phones.serve(&host, dispatcher.clone(), clients.clone(), shutdown.clone(), ide_host::daemon::idle_policy());
             let result = ide_host::daemon::serve(
                 &socket,
                 build,
@@ -350,40 +348,10 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
     }
 }
 
-/// What a daemon answers besides the project commands: the projects opened on this host, and
-/// the paired phones a desktop lets connect here directly.
+/// What a daemon answers besides the project commands: the projects opened on this host.
 #[cfg(unix)]
-fn add_daemon_commands(
-    dispatcher: &mut Dispatcher,
-    phones: &Arc<ide_host::phones::HostPhones>,
-    recent: &Arc<ide_workspace::RecentProjects>,
-) {
+fn add_daemon_commands(dispatcher: &mut Dispatcher, recent: &Arc<ide_workspace::RecentProjects>) {
     use ide_core::IdeError;
-    let denied = || IdeError::new(ide_core::error::ErrorKind::PermissionDenied, "a phone cannot do this");
-    let allowing = phones.clone();
-    dispatcher.add("phone_allow", TrustClass::Always, move |c| {
-        let phones = allowing.clone();
-        async move {
-            if ide_pair::scope_of(&c.window).is_some() {
-                return Err(denied());
-            }
-            let device: String = c.arg("device")?;
-            let name: String = c.arg("name")?;
-            phones.allow(&device, &name).await
-        }
-    });
-    let revoking = phones.clone();
-    dispatcher.add("phone_revoke", TrustClass::Always, move |c| {
-        let phones = revoking.clone();
-        async move {
-            let device: String = c.arg("device")?;
-            // A phone forgets this host for itself only.
-            if ide_pair::scope_of(&c.window).is_some_and(|scope| scope != ide_pair::scope_for(&device)) {
-                return Err(denied());
-            }
-            phones.revoke(&device)
-        }
-    });
     let listing = recent.clone();
     dispatcher.add("recent_projects", TrustClass::Always, move |_| {
         let recent = listing.clone();

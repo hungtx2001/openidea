@@ -22,7 +22,6 @@ mod logging;
 #[cfg(target_os = "macos")]
 mod macos;
 mod menu;
-mod mobile;
 #[cfg(target_os = "macos")]
 mod page_swipe;
 #[cfg(target_os = "macos")]
@@ -91,7 +90,6 @@ pub fn export_bindings(builder: &tauri_specta::Builder<tauri::Wry>) {
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     ide_workspace::process::mark_start();
     #[cfg(windows)]
@@ -242,7 +240,6 @@ pub fn run() {
         let menu_state = menu::MenuState::default();
         menu::install(app.handle(), &menu_state, &state.recent.list());
         app.manage(state);
-        mobile::start_if_paired(app.handle());
         #[cfg(windows)]
         if let Err(error) = windows::allow_external_launches(app.handle()) {
             windows::report_cli_error(app.handle(), error);

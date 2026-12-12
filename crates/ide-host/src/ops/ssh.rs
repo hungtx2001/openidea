@@ -1,6 +1,6 @@
 //! SSH configuration commands shared by the desktop shell's IPC commands and the remote
-//! server ([`crate::rpc`]). A remote window connects from the server (deployment, run targets,
-//! SSH sessions), so the host keys it trusts and the passwords it is given belong to the
+//! server ([`crate::rpc`]). A remote window connects from the server (run targets, SSH
+//! sessions), so the host keys it trusts and the passwords it is given belong to the
 //! server's [`ide_ssh::SshManager`], not the desktop's.
 use crate::Host;
 use ide_command::command;
@@ -8,6 +8,7 @@ use ide_core::event::NotifyLevel;
 use ide_core::remote_settings::SshConfiguration;
 use ide_core::{IdeError, IdeEvent, IdeResult};
 use ide_ssh::secrets::LegacyPasswordAction;
+use ide_ssh::{FsConnection, RemoteEntry, RemoteFs};
 
 /// Test Connection: connects with `config` as edited (not necessarily saved).
 #[command(trust = always)]
@@ -36,12 +37,6 @@ pub async fn ssh_legacy_passwords(host: &Host, action: LegacyPasswordAction) -> 
         .map_err(|e| IdeError::internal(e.to_string()))?
 }
 
-/// Whether a password is saved under `key` (an FTP deployment server's).
-#[command(trust = always)]
-pub fn ssh_password_saved(host: &Host, key: String) -> bool {
-    host.ssh.password_saved(&key)
-}
-
 /// Whether connecting with configuration `id` needs a password first.
 #[command(trust = always)]
 pub fn ssh_needs_secret(host: &Host, id: String) -> IdeResult<bool> {
@@ -65,13 +60,23 @@ pub fn ssh_disconnect(host: &Host, id: String) {
     host.ssh.disconnect(&id);
 }
 
+/// Lists a folder over `connection`, for the run target's folder picker.
+#[command(trust = always)]
+pub async fn remote_list(host: &Host, connection: FsConnection, path: String) -> IdeResult<Vec<RemoteEntry>> {
+    let FsConnection::Sftp { ssh } = connection;
+    let fs = RemoteFs::new(host.ssh.session(&ssh).await?.sftp().await?);
+    let result = async { fs.list(&fs.resolve(&path).await?).await }.await;
+    fs.close().await;
+    result
+}
+
 ide_command::domain!(
     ssh:
+    remote_list,
     ssh_connected,
     ssh_disconnect,
     ssh_legacy_passwords,
     ssh_needs_secret,
-    ssh_password_saved,
     ssh_set_secret,
     ssh_test,
     ssh_trust_host,

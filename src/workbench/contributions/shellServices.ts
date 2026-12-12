@@ -112,7 +112,6 @@ const services: {
   embeddedTerminal?: EmbeddedTerminalFactory;
   runOutput?: RunOutputService;
   runConfigurationChecks?: RunConfigurationCheckService;
-  hasRunConfiguration?: (kind: string, directory: string) => boolean;
 } = {};
 
 function need<T>(s: T | undefined, name: string): T {
@@ -128,10 +127,6 @@ export const provideRunOutput = (s: RunOutputService | undefined) => void (servi
 export const provideRunConfigurationChecks = (s: RunConfigurationCheckService | undefined) =>
   void (services.runConfigurationChecks = s);
 export const runConfigurationChecks = () => services.runConfigurationChecks;
-export const provideRunConfigurationLookup = (lookup: typeof services.hasRunConfiguration) =>
-  void (services.hasRunConfiguration = lookup);
-export const hasRunConfiguration = (kind: string, directory: string): boolean =>
-  services.hasRunConfiguration?.(kind, directory) ?? false;
 
 export const editorService = (): EditorService => need(services.editor, "editor");
 export const toolWindowService = (): ToolWindowService => need(services.toolWindows, "toolWindows");

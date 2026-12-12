@@ -11,7 +11,7 @@
 //! * `openidea-server --daemon <socket_path> <build>` is the process `--attach` starts.
 
 use crate::Host;
-use crate::clients::{ClientKind, Clients};
+use crate::clients::Clients;
 use crate::rpc::{self, Dispatcher, RemoteIdlePolicy};
 use ide_core::CancellationToken;
 use rustix::fs::{FlockOperation, flock};
@@ -483,13 +483,13 @@ pub async fn serve(
                 let (reader, writer) = stream.into_split();
                 let (peer, generation) = rpc::connect_persistent(
                     host.clone(), dispatcher.clone(), clients.clone(), shutdown.clone(), idle_policy,
-                    ClientKind::Pending, reader, writer,
+                    reader, writer,
                 );
                 tokio::spawn(watch_client(host.clone(), clients.clone(), peer, generation));
                 idle = None;
             }
             _ = check.tick() => {
-                if !clients.is_empty() || has_live_work(&host) || clients.keep_alive() {
+                if !clients.is_empty() || has_live_work(&host) {
                     idle = None;
                 } else {
                     if idle.is_none() {

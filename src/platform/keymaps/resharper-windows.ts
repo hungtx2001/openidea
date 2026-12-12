@@ -11,7 +11,6 @@ export const resharperWindows: Record<string, string[]> = {
   "editor.copyPathWithLineNumber": [],
   "editor.copyAbsolutePathWithLineNumber": [],
   ...visualStudioWindows,
-  "code.cleanup": ["Ctrl+Alt+F"],
   "code.commentBlock": ["Ctrl+Shift+/", "Ctrl+Shift+NumpadDivide"],
   "code.commentLine": ["Ctrl+/", "Ctrl+NumpadDivide"],
   "code.completion": ["Ctrl+Space"],

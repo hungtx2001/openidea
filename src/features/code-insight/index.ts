@@ -5,7 +5,9 @@
  */
 import { alsoInDiff } from "@/editor/lsp/lsp";
 import { registerActions } from "@/platform/actions";
+import { provideRulePrompt } from "@/platform/inspectionControls";
 import { useProject } from "@/platform/project";
+import { promptInput } from "@/workbench/inputDialogs";
 import { registerMenuGroup, registerOverlay, registerStatusItem, registerToolWindow } from "@/workbench/contributions";
 import { getContext } from "@/platform/context";
 import { formatMessage, tx } from "@/platform/i18n";
@@ -65,6 +67,8 @@ export function activate(): () => void {
     installProblemsEvents(),
     installProblemDecorations(),
     installServerEvents(),
+    // Add rule… in an inspection's menu asks for the code to suppress.
+    provideRulePrompt(promptInput),
     // WebStorm's editor popup offers Fix ESLint / Stylelint Problems wherever that linter lints the file.
     registerMenuGroup({
       id: "codeInsight.eslint",

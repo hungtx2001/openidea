@@ -356,8 +356,8 @@ export function contextMenuItems(
   );
 
   push(
-    nodes.some((n) => !n.group) &&
-      getAction(singleFile ? "code.reformatFile" : "code.reformatFiles") && {
+    singleFile &&
+      getAction("code.reformatFile") && {
         id: "reformat",
         label: "Reformat Code",
         shortcut: keyLabel("project.reformatCode"),

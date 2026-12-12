@@ -90,7 +90,6 @@ export {
   type LocalAppearanceOverride,
 } from "./localAppearance";
 import { GUTTER_ICON_GROUPS, type EffectiveAppearance, type LocalAppearanceOverride } from "./localAppearance";
-import { shownLineNumbers } from "./lineNumberOptions";
 import { languageInfo } from "./languages";
 
 // --- soft wraps ---------------------------------------------------------------
@@ -744,7 +743,7 @@ export function effectiveAppearance(
   override?: LocalAppearanceOverride | null,
 ): EffectiveAppearance {
   return {
-    lineNumbers: override?.lineNumbers ?? shownLineNumbers(prefs.appearance).lineNumbers,
+    lineNumbers: override?.lineNumbers ?? prefs.appearance.lineNumbers,
     whitespaces: override?.whitespaces ?? !!showWhitespace,
     gutterIcons: override?.gutterIcons ?? prefs.showGutterIcons,
     indentGuides: override?.indentGuides ?? prefs.appearance.indentGuides,

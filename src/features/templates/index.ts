@@ -5,13 +5,7 @@
  */
 import { registerActions, type Action } from "@/platform/actions";
 import { activeEditor, registerEditorContribution } from "@/editor/api";
-import {
-  notifications,
-  registerMenuGroup,
-  registerOverlay,
-  hasRunConfiguration,
-  type MenuGroupContext,
-} from "@/workbench/contributions";
+import { notifications, registerMenuGroup, registerOverlay, type MenuGroupContext } from "@/workbench/contributions";
 import { activateSettingsPages } from "./settingsPages";
 import {
   insertLiveTemplate,
@@ -125,12 +119,9 @@ function registerNewMenuGroups(): () => void {
       menus: ["new"],
       order: 10,
       items: (_menu, ctx) => {
-        const directory = ctx.paths[0];
-        const tomcat = directory !== undefined && hasRunConfiguration("tomcat", directory);
         return fileTemplates()
           .filter((t) => {
             if (t.enabled === false || t.id === "file") return false;
-            if (t.id === "tomcat-context") return tomcat;
             const types = templateProjectTypes[t.id];
             return !types || !ctx.projectType || types.includes(ctx.projectType);
           })

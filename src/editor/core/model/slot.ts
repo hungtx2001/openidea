@@ -27,7 +27,6 @@ import {
   documentSynced,
   viewShown,
   isExternalChange,
-  vimJumpOrigin,
   transientChange,
   type EditorDocContext,
   type TextEditorHandle,
@@ -52,7 +51,7 @@ export interface SlotHost {
   onFocus(slot: EditorSlot): void;
   onBlur(slot: EditorSlot): void;
   /** `navigatedFrom`: the caret before a navigation transaction (mouse click, find, jump…). */
-  onSelection(slot: EditorSlot, navigatedFrom?: { line: number; col: number }, vimOnlyJump?: boolean): void;
+  onSelection(slot: EditorSlot, navigatedFrom?: { line: number; col: number }): void;
   onUserEdit(slot: EditorSlot, tr: Transaction): void;
   onContextMenu(slot: EditorSlot, e: MouseEvent): void;
   /** Escape in the editor (close the find bar…); return true when handled. */
@@ -388,12 +387,9 @@ export class EditorSlot {
     let selection = false;
     let reindented = false;
     let navigatedFrom: { line: number; col: number } | undefined;
-    let vimOnlyJump = false;
     for (const tr of trs) {
       if (!navigatedFrom && tr.selection) {
-        navigatedFrom = tr.annotation(vimJumpOrigin);
-        vimOnlyJump = navigatedFrom !== undefined;
-        if (!navigatedFrom && isNavigation(tr)) {
+        if (isNavigation(tr)) {
           const head = tr.startState.selection.main.head;
           const line = tr.startState.doc.lineAt(head);
           navigatedFrom = { line: line.number - 1, col: head - line.from };
@@ -414,7 +410,7 @@ export class EditorSlot {
       if (tr.selection || tr.docChanged) selection = true;
     }
     if (reindented) this.model.redetectIndent();
-    if (selection) this.host.onSelection(this, navigatedFrom, vimOnlyJump);
+    if (selection) this.host.onSelection(this, navigatedFrom);
   }
 
   /** Applies a transaction as if the user made it (synced, undoable). */

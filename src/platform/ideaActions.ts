@@ -281,7 +281,6 @@ export const IDEA_ACTIONS: Readonly<Record<string, string>> = {
   GotoPreviousBookmark: "navigate.prevBookmark",
   OpenFile: "file.openFile",
   ManageRecentProjects: "welcome.recentProjects",
-  CodeCleanup: "code.cleanup",
   "Vcs.ShowMessageHistory": "vcs.showMessageHistory",
   ActivateBuildToolWindow: "toolwindow.build",
 };

@@ -323,8 +323,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
             SEP,
             act("find.inPath", "Find in Files…"),
             act("find.replaceInPath", "Replace in Files…"),
-            act("find.structural", "Search Structurally…"),
-            act("find.replaceStructural", "Replace Structurally…"),
             SEP,
             act("find.usages", "Find Usages"),
             act("find.showUsages", "Show Usages"),
@@ -613,15 +611,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
                 ],
             ),
             SEP,
-            act("analyze.inspectCode", "Inspect Code…"),
-            sub(
-                "analyzeCode",
-                "Analyze Code",
-                vec![
-                    act("analyze.inspectFile", "Inspect Current File"),
-                    act("analyze.locateDuplicates", "Locate Duplicates…"),
-                ],
-            ),
             act("analyze.stackTrace", "Analyze Stack Trace or Thread Dump…"),
         ],
     ));
@@ -846,27 +835,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
         SEP,
         act("ssh.startSession", "Start SSH Session…"),
         act("ssh.configurations", "SSH Configurations…"),
-        sub(
-            "deployment",
-            "Deployment",
-            vec![
-                act("deployment.uploadToDefault", "Upload to Default Server"),
-                act("deployment.uploadTo", "Upload to…"),
-                act("deployment.downloadFromDefault", "Download from Default Server"),
-                act("deployment.downloadFrom", "Download from…"),
-                act("deployment.syncWith", "Sync with Deployed…"),
-                act("deployment.compareWithDefault", "Compare with Deployed Version"),
-                act("deployment.compareWith", "Compare with Deployed Version on…"),
-                act("deployment.deleteFromServer", "Delete from Server"),
-                SEP,
-                act("deployment.toggleAutoUpload", "Automatic Upload"),
-                act("deployment.browseRemoteHost", "Browse Remote Host"),
-                act("deployment.openInBrowser", "Open in Browser"),
-                act("deployment.configure", "Configuration…"),
-            ],
-        ),
-        SEP,
-        act("vim.toggle", "Vim"),
     ];
     if !mac {
         tools.extend([

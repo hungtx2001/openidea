@@ -13,7 +13,6 @@ export const visualStudioWindows: Record<string, string[]> = {
   "build.buildProject": ["F7"],
   "build.compileFile": ["Ctrl+F7"],
   "code.addCaretNextOccurrence": ["Alt+Shift+."],
-  "code.cleanup": ["Ctrl+E C", "Ctrl+E Ctrl+C"],
   "code.commentLine": [
     "Ctrl+Alt+/",
     "Ctrl+Alt+NumpadDivide",

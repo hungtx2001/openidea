@@ -2,6 +2,7 @@
 //! server through a shared filesystem interface.
 
 use crate::mapping::{Excludes, Mappings, posix};
+use ide_core::remote_settings::DeploymentSettings;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_ssh::RemoteFs;
 use ide_ssh::sftp::mtime_of;
@@ -23,14 +24,14 @@ pub struct DeploymentCoverage {
     pub skipped: Vec<TransferError>,
 }
 
-pub fn coverage(settings: &ide_core::settings::Settings, root: &Path, paths: &[PathBuf]) -> Vec<DeploymentCoverage> {
-    settings
-        .deployment
+pub fn coverage(_settings: &ide_core::settings::Settings, root: &Path, paths: &[PathBuf]) -> Vec<DeploymentCoverage> {
+    let deployment = DeploymentSettings::default();
+    deployment
         .servers
         .iter()
         .map(|server| {
             let map = Mappings::new(server, root, "/");
-            let exclude = Excludes::new(&settings.deployment, server, "/");
+            let exclude = Excludes::new(&deployment, server, "/");
             let mut result = DeploymentCoverage { server: server.id.clone(), paths: Vec::new(), skipped: Vec::new() };
             for path in paths {
                 let name = ide_core::ipc_path::to_ipc(path);

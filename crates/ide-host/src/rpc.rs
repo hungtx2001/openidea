@@ -293,29 +293,12 @@ where
     W: tokio::io::AsyncWrite + Unpin + Send + 'static,
     P: PeerHandle,
 {
-    serve_scoped(host, dispatcher, peer, reader, writer, None).await;
-}
-
-/// Serve a client sharing the desktop host, restricted to its own windows.
-pub async fn serve_scoped<R, W, P>(
-    host: Arc<Host>,
-    dispatcher: Dispatcher,
-    peer: Arc<P>,
-    reader: R,
-    writer: W,
-    scope: Option<String>,
-) where
-    R: tokio::io::AsyncRead + Unpin + Send + 'static,
-    W: tokio::io::AsyncWrite + Unpin + Send + 'static,
-    P: PeerHandle,
-{
     let slot: Arc<dyn PeerHandle> = peer;
     let handler = Arc::new(ServerHandler {
         host: host.clone(),
         dispatcher,
         peer: slot.clone(),
         daemon: None,
-        scope: scope.clone(),
         stop: Default::default(),
     });
     let p = Peer::connect(reader, writer, handler);
@@ -337,7 +320,6 @@ pub(crate) fn connect_persistent<R, W>(
     clients: Arc<Clients>,
     shutdown: ide_core::CancellationToken,
     idle_policy: RemoteIdlePolicy,
-    kind: ClientKind,
     reader: R,
     writer: W,
 ) -> (Peer, u64)
@@ -348,21 +330,16 @@ where
     // Streaming ids belong to the calling connection, not the next window to attach.
     let connection = Arc::new(OnceLock::new());
     let client = Arc::new(OnceLock::new());
-    let scope = match &kind {
-        ClientKind::Phone(scope) => Some(scope.clone()),
-        _ => None,
-    };
     let handler = Arc::new(ServerHandler {
         host,
         dispatcher,
         peer: connection.clone(),
         daemon: Some(DaemonClient { shutdown, idle_policy, clients: clients.clone(), generation: client.clone() }),
-        scope,
         stop: Default::default(),
     });
     let p = Peer::connect(reader, writer, handler);
     let _ = connection.set(p.clone());
-    let generation = clients.add(p.clone(), kind);
+    let generation = clients.add(p.clone(), ClientKind::Pending);
     let _ = client.set(generation);
     (p, generation)
 }
@@ -378,7 +355,6 @@ pub fn event_sink<P: PeerHandle>(peer: Arc<P>, window: Option<String>) -> ide_co
 pub fn client_accepts(event: &IdeEvent) -> bool {
     match event {
         IdeEvent::WindowGroupsChanged
-        | IdeEvent::MobileDevicesChanged
         | IdeEvent::WindowFullscreenChanged
         | IdeEvent::RemoteConnectionLost { .. }
         | IdeEvent::UpdateStatusChanged { .. }
@@ -434,8 +410,6 @@ impl ide_core::EventSink for PeerSink {
 struct ServerHandler {
     host: Arc<Host>,
     dispatcher: Dispatcher,
-    /// The prefix of the windows this client may name (see [`serve_scoped`]).
-    scope: Option<String>,
     peer: Arc<dyn PeerHandle>,
     daemon: Option<DaemonClient>,
     /// A `shutdown` request stops the whole daemon once answered.
@@ -461,9 +435,6 @@ impl DaemonClient {
 
     /// `initialize` from this connection: who it is, replacing that client's earlier connection.
     fn initialize(&self, host: &Arc<Host>, params: &Value) -> IdeResult<()> {
-        if matches!(self.kind(), ClientKind::Phone(_)) {
-            return Ok(());
-        }
         let name = params.get("client").and_then(Value::as_str).map(str::to_owned);
         let _one = self.clients.transition();
         for (kind, old) in self.clients.identify(self.generation(), name)? {
@@ -485,7 +456,7 @@ impl DaemonClient {
         match &kind {
             ClientKind::Desktop(Some(_)) => {}
             ClientKind::Desktop(None) => return true,
-            ClientKind::Pending | ClientKind::Phone(_) => return false,
+            ClientKind::Pending => return false,
         }
         let mine = |w: &str| kind.server_window("").is_ok_and(|prefix| w.starts_with(&prefix));
         let projects = crate::unique(host.projects.read().values().cloned());
@@ -497,7 +468,7 @@ impl DaemonClient {
                 }
             }
         }
-        !self.clients.others(self.generation()) && host.projects().is_empty() && !self.clients.keep_alive()
+        !self.clients.others(self.generation()) && host.projects().is_empty()
     }
 }
 
@@ -542,12 +513,6 @@ impl Handler for ServerHandler {
             "invoke" => {
                 let call: Invoke =
                     serde_json::from_value(params).map_err(|e| (codes::INVALID_PARAMS, e.to_string()))?;
-                if self.scope.as_deref().is_some_and(|s| !call.window.starts_with(s)) {
-                    return Err(error_reply(IdeError::new(
-                        ide_core::error::ErrorKind::PermissionDenied,
-                        format!("window {} belongs to another client", call.window),
-                    )));
-                }
                 let window = match &self.daemon {
                     Some(daemon) => {
                         // A client that calls before `initialize` (an earlier version) gives no name.
@@ -632,7 +597,6 @@ mod tests {
             },
             IdeEvent::WindowGroupsChanged,
             IdeEvent::WindowFullscreenChanged,
-            IdeEvent::MobileDevicesChanged,
         ] {
             assert!(!client_accepts(&event), "{event:?}");
         }

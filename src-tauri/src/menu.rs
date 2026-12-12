@@ -1549,7 +1549,6 @@ mod tests {
                 "code.quickDefinition",
                 "code.quickTypeDefinition",
                 "localHistory.recentChanges",
-                "vim.toggle",
                 "code.saveAsLiveTemplate",
                 "editor.resetFontSize",
                 "diff.compareWithClipboard",

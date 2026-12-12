@@ -584,15 +584,9 @@ function EditConfigsDialog() {
                       );
                     }
                     const c = r.config;
-                    const isTomcat = c.kind === "tomcat";
                     const name = c.name || tx("Unnamed");
                     const target = c.target ? targetName(c, runTargets) : null;
-                    const scope = !c.detected && !isTomcat ? (c.local ? "local" : "user") : null;
-                    const tomcatNoArtifact =
-                      isTomcat &&
-                      ((c.params?.deployment ?? "artifact") === "artifact"
-                        ? !c.params?.artifact
-                        : !c.params?.deploymentPath?.trim());
+                    const scope = !c.detected ? (c.local ? "local" : "user") : null;
                     return (
                       <button
                         key={r.key}
@@ -611,16 +605,11 @@ function EditConfigsDialog() {
                           e.dataTransfer.effectAllowed = "move";
                         }}
                       >
-                        <span className={styles.tomcatTreeIconWrap}>
-                          <Icon
-                            name={configIcon(c)}
-                            size={13}
-                            className={clsx(styles.chooserIcon, temporary.includes(c.id) && styles.chooserTemporary)}
-                          />
-                          {tomcatNoArtifact && (
-                            <Icon name="close" size={9} className={styles.tomcatTreeErrorBadge} label="Invalid" />
-                          )}
-                        </span>
+                        <Icon
+                          name={configIcon(c)}
+                          size={13}
+                          className={clsx(styles.chooserIcon, temporary.includes(c.id) && styles.chooserTemporary)}
+                        />
                         <span className={styles.chooserName}>{c.name || <T>Unnamed</T>}</span>
                         {target && <span className={clsx(styles.chooserMuted, styles.editTarget)}>@ {target}</span>}
                         {errorsById[c.id] && <Icon name="error" size={12} className={styles.failed} label="Invalid" />}
@@ -706,7 +695,7 @@ function EditConfigsDialog() {
             <div
               className={clsx(
                 styles.editForm,
-                ((mode === "configs" && (current?.kind === "tomcat" || currentType?.customFormLayout === "full")) ||
+                ((mode === "configs" && currentType?.customFormLayout === "full") ||
                   (mode === "templates" && currentTemplateType?.customFormLayout === "full")) &&
                   styles.editFormTomcat,
               )}

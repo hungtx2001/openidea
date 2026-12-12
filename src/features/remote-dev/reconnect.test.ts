@@ -232,7 +232,6 @@ it("reports an OOM-killed dev container in plain words with a link to its config
       body: "The dev container ran out of its 4 GB memory limit.",
       actions: expect.arrayContaining([
         expect.objectContaining({ label: "Open Configuration" }),
-        expect.objectContaining({ label: "Open Services" }),
         expect.objectContaining({ label: "Reconnect" }),
       ]),
     }),

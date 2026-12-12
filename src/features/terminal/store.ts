@@ -890,7 +890,7 @@ function adopt(info: { id: number; title: string; cwd?: string }, root: string) 
 
 /**
  * Adopts the project's live PTYs no tab here shows: a remote daemon's after a reconnect, and those
- * the project's other windows opened (a desktop's and a paired phone's share the project).
+ * the project's other windows opened.
  */
 async function reconcileLiveTerminals(scope: string, root: string, remote: boolean) {
   if (!isTauri()) return;

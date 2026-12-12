@@ -29,20 +29,7 @@ test("offers file templates for the selected workspace member", async ({ workben
       docBackend().files.set(String(path), "");
       return null;
     };
-    window.__ipc.handlers.run_configs = () => [
-      {
-        id: "workspace:web:tomcat",
-        name: "Web / Tomcat",
-        kind: "tomcat",
-        command: "catalina",
-        args: ["run"],
-        cwd: "/work/web",
-        module: "/work/web",
-        env: {},
-        detected: true,
-        isTest: false,
-      },
-    ];
+    window.__ipc.handlers.run_configs = () => [];
     window.__ipc.handlers.project_roots = () => ({ folders: [] });
     const module = "/src/platform/project.ts";
     const { useProject } = await import(/* @vite-ignore */ module);
@@ -69,16 +56,14 @@ test("offers file templates for the selected workspace member", async ({ workben
   await expect(page.getByRole("menuitem", { name: "JSON File", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Java Class", exact: true })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Svelte Component", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Tomcat Context Descriptor", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   await newMenu("/work/web");
   await expect(page.getByRole("menuitem", { name: "Java Class", exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Tomcat Context Descriptor", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Go File", exact: true })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "TypeScript File", exact: true })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("tomcat-new-menu.png"), animations: "disabled" });
+  await page.screenshot({ path: test.info().outputPath("web-new-menu.png"), animations: "disabled" });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
@@ -86,7 +71,6 @@ test("offers file templates for the selected workspace member", async ({ workben
   await page.keyboard.press("Meta+n");
   const popup = page.getByRole("dialog", { name: "New", exact: true });
   await expect(popup.getByText("Java Class", { exact: true })).toBeVisible();
-  await expect(popup.getByText("Tomcat Context Descriptor", { exact: true })).toHaveCount(0);
   await expect(popup.getByText("Go File", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -125,7 +109,6 @@ test("uses the single project's type in the keyboard New popup", async ({ workbe
   const popup = page.getByRole("dialog", { name: "New", exact: true });
   await expect(popup.getByText("Python File", { exact: true })).toBeVisible();
   await expect(popup.getByText("Go File", { exact: true })).toHaveCount(0);
-  await expect(popup.getByText("Tomcat Context Descriptor", { exact: true })).toHaveCount(0);
   await popup.getByRole("textbox", { name: "Search for file type" }).fill("from template");
   await popup.getByText("From Template…", { exact: true }).click();
   await expect(

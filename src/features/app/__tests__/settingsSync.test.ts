@@ -47,14 +47,17 @@ describe("Settings Sync storage", () => {
     localStorage.setItem("openidea.projectTree.options", "gone");
     const sent = syncedStorage();
     writeSyncedStorage(
-      { ui: { "openidea.vim.v1": "on", "openidea.recentProjects": "x" }, macros: { "openidea.macros.v1": "new" } },
+      {
+        ui: { "openidea.markdown.defaultMode": "on", "openidea.recentProjects": "x" },
+        macros: { "openidea.macros.v1": "new" },
+      },
       sent,
       localStorage,
     );
     expect(localStorage.getItem("openidea.macros.v1")).toBe("new");
     expect(localStorage.getItem("openidea.postfix.v1")).toBe("mine");
     expect(localStorage.getItem("openidea.projectTree.options")).toBeNull();
-    expect(localStorage.getItem("openidea.vim.v1")).toBe("on");
+    expect(localStorage.getItem("openidea.markdown.defaultMode")).toBe("on");
     expect(localStorage.getItem("openidea.recentProjects")).toBeNull();
   });
 
@@ -64,14 +67,14 @@ describe("Settings Sync storage", () => {
     localStorage.setItem("openidea.projectTree.options", "before");
     const sent = syncedStorage();
     localStorage.setItem("openidea.toolWindowLayouts.v1", "edited during the sync");
-    localStorage.setItem("openidea.vim.v1", "added during the sync");
+    localStorage.setItem("openidea.markdown.defaultMode", "added during the sync");
     writeSyncedStorage(
-      { ui: { "openidea.toolWindowLayouts.v1": "remote", "openidea.vim.v1": "remote" } },
+      { ui: { "openidea.toolWindowLayouts.v1": "remote", "openidea.markdown.defaultMode": "remote" } },
       sent,
       localStorage,
     );
     expect(localStorage.getItem("openidea.toolWindowLayouts.v1")).toBe("edited during the sync");
-    expect(localStorage.getItem("openidea.vim.v1")).toBe("added during the sync");
+    expect(localStorage.getItem("openidea.markdown.defaultMode")).toBe("added during the sync");
     expect(localStorage.getItem("openidea.projectTree.options")).toBeNull();
   });
 });

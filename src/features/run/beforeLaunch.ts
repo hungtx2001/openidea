@@ -17,7 +17,6 @@ import { externalToolConfig } from "./externalTools";
 import { toolWindowTitle } from "@/workbench/toolwindows/title";
 import { runConfigurationToCompletion } from "./configurationChecks";
 import { startRun, useRun } from "./store";
-import { buildTomcatArtifact, TOMCAT_BUILD_TASK } from "./tomcat";
 
 export const BUILD_ACTION = "build.buildProject";
 
@@ -43,7 +42,6 @@ export type BeforeLaunchKind =
   | "build"
   | "buildModule"
   | "buildArtifacts"
-  | typeof TOMCAT_BUILD_TASK
   | "maven"
   | "gradle"
   | "tool"
@@ -56,7 +54,6 @@ export const TASK_LABELS: Record<BeforeLaunchKind, string> = {
   build: "Build Project",
   buildModule: "Build Module",
   buildArtifacts: "Build Artifacts",
-  [TOMCAT_BUILD_TASK]: "Build",
   maven: "Run Maven Goal",
   gradle: "Run Gradle Task",
   dotnetBuild: "Build .NET project",
@@ -77,8 +74,6 @@ export function taskLabel(task: BeforeLaunchTask, configs: readonly RunConfig[] 
       return target ? `Build Module '${target}'` : "Build Module";
     case "buildArtifacts":
       return "Build Artifacts";
-    case TOMCAT_BUILD_TASK:
-      return TASK_LABELS[TOMCAT_BUILD_TASK];
     case "maven":
     case "gradle":
       return target ? `${tx(TASK_LABELS[task.kind])}: ${target}` : tx(TASK_LABELS[task.kind]);
@@ -162,9 +157,6 @@ async function runTask(
     }
     case "buildArtifacts":
       return buildTask("build.buildArtifacts", { activate: false, wait: true });
-    case TOMCAT_BUILD_TASK:
-      await buildTomcatArtifact(config);
-      return null;
     case "maven":
     case "gradle": {
       const run = task.projectDir ? buildToolLaunchConfig(task.kind, target, task.projectDir) : null;

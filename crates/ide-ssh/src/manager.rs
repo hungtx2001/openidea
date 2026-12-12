@@ -1,5 +1,5 @@
 //! App-wide SSH connections, one per SSH configuration, shared by every
-//! feature that works on that host (deployment, run targets, data sources).
+//! feature that works on that host (run targets, data sources).
 
 use crate::askpass::AuthPrompt;
 use crate::secrets::{LegacyPasswordAction, SecretFile};

@@ -247,79 +247,6 @@ test("before-launch tasks wrap as ordered tags and keep their edit controls", as
   await expect(tasks.getByRole("button", { name: "3. Build Project", exact: true })).toBeVisible();
 });
 
-test("Tomcat can add and edit a Gradle task ahead of the default artifact build", async ({ workbench: page }) => {
-  await page.evaluate(async () => {
-    const runPath = "/src/features/run/store.ts";
-    const projectPath = "/src/platform/project.ts";
-    const buildPath = "/src/platform/buildModel.ts";
-    const [{ useRun }, { useProject }, { useBuildModel }] = await Promise.all([
-      import(/* @vite-ignore */ runPath),
-      import(/* @vite-ignore */ projectPath),
-      import(/* @vite-ignore */ buildPath),
-    ]);
-    useBuildModel.setState({
-      root: useProject.getState().project.root,
-      model: {
-        maven: null,
-        gradle: [
-          {
-            dir: "",
-            projects: [
-              { path: ":", name: "demo", dir: "", buildFile: "build.gradle", tasks: [] },
-              { path: ":web", name: "web", dir: "web", buildFile: "web/build.gradle", tasks: [] },
-            ],
-            javaVersion: null,
-            command: "gradle",
-            syncedAt: null,
-            stale: false,
-            syncError: null,
-          },
-        ],
-      },
-    });
-    useRun.setState({
-      configs: [
-        {
-          id: "layout:tomcat",
-          name: "Local Tomcat",
-          kind: "tomcat",
-          command: "catalina",
-          args: ["run"],
-          cwd: null,
-          env: {},
-          detected: false,
-          isTest: false,
-          params: { tomcatHome: "/tomcat", deployment: "artifact", buildArtifact: "true" },
-        },
-      ],
-      editTarget: "layout:tomcat",
-      loaded: true,
-      editorOpen: true,
-    });
-  });
-  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
-  const tasks = dialog.getByRole("list", { name: "Before launch tasks", exact: true });
-  await expect(tasks.getByRole("button", { name: "1. Build", exact: true })).toBeVisible();
-  await tasks.getByRole("button", { name: "Add task" }).click();
-  await expect(page.getByRole("menuitem", { name: "Run Maven Goal" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Run Gradle Task" }).click();
-  const taskDialog = page.getByRole("dialog", { name: "Run Gradle Task", exact: true });
-  const line = taskDialog.getByRole("textbox", { name: "Command line" });
-  await expect(taskDialog.getByRole("button", { name: "OK", exact: true })).toBeDisabled();
-  await taskDialog.getByRole("button", { name: "Gradle project" }).click();
-  await page.getByRole("option", { name: "web (web)", exact: true }).click();
-  await line.fill("classes");
-  await taskDialog.getByRole("button", { name: "OK", exact: true }).click();
-  await expect(tasks.getByRole("button", { name: "2. Build", exact: true })).toBeVisible();
-  await tasks.getByRole("button", { name: "1. Run Gradle Task: classes" }).click();
-  await page.getByRole("menuitem", { name: "Edit Task" }).click();
-  await expect(taskDialog.getByRole("button", { name: "Gradle project" })).toContainText("web (web)");
-  await expect(line).toHaveValue("classes");
-  await line.fill("test --info");
-  await taskDialog.getByRole("button", { name: "OK", exact: true }).click();
-  await expect(tasks.getByRole("button", { name: "1. Run Gradle Task: test --info" })).toBeVisible();
-});
-
 test("long run target names leave room for configuration names in the sidebar", async ({ workbench: page }) => {
   const target = "payments-development-shared-staging-runner-west";
   await openConfigurations(page, target);
@@ -360,11 +287,11 @@ test("the configuration type list scrolls below its search field in a short wind
   await expect(active.locator("svg")).toHaveAttribute("width", "16");
   await expect(search).toBeInViewport({ ratio: 1 });
 
-  await search.fill("Tomcat");
-  await expect(list.getByRole("option", { name: "Tomcat Server", selected: true })).toBeVisible();
+  await search.fill("Shell Script");
+  await expect(list.getByRole("option", { name: "Shell Script", selected: true })).toBeVisible();
   await search.press("Enter");
   await expect(chooser).toBeHidden();
-  await expect(dialog.getByRole("tab", { name: "Server", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Script path", exact: true })).toBeVisible();
 });
 
 test("run configuration sidebar resizes with mouse and keyboard and remembers the layout", async ({
@@ -510,25 +437,6 @@ test("Java, npm and Python forms fit narrow and zoomed content panes", async ({ 
       }
     }
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  }
-});
-
-test("Tomcat retains its tabbed form and an independently scrolling panel", async ({ workbench: page }) => {
-  await page.evaluate(async () => {
-    const store = "/src/features/run/store.ts";
-    const types = "/src/features/run/types.ts";
-    const { useRun } = await import(/* @vite-ignore */ store);
-    const { newConfigOfType, typeFor } = await import(/* @vite-ignore */ types);
-    const config = newConfigOfType(typeFor("tomcat")!, []);
-    useRun.setState({ configs: [config], selectedId: config.id, loaded: true, editorOpen: true });
-  });
-  const dialog = page.getByRole("dialog", { name: "Run Configurations", exact: true });
-  await expect(dialog).toBeVisible();
-  for (const tab of ["Server", "Deployment", "Logs", "Startup/Connection"]) {
-    await dialog.getByRole("tab", { name: tab, exact: true }).click();
-    const panel = dialog.getByRole("tabpanel");
-    await expect(panel).toBeVisible();
-    await expect.poll(async () => (await panel.boundingBox())!.height).toBeGreaterThan(100);
   }
 });
 

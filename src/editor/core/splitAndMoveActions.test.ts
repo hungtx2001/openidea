@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { executeAction, getAction } from "@/platform/actions";
-import { resolveActionId } from "@/features/vim/rc";
+import { IDEA_ACTIONS } from "@/platform/ideaActions";
 import { registerEditorActions } from "./actions";
 import { editorController, useTabs } from "./controller";
 import { initialTabsState, paneIds } from "./model/tabs";
 
+const resolveActionId = (id: string) => IDEA_ACTIONS[id] ?? id;
 const ctrl = editorController();
 let dispose: () => void;
 beforeAll(() => {

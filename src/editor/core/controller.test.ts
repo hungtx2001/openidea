@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { EditorSelection } from "@codemirror/state";
-import { getCM, Vim } from "@replit/codemirror-vim";
 import {
   EditorController,
   fileKey,
@@ -34,8 +33,7 @@ import { evaluateWhen, getContext, setContext } from "@/platform/context";
 import { installKeyboardDispatcher } from "@/platform/keymap";
 import { TEXT_WHEN } from "./actions";
 import { EDITOR_WHEN } from "@/editor/lsp/actions";
-import { registerEditorContribution, setShownLine } from "@/editor/api";
-import { vimExtension } from "@/features/vim/engine";
+import { setShownLine } from "@/editor/api";
 import { registerProjectActions } from "@/features/project-tree/actions";
 
 /** `isTauri` is a spy (File Color writes need it true); the settings commands stand in for the backend. */
@@ -1275,132 +1273,6 @@ describe("editor action when clauses", () => {
 });
 
 describe("non-file tabs and split panes in Back / Forward", () => {
-  it("keeps the restored caret when a Vim editor regains focus", async () => {
-    const from = "/p/caller.ts";
-    const to = "/p/callee.ts";
-    const source = "import { callee } from './callee';\n\n    callee(123);\n    callee(456);\n";
-    const controller = (ctrl = new EditorController(
-      createMemoryBackend({ [from]: source, [to]: "export function callee(arg: number) {}" }),
-    ));
-    controller.start();
-    onTestFinished(registerEditorContribution({ id: "vim-jumps", extensions: vimExtension }));
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    onTestFinished(() => host.remove());
-    const mount = () => {
-      const slot = controller.activeSlot!;
-      const view = slot.mount(host);
-      controller.onMounted(slot);
-      view.focus();
-      return { slot, view };
-    };
-    const nextFrame = () => new Promise(requestAnimationFrame);
-
-    await controller.openFile(from);
-    const { slot: caller, view } = mount();
-    view.dispatch({ selection: { anchor: view.state.doc.line(3).from + 7 }, userEvent: "select.pointer" });
-    view.dispatch({ selection: { anchor: view.state.doc.line(4).from + 8 }, userEvent: "select.pointer" });
-    await controller.openFile(to, { selection: { line: 0, col: 16 } });
-    caller.unmount();
-    const { slot: callee } = mount();
-    await nextFrame();
-
-    await controller.back();
-    callee.unmount();
-    mount();
-    await nextFrame();
-    await nextFrame();
-    expect(controller.activePath()).toBe(from);
-    expect(caller.caret()).toMatchObject({ line: 3, col: 8 });
-  });
-
-  it("skips Vim-only motion when walking IDE Back and Forward", async () => {
-    const text = Array.from({ length: 8 }, (_, index) => `line ${index}`).join("\n");
-    const controller = (ctrl = new EditorController(createMemoryBackend({ "/p/a.txt": text, "/p/b.txt": text })));
-    controller.start();
-    onTestFinished(registerEditorContribution({ id: "vim-jumps", extensions: vimExtension }));
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    onTestFinished(() => host.remove());
-
-    await controller.openFile("/p/a.txt", { selection: { line: 2, col: 4 }, focus: false });
-    await controller.openFile("/p/b.txt", { selection: { line: 1, col: 5 }, focus: false });
-    const slot = controller.activeSlot!;
-    const view = slot.mount(host);
-    controller.onMounted(slot);
-    Vim.handleKey(getCM(view)!, "G", "user");
-    expect(slot.caret()).toMatchObject({ line: 7, col: 0 });
-
-    await controller.back();
-    expect(controller.activePath()).toBe("/p/a.txt");
-    expect(controller.activeSlot?.caret()).toMatchObject({ line: 2, col: 4 });
-    await controller.forward();
-    expect(controller.activePath()).toBe("/p/b.txt");
-  });
-
-  it("walks IDE and Vim jumps together with Ctrl+O, Ctrl+I, and Vim counts", async () => {
-    const text = Array.from({ length: 8 }, (_, i) => `line ${i}`).join("\n");
-    const controller = (ctrl = new EditorController(createMemoryBackend({ "/p/a.txt": text, "/p/b.txt": text })));
-    controller.start();
-    onTestFinished(registerEditorContribution({ id: "vim-jumps", extensions: vimExtension }));
-    onTestFinished(
-      registerActions([
-        { id: "vim.jumpBack", title: "Back", run: ({ arg }) => controller.walkVimJumps("back", arg) },
-        { id: "vim.jumpForward", title: "Forward", run: ({ arg }) => controller.walkVimJumps("forward", arg) },
-      ]),
-    );
-
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    onTestFinished(() => host.remove());
-    const mount = () => {
-      const slot = controller.activeSlot!;
-      const view = slot.mount(host);
-      controller.onMounted(slot);
-      view.focus();
-      return getCM(view)!;
-    };
-    const place = () => ({ path: controller.activePath(), ...controller.activeSlot?.caret() });
-    const waitForPlace = (path: string, line: number, col: number) =>
-      vi.waitFor(() => expect(place()).toMatchObject({ path, line, col }));
-
-    await controller.openFile("/p/a.txt", { selection: { line: 1, col: 5 }, focus: false });
-    const a = mount();
-    Vim.handleKey(a, "G", "user");
-    expect(place()).toMatchObject({ path: "/p/a.txt", line: 7, col: 0 });
-    Vim.handleKey(a, "2", "user");
-    Vim.handleKey(a, "G", "user");
-    expect(place()).toMatchObject({ path: "/p/a.txt", line: 1, col: 0 });
-
-    await controller.openFile("/p/b.txt", { selection: { line: 2, col: 3 }, focus: false });
-    const b = mount();
-    Vim.handleKey(b, "<C-o>", "user");
-    await waitForPlace("/p/a.txt", 1, 0);
-    Vim.handleKey(a, "2", "user");
-    Vim.handleKey(a, "<C-o>", "user");
-    await waitForPlace("/p/a.txt", 1, 5);
-    Vim.handleKey(a, "3", "user");
-    Vim.handleKey(a, "<C-i>", "user");
-    await waitForPlace("/p/b.txt", 2, 3);
-
-    let releaseNavigation!: () => void;
-    const navigationGate = new Promise<void>((resolve) => {
-      releaseNavigation = resolve;
-    });
-    const openFile = controller.openFile.bind(controller);
-    const delayed = vi.spyOn(controller, "openFile").mockImplementationOnce(async (...args) => {
-      await navigationGate;
-      return openFile(...args);
-    });
-    onTestFinished(releaseNavigation);
-    Vim.handleKey(b, "<C-o>", "user");
-    Vim.handleKey(b, "<C-o>", "user");
-    await vi.waitFor(() => expect(delayed).toHaveBeenCalledTimes(1));
-    releaseNavigation();
-    await waitForPlace("/p/a.txt", 7, 0);
-    expect(controller.nav.snapshot().entries.map(({ path }) => path)).toEqual(["/p/a.txt", "/p/b.txt"]);
-  });
-
   it("navigates back and forward across text files and non-path custom tabs while keeping Recent Locations text-only", async () => {
     ctrl = new EditorController(createMemoryBackend({ "/p/a.ts": "one\ntwo\n", "/p/b.ts": "three\n" }));
     ctrl.start();

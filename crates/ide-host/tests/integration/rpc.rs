@@ -208,16 +208,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     invoke(&peer, "doc_set_line_ending", json!({ "doc": id, "lineEnding": "crLf" })).await.unwrap();
     invoke(&peer, "doc_save", json!({ "doc": id })).await.unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "print('needle')\r\nprint('more')\r\n");
-    let settings = invoke(
-        &peer,
-        "settings_set",
-        json!({ "scope": "project", "key": "deployment.autoUpload",
-        "value": "\"always\"" }),
-    )
-    .await
-    .unwrap();
-    assert_eq!(settings["deployment"]["autoUpload"], "always");
-    assert!(std::fs::read_to_string(project.join(".openidea/settings.toml")).unwrap().contains("autoUpload"));
     invoke(&peer, "vcs_init", json!({ "dir": project })).await.unwrap();
     until("git repository", || project.join(".git").is_dir()).await;
 
@@ -294,85 +284,6 @@ impl EventType for EventMessage {
     fn event_type(&self) -> String {
         serde_json::to_value(&self.event).unwrap()["type"].as_str().unwrap_or_default().to_owned()
     }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn local_deployment_runs_on_the_project_host() {
-    let tmp = tempfile::tempdir().unwrap();
-    let project = tmp.path().join("project");
-    let target = tmp.path().join("mounted");
-    std::fs::create_dir(&project).unwrap();
-    std::fs::create_dir(&target).unwrap();
-    let project = dunce::canonicalize(project).unwrap();
-    let file = project.join("local.txt");
-    std::fs::write(&file, "host file").unwrap();
-    let slot = Arc::new(OnceLock::new());
-    let sink_slot = slot.clone();
-    let host = Arc::new(Host::new(HostConfig {
-        sink_for: Box::new(move |w| rpc::event_sink(sink_slot.clone(), Some(w.to_owned()))),
-        ..common::host_config(tmp.path())
-    }));
-    let dispatcher = Dispatcher::standard();
-    for cmd in [
-        "deploy_coverage",
-        "deploy_upload",
-        "deploy_download",
-        "deploy_delete_remote",
-        "deploy_compare",
-        "deploy_sync",
-        "deploy_info",
-        "deploy_server_root",
-        "deploy_test_connection",
-        "remote_list",
-        "remote_open",
-        "remote_of",
-        "remote_delete",
-        "remote_mkdir",
-        "remote_rename",
-        "remote_download_into",
-        "ssh_test",
-        "ssh_set_secret",
-        "ssh_password_saved",
-        "ssh_needs_secret",
-        "ssh_trust_host",
-        "ssh_connected",
-        "ssh_disconnect",
-    ] {
-        assert!(dispatcher.commands().contains(&cmd), "missing host command {cmd}");
-    }
-    let (client_io, server_io) = tokio::io::duplex(1 << 20);
-    let (sr, sw) = tokio::io::split(server_io);
-    tokio::spawn(rpc::serve(host, dispatcher, slot, sr, sw));
-    let (cr, cw) = tokio::io::split(client_io);
-    let peer = Peer::connect(cr, cw, Arc::new(Client::default()));
-    // A remote window's host-key and password remedies reach the server's SSH manager,
-    // the one its deployment connections failed in.
-    let trust = invoke(&peer, "ssh_trust_host", json!({"id": "nothing-pending"})).await.unwrap_err();
-    assert!(trust.message.contains("no host key to trust"), "{trust:?}");
-    invoke(&peer, "ssh_set_secret", json!({"id": "deploy", "secret": "pw", "save": false})).await.unwrap();
-    assert_eq!(invoke(&peer, "ssh_connected", json!({})).await.unwrap(), json!([]));
-    invoke(&peer, "project_trust_set", json!({"path": project, "trusted": true, "folder": false})).await.unwrap();
-    invoke(&peer, "open_project", json!({"path": project})).await.unwrap();
-    let deployment = json!({"servers": [{"id":"local", "kind":"local", "rootPath":target}], "defaultServer":"local"});
-    invoke(&peer, "settings_set", json!({"scope":"project", "key":"deployment", "value":deployment.to_string()}))
-        .await
-        .unwrap();
-    let coverage = invoke(&peer, "deploy_coverage", json!({"paths":[file]})).await.unwrap();
-    assert_eq!(coverage[0]["server"], "local");
-    assert_eq!(coverage[0]["paths"], json!([ide_core::IpcPath::from(&file)]));
-    invoke(&peer, "deploy_test_connection", json!({"connection":{"kind":"local"}, "path":target})).await.unwrap();
-    let report = invoke(&peer, "deploy_upload", json!({"paths":[file], "request":1001})).await.unwrap();
-    assert_eq!(report["files"], 1, "{report}");
-    assert_eq!(std::fs::read_to_string(target.join("local.txt")).unwrap(), "host file");
-    let entries = invoke(&peer, "remote_list", json!({"connection":{"kind":"local"}, "path":target})).await.unwrap();
-    assert_eq!(entries[0]["name"], "local.txt");
-    std::fs::write(target.join("local.txt"), "host download").unwrap();
-    let report = invoke(&peer, "deploy_download", json!({"paths":[file], "request":1002})).await.unwrap();
-    assert_eq!(report["files"], 1);
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), "host download");
-    invoke(&peer, "deploy_delete_remote", json!({"paths":[file]})).await.unwrap();
-    assert!(!target.join("local.txt").exists());
-    invoke(&peer, "close_project", json!({})).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -465,43 +376,11 @@ async fn renames_a_branch_with_the_clients_argument_names() {
     peer.kill();
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_scoped_client_only_reaches_its_own_windows() {
-    let tmp = tempfile::tempdir().unwrap();
-    let project = tmp.path().join("demo");
-    std::fs::create_dir_all(&project).unwrap();
-    let peer_slot = Arc::new(OnceLock::new());
-    let sink_peer = peer_slot.clone();
-    let host = Arc::new(Host::new(HostConfig {
-        sink_for: Box::new(move |w| rpc::event_sink(sink_peer.clone(), Some(w.to_owned()))),
-        ..common::host_config(tmp.path())
-    }));
-    // A window of the desktop itself.
-    host.open_project("main", &project).unwrap();
-    let (client_io, server_io) = tokio::io::duplex(1 << 16);
-    let (sr, sw) = tokio::io::split(server_io);
-    let scope = Some("mobile-abc-".to_owned());
-    tokio::spawn(rpc::serve_scoped(host.clone(), Dispatcher::standard(), peer_slot, sr, sw, scope));
-    let (cr, cw) = tokio::io::split(client_io);
-    let peer = Peer::connect(cr, cw, Arc::new(Client::default()));
-
-    let call = |window: &str, cmd: &str, args: Value| Invoke { window: window.into(), cmd: cmd.into(), args };
-    let denied = peer.request::<_, Value>("invoke", call("main", "index_status", json!({})), None).await;
-    let denied = rpc::error_from_reply(denied.unwrap_err());
-    assert_eq!(denied.kind, ide_core::error::ErrorKind::PermissionDenied, "{denied:?}");
-
-    let own = call("mobile-abc-1", "open_project", json!({ "path": project }));
-    let opened: Value = peer.request("invoke", own, None).await.unwrap();
-    assert_eq!(opened["name"], "demo");
-    assert!(host.project("main").is_ok(), "the desktop's window is untouched");
-}
-
-/// A paired phone's window on a remote project the desktop is connected to: the desktop forwards
-/// the phone's calls in the phone's own window, which joins the server's project, and the server
-/// tells each window what the other did.
+/// A second window on a remote project joins the server's project, and the server tells each
+/// window what the other did.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_second_client_window_joins_the_servers_project() {
-    const PHONE: &str = "mobile-0123456789ab-main";
+    const SECOND: &str = "second-main";
     let tmp = tempfile::tempdir().unwrap();
     let project = dunce::canonicalize(tmp.path()).unwrap().join("demo");
     std::fs::create_dir_all(&project).unwrap();
@@ -526,13 +405,13 @@ async fn a_second_client_window_joins_the_servers_project() {
     };
 
     invoke_in("main", "open_project", json!({ "path": project })).await.unwrap();
-    invoke_in(PHONE, "open_project", json!({ "path": project })).await.unwrap();
-    assert!(Arc::ptr_eq(&host.project("main").unwrap(), &host.project(PHONE).unwrap()));
+    invoke_in(SECOND, "open_project", json!({ "path": project })).await.unwrap();
+    assert!(Arc::ptr_eq(&host.project("main").unwrap(), &host.project(SECOND).unwrap()));
 
-    // The phone's edit reaches the desktop's window as a patch, and not the phone's.
-    let doc = invoke_in(PHONE, "doc_open", json!({ "path": project.join("a.txt") })).await.unwrap();
-    let edit = json!({ "doc": doc["id"], "baseVersion": doc["version"], "changes": { "changes": [{ "from": 0, "to": 0, "insert": "phone: " }] } });
-    invoke_in(PHONE, "doc_edit", edit).await.unwrap();
+    // The second window's edit reaches the first as a patch, and not the second.
+    let doc = invoke_in(SECOND, "doc_open", json!({ "path": project.join("a.txt") })).await.unwrap();
+    let edit = json!({ "doc": doc["id"], "baseVersion": doc["version"], "changes": { "changes": [{ "from": 0, "to": 0, "insert": "second: " }] } });
+    invoke_in(SECOND, "doc_edit", edit).await.unwrap();
     until("the patch in the desktop's window", || {
         client
             .events
@@ -546,13 +425,13 @@ async fn a_second_client_window_joins_the_servers_project() {
             .events
             .lock()
             .iter()
-            .any(|m| m.window.as_deref() == Some(PHONE) && matches!(m.event, ide_core::IdeEvent::DocPatched { .. })),
-        "the phone already shows its own edit"
+            .any(|m| m.window.as_deref() == Some(SECOND) && matches!(m.event, ide_core::IdeEvent::DocPatched { .. })),
+        "the second window already shows its own edit"
     );
 
-    // The phone leaving keeps the desktop's project open.
-    invoke_in(PHONE, "close_project", json!({})).await.unwrap();
-    assert!(host.project(PHONE).is_err());
+    // The second window leaving keeps the first's project open.
+    invoke_in(SECOND, "close_project", json!({})).await.unwrap();
+    assert!(host.project(SECOND).is_err());
     let text = invoke_in("main", "doc_open", json!({ "path": project.join("a.txt") })).await.unwrap();
-    assert_eq!(text["text"], "phone: hello\n");
+    assert_eq!(text["text"], "second: hello\n");
 }

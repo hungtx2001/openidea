@@ -60,7 +60,7 @@ describe("selectedBuildTarget", () => {
     });
   });
 
-  it("resolves Maven, Gradle, JUnit, Tomcat, Cargo, Go, and .NET targets", () => {
+  it("resolves Maven, Gradle, JUnit, Cargo, Go, and .NET targets", () => {
     const mavenPl = cfg({ name: "mvn api", kind: "maven", cwd: null, args: ["-pl", "services/api", "test"] });
     expect(selectedBuildTarget(mavenPl, [mavenPl], "/repo")).toEqual({
       cmake: null,
@@ -94,13 +94,6 @@ describe("selectedBuildTarget", () => {
       cmake: null,
       target: "/repo",
       name: "AppTest",
-    });
-
-    const tomcat = cfg({ name: "Tomcat", kind: "tomcat", cwd: "web" });
-    expect(selectedBuildTarget(tomcat, [tomcat], "/repo")).toEqual({
-      cmake: null,
-      target: "/repo/web",
-      name: "Tomcat",
     });
 
     const dotnet = cfg({ name: "WebApi", kind: "dotnet", params: { project: "src/WebApi/WebApi.csproj" } });

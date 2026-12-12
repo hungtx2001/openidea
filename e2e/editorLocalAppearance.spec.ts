@@ -40,10 +40,10 @@ async function setGlobalAppearance(page: Page, value: Appearance) {
 async function runIdeaAction(page: Page, alias: string) {
   const ran = await page.evaluate(async (alias) => {
     const actionsPath = "/src/platform/actions.ts";
-    const rcPath = "/src/features/vim/rc.ts";
+    const ideasPath = "/src/platform/ideaActions.ts";
     const { executeAction } = await import(/* @vite-ignore */ actionsPath);
-    const { resolveActionId } = await import(/* @vite-ignore */ rcPath);
-    return executeAction(resolveActionId(alias));
+    const { IDEA_ACTIONS } = await import(/* @vite-ignore */ ideasPath);
+    return executeAction(IDEA_ACTIONS[alias] ?? alias);
   }, alias);
   expect(ran).toBe(true);
 }

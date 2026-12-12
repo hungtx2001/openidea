@@ -44,7 +44,9 @@ import dialogStyles from "../dialog/SettingsDialog.module.css";
 import { activate } from "..";
 import { copySettingsPath } from "../actions";
 import { MessagesHost } from "@/workbench/messages";
-import { resolveActionId } from "@/features/vim/rc";
+import { IDEA_ACTIONS } from "@/platform/ideaActions";
+
+const resolveActionId = (id: string) => IDEA_ACTIONS[id] ?? id;
 
 let current: Settings;
 let dispose: () => void = () => {};

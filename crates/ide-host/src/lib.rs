@@ -20,8 +20,6 @@ pub mod jetbrains;
 mod kotlin_bridge;
 pub mod menu;
 pub mod ops;
-#[cfg(unix)]
-pub mod phones;
 mod phpstan;
 mod project;
 mod proxy;
@@ -266,7 +264,7 @@ impl Host {
             settings_sync_password: ide_ssh::secrets::SecretFile::new(data_dir.join("settings-sync-password.json")),
             settings_sync_session_password: Mutex::default(),
             proxy_session_password: Mutex::default(),
-            remote: Arc::new(ide_remote::RemoteService::new(ssh.clone(), data_dir.join("remote"))),
+            remote: Arc::new(ide_remote::RemoteService::new(ssh.clone())),
             ssh,
             docker_tunnels: Default::default(),
             environment: environment::Environment::new(project_environment, local_data_dir.clone()),

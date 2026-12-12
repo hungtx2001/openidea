@@ -1,11 +1,11 @@
 /**
- * Tool windows that only some projects use (.NET, Logcat) say so with `appliesToProject`:
- * elsewhere they stay out of the stripe's "…" and the phone's More. Their actions still open
+ * Tool windows that only some projects use (.NET) say so with `appliesToProject`:
+ * elsewhere they stay out of the stripe's "…". Their actions still open
  * them. Re-checked when the project or its files change (index finished, files created or
  * removed); without a project, or when the check fails, they count as applying.
  */
 import { create } from "zustand";
-import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
+import { isTauri, onIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useContributions, type ToolWindowContribution } from "../contributions";
 
@@ -16,17 +16,6 @@ export const useToolWindowAvailability = create<{ unavailable: ReadonlySet<strin
 /** Whether `tw` belongs in the lists of tool windows to open. */
 export function toolWindowApplies(tw: ToolWindowContribution, unavailable: ReadonlySet<string>): boolean {
   return !unavailable.has(tw.id);
-}
-
-/** Whether the project holds files with one of `extensions` (no dot) or named one of `names`. */
-export async function projectHasFiles({ extensions = [], names = [] }: { extensions?: string[]; names?: string[] }) {
-  if (extensions.length) {
-    const counts = await call(commands.indexFileExtensions());
-    const wanted = new Set(extensions.map((e) => e.toLowerCase()));
-    if (counts.some((c) => c.files > 0 && wanted.has(c.extension.toLowerCase()))) return true;
-  }
-  for (const name of names) if ((await call(commands.findFilesNamed(name))).length) return true;
-  return false;
 }
 
 export function installToolWindowAvailability(): () => void {

@@ -24,16 +24,15 @@ describe("dragging files out of the window", () => {
     expect(canDragOut()).toBe(false);
   });
 
-  it("offers remote file-promise drags on desktop macOS for SSH projects and remote connections", () => {
+  it("offers remote file-promise drags on desktop macOS for SSH projects", () => {
     usePlatform.setState({ os: "macos" });
-    expect(canDragOutRemote("connection")).toBe(true);
     expect(canDragOutRemote("remoteProject")).toBe(false);
     useRemote.setState({ session: { target: { kind: "ssh", config: "box" } } as unknown as RemoteSession });
     expect(canDragOutRemote("remoteProject")).toBe(true);
     useRemote.setState({ session: { target: { kind: "wsl", distro: "Ubuntu" } } as unknown as RemoteSession });
     expect(canDragOutRemote("remoteProject")).toBe(false);
     usePlatform.setState({ os: "linux" });
-    expect(canDragOutRemote("connection")).toBe(false);
+    expect(canDragOutRemote("remoteProject")).toBe(false);
   });
 
   it("hands remote items to windowDragRemoteFiles and tracks isDraggingOut", async () => {

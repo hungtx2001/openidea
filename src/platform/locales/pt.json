@@ -194,7 +194,6 @@
   "menu.native.paste": "Colar",
   "menu.native.redo": "Refazer",
   "menu.native.selectAll": "Selecionar tudo",
-  "menu.native.services": "Serviços",
   "menu.native.showAll": "Mostrar tudo",
   "menu.native.undo": "Desfazer",
   "menu.native.zoom": "Zoom",
@@ -290,7 +289,6 @@
   "menu.tools": "Ferramentas",
   "menu.http.newRequest": "Nova requisição HTTP",
   "menu.http.showToolWindow": "Cliente HTTP",
-  "menu.vim.toggle": "Vim",
   "menu.window.new": "Nova janela",
   "menu.window.next": "Próxima janela do projeto",
   "menu.window.previous": "Janela do projeto anterior",
@@ -333,7 +331,6 @@
   "menu.analyzeCode": "Analisar código",
   "menu.analyze.locateDuplicates": "Localizar duplicatas…",
   "menu.analyze.stackTrace": "Analisar stack trace ou dump de threads…",
-  "menu.toolwindow.services": "Serviços",
   "menu.gitHub": "GitHub",
   "menu.github.pullRequests": "Ver pull requests",
   "menu.github.createPullRequest": "Criar pull request…",
@@ -431,7 +428,6 @@
   "menu.code.expandToLevel5": "5",
   "menu.code.expandAllToLevel5": "5",
   "menu.editor.contextInfo": "Informações de contexto",
-  "run.services.configurationCount": "{count} configurações",
   "search.bookmarks.count": "{count, plural, one {# marcador} other {# marcadores}}",
   "settings.zoom.hint": "Altere com {zoomIn} ou {zoomOut}. Redefina para 100% com {reset}"
 }

@@ -33,18 +33,5 @@ for (const theme of ["light", "dark"] as const) {
     await code.press("Shift+ArrowRight");
     const selectedCode = editor.locator(":scope > .cm-scroller > .cm-openidea-selectionLayer .cm-selectionBackground");
     await expect(selectedCode.first()).toBeVisible();
-
-    await page.evaluate(async () => {
-      const path = "/src/features/vim/settings.ts";
-      (await import(path)).setVimEnabled(true);
-    });
-    await comment.focus();
-    const commentEditor = editor.locator(".cm-lineInlay .cm-editor");
-    await expect(commentEditor).toHaveAttribute("data-vim-mode", "normal");
-    await expect(line).toHaveCSS("caret-color", "rgba(0, 0, 0, 0)");
-    await expect(commentEditor.locator(".cm-fat-cursor").first()).toHaveCSS("background-color", colors.caret);
-    await comment.press("i");
-    await expect(commentEditor).toHaveAttribute("data-vim-mode", "insert");
-    await expect(line).toHaveCSS("caret-color", colors.caret);
   });
 }

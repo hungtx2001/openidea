@@ -13,7 +13,6 @@ export const visualStudioMacos: Record<string, string[]> = {
   "build.buildProject": ["F7"],
   "build.compileFile": ["Meta+F7"],
   "code.addCaretNextOccurrence": ["Alt+Shift+."],
-  "code.cleanup": ["Meta+E C", "Meta+E Meta+C"],
   "code.commentBlock": ["Ctrl+Meta+/", "Shift+Meta+NumpadDivide"],
   "code.commentLine": [
     "Alt+Meta+/",

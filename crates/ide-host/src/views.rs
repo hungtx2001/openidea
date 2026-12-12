@@ -1,6 +1,6 @@
 //! The windows a project is open in. Every window that opens a folder already open in another
-//! (a desktop window and a paired phone's) is a view of the same [`crate::Project`]: one set of
-//! documents, index, language servers, agents and terminals, whose events reach all of them.
+//! is a view of the same [`crate::Project`]: one set of documents, index, language servers,
+//! agents and terminals, whose events reach all of them.
 
 use ide_core::{EventSink, IdeEvent, SharedSink};
 use parking_lot::RwLock;
@@ -107,17 +107,17 @@ mod tests {
     #[test]
     fn every_view_gets_the_project_events_and_a_window_not_its_own_edits() {
         let (desktop, desktop_seen) = recorder();
-        let (phone, phone_seen) = recorder();
+        let (second, second_seen) = recorder();
         let views = ProjectViews::new("main", desktop);
-        assert!(views.attach("mobile-a-main", phone));
+        assert!(views.attach("second-main", second));
         views.emit(event("/a"));
         views.emit_except("main", event("/b"));
         assert_eq!(*desktop_seen.lock().unwrap(), ["/a"]);
-        assert_eq!(*phone_seen.lock().unwrap(), ["/a", "/b"]);
+        assert_eq!(*second_seen.lock().unwrap(), ["/a", "/b"]);
         assert!(views.detach("main"));
-        assert!(!views.detach("mobile-a-main"));
+        assert!(!views.detach("second-main"));
         views.emit(event("/c"));
-        assert_eq!(phone_seen.lock().unwrap().len(), 2);
+        assert_eq!(second_seen.lock().unwrap().len(), 2);
         let (late, _) = recorder();
         assert!(!views.attach("main", late), "a project whose last window left takes no new one");
     }

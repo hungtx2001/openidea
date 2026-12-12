@@ -10,10 +10,10 @@ pub const CATEGORIES: [&str; 7] = ["appearance", "editor", "keymaps", "other", "
 pub const STORAGE_CATEGORIES: [&str; 3] = ["templates", "macros", "ui"];
 
 /// Global settings that never sync: Settings Sync's own, what this machine serves or reaches
-/// (remote development, proxy, SSH hosts, deployment servers, run targets, download
-/// mirror), the tools and shells it runs, this machine's own state (the
-/// version it last ran, Power Save Mode) and per-project values. Besides these,
-/// [`is_local_key`] drops every environment, argument, command and path setting.
+/// (remote development, proxy, SSH hosts, run targets, download mirror), the tools and
+/// shells it runs, this machine's own state (the version it last ran, Power Save Mode) and
+/// per-project values. Besides these, [`is_local_key`] drops every environment, argument,
+/// command and path setting.
 const NEVER: &[&[&str]] = &[
     &["settingsSync"],
     &["general", "lastRunVersion"],
@@ -22,7 +22,6 @@ const NEVER: &[&[&str]] = &[
     &["remoteDevelopment"],
     &["proxy"],
     &["ssh"],
-    &["deployment"],
     &["runTargets"],
     &["externalTools"],
     &["externalDiff"],

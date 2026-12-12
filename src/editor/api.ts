@@ -43,7 +43,6 @@ import { rootOfPath } from "@/platform/projectRoots";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { cornerInset } from "@/editor/core/cm/cornerInset";
 export { iconAreaSource, mapLineStart, type IconAreaSource } from "@/editor/core/cm/iconArea";
-export { lineNumberOption, setLineNumberOptions, type LineNumberOptions } from "@/editor/core/cm/lineNumberOptions";
 export { gutterIconsOn } from "@/editor/core/cm/localAppearance";
 export {
   invalidateNavigationProviders,
@@ -648,9 +647,6 @@ export async function contributedIntentionsAsync(
 }
 
 // --- navigation history ------------------------------------------------------
-
-/** A Vim motion records its origin in the jump list without adding an IDE Back stop. */
-export const vimJumpOrigin = Annotation.define<{ line: number; col: number }>();
 
 /** One entry of the Back/Forward (⌘[ / ⌘]) history. 0-based line, UTF-16 col. */
 export interface NavigationLocation {

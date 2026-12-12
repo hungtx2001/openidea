@@ -1,6 +1,6 @@
 [package]
 name = "ide-android"
-description = "Android devices and iOS Simulators and their logs for the Logcat tool window, driven through adb and simctl"
+description = "Android devices and iOS Simulators, driven through adb and simctl"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

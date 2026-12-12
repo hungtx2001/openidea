@@ -385,7 +385,7 @@ pub fn compose_container_root(config_json: &str, service: &str, root: &Path) -> 
         let Ok(rel) = root.strip_prefix(&source) else { continue };
         let depth = Path::new(&source).components().count();
         if best.as_ref().is_none_or(|(d, _)| depth > *d) {
-            let rel = crate::mapping::posix(rel);
+            let rel = crate::path::posix(rel);
             let target = target.trim_end_matches('/');
             let folder = match (target.is_empty(), rel.is_empty()) {
                 (true, true) => "/".to_owned(),
@@ -410,7 +410,7 @@ pub fn container_file(file: &Path, mounts: &[(std::path::PathBuf, String)]) -> O
         .filter_map(|(local, folder)| Some((file.strip_prefix(local).ok()?, folder, local.components().count())))
         .max_by_key(|(_, _, depth)| *depth)
         .map(|(rel, folder, _)| (rel, folder.trim_end_matches('/')))?;
-    let rel = crate::mapping::posix(rel);
+    let rel = crate::path::posix(rel);
     Some(match (folder.is_empty(), rel.is_empty()) {
         (true, true) => "/".to_owned(),
         (_, true) => folder.to_owned(),
@@ -571,8 +571,6 @@ mod tests {
 
         let no_image = RunTarget { kind: RunTargetKind::Docker, name: "x".into(), ..Default::default() };
         assert!(tool(&no_image, None).is_err());
-        let ssh = RunTarget { kind: RunTargetKind::Ssh, name: "x".into(), ..Default::default() };
-        assert!(tool(&ssh, None).is_err());
     }
 
     #[test]
@@ -783,8 +781,8 @@ mod tests {
             python_probe_args(&target, root, "p", "x").unwrap().join(" "),
             "run --name p --label openidea.python-probe=true --entrypoint python3 python:3.12 -c x"
         );
-        let ssh = RunTarget { name: "box".into(), ..Default::default() };
-        assert!(python_probe_args(&ssh, root, "p", "x").unwrap_err().message.contains("not a container"));
+        let wsl = RunTarget { kind: RunTargetKind::Wsl, name: "box".into(), ..Default::default() };
+        assert!(python_probe_args(&wsl, root, "p", "x").unwrap_err().message.contains("not a container"));
         let empty = RunTarget { kind: RunTargetKind::Compose, name: "c".into(), ..Default::default() };
         assert!(python_probe_args(&empty, root, "p", "x").unwrap_err().message.contains("no service"));
     }
@@ -808,8 +806,8 @@ mod tests {
             php_probe_args(&target, root, "x").unwrap().join(" "),
             "run --rm --label openidea.php-probe=true --env XDEBUG_MODE=off --entrypoint php php:8.3-cli -r x"
         );
-        let ssh = RunTarget { name: "box".into(), ..Default::default() };
-        assert!(php_probe_args(&ssh, root, "x").unwrap_err().message.contains("not a container"));
+        let wsl = RunTarget { kind: RunTargetKind::Wsl, name: "box".into(), ..Default::default() };
+        assert!(php_probe_args(&wsl, root, "x").unwrap_err().message.contains("not a container"));
         let empty = RunTarget { kind: RunTargetKind::Docker, name: "d".into(), ..Default::default() };
         assert!(php_probe_args(&empty, root, "x").unwrap_err().message.contains("no image"));
     }

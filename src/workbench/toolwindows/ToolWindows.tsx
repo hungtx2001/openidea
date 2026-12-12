@@ -667,41 +667,6 @@ export function ToolWindowContentTabs({ children }: { children: ReactNode }) {
   return <TabStripRegistry.Provider value={registry}>{children}</TabStripRegistry.Provider>;
 }
 
-/** A sub-page a tool window shows as a phone page: the shell's top bar leads back from it. */
-export interface ToolWindowPageNav {
-  title: ReactNode;
-  /** Under the title: the sub-page's state. */
-  detail?: ReactNode;
-  back: () => void;
-  /** Right of the title (a "⋮" menu). */
-  actions?: ReactNode;
-}
-
-/** The sub-pages tool windows show now, by tool window id (`useToolWindowPageNav`). */
-export const useToolWindowPageNavs = create<{ navs: ReadonlyMap<string, ToolWindowPageNav> }>(() => ({
-  navs: new Map(),
-}));
-
-/**
- * Shows the content at a sub-page while `nav` is set: on a phone the shell's top bar turns into
- * its navigation bar (back, title, actions). Elsewhere it has no effect.
- */
-export function useToolWindowPageNav(nav: ToolWindowPageNav | null) {
-  const id = useContext(ToolWindowFrame)?.tw.id;
-  useLayoutEffect(() => {
-    if (!id) return;
-    const set = (value: ToolWindowPageNav | null) =>
-      useToolWindowPageNavs.setState((s) => {
-        const navs = new Map(s.navs);
-        if (value) navs.set(id, value);
-        else navs.delete(id);
-        return { navs };
-      });
-    set(nav);
-    return () => set(null);
-  }, [id, nav]);
-}
-
 /**
  * The Options (`⋮` Move To / Maximize / Hide) and Hide (`—`) buttons of a tool
  * window that uses `useOwnToolWindowHeader` without a full `ToolWindowHeader`.
@@ -712,14 +677,7 @@ export function ToolWindowCornerActions({ className }: { className?: string }) {
   return <ToolWindowActionsBar tw={tw} className={className} />;
 }
 
-/**
- * The window is a whole page (the phone shell), not docked in the layout: its
- * header leaves out Hide and the layout entries (view mode, Move to, Maximize).
- */
-export const ToolWindowAsPage = createContext(false);
-
 function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; className?: string }) {
-  const asPage = useContext(ToolWindowAsPage);
   const maximized = useToolWindowLayout((s) => s.maximized === tw.anchor);
   const viewMode = useToolWindowLayout((s) => viewModeOf(tw.id, s.viewModes));
   const [moreOpen, setMoreOpen] = useState(false);
@@ -744,7 +702,7 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
     { kind: "separator" },
     { label: "Hide", icon: "hide", shortcut: shortcutLabel("toolwindow.hideActive"), run: () => hideToolWindow(tw.id) },
   ];
-  const more = asPage ? own : [...own, ...layout];
+  const more = [...own, ...layout];
 
   return (
     <>
@@ -766,16 +724,14 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
             onClick={() => setMoreOpen((v) => !v)}
           />
         )}
-        {!asPage && (
-          <IconButton
-            icon="minus"
-            title="Hide"
-            shortcut={shortcutLabel("toolwindow.hideActive")}
-            size="small"
-            iconSize={16}
-            onClick={() => hideToolWindow(tw.id)}
-          />
-        )}
+        <IconButton
+          icon="minus"
+          title="Hide"
+          shortcut={shortcutLabel("toolwindow.hideActive")}
+          size="small"
+          iconSize={16}
+          onClick={() => hideToolWindow(tw.id)}
+        />
       </div>
       <Menu
         open={moreOpen}
@@ -871,7 +827,7 @@ function HeaderRow({
 /** How long an activated tool window waits for lazily loaded content to focus. */
 const LATE_FOCUS_MS = 5000;
 
-/** One tool window: header and content. The phone shell shows it as a page. */
+/** One tool window: header and content. */
 export function ToolWindowView({ tw, hidden }: { tw: ToolWindowContribution; hidden: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const focusRequest = useToolWindowLayout((s) => s.focusRequest);

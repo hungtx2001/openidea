@@ -31,7 +31,8 @@ const { actionToggled, executeAction, getAction } = await import("@/platform/act
 const { registerEditorActions } = await import("./actions");
 const { gutterMenuItems } = await import("./gutterMenu");
 const { useProject } = await import("@/platform/project");
-const { resolveActionId } = await import("@/features/vim/rc");
+const { IDEA_ACTIONS } = await import("@/platform/ideaActions");
+const resolveActionId = (id: string) => IDEA_ACTIONS[id] ?? id;
 const { createMemoryBackend } = await import("./backend");
 const { DocumentManager } = await import("./model/document");
 const { EditorSlot } = await import("./model/slot");

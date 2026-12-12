@@ -46,63 +46,6 @@ const KIND_LABELS: Record<string, string> = {
   kotlin: "Kotlin Script",
 };
 
-export const KIND_OPTIONS = Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }));
-/**
- * The menu category of a run configuration kind, for the Services "Add Service"
- * menu (IDEA's template groups): a registered type's group (Docker, Servers),
- * else its language/tool category, else "Others".
- */
-export const KIND_CATEGORIES: Record<string, string> = {
-  "spring-boot": "Java",
-  application: "Java",
-  "jar-application": "Java",
-  native: "Java",
-  "java-file": "Java",
-  kotlin: "Java",
-  kotlinc: "Java",
-  "scala-cli": "Java",
-  maven: "Build Tools",
-  gradle: "Build Tools",
-  cmake: "Build Tools",
-  make: "Build Tools",
-  just: "Build Tools",
-  sbt: "Build Tools",
-  npm: "JavaScript",
-  node: "JavaScript",
-  bun: "JavaScript",
-  deno: "JavaScript",
-  cypress: "JavaScript",
-  python: "Python",
-  pytest: "Python",
-  unittest: "Python",
-  doctest: "Python",
-  cargo: "Rust",
-  rustc: "Rust",
-  go: "Go",
-  cc: "C/C++",
-  "cmake-application": "C/C++",
-  shell: "Shell",
-  program: "Shell",
-};
-
-/** Category order of the Add Service menu; unlisted categories (plugins) sort after, then "Others". */
-export const CATEGORY_ORDER: readonly string[] = [
-  "Java",
-  "Build Tools",
-  "JavaScript",
-  "Python",
-  "Rust",
-  "Go",
-  "C/C++",
-  "Shell",
-  "Servers",
-  "Docker",
-];
-
-export function categoryOf(kind: string): string {
-  return useRunConfigTypes.getState().types.get(kind)?.group ?? KIND_CATEGORIES[kind] ?? "Others";
-}
-
 export function kindLabel(kind: string): string {
   const type = useRunConfigTypes.getState().types.get(kind);
   return type?.label ?? KIND_LABELS[kind] ?? (kind ? kind[0]!.toUpperCase() + kind.slice(1) : "Other");
@@ -118,8 +61,6 @@ export function configIcon(config: Pick<RunConfig, "kind" | "isTest"> & { id?: s
       return "file-binary";
     case "spring-boot":
       return "spring-boot";
-    case "tomcat":
-      return "tomcat";
     case "npm":
       return "file-npm";
     case "bun":
@@ -311,8 +252,8 @@ export function moduleTaskError(config: RunConfig, target: string): string | nul
   return null;
 }
 
-/** Before launch tasks complete without a target (`tomcatBuild` is `TOMCAT_BUILD_TASK`, Tomcat's artifact Build). */
-const TARGETLESS_TASKS = new Set(["build", "buildArtifacts", "dotnetBuild", "run", "tomcatBuild"]);
+/** Before launch tasks that complete without a target. */
+const TARGETLESS_TASKS = new Set(["build", "buildArtifacts", "dotnetBuild", "run"]);
 
 export function validateConfig(config: RunConfig, all: readonly RunConfig[] = []): ConfigErrors {
   const errors: ConfigErrors = {};

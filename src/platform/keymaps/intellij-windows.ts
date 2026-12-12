@@ -203,7 +203,6 @@ export const intellijWindows: Record<string, string[]> = {
   "code.expandAllToLevel5": ["Ctrl+Shift+* 5"],
   "code.collapseBlock": ["Ctrl+Shift+."],
   "code.autoIndentLines": ["Ctrl+Alt+I"],
-  "analyze.inspectFile": ["Alt+Shift+I"],
   "code.showErrorDescription": ["Ctrl+F1"],
   // After Next / Previous Occurrence: these win the shared key in a text editor.
   "navigate.nextHighlightedUsage": ["Ctrl+Alt+Down"],
@@ -459,7 +458,6 @@ export const intellijWindows: Record<string, string[]> = {
   "markdown.previewOnly": [],
   // Git Log / File History (outside popups).
   "vcs.log.focusTextFilter": ["Ctrl+L"],
-  "services.addService": ["Alt+Insert"],
   // Pull Requests tool window (Create in its title bar, Refresh per tab) and the review's viewed toggle.
   "github.createPullRequest": ["Alt+Insert"],
   "github.refresh": ["Ctrl+F5"],

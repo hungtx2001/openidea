@@ -11,7 +11,6 @@ export const resharperMacos: Record<string, string[]> = {
   "editor.copyPathWithLineNumber": [],
   "editor.copyAbsolutePathWithLineNumber": [],
   ...visualStudioMacos,
-  "code.cleanup": ["Alt+Meta+F"],
   "code.commentLine": ["Meta+/", "Meta+NumpadDivide"],
   "code.completion": ["Ctrl+Space"],
   "code.extendSelection": ["Alt+Up"],
@@ -64,5 +63,4 @@ export const resharperMacos: Record<string, string[]> = {
   "vcs.nextChange": [],
   "vcs.prevChange": [],
   // Inherited keys this keymap gives to other actions.
-  "services.addService": [],
 };

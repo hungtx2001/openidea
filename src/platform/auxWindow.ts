@@ -15,7 +15,6 @@ export type AuxKind =
   | "diff"
   | "editor"
   | "toolwindow"
-  | "deployment"
   | "new-project"
   | "clone"
   | "connect";
@@ -28,7 +27,6 @@ const KINDS: readonly AuxKind[] = [
   "diff",
   "editor",
   "toolwindow",
-  "deployment",
   "new-project",
   "clone",
   "connect",

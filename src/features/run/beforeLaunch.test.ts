@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerBuildToolLaunch } from "@/platform/buildModel";
-import { commands, type BuildTool, type RunConfig } from "@/platform/ipc";
+import type { BuildTool, RunConfig } from "@/platform/ipc";
 import { runBeforeLaunch } from "./beforeLaunch";
-import { prepareLaunch, setBeforeLaunchRunner, startRun } from "./store";
-import { TOMCAT_BUILD_TASK, tomcatType } from "./tomcat";
+import { setBeforeLaunchRunner, startRun } from "./store";
 
 vi.mock("@tauri-apps/api/core", async (original) => ({
   ...(await original<typeof import("@tauri-apps/api/core")>()),
@@ -11,17 +10,6 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
     onmessage = null;
   },
 }));
-vi.mock("@/platform/ipc", async (original) => {
-  const ipc = await original<typeof import("@/platform/ipc")>();
-  return {
-    ...ipc,
-    commands: {
-      ...ipc.commands,
-      runTomcatHome: vi.fn(async () => ({ status: "ok", data: { version: "Tomcat", libraries: [] } })),
-      runTomcatBuild: vi.fn(async () => ({ status: "ok", data: null })),
-    },
-  };
-});
 vi.mock("./store", async (original) => ({
   ...(await original<typeof import("./store")>()),
   startRun: vi.fn(),
@@ -44,11 +32,9 @@ function buildProvider(tool: BuildTool) {
 }
 
 const start = vi.mocked(startRun);
-const build = vi.mocked(commands.runTomcatBuild);
 afterEach(() => {
   setBeforeLaunchRunner(null);
   start.mockReset();
-  build.mockClear();
 });
 
 describe("before-launch build tool tasks", () => {
@@ -117,25 +103,5 @@ describe("before-launch build tool tasks", () => {
     } finally {
       dispose();
     }
-  });
-});
-
-describe("Tomcat artifact build", () => {
-  it.each([false, true])("runs other tasks before the artifact build, only once (ordered: %s)", async (ordered) => {
-    setBeforeLaunchRunner(runBeforeLaunch);
-    start.mockResolvedValue({ status: "running" } as never);
-    const tomcat: RunConfig = {
-      ...config,
-      kind: "tomcat",
-      params: { deployment: "artifact", artifact: "maven:app/pom.xml", buildArtifact: "true" },
-      beforeLaunch: [{ kind: "command", target: "echo prepare" }, ...(ordered ? [{ kind: TOMCAT_BUILD_TASK }] : [])],
-    };
-    const ready = prepareLaunch(tomcat);
-    expect(build).not.toHaveBeenCalled();
-    start.mock.calls[0]![3]!.onExit!(0, false);
-    await expect(ready).resolves.toBe(true);
-    expect(build).toHaveBeenCalledTimes(ordered ? 1 : 0);
-    await tomcatType.prepareLaunch!(tomcat);
-    expect(build).toHaveBeenCalledTimes(1);
   });
 });

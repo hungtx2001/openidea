@@ -7,19 +7,15 @@ import { executeAction, getAction, registerActions } from "@/platform/actions";
 import { useBuildModel } from "@/platform/buildModel";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { call, commands, onIdeEvent, type RunConfig } from "@/platform/ipc";
-import { projectFolder, useProject } from "@/platform/project";
+import { useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
-import { isSameOrInside } from "@/platform/paths";
 import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import { showContextMenu, lazyComponent, lazyWhen, type MenuItem } from "@/ui";
 import {
-  SERVICES_WINDOW,
-  maybeServicesActionService,
   menuGroupItems,
   notifications,
   provideRunConfigurationChecks,
-  provideRunConfigurationLookup,
   provideRunOutput,
   registerMenuGroup,
   registerMenuSlotItem,
@@ -27,7 +23,6 @@ import {
   registerRunAnythingProvider,
   registerRunConfigType,
   registerRunningProcessesProvider,
-  registerServiceProvider,
   registerTitleItem,
   registerToolWindow,
   onBuildCompleted,
@@ -64,15 +59,6 @@ import { RunWidget } from "./RunWidget";
 import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
-import { runDirectory } from "./navigate";
-import {
-  cleanupRemovedProject,
-  registerRunServiceActions,
-  runServiceProvider,
-  watchServiceRunningCount,
-} from "./services";
-import { liveServiceSession, serviceSessions } from "./serviceSessions";
-import { ServiceImportHost } from "./serviceImport";
 import { selectedBuildTarget } from "./buildTarget";
 import { configurationChecks } from "./configurationChecks";
 import { runBeforeLaunch } from "./beforeLaunch";
@@ -163,14 +149,7 @@ async function ensureConfigs() {
   if (!useRun.getState().loaded) await loadConfigs();
 }
 
-function triggerFocusedServices(ids: readonly string[], options?: { onlyEnabled?: boolean }): boolean {
-  const ctx = getContext();
-  if (!ctx.toolWindowFocus || ctx.activeToolWindow !== SERVICES_WINDOW) return false;
-  return maybeServicesActionService()?.trigger(ids, options) ?? false;
-}
-
-async function runSelected(arg?: unknown) {
-  if (arg !== "widget" && triggerFocusedServices(["run", "run-all", "start"])) return;
+async function runSelected(_arg?: unknown) {
   await ensureConfigs();
   if (currentFileSelected()) return runCurrentFile();
   const config = selectedConfig();
@@ -300,7 +279,6 @@ function configFromArg(arg: unknown): RunConfig | undefined {
  */
 function stopAction(arg?: unknown) {
   const ctx = getContext();
-  if (arg !== "widget" && triggerFocusedServices(["stop", "stop-all"], { onlyEnabled: true })) return;
   const running = runningSessions();
   if (ctx.toolWindowFocus && ctx.activeToolWindow === "run") {
     const active = running.find((s) => s.id === useRun.getState().activeSession);
@@ -344,12 +322,8 @@ function stopMenuAt(fromWidget: boolean) {
   return box ? { x: box.left, y: box.bottom + 4 } : { x: window.innerWidth / 2 - 120, y: 44 };
 }
 
-/** IDEA's Rerun (⌘R / Ctrl+F5 in Run or Services): restarts the active tab or selected service. */
+/** IDEA's Rerun (⌘R / Ctrl+F5 in Run): restarts the active tab. */
 function rerunActive() {
-  if (getContext().activeToolWindow === SERVICES_WINDOW) {
-    maybeServicesActionService()?.trigger(["run", "restart-all", "restart"]);
-    return;
-  }
   const { activeSession, sessions } = useRun.getState();
   const id = activeSession ?? sessions[sessions.length - 1]?.id;
   if (id) rerunSession(id);
@@ -478,16 +452,12 @@ export function activate(): () => void {
       component: lazyWhen(useEditConfigsOpen, () => import("./EditConfigsDialog").then((m) => m.EditConfigsOverlay)),
     }),
     registerOverlay({ id: "run.dialogs", component: RunDialogsOverlay }),
-    registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
-    registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
-    registerServiceProvider(runServiceProvider),
-    registerRunServiceActions(),
-    watchServiceRunningCount(),
     registerRunningProcessesProvider({
       id: "run",
       running: () =>
-        serviceSessions(useRun.getState().sessions)
-          .filter(liveServiceSession)
+        useRun
+          .getState()
+          .sessions.filter(isLive)
           .map((s) => ({ name: s.config.name })),
       // A closing window asks first, then shows the progress while these shut down; `kill`
       // is the second Stop that SIGKILLs instead of waiting.
@@ -505,15 +475,6 @@ export function activate(): () => void {
     activateStackTrace(),
     trackRecentConfigurations(),
     trackFailedTestSelection(),
-    // A removed workspace member (or a closed project) takes its sessions,
-    // temporary configurations and Services groups with it.
-    // Only while the same project stays open: closing it tears its runs down separately.
-    useProject.subscribe((s, prev) => {
-      if (!s.project || s.project.root !== prev.project?.root) return;
-      const before = prev.project.workspace?.projects ?? [prev.project.root];
-      const after = s.project.workspace?.projects ?? [s.project.root];
-      for (const root of before) if (!after.includes(root)) void cleanupRemovedProject(root);
-    }),
     registerEditorContribution({ id: "run.targets", order: 55, extensions: runGutter }),
     registerEditorContribution({ id: "run.npmScripts", order: 58, extensions: npmGutter }),
     registerEditorContribution({ id: "run.markdownCommands", order: 58, extensions: markdownCommandGutter }),
@@ -577,7 +538,7 @@ export function activate(): () => void {
         title: "Rerun",
         category: "Run",
         icon: "rerun",
-        when: "projectOpen && (activeToolWindow == 'run' || activeToolWindow == 'services')",
+        when: "projectOpen && activeToolWindow == 'run'",
         run: () => rerunActive(),
       },
       {
@@ -927,18 +888,6 @@ export function activate(): () => void {
   disposers.push(() => provideRunConfigurationChecks(undefined));
   provideRunOutput({ subscribe: subscribeOutput });
   disposers.push(() => provideRunOutput(undefined));
-  provideRunConfigurationLookup((kind, directory) => {
-    const { project } = useProject.getState();
-    if (!project?.trusted) return false;
-    const owner = projectFolder(project, directory);
-    if (!owner || !isSameOrInside(directory, owner.root)) return false;
-    return useRun.getState().configs.some((config) => {
-      if (config.kind !== kind) return false;
-      const path = runDirectory(config.module ?? config.cwd);
-      return isSameOrInside(path, owner.root) && projectFolder(project, path)?.root === owner.root;
-    });
-  });
-  disposers.push(() => provideRunConfigurationLookup(undefined));
   if (hasProject()) void loadConfigs();
 
   disposers.push(watchSavesForAutoRerun());

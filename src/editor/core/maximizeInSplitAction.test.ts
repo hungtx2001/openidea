@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { executeAction, getAction } from "@/platform/actions";
-import { resolveActionId } from "@/features/vim/rc";
+import { IDEA_ACTIONS } from "@/platform/ideaActions";
 import { registerEditorActions } from "./actions";
 import { editorController, useTabs } from "./controller";
 import { initialTabsState, nodeId, type LayoutNode } from "./model/tabs";
 import { isMaximizedInSplit, MIN_SPLIT_SIZE, registerSplit } from "./splitSizes";
+
+const resolveActionId = (id: string) => IDEA_ACTIONS[id] ?? id;
 
 const ctrl = editorController();
 let dispose: () => void;

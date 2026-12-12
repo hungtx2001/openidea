@@ -24,7 +24,6 @@ import { useProject } from "@/platform/project";
 
 import { flutterType } from "./flutterType";
 import { xcodeType } from "./xcodeType";
-import { tomcatType } from "./tomcat";
 import { goBuildType, goTestType } from "./goTypes";
 
 import { dotnetProjectType, dotnetTestType } from "./dotnetTypes";
@@ -630,7 +629,6 @@ export const BUILTIN_TYPES: readonly RunConfigTypeContribution[] = [
   applicationType,
   jarApplicationType,
   springBootType,
-  tomcatType,
   compound,
 ];
 
