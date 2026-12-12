@@ -789,9 +789,9 @@ const popups: Scenario = {
     await h.openFile(SAMPLE);
     const findActionOpenMs = await h.measure(() => h.pressAction("navigate.findAction"), '[role="dialog"] input');
     const findActionQueryMs = await h.measure(
-      () => h.page.keyboard.insertText("memory indicator"),
+      () => h.page.keyboard.insertText("language servers"),
       '[role="dialog"] [role="option"]',
-      "Memory Indicator",
+      "Language Servers",
     );
     // Editing the query: Backspace → list re-filtered and painted.
     const refresh = await h.refreshMs();
