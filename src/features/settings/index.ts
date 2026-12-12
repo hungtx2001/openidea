@@ -47,8 +47,6 @@ import { activateSettingsWindow, relaunchSettings } from "./settingsWindow";
 import { installSettingsHost } from "./window/bridge";
 import { showAssignShortcut, useAssignShortcut } from "./keymap/assignShortcutStore";
 import { settingsSearchEntries } from "./searchIndex";
-import { activatePythonStatus } from "./languages/PythonStatus";
-import { activatePhpStatus } from "./languages/PhpStatus";
 
 export { activateSettingsWindow };
 
@@ -76,8 +74,6 @@ const useAssignShortcutOpen = () => useAssignShortcut((s) => s.actionId !== null
 export function activate(): () => void {
   const disposers = [
     trackRuntimeSettings({ probeSystemHotkeys: true }),
-    activatePythonStatus(),
-    activatePhpStatus(),
     unloadBuiltinPages,
     registerOverlay({ id: "settings.dialog", component: LazySettingsDialog }),
     registerOverlay({ id: "settings.projectStructure", component: LazyProjectStructureDialog }),

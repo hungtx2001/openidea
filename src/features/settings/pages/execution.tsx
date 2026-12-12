@@ -1,5 +1,5 @@
 /**
- * Build, Execution, Deployment pages: Gradle, Maven, Console and Run/Debug.
+ * Build, Execution, Deployment pages: Compiler, Console and Run/Debug.
  * Consumed by the run feature (and `ide-run` for encoding / termination timeout).
  */
 import { useEffect } from "react";
@@ -11,14 +11,8 @@ import type { SelectOption } from "@/ui";
 import { ColorSwatches, FormGroup, GlobListEditor, Row, Toggle } from "../components/Form";
 import { usePageContext, useSetting } from "../components/context";
 import { useSettingsDialog } from "../model/staging";
-import { lazyPage } from "./lazyPage";
 import type { PageSpec } from "./spec";
 import { ToggleNumber } from "./workflowControls";
-
-const CMakeProfiles = lazyPage("build.cmake", () => import("./cmake").then((m) => m.CMakeProfiles));
-const Toolchains = lazyPage("build.toolchains", () => import("./toolchains").then((m) => m.Toolchains));
-const GradlePage = lazyPage("build.gradle", () => import("../languages/LanguagePages").then((m) => m.GradlePage));
-const MavenPage = lazyPage("build.maven", () => import("../languages/LanguagePages").then((m) => m.MavenPage));
 
 export const BUILD_GROUP = "Build, Execution, Deployment";
 
@@ -182,102 +176,6 @@ export const EXECUTION_PAGES: PageSpec[] = [
         ],
       },
     ],
-  },
-  {
-    id: "build.cmake",
-    title: "CMake",
-    group: BUILD_GROUP,
-    order: 357,
-    projectScope: true,
-    defaultScope: "project",
-    keywords: [
-      "profile",
-      "generator",
-      "Ninja",
-      "Build type",
-      "CMake arguments",
-      "Build directory",
-      "CMake options",
-      "Build options",
-      "Enable profile",
-      "Toolchain",
-      "Presets",
-      "Environment",
-    ],
-    component: CMakeProfiles,
-  },
-  {
-    id: "build.toolchains",
-    title: "Toolchains",
-    group: BUILD_GROUP,
-    order: 356.5,
-    keywords: ["MinGW", "MSYS2", "compiler", "gcc", "clang", "make", "ninja", "CMake", "C++"],
-    component: Toolchains,
-  },
-  {
-    id: "build.gradle",
-    projectScope: true,
-    defaultScope: "project",
-    title: "Gradle",
-    group: BUILD_GROUP,
-    order: 358,
-    keywords: [
-      "Build and run using",
-      "delegate",
-      "JavaExec",
-      "Gradle JVM",
-      "JDK",
-      "JAVA_HOME",
-      "distribution",
-      "wrapper",
-      "gradlew",
-      "local installation",
-      "Gradle home",
-      "Gradle user home",
-      "GRADLE_USER_HOME",
-      "mise",
-      "asdf",
-    ],
-    component: GradlePage,
-  },
-  {
-    id: "build.maven",
-    projectScope: true,
-    defaultScope: "project",
-    title: "Maven",
-    group: BUILD_GROUP,
-    // IntelliJ IDEA: Build Tools › Maven, before Console.
-    order: 359,
-    keywords: [
-      "Delegate IDE build/run actions to Maven",
-      "Run tests using",
-      "JUnit",
-      "Surefire",
-      "javac",
-      "ECJ",
-      "JRE",
-      "runner",
-      "JDK",
-      "JAVA_HOME",
-      "maven home",
-      "mvn",
-      "mvnw",
-      "wrapper",
-      "settings.xml",
-      "user settings",
-      "local repository",
-      "m2",
-      "thread count",
-      "threads",
-      "-T",
-      "parallel",
-      "Always update snapshots",
-      "SNAPSHOT",
-      "-U",
-      "Importing",
-      "Automatically download sources",
-    ],
-    component: MavenPage,
   },
   {
     id: "build.console",

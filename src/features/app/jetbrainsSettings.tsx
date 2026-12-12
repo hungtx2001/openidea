@@ -1,18 +1,12 @@
 /**
  * Import Settings… with a JetBrains `settings.zip`: maps the archive's colour
- * schemes, keymaps, fonts, tabs and indents, live templates, inspection profiles, and the editor /
+ * schemes, keymaps, fonts, tabs and indents, inspection profiles, and the editor /
  * general options OpenIDEA has to settings writes, after a confirmation listing
  * them. Only keys present in the archive are written (JetBrains leaves defaults
  * out). The rest is listed as not imported.
  */
 import { Fragment } from "react";
-import type {
-  CustomKeymap,
-  JetBrainsRecentImport,
-  JetBrainsSettings,
-  LanguageCodeStyle,
-  LanguageInfo,
-} from "@/bindings";
+import type { CustomKeymap, JetBrainsRecentImport, JetBrainsSettings, LanguageCodeStyle } from "@/bindings";
 import { customSchemes } from "@/platform/colorScheme";
 import { createFontProbeCanvas, fontsLoaded, monoFontFamily } from "@/platform/fonts";
 import { tx } from "@/platform/i18n";
@@ -24,8 +18,6 @@ import { useProject } from "@/platform/project";
 import { notifications } from "@/workbench/contributions";
 import { ask } from "@/workbench/messages";
 import { loadRecent } from "@/features/welcome/recent";
-import { parseJetBrainsTemplates, type JetBrainsTemplateImport } from "@/features/templates/live/jetbrains";
-import { saveImportedTemplates } from "@/features/templates/live/store";
 import styles from "./app.module.css";
 import { parseJetBrainsInspections } from "./jetbrainsInspections";
 import {
@@ -53,8 +45,6 @@ export interface JetBrainsImportPlan {
   unmappedInspections: string[];
   /** Imported named inspection profiles, offered for the open project after the import. */
   inspectionProfiles?: { id: string; name: string }[];
-  /** Custom live templates are committed once after confirmation, not through settings writes. */
-  liveTemplates?: JetBrainsTemplateImport;
 }
 
 /** The settings the import builds on (`settingsGetGlobal`). */
@@ -94,30 +84,6 @@ function jdkTable(xml: string | undefined): { name: string; home: string }[] {
       ? [{ name: value(jdk, "name") || value(jdk, "homePath"), home: value(jdk, "homePath") }]
       : [],
   );
-}
-
-/**
- * The default project's Maven settings in `options/project.default.xml`. The home counts only
- * when it is a folder: the wrapper and the bundled Mavens are what OpenIDEA does with no home.
- */
-function mavenDefaults(xml: string | undefined): { home?: string; userSettings?: string; localRepository?: string } {
-  if (!xml) return {};
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.querySelector("parsererror")) return {};
-  const general = optionValues(
-    doc.querySelector('defaultProject > component[name="MavenImportPreferences"] MavenGeneralSettings'),
-  );
-  const type = general.get("mavenHomeTypeForPersistence");
-  const legacy = general.get("mavenHome");
-  const home =
-    type === undefined || type === "CUSTOM"
-      ? general.get("customMavenHome") || (legacy && /^([/~]|[A-Za-z]:[\\/])/.test(legacy) ? legacy : undefined)
-      : undefined;
-  return {
-    home: home || undefined,
-    userSettings: general.get("userSettingsFile") || undefined,
-    localRepository: general.get("localRepository") || undefined,
-  };
 }
 
 const USER_PREFIX = "_@user_";
@@ -208,7 +174,6 @@ export async function planJetBrainsImport(
   bundle: JetBrainsSettings,
   current: CurrentSettings,
   fontHeight: FontHeight = measuredFontHeight,
-  languages?: readonly LanguageInfo[],
   jdkAt: JdkAt = jdkHome,
 ): Promise<JetBrainsImportPlan> {
   const { editor } = current;
@@ -444,50 +409,6 @@ export async function planJetBrainsImport(
       plan.rows.push({ label: tx("JDKs"), value: found.join(", ") });
     }
   }
-  const maven = mavenDefaults(bundle.files["options/project.default.xml"]);
-  add("languages.java.maven.home", maven.home, tx("Maven home path"));
-  add("languages.java.maven.userSettings", maven.userSettings, tx("User settings file"));
-  add("languages.java.maven.localRepository", maven.localRepository, tx("Local repository"));
-
-  // Gradle settings for new projects; values IDEA leaves at their defaults are not written.
-  const gradle = options(bundle.files["options/gradle.default.xml"], "GradleDefaultProjectSettings");
-  const gradleHome = gradle.get("gradleHome");
-  if (gradle.get("distributionType") === "LOCAL" && gradleHome) {
-    add("languages.java.gradle.distribution", "local", tx("Distribution"), tx("Local installation"));
-    add("languages.java.gradle.home", gradleHome, tx("Gradle home"));
-  }
-  const delegated = bool(gradle.get("delegatedBuild"));
-  if (delegated !== undefined)
-    add(
-      "languages.java.gradle.runUsing",
-      delegated ? "gradle" : "ide",
-      tx("Build and run using"),
-      delegated ? "Gradle" : "OpenIDEA",
-    );
-  // A JDK by name; `#USE_PROJECT_JDK`, `#JAVA_HOME` and the like are what each build resolves.
-  const gradleJvm = jdks.find((jdk) => jdk.name === gradle.get("gradleJvm"));
-  const gradleJvmHome = gradleJvm && (await jdkAt(gradleJvm.home));
-  if (gradleJvm && gradleJvmHome) add("languages.java.gradle.jvm", gradleJvmHome, tx("Gradle JVM"), gradleJvm.name);
-  const gradleUserHome = options(bundle.files["options/gradle.settings.xml"], "GradleSystemSettings").get(
-    "serviceDirectoryPath",
-  );
-  add("languages.java.gradle.userHome", gradleUserHome || undefined, tx("Gradle user home"));
-
-  const templateFiles = Object.fromEntries(
-    Object.entries(bundle.files).filter(([file]) => /^templates\/[^/]+\.xml$/.test(file)),
-  );
-  if (Object.keys(templateFiles).length) {
-    const catalog = languages ?? (await commands.languages().catch(() => []));
-    const parsed = parseJetBrainsTemplates(templateFiles, catalog);
-    if (parsed.templates.length || parsed.skipped.length || parsed.invalid.length) {
-      plan.liveTemplates = parsed;
-      const imported = parsed.templates.length;
-      const skipped = parsed.skipped.length + parsed.invalid.length;
-      plan.rows.push({ label: tx("Live templates"), value: tx`${imported} imported, ${skipped} skipped` });
-      for (const file of parsed.invalid) if (!plan.invalid.includes(file)) plan.invalid.push(file);
-    }
-  }
-
   const inspectionFiles = Object.fromEntries(
     Object.entries(bundle.files).filter(([file]) => /^inspection\/[^/]+\.xml$/.test(file)),
   );
@@ -512,9 +433,8 @@ export async function planJetBrainsImport(
 }
 
 function Summary({ plan }: { plan: JetBrainsImportPlan }) {
-  const left = [...plan.skipped, ...(plan.liveTemplates?.skipped ?? []), ...plan.invalid];
+  const left = [...plan.skipped, ...plan.invalid];
   const unknown = plan.unknownActions;
-  const unsupported = plan.liveTemplates?.unsupported.join(", ") ?? "";
   const unmapped = plan.unmappedInspections;
   return (
     <div className={styles.importSummary}>
@@ -536,7 +456,6 @@ function Summary({ plan }: { plan: JetBrainsImportPlan }) {
       {unmapped.length > 0 && (
         <div>{tx`Inspections without an equivalent in OpenIDEA (${unmapped.length}): ${unmapped.join(", ")}.`}</div>
       )}
-      {unsupported && <div>{tx`Unsupported template expressions (kept as text, not evaluated): ${unsupported}.`}</div>}
     </div>
   );
 }
@@ -560,8 +479,8 @@ export async function importJetBrainsSettings(path: string) {
       value: tx`${imported} new, ${groups} new project groups, ${missing} skipped (folder missing)`,
     });
   }
-  if (!plan.writes.length && !plan.liveTemplates?.templates.length && !hasRecent) {
-    const details = [...plan.invalid, ...(plan.liveTemplates?.skipped ?? [])].join(", ");
+  if (!plan.writes.length && !hasRecent) {
+    const details = plan.invalid.join(", ");
     notifications().notify({
       level: "warning",
       title: "No settings OpenIDEA can import were found",
@@ -581,7 +500,6 @@ export async function importJetBrainsSettings(path: string) {
   for (const [key, value] of plan.writes)
     // oxlint-disable-next-line no-await-in-loop -- each write updates the settings value stored once at the end
     settings = await call(commands.settingsSet("global", key, JSON.stringify(value)));
-  if (plan.liveTemplates?.templates.length) saveImportedTemplates(plan.liveTemplates.templates);
   useProject.setState({ settings });
   const imported = hasRecent ? await call(commands.recentImportJetbrains(path, false)).catch(() => null) : null;
   if (imported) void loadRecent();

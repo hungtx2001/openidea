@@ -458,15 +458,8 @@ export const intellijWindows: Record<string, string[]> = {
   "markdown.previewOnly": [],
   // Git Log / File History (outside popups).
   "vcs.log.focusTextFilter": ["Ctrl+L"],
-  // Pull Requests tool window (Create in its title bar, Refresh per tab) and the review's viewed toggle.
-  "github.createPullRequest": ["Alt+Insert"],
-  "github.refresh": ["Ctrl+F5"],
-  "github.issue.refresh": ["Ctrl+F5"],
-  "github.pullRequest.refresh": ["Ctrl+F5"],
-  "github.pullRequest.timeline.refresh": ["Ctrl+F5"],
   // Git Log / File History (IDEA's Vcs.Log.Refresh takes Refresh's shortcut).
   "vcs.log.refresh": ["Ctrl+F5"],
-  "github.pullRequest.toggleViewed": ["Ctrl+Shift+S"],
   "project.selectOpenedFile": [],
   // Terminal (keyWhen: terminalFocus); after VCS Update / Go to Test so it wins there.
   "terminal.new": ["Ctrl+Shift+T"],

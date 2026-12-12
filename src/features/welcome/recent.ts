@@ -9,24 +9,13 @@ import {
   isTauri,
   type RecentProject,
   type RecentProjectGroup,
-  type RemoteTarget,
 } from "@/platform/ipc";
 import { openProject, useProject } from "@/platform/project";
-import {
-  connectRemote,
-  forgetRemote,
-  parseRemoteLocation,
-  recentRemotes,
-  remoteLocation,
-  resolveRemoteLocation,
-  sameTarget,
-  targetName,
-} from "@/platform/remote";
 import { tx } from "@/platform/i18n";
 import { fuzzyMatch } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
-import { openRemoteProject, type ProjectWindowOverride } from "@/workbench/projectWindow";
+import type { ProjectWindowOverride } from "@/workbench/projectWindow";
 
 interface RecentState {
   projects: RecentProject[];
@@ -77,7 +66,7 @@ export async function loadRecent() {
     import("@tauri-apps/api/path").then((m) => m.homeDir()).catch(() => null),
   ]);
   useRecent.setState({
-    projects: withRemotes(projects),
+    projects,
     groups,
     loaded: true,
     version: info?.version ?? useRecent.getState().version,
@@ -85,44 +74,11 @@ export async function loadRecent() {
   });
 }
 
-/** The recent remote projects (Remote Development) among the local ones, most recent first. */
-function withRemotes(local: RecentProject[]): RecentProject[] {
-  const remote: RecentProject[] = recentRemotes().map((r) => ({
-    path: remoteLocation(r.target, r.path),
-    name: r.name,
-    openedAtMs: r.openedAtMs,
-    branch: null,
-  }));
-  if (remote.length === 0) return local;
-  return [...local, ...remote].sort((a, b) => (b.openedAtMs ?? 0) - (a.openedAtMs ?? 0));
-}
-
-const REMOTE_KIND_LABEL: Record<RemoteTarget["kind"], string> = {
-  ssh: "SSH",
-  wsl: "WSL",
-  devContainer: "Dev Container",
-};
-
-function remoteDetails(
-  location: string,
-): { kind: RemoteTarget["kind"]; kindLabel: string; host: string; path: string } | null {
-  const r = parseRemoteLocation(location);
-  if (!r) return null;
-  const host =
-    recentRemotes().find((x) => sameTarget(x.target, r.target) && x.path === r.path)?.host || targetName(r.target);
-  return { kind: r.target.kind, kindLabel: REMOTE_KIND_LABEL[r.target.kind], host, path: r.path };
-}
-
 export async function removeRecent(path: string) {
   useRecent.setState((s) => ({
     projects: s.projects.filter((p) => p.path !== path),
     groups: s.groups.map((g) => (g.paths.includes(path) ? { ...g, paths: g.paths.filter((p) => p !== path) } : g)),
   }));
-  const remote = parseRemoteLocation(path);
-  if (remote) {
-    forgetRemote(remote.target, remote.path);
-    return;
-  }
   if (!isTauri()) return;
   const r = await commands.removeRecentProject(path);
   if (r.status === "error")
@@ -167,8 +123,6 @@ async function openRecentNow(
     });
     return false;
   }
-  const remote = await resolveRemoteLocation(project.path);
-  if (remote) return openRemote(project, remote, override);
   const current = useProject.getState().project;
   if (current?.root === project.path) return true;
   // With a project open, the app feature applies "Open project in" (new / this window / ask). A modifier key
@@ -208,34 +162,6 @@ async function openRecentNow(
   }
 }
 
-async function openRemote(
-  project: Pick<RecentProject, "path" | "name">,
-  remote: { target: RemoteTarget; path: string },
-  override?: ProjectWindowOverride | null,
-): Promise<boolean> {
-  const here = async () => {
-    useRecent.setState({ opening: project.path });
-    await connectRemote(remote.target, remote.path);
-  };
-  try {
-    return override
-      ? await openRemoteProject(remote.target, remote.path, here, override)
-      : await openRemoteProject(remote.target, remote.path, here);
-  } catch (e) {
-    if (isCancelled(e)) return false;
-    notifications().notify({
-      level: "error",
-      title: tx`Cannot open ${project.name}`,
-      body: e instanceof Error ? e.message : String(e),
-      key: `welcome.open:${project.path}`,
-      actions: [{ label: "Remove from Recent Projects", run: () => void removeRecent(project.path) }],
-    });
-    return false;
-  } finally {
-    useRecent.setState({ opening: null });
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Pure helpers
 
@@ -251,10 +177,9 @@ export interface RecentMatch {
   project: RecentProject;
   /** Matched indices in the name, if the name matched. */
   nameMatch: number[] | null;
-  /** Matched indices in displayPath, including the host for remote projects. */
+  /** Matched indices in displayPath. */
   pathMatch: number[] | null;
   displayPath: string;
-  remote: ReturnType<typeof remoteDetails>;
 }
 
 /**
@@ -263,16 +188,12 @@ export interface RecentMatch {
  */
 export function filterRecent(projects: readonly RecentProject[], query: string, home?: string | null): RecentMatch[] {
   const q = query.trim();
-  const all = projects.map<RecentMatch>((project) => {
-    const remote = remoteDetails(project.path);
-    return {
-      project,
-      nameMatch: null,
-      pathMatch: null,
-      displayPath: remote ? `${remote.host}:${remote.path}` : tildify(project.path, home),
-      remote,
-    };
-  });
+  const all = projects.map<RecentMatch>((project) => ({
+    project,
+    nameMatch: null,
+    pathMatch: null,
+    displayPath: tildify(project.path, home),
+  }));
   if (!q) return all;
   const byName: RecentMatch[] = [];
   const byPath: RecentMatch[] = [];
@@ -359,7 +280,7 @@ export type RecentRow =
 
 /**
  * The rows of the list: without a query, custom groups first (their projects under the expanded
- * ones, most recent first), then all remaining local and remote projects in recency order.
+ * ones, most recent first), then all remaining projects in recency order.
  * While searching, the matches only.
  */
 export function recentRows(

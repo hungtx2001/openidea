@@ -215,14 +215,6 @@ async function markResolved(files: readonly string[]) {
   });
 }
 
-/** A tree conflict whose incoming change deleted the file: take the deletion. */
-async function acceptIncomingDelete(file: string) {
-  const path = stripSlash(file);
-  await runOp(tx`Accept deletion of ${baseName(path)}`, () => call(commands.svnAcceptIncomingDelete(path)), {
-    success: tx`${baseName(path)} resolved`,
-  });
-}
-
 type ConflictRow = { key: string } & ({ header: "Unresolved" | "Resolved" } | { path: string; conflict?: FileStatus });
 const isSection = (row: ConflictRow) => "header" in row;
 
@@ -453,9 +445,6 @@ function ConflictsDialog({
                   <Button title="Keep the working copy as it is" onClick={() => void markResolved([merge.path])}>
                     Mark Resolved
                   </Button>
-                )}
-                {merge && tree?.incomingDelete && (
-                  <Button onClick={() => void acceptIncomingDelete(merge.path)}>Accept Deletion</Button>
                 )}
                 {merge && tree?.right && (
                   <Button

@@ -111,11 +111,7 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
               {t("app.action.showLog", { os: build?.os ?? guessOs() })}
             </button>
             {app && (
-              <button
-                type="button"
-                className={styles.link}
-                onClick={() => void revealInFileManager(app.configDir, null)}
-              >
+              <button type="button" className={styles.link} onClick={() => void revealInFileManager(app.configDir)}>
                 {t("app.about.showConfig")}
               </button>
             )}

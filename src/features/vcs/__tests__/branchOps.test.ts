@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MessagesHost } from "@/workbench/messages";
@@ -89,7 +89,6 @@ import {
 } from "../branchOps";
 import { useVcs } from "../store";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
 
 const branch = (head: string | null): BranchInfo => ({
   head,
@@ -651,35 +650,8 @@ it("refreshes tracking branches in the deletion repository without replacing the
   await vi.waitFor(() => expect(mocks.restoreBranch).toHaveBeenCalledWith("/p/back", expect.anything()));
 });
 
-afterEach(() => useRemote.setState({ session: null }));
-
-it.each(["focused", "failed"])("opens a checked-out SSH branch without retrying checkout: %s", async (outcome) => {
-  const target = { kind: "ssh", config: "connected-host" } as const;
-  const path = "/p/front feature";
-  useRemote.setState({ session: { target, root: "/p/front", host: "demo-linux", os: "linux", commands: [] } });
-  mocks.checkout.mockReset().mockResolvedValue(ok({ kind: "checkedOutInWorktree", branch: "feature/wt", path }));
-  mocks.ask.mockReset().mockResolvedValue({ button: "open" });
-  mocks.windowOpenRemote
-    .mockReset()
-    .mockResolvedValue(
-      outcome === "focused"
-        ? ok({ kind: "focused", label: "existing-window" })
-        : { status: "error", error: { kind: "unavailable", message: "SSH unavailable", detail: null } },
-    );
-  mocks.executeAction.mockClear();
-  mocks.notify.mockClear();
-  await checkoutBranch(local("feature/wt"));
-  expect(mocks.windowOpenRemote).toHaveBeenCalledExactlyOnceWith(target, path, true, false);
-  expect(mocks.checkout).toHaveBeenCalledTimes(1);
-  expect(mocks.executeAction).not.toHaveBeenCalledWith("file.openProjectPath", expect.anything());
-  if (outcome === "failed") {
-    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ level: "error", body: "SSH unavailable" }));
-  }
-});
-
 it("keeps the local open action when another worktree holds the branch", async () => {
   const path = "C:/src/project-worktree";
-  useRemote.setState({ session: null });
   mocks.checkout.mockResolvedValue(ok({ kind: "checkedOutInWorktree", branch: "feature/wt", path }));
   mocks.ask.mockResolvedValue({ button: "open" });
   await checkoutBranch(local("feature/wt"));

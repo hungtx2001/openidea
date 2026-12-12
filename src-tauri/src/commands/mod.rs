@@ -7,7 +7,6 @@
 //! * streaming results use a `Channel<T>` argument; cancellable requests take a
 //!   UI-allocated `RequestId` and are cancelled via `cancel_request`.
 
-pub mod android;
 pub mod app;
 pub mod caches;
 pub mod clipboard;
@@ -19,16 +18,13 @@ pub mod hotkeys;
 pub mod lsp;
 pub mod nav;
 pub mod notification;
-pub mod ssh;
 pub mod vcs;
 pub mod window;
 pub mod window_drag;
 pub mod window_group;
 pub mod workspace;
-pub mod wsl;
 
-use crate::remote_dev;
-use ide_host::catalogue::{Command, Placement, TrustClass};
+use ide_host::catalogue::{Command, TrustClass};
 use std::sync::LazyLock;
 
 // Desktop bodies of project-host commands (`#[command(desktop_body = …)]`), which their derived
@@ -180,7 +176,6 @@ pub(crate) use command_paths;
 /// Every command, sorted by name: the commands in the bindings, and each command's declaration.
 fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
     let (commands, declarations) = command_paths!(@go []
-        desktop android;
         desktop app;
         desktop caches;
         desktop clipboard;
@@ -191,13 +186,10 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop lsp;
         desktop nav;
         desktop notification;
-        desktop remote_dev;
-        desktop ssh;
         desktop vcs;
         desktop window;
         desktop window_drag;
         desktop window_group;
-        desktop wsl;
         host;
         // Its raw response isn't a JSON type: `lib.rs` registers it outside the bindings.
         raw [fonts::user_font_data]
@@ -221,22 +213,8 @@ pub fn trust_of(command: &str) -> Option<TrustClass> {
     declarations.binary_search_by_key(&command, |c| c.name).ok().map(|i| declarations[i].trust)
 }
 
-/// The commands a remote window routes to its server: this build's project-host commands, fixed
-/// here rather than taken from the server, so a server cannot move a command to this machine.
-pub fn routed() -> Vec<&'static str> {
-    declarations().iter().filter(|c| c.placement == Placement::ProjectHost).map(|c| c.name).collect()
-}
-
 #[cfg(test)]
 mod tests {
-    /// A domain missing from `catalogue()` would run on this machine in a remote window.
-    #[test]
-    fn routes_exactly_the_commands_a_server_of_this_build_declares() {
-        let mut served = ide_host::rpc::Dispatcher::standard().commands();
-        served.sort_unstable();
-        assert_eq!(super::routed(), served);
-    }
-
     /// Reading the clipboard executes nothing, and a refused native read only falls back to the
     /// WebView's own read (WebKit's Paste callout on macOS), so Restricted Mode allows all of them.
     #[test]

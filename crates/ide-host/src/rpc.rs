@@ -1,6 +1,5 @@
-//! Remote development protocol: JSON-RPC 2.0 (`Content-Length` framing) between
-//! the desktop app and `openidea-server`, over the server's stdio (an SSH exec
-//! channel).
+//! Local JSON-RPC 2.0 (`Content-Length` framing) between a client and
+//! `openidea-server` over the server's stdio.
 //!
 //! * client → server request `initialize` `{ version }` → [`ServerInfo`];
 //! * client → server request `invoke` `{ window, cmd, args }` → the command's
@@ -13,7 +12,6 @@
 
 use crate::Host;
 use crate::catalogue::TrustClass;
-use crate::clients::{ClientKind, Clients};
 use crate::ops::{self, Emit};
 use ide_core::{IdeError, IdeEvent, IdeResult};
 use ide_jsonrpc::{Handler, Peer, codes};
@@ -29,19 +27,6 @@ use std::sync::{Arc, OnceLock};
 /// 4: a running tool's output arrives as `AgentEvent::ToolOutput` appends; a client that
 /// doesn't know the event would show stale output.
 pub const PROTOCOL_VERSION: u32 = 4;
-pub const SESSION_REPLACED: &str = "session_replaced";
-/// What `openidea-server --attach` reports when another build's backend keeps the project
-/// (clients match it to offer stopping that backend).
-pub const OTHER_BUILD_BUSY: &str = "Another build of OpenIDEA still has this project open, is running tasks, or has \
-     unsaved changes. Reconnect with that build, or stop its backend and open the project again.";
-pub const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
-
-/// Advertised only by a persistent backend with an editable idle timeout.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct RemoteIdlePolicy {
-    pub override_seconds: Option<u64>,
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,8 +36,6 @@ pub struct ServerInfo {
     pub os: String,
     pub arch: String,
     pub home: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub idle_policy: Option<RemoteIdlePolicy>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,8 +83,7 @@ impl Drop for ChannelDropGuard {
     }
 }
 
-/// Holds the active client [`Peer`]: once for `--stdio` ([`OnceLock<Peer>`]), or the clients
-/// of a persistent daemon ([`crate::clients::Clients`]).
+/// Holds the active client [`Peer`] of a `--stdio` connection.
 pub trait PeerHandle: Send + Sync + 'static {
     fn current(&self) -> Option<Peer>;
     fn install(&self, peer: Peer) -> (u64, Option<Peer>);
@@ -294,13 +276,7 @@ where
     P: PeerHandle,
 {
     let slot: Arc<dyn PeerHandle> = peer;
-    let handler = Arc::new(ServerHandler {
-        host: host.clone(),
-        dispatcher,
-        peer: slot.clone(),
-        daemon: None,
-        stop: Default::default(),
-    });
+    let handler = Arc::new(ServerHandler { host: host.clone(), dispatcher, peer: slot.clone() });
     let p = Peer::connect(reader, writer, handler);
     let (generation, previous) = slot.install(p.clone());
     if let Some(old) = previous {
@@ -308,40 +284,6 @@ where
     }
     p.closed().await;
     slot.clear(generation);
-}
-
-/// One client of a persistent daemon. Returns its connection and its generation in `clients`;
-/// the daemon cleans up after it when the connection closes.
-#[cfg(unix)]
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn connect_persistent<R, W>(
-    host: Arc<Host>,
-    dispatcher: Dispatcher,
-    clients: Arc<Clients>,
-    shutdown: ide_core::CancellationToken,
-    idle_policy: RemoteIdlePolicy,
-    reader: R,
-    writer: W,
-) -> (Peer, u64)
-where
-    R: tokio::io::AsyncRead + Unpin + Send + 'static,
-    W: tokio::io::AsyncWrite + Unpin + Send + 'static,
-{
-    // Streaming ids belong to the calling connection, not the next window to attach.
-    let connection = Arc::new(OnceLock::new());
-    let client = Arc::new(OnceLock::new());
-    let handler = Arc::new(ServerHandler {
-        host,
-        dispatcher,
-        peer: connection.clone(),
-        daemon: Some(DaemonClient { shutdown, idle_policy, clients: clients.clone(), generation: client.clone() }),
-        stop: Default::default(),
-    });
-    let p = Peer::connect(reader, writer, handler);
-    let _ = connection.set(p.clone());
-    let generation = clients.add(p.clone(), ClientKind::Pending);
-    let _ = client.set(generation);
-    (p, generation)
 }
 
 /// Sends a window's events to the client as `event` notifications.
@@ -356,12 +298,10 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
     match event {
         IdeEvent::WindowGroupsChanged
         | IdeEvent::WindowFullscreenChanged
-        | IdeEvent::RemoteConnectionLost { .. }
         | IdeEvent::UpdateStatusChanged { .. }
         | IdeEvent::UpdateAvailable { .. } => false,
         IdeEvent::ProjectTrustChanged { .. }
         | IdeEvent::Direnv { .. }
-        | IdeEvent::FlutterDevices { .. }
         | IdeEvent::FsChanged { .. }
         | IdeEvent::ExcludedDirsChanged { .. }
         | IdeEvent::DocPatched { .. }
@@ -388,9 +328,7 @@ pub fn client_accepts(event: &IdeEvent) -> bool {
         | IdeEvent::RunExited { .. }
         | IdeEvent::Notify { .. }
         | IdeEvent::SettingsChanged { .. }
-        | IdeEvent::ProjectRootsChanged { .. }
-        | IdeEvent::Askpass { .. }
-        | IdeEvent::AskpassDone { .. } => true,
+        | IdeEvent::ProjectRootsChanged { .. } => true,
     }
 }
 
@@ -411,75 +349,15 @@ struct ServerHandler {
     host: Arc<Host>,
     dispatcher: Dispatcher,
     peer: Arc<dyn PeerHandle>,
-    daemon: Option<DaemonClient>,
-    /// A `shutdown` request stops the whole daemon once answered.
-    stop: std::sync::atomic::AtomicBool,
 }
 
-/// A client of a persistent daemon.
-struct DaemonClient {
-    shutdown: ide_core::CancellationToken,
-    idle_policy: RemoteIdlePolicy,
-    clients: Arc<Clients>,
-    generation: Arc<OnceLock<u64>>,
-}
-
-impl DaemonClient {
-    fn generation(&self) -> u64 {
-        self.generation.get().copied().unwrap_or_default()
-    }
-
-    fn kind(&self) -> ClientKind {
-        self.clients.kind(self.generation()).unwrap_or(ClientKind::Pending)
-    }
-
-    /// `initialize` from this connection: who it is, replacing that client's earlier connection.
-    fn initialize(&self, host: &Arc<Host>, params: &Value) -> IdeResult<()> {
-        let name = params.get("client").and_then(Value::as_str).map(str::to_owned);
-        let _one = self.clients.transition();
-        for (kind, old) in self.clients.identify(self.generation(), name)? {
-            // Await an acknowledgement before tearing down the old transport.
-            let _ = host.runtime.block_on(tokio::time::timeout(
-                std::time::Duration::from_millis(750),
-                old.request::<_, ()>(SESSION_REPLACED, (), None),
-            ));
-            old.kill();
-            self.clients.left_during_transition(host, &kind);
-        }
-        Ok(())
-    }
-
-    /// `shutdown` from this connection: a desktop window that names itself stops its projects,
-    /// and the daemon stops when nothing else needs it. Gives whether the daemon stops.
-    fn shutdown(&self, host: &Arc<Host>) -> bool {
-        let kind = self.kind();
-        match &kind {
-            ClientKind::Desktop(Some(_)) => {}
-            ClientKind::Desktop(None) => return true,
-            ClientKind::Pending => return false,
-        }
-        let mine = |w: &str| kind.server_window("").is_ok_and(|prefix| w.starts_with(&prefix));
-        let projects = crate::unique(host.projects.read().values().cloned());
-        for project in projects {
-            let windows = project.views.windows();
-            if windows.iter().any(|w| mine(w)) {
-                for window in windows {
-                    host.close_project_detached(&window);
-                }
-            }
-        }
-        !self.clients.others(self.generation()) && host.projects().is_empty()
-    }
-}
-
-pub(crate) fn server_info(idle_policy: Option<RemoteIdlePolicy>) -> ServerInfo {
+pub(crate) fn server_info() -> ServerInfo {
     ServerInfo {
         version: env!("CARGO_PKG_VERSION").into(),
         protocol: PROTOCOL_VERSION,
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
         home: dirs::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
-        idle_policy,
     }
 }
 
@@ -492,40 +370,17 @@ impl Handler for ServerHandler {
     fn on_notification(&self, _method: &str, _params: Value) {}
 
     fn on_request(&self, method: &str, params: Value) -> Result<Value, (i64, String)> {
-        if self.daemon.as_ref().is_some_and(|d| d.shutdown.is_cancelled()) {
-            return Err((codes::INTERNAL_ERROR, "remote backend is stopping".into()));
-        }
         let internal = |e: serde_json::Error| (codes::INTERNAL_ERROR, e.to_string());
         match method {
-            "initialize" => {
-                if let Some(daemon) = &self.daemon {
-                    daemon.initialize(&self.host, &params).map_err(error_reply)?;
-                }
-                serde_json::to_value(server_info(self.daemon.as_ref().map(|d| d.idle_policy))).map_err(internal)
-            }
+            "initialize" => serde_json::to_value(server_info()).map_err(internal),
             "commands" => serde_json::to_value(self.dispatcher.commands()).map_err(internal),
-            "shutdown" => {
-                if let Some(daemon) = &self.daemon {
-                    self.stop.store(daemon.shutdown(&self.host), std::sync::atomic::Ordering::Release);
-                }
-                Ok(Value::Null)
-            }
+            "shutdown" => Ok(Value::Null),
             "invoke" => {
                 let call: Invoke =
                     serde_json::from_value(params).map_err(|e| (codes::INVALID_PARAMS, e.to_string()))?;
-                let window = match &self.daemon {
-                    Some(daemon) => {
-                        // A client that calls before `initialize` (an earlier version) gives no name.
-                        if daemon.kind() == ClientKind::Pending {
-                            daemon.initialize(&self.host, &Value::Null).map_err(error_reply)?;
-                        }
-                        daemon.kind().server_window(&call.window).map_err(error_reply)?
-                    }
-                    None => call.window,
-                };
                 let c = Call {
                     host: self.host.clone(),
-                    window,
+                    window: call.window,
                     args: call.args,
                     channel_sink: peer_channel_sink(self.peer.clone()),
                 };
@@ -540,15 +395,6 @@ impl Handler for ServerHandler {
                 self.host.runtime.block_on(handler(c)).map_err(error_reply)
             }
             _ => Err((codes::METHOD_NOT_FOUND, format!("unknown method {method}"))),
-        }
-    }
-
-    fn after_response(&self, method: &str) {
-        if method == "shutdown"
-            && let Some(daemon) = &self.daemon
-            && self.stop.load(std::sync::atomic::Ordering::Acquire)
-        {
-            daemon.shutdown.cancel();
         }
     }
 }
@@ -570,7 +416,7 @@ pub fn error_from_reply(e: ide_jsonrpc::RpcError) -> IdeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ide_core::event::{AskpassKind, NotifyLevel};
+    use ide_core::event::NotifyLevel;
 
     #[test]
     fn a_server_cannot_raise_desktop_prompts() {
@@ -613,7 +459,6 @@ mod tests {
             },
             IdeEvent::VcsChanged { root: "/srv/app".into() },
             IdeEvent::Notify { level: NotifyLevel::Info, title: "Build".into(), body: None },
-            IdeEvent::Askpass { id: 1, prompt: "Password".into(), kind: AskpassKind::Secret, remember: false },
             IdeEvent::ProjectTrustChanged { root: "/srv/app".into(), trusted: true },
         ] {
             assert!(client_accepts(&event), "{event:?}");

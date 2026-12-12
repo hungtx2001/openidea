@@ -1,5 +1,4 @@
 /** Sidebar rows: type groups, their folders (first), then loose configurations; collapsed nodes hide their children. */
-import { useRunTargets } from "@/platform/runTargetSelection";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
@@ -27,7 +26,6 @@ import {
   type ConfigErrors,
 } from "./configs";
 import { importConfigs, importLabel } from "./importConfigs";
-import { targetName } from "./remote";
 import { saveEditedConfigs, selectConfig, useRun } from "./store";
 import { blankTemplate, COMPOUND, missingParams, newConfigOfType, templateId, typeFor, typeForConfig } from "./types";
 import { cacheRunTemplates } from "./runTemplates";
@@ -150,7 +148,6 @@ function EditConfigsDialog() {
     });
   }, []);
   const [saving, setSaving] = useState(false);
-  const runTargets = useRunTargets();
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null);
   const [modifyRequest, setModifyRequest] = useState(0);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -585,7 +582,7 @@ function EditConfigsDialog() {
                     }
                     const c = r.config;
                     const name = c.name || tx("Unnamed");
-                    const target = c.target ? targetName(c, runTargets) : null;
+                    const target = null;
                     const scope = !c.detected ? (c.local ? "local" : "user") : null;
                     return (
                       <button

@@ -35,7 +35,6 @@ fn images_on_a_share_are_read_only_where_a_project_is_open() {
         sink_for: Box::new(|_| Arc::new(NullSink)),
         owner: |w| w,
         runtime: runtime.handle().clone(),
-        project_environment: false,
     });
     let read = |path: PathBuf| runtime.block_on(fs_read_image(&host, path));
 

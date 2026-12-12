@@ -12,7 +12,6 @@ import { t, tx } from "@/platform/i18n";
 import { isImeKey } from "@/platform/ime";
 import { commands, type EditorLaunch } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
-import { restoreRemote } from "@/platform/remote";
 import { usePlatform } from "@/platform/platformInfo";
 import { Spinner, T, isPopupOpen } from "@/ui";
 import { editorService, notifications, useContributions, type EditorInput } from "@/workbench/contributions";
@@ -109,7 +108,6 @@ export function activateEditorWindow(parent: string): () => void {
   void (async () => {
     let path = "";
     try {
-      await restoreRemote();
       const launch = (await commands.windowTakeLaunch())?.editor as EditorLaunch | null | undefined;
       let input = launch?.input ? (JSON.parse(launch.input) as EditorInput) : null;
       path = launch?.path ?? input?.key ?? "";

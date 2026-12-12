@@ -63,7 +63,7 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ide_ssh::secrets::{SecretFile, StoreError, StoreResult, Vault};
+    use crate::secrets::{SecretFile, StoreError, StoreResult, Vault};
     use std::sync::Arc;
 
     /// A machine without a credential store (a headless Linux host).

@@ -26,9 +26,6 @@ mod menu;
 mod page_swipe;
 #[cfg(target_os = "macos")]
 mod relaunch;
-mod remote_container;
-mod remote_dev;
-mod remote_wsl;
 mod system_notifications;
 
 mod state;
@@ -182,13 +179,9 @@ pub fn run() {
     app.invoke_handler(move |request| {
         let webview = request.message.webview_ref();
         if let Some(state) = webview.try_state::<AppState>() {
-            let label = AppState::owner_window(webview.label());
             let command = request.message.command();
             let authorized = match commands::trust_of(command) {
-                Some(trust) => match state.remote_dev.get(label) {
-                    Some(connection) => connection.authorize(&state.host.trust, trust),
-                    None => state.host.authorize(webview.label(), trust),
-                },
+                Some(trust) => state.host.authorize(webview.label(), trust),
                 // Tauri's own commands (events, channels, windows, the plugins `lib.rs` adds).
                 None if command.starts_with("plugin:") => Ok(()),
                 None => Err(ide_core::IdeError::not_found(format!("no command {command}"))),

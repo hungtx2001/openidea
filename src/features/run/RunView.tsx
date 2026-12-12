@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { GroupImperativeHandle, Layout } from "react-resizable-panels";
 import type { RunConfig } from "@/platform/ipc";
-import type { RunTargetValid } from "@/platform/remoteSettings";
 import { setConsoleSoftWrap, useWorkflowSettings } from "@/platform/workflowSettings";
 import {
   EmptyState,
@@ -23,7 +22,6 @@ import { ConsoleModel } from "./console";
 import { ConsoleView } from "./ConsoleView";
 import { TerminalConsole } from "./TerminalConsole";
 import { runDirectory } from "./navigate";
-import { containerTarget, remoteLabel } from "./remote";
 import {
   acceptsInput,
   baseConfigOf,
@@ -130,7 +128,6 @@ function DefaultSessionPanel({ session }: { session: RunSession }) {
   const running = isLive(session);
   const testsRunning = testsRun(session, rt?.tests) === "running";
   const cwd = runDirectory(session.config.cwd);
-  const container = containerTarget(session.config);
   const baseConfig = useRun(() => baseConfigOf(session));
   // Test results mutate in place; their version refreshes the selection.
   const failedSelection = useMemo(
@@ -238,7 +235,6 @@ function DefaultSessionPanel({ session }: { session: RunSession }) {
             onFindOpenChange={setFindOpen}
             cwd={cwd}
             module={session.config.module}
-            container={container}
             onClear={() => clearConsole(session.id)}
             // A test run's Previous / Next Occurrence go through its failed tests.
             occurrences={rt.tests ? undefined : "run"}
@@ -378,7 +374,6 @@ function DefaultSessionPanel({ session }: { session: RunSession }) {
                 version={version}
                 cwd={cwd}
                 module={session.config.module}
-                container={container}
                 running={testsRunning}
                 name={session.config.name}
                 selected={selectedTest}
@@ -415,9 +410,9 @@ export function testsRun(session: RunSession, tests: { finished: boolean } | nul
   return isLive(session) && !(session.watching && tests?.finished) ? "running" : "done";
 }
 
-function sessionItems(sessions: readonly RunSession[], targets: readonly RunTargetValid[]): TabItem[] {
+function sessionItems(sessions: readonly RunSession[]): TabItem[] {
   return sessions.map((s) => {
-    const label = remoteLabel(s.config, targets);
+    const label = s.config.name || s.config.kind;
     const outcome =
       s.status === "finished"
         ? tx`Finished in ${formatDuration((s.endedAt ?? s.startedAt) - s.startedAt)}, exit code ${s.exitCode ?? "?"}`
@@ -454,12 +449,11 @@ function currentTab(
 export function RunTabs() {
   const sessions = useRun((s) => s.sessions);
   const traces = useStackTraces((s) => s.tabs);
-  const runTargets = useWorkflowSettings((s) => s.runTargets);
   const active = useRun((s) => s.activeSession);
   const current = currentTab(sessions, traces, active);
   if (!current) return null;
   const items: TabItem[] = [
-    ...sessionItems(sessions, runTargets),
+    ...sessionItems(sessions),
     ...traces.map((t) => ({ id: t.id, label: t.title, text: t.title, closable: true, tooltip: t.title })),
   ];
   const activeId = "session" in current ? current.session.id : current.trace.id;

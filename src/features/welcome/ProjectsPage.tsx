@@ -1,11 +1,9 @@
-/** Welcome › Projects: search, New Project / Open / Clone Repository / Remote Development, and the recent projects list. */
+/** Welcome › Projects: search, New Project / Open / Clone Repository, and the recent projects list. */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import clsx from "clsx";
 import { executeAction, useActions } from "@/platform/actions";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import { useRemoteProgress } from "@/platform/remote";
-import { stageLabel } from "@/features/remote-dev/model";
 import {
   Button,
   HighlightedText,
@@ -30,7 +28,6 @@ import { tx } from "@/platform/i18n";
 
 function HeaderButtons() {
   const canClone = useActions((s) => s.actions.has("vcs.clone"));
-  const canRemote = useActions((s) => s.actions.has("remote.connect"));
   const opening = useProject((s) => s.opening);
   const canCreate = useActions((s) => s.actions.has("file.newProject"));
   const openKey = shortcutLabel("file.openProject");
@@ -47,7 +44,6 @@ function HeaderButtons() {
       disabled: opening,
     },
     { id: "vcs.clone", label: "Clone Repository", icon: "branch", available: canClone },
-    { id: "remote.connect", label: "Remote Development", icon: "remote", available: canRemote, disabled: opening },
   ];
   const secondary: MenuItem[] = [
     { kind: "action", action: "file.newUntitled", label: "New File", disabled: opening },
@@ -106,7 +102,6 @@ function HeaderButtons() {
 function Landing() {
   const canCreate = useActions((s) => s.actions.has("file.newProject"));
   const canClone = useActions((s) => s.actions.has("vcs.clone"));
-  const canRemote = useActions((s) => s.actions.has("remote.connect"));
   const opening = useProject((s) => s.opening);
   const shortcut = shortcutLabel("file.openProject");
   return (
@@ -166,19 +161,6 @@ function Landing() {
               <Icon name="branch" size={20} />
             </span>
             <T>Clone Repository</T>
-          </button>
-        )}
-        {canRemote && (
-          <button
-            type="button"
-            className={styles.landingAction}
-            disabled={opening}
-            onClick={() => void executeAction("remote.connect")}
-          >
-            <span className={styles.landingIcon}>
-              <Icon name="remote" size={20} />
-            </span>
-            <T>Remote Development</T>
           </button>
         )}
       </div>
@@ -268,11 +250,6 @@ function ProjectRow({
   onOpen: (e: MouseEvent<HTMLDivElement>) => void;
 }) {
   const opening = useRecent((s) => s.opening === m.project.path);
-  // Opening a remote project: which stage of connecting it is at.
-  const progress = useRemoteProgress((s) => (opening ? s.progress : null));
-  const stage = progress
-    ? tx(stageLabel(progress.stage)) + (progress.fraction == null ? "" : ` ${Math.round(progress.fraction * 100)}%`)
-    : null;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView?.({ block: "nearest" });
@@ -309,13 +286,7 @@ function ProjectRow({
           indices={m.nameMatch}
           tone="strong"
         />
-        {stage ? (
-          <span className={styles.projectPath} role="status">
-            {stage}
-          </span>
-        ) : (
-          <HighlightedText className={styles.projectPath} text={m.displayPath} indices={m.pathMatch} />
-        )}
+        <HighlightedText className={styles.projectPath} text={m.displayPath} indices={m.pathMatch} />
         {m.project.branch && (
           <span className={styles.projectBranch}>
             <Icon name="branch" size={14} />

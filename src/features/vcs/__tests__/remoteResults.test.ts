@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BranchInfo, FetchReport, GhProjectAccountStatus, PushReport, RemoteOp } from "@/bindings";
+import type { BranchInfo, FetchReport, PushReport, RemoteOp } from "@/bindings";
 
 let branch: Partial<BranchInfo> = {};
 /** What a pull brings in: the head moves to `c2`, with these changed files and commits. */
@@ -104,108 +104,6 @@ const pushTitle = async () => {
   expect(await runRemote({ op: "push" } as never, undefined, ["/p"])).toBe(true);
   return notes.at(-1)!.title;
 };
-
-describe("GitHub HTTPS authentication failure", () => {
-  const message =
-    "remote: Repository not found.\nfatal: repository 'https://github.com/example/private.git/' not found";
-  const multiAccount: GhProjectAccountStatus = {
-    ghInstalled: true,
-    accounts: [
-      { login: "personal", active: true },
-      { login: "work", active: false },
-    ],
-    configuredAccount: "",
-    effectiveAccount: "personal",
-    suggestedAccount: "work",
-  };
-
-  it("preserves the Git error and opens project GitHub settings without changing accounts", async () => {
-    failure = { kind: "invalid", message };
-    ghAccountStatus.mockResolvedValue({ status: "ok", data: multiAccount });
-    const settings = vi.fn();
-    const unregister = registerActions([{ id: "file.settings", title: "Settings", run: settings }]);
-    try {
-      expect(await runRemote({ op: "updateProjectBranch", rebase: false }, undefined, ["/p"])).toBe(false);
-      const note = notes.at(-1)!;
-      expect(note.title).toBe("Update failed");
-      expect(note.body).toContain(message);
-      expect(note.body).toContain("personal may not have access");
-      expect(ghAccountStatus).toHaveBeenCalledTimes(1);
-      expect(settings).not.toHaveBeenCalled();
-      expect(remoteRepos).toEqual(["/p"]);
-      note.actions?.find((action) => action.label === "GitHub Settings")?.run();
-      await vi.waitFor(() => expect(settings).toHaveBeenCalledWith(expect.objectContaining({ arg: "vcs.github" })));
-    } finally {
-      unregister();
-    }
-  });
-
-  it.each([
-    "fatal: repository 'https://gitlab.com/example/private.git/' not found",
-    "fatal: repository 'https://github.com.evil.example/private.git/' not found",
-    "fatal: repository 'git@github.com:example/private.git' not found",
-    "remote: Repository not found.",
-    "fatal: unable to access 'https://github.com/example/private.git/': Could not resolve host: github.com",
-  ])("does not check gh for unrelated errors: %s", async (message) => {
-    failure = { kind: "invalid", message };
-    expect(await runRemote({ op: "updateProjectBranch", rebase: false }, undefined, ["/p"])).toBe(false);
-    expect(ghAccountStatus).not.toHaveBeenCalled();
-    expect(notes.at(-1)).toMatchObject({ title: "Update failed", body: message });
-  });
-
-  it("keeps the original failure when only one account is signed in", async () => {
-    failure = { kind: "invalid", message };
-    ghAccountStatus.mockResolvedValue({
-      status: "ok",
-      data: { ...multiAccount, accounts: multiAccount.accounts.slice(0, 1) },
-    });
-    expect(await runRemote({ op: "updateProjectBranch", rebase: false }, undefined, ["/p"])).toBe(false);
-    expect(notes.at(-1)).toMatchObject({ title: "Update failed", body: message, actions: undefined });
-  });
-
-  it("keeps the original failure when account detection is unavailable", async () => {
-    failure = { kind: "invalid", message };
-    ghAccountStatus.mockRejectedValue(new Error("gh unavailable"));
-    expect(await runRemote({ op: "updateProjectBranch", rebase: false }, undefined, ["/p"])).toBe(false);
-    expect(notes.at(-1)).toMatchObject({ title: "Update failed", body: message, actions: undefined });
-  });
-
-  it("offers the same guidance for push failures without retrying", async () => {
-    failure = { kind: "invalid", message };
-    ghAccountStatus.mockResolvedValue({ status: "ok", data: multiAccount });
-    expect(
-      await pushTargets([
-        {
-          repo: "/p",
-          op: {
-            op: "pushSelected",
-            selection: { branch: "main", revision: null, remote: "origin", target: "main" },
-            force_with_lease: false,
-            set_upstream: false,
-            tags: null,
-            no_verify: false,
-          },
-        },
-      ]),
-    ).toBe(false);
-    expect(notes.at(-1)).toMatchObject({
-      title: "Push failed",
-      body: expect.stringContaining("personal may not have access"),
-      actions: [expect.objectContaining({ label: "GitHub Settings" })],
-    });
-    expect(remoteRepos).toEqual(["/p"]);
-  });
-
-  it("offers the same guidance for fetch authentication failures", async () => {
-    failure = {
-      kind: "invalid",
-      message: "fatal: Authentication failed for 'https://github.com/example/private.git/'",
-    };
-    ghAccountStatus.mockResolvedValue({ status: "ok", data: multiAccount });
-    expect(await runRemote({ op: "fetch" }, undefined, ["/p"])).toBe(false);
-    expect(notes.at(-1)?.actions?.map(({ label }) => label)).toEqual(["Show Git Console", "GitHub Settings"]);
-  });
-});
 
 describe("fetch result notification", () => {
   it("keeps successful remotes and pruned refs visible when other remotes fail", async () => {

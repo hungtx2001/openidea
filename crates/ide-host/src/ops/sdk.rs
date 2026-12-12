@@ -12,11 +12,6 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub mod container_php;
-pub mod container_python;
-pub use container_php::{ContainerPhp, sdk_container_php};
-pub use container_python::{ContainerPython, sdk_container_python, sdk_container_python_refresh, sdk_wsl_pythons};
-
 /// Executables found for "run this file", and where single files are compiled to.
 #[derive(Clone, Debug, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -337,7 +332,6 @@ pub async fn sdk_project_libraries(
     let project = host.project(window)?;
     let (root, cache, settings) = (project.root.clone(), project.build_cache_dir(), project.settings.effective());
     let cancel = host.begin_project_request(window, request);
-    let container = container_python::library_group(host, &root, &settings);
     let settings_key = serde_json::to_string(&(&settings.languages, &settings.project_structure)).unwrap_or_default();
     let result = project
         .libraries_flight
@@ -346,26 +340,15 @@ pub async fn sdk_project_libraries(
             &cancel,
             on_groups,
             |leader_cancel, fanout| {
-                let (root, cache, settings, container) =
-                    (root.clone(), cache.clone(), settings.clone(), container.clone());
+                let (root, cache, settings) = (root.clone(), cache.clone(), settings.clone());
                 async move {
                     let libraries = {
                         let (root, settings, cancel, on_groups) =
                             (root.clone(), settings.clone(), leader_cancel.clone(), fanout.clone());
                         tokio::task::spawn_blocking(move || {
-                            if let Some(group) = &container {
-                                let _ = on_groups.send(vec![group.clone()]);
-                            }
-                            let groups = ide_sdk::libraries::project_libraries_stream(
-                                &root,
-                                &settings,
-                                &[],
-                                &cancel,
-                                &|groups| {
-                                    let _ = on_groups.send(groups);
-                                },
-                            );
-                            container.into_iter().chain(groups).collect::<Vec<_>>()
+                            ide_sdk::libraries::project_libraries_stream(&root, &settings, &[], &cancel, &|groups| {
+                                let _ = on_groups.send(groups);
+                            })
                         })
                     };
                     let dependencies = {
@@ -518,10 +501,6 @@ pub async fn sdk_python_pip(
     host.require_trust_if_project(window)?;
     let project = host.project(window).ok();
     let project_root = project.as_ref().map(|p| p.root.clone());
-    let stubs_context = project
-        .filter(|_| !uninstall && !upgrade && !editable && requirement == "django-types")
-        .map(|p| (p.root.clone(), p.settings.effective()));
-    let local_data_dir = host.local_data_dir.clone();
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || {
         let send = |line: String| {
@@ -529,10 +508,6 @@ pub async fn sdk_python_pip(
         };
         if uninstall {
             ide_sdk::python::uninstall_package(&python, &requirement, &cancel, &send)
-        } else if stubs_context.as_ref().is_some_and(|(root, settings)| {
-            container_python::is_stubs_interpreter(&local_data_dir, root, settings, &python)
-        }) {
-            ide_sdk::python::install_container_django_stubs(&python, &cancel, &send)
         } else {
             ide_sdk::python::install_package(
                 &python,

@@ -7,16 +7,11 @@ pub mod bdd;
 pub mod build;
 pub mod bytes;
 pub mod dependencies;
-pub mod devcontainer;
 pub mod doc;
-pub mod docker;
 pub mod env;
-pub mod flutter;
 pub mod fs;
-pub mod github;
 pub mod history;
 pub mod host_metrics;
-pub mod ios;
 pub mod java;
 pub mod jvm_icons;
 pub mod lsp;
@@ -35,8 +30,6 @@ pub mod sdk;
 pub mod search;
 pub mod settings_sync;
 pub mod spell;
-pub mod ssh;
-pub mod svn;
 pub mod syntax;
 pub mod term;
 pub mod tools;
@@ -82,14 +75,10 @@ ide_command::domains!(
     dependencies: crate::ops::dependencies,
     doc: crate::ops::doc,
     doc_commands: crate::ops::doc::commands,
-    docker: crate::ops::docker,
     env: crate::ops::env,
-    flutter: crate::ops::flutter,
     fs: crate::ops::fs,
-    github: crate::ops::github,
     history: crate::ops::history,
     host_metrics: crate::ops::host_metrics,
-    ios: crate::ops::ios,
     java: crate::ops::java,
     jvm_icons: crate::ops::jvm_icons,
     lsp: crate::ops::lsp,
@@ -101,13 +90,9 @@ ide_command::domains!(
     run_commands: crate::ops::run::commands,
     scaffold: crate::ops::scaffold,
     sdk: crate::ops::sdk,
-    sdk_container_php: crate::ops::sdk::container_php,
-    sdk_container_python: crate::ops::sdk::container_python,
     search: crate::ops::search,
     search_commands: crate::ops::search::commands,
     spell: crate::ops::spell,
-    ssh: crate::ops::ssh,
-    svn: crate::ops::svn,
     syntax: crate::ops::syntax,
     term: crate::ops::term,
     tools: crate::ops::tools,
@@ -175,7 +160,6 @@ mod blocking_tests {
             sink_for: Box::new(|_| Arc::new(|_| {})),
             owner: |w| w,
             runtime: handle,
-            project_environment: false,
         })
     }
 

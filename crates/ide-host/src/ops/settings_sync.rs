@@ -308,8 +308,8 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::secrets::testing::use_memory_store;
     use ide_core::settings::Settings;
-    use ide_ssh::secrets::testing::use_memory_store;
 
     #[tokio::test]
     async fn the_webdav_password_is_saved_outside_the_settings_file() {

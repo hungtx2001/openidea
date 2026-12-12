@@ -12,7 +12,6 @@ import { setContext } from "@/platform/context";
 import { isImeKey } from "@/platform/ime";
 import { call, commands, type ComparisonLaunch, type ProjectInfo } from "@/platform/ipc";
 import { projectFolder, useProject } from "@/platform/project";
-import { restoreRemote } from "@/platform/remote";
 import { usePlatform } from "@/platform/platformInfo";
 import { Button, Spinner, T, isPopupOpen } from "@/ui";
 import { editorService, notifications, provideEditorService } from "@/workbench/contributions";
@@ -96,7 +95,6 @@ export function activateComparisonWindow(
   window.addEventListener("keydown", onKey);
   window.addEventListener("keydown", onCloseShortcut, true);
   void (async () => {
-    await restoreRemote();
     const launch = (await commands.windowTakeLaunch())?.comparison;
     if (!launch) throw new Error("Missing comparison request");
     const project = await commands.projectCurrent();

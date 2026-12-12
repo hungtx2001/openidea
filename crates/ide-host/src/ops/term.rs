@@ -1,4 +1,4 @@
-use super::{Channel, Emit};
+use super::Channel;
 use crate::Host;
 use ide_command::command;
 use ide_core::{IdeResult, IpcBytes, TerminalId};
@@ -81,105 +81,6 @@ pub(crate) fn apply_output_rate(host: &Host, window: &str) {
         Err(_) => host.global_settings.effective().terminal,
     };
     ide_core::output_rate::set_max_fps(&terminal.max_fps);
-}
-
-/// Tools › Start SSH Session: a login shell on SSH configuration `id`, opened by the
-/// built-in client with the configuration's saved password, key or agent. With `cwd` (Remote
-/// Host › Start SSH Session in Directory) the shell starts in that remote folder.
-pub async fn spawn_ssh(
-    host: &Host,
-    window: &str,
-    id: &str,
-    cwd: Option<&str>,
-    cols: u16,
-    rows: u16,
-    on_output: Emit<String>,
-) -> IdeResult<TerminalInfo> {
-    let config = host.ssh.config(id)?;
-    if config.host.trim().is_empty() {
-        return Err(ide_core::IdeError::invalid(format!("SSH configuration {} has no host", config.name)));
-    }
-    let size = (if cols == 0 { 80 } else { cols }, if rows == 0 { 24 } else { rows });
-    let session = host.ssh.session(id).await?;
-    let (feed, output) = ide_terminal::feed();
-    let out = feed.clone();
-    let process = session
-        .spawn(
-            &ssh_shell_command(cwd),
-            Some(size),
-            Box::new(move |chunk| match chunk {
-                ide_ssh::Output::Stdout(data) | ide_ssh::Output::Stderr(data) => out.output(data),
-            }),
-        )
-        .await?;
-    let exit = process.exit_status();
-    let (input, mut inputs) = tokio::sync::mpsc::unbounded_channel();
-    host.runtime.spawn(async move {
-        let p = process;
-        while let Some(op) = inputs.recv().await {
-            let result = match op {
-                SshInput::Data(data) => p.write(&data).await,
-                SshInput::Resize(cols, rows) => p.resize(cols, rows).await,
-                SshInput::Close => {
-                    p.close().await;
-                    break;
-                }
-            };
-            if let Err(e) = result {
-                tracing::debug!("ssh terminal: {e}");
-            }
-        }
-    });
-    host.runtime.spawn(async move {
-        let code = exit.await;
-        feed.exited(code.and_then(|c| i32::try_from(c).ok()));
-    });
-    let title = if config.name.trim().is_empty() { config.label() } else { config.name.clone() };
-    let info = host.terminals.attach(
-        title,
-        size,
-        Box::new(SshTerminal(input)),
-        output,
-        (host.terminal_key(window), host.owner_window(window).to_owned()),
-        host.window_sink(window),
-        Box::new(move |chunk| on_output(chunk)),
-    )?;
-    announce_terminal(host, window, &info);
-    Ok(info)
-}
-
-/// The exec command of an SSH terminal: empty for the account's shell, or a `cd` into `cwd` that
-/// then replaces itself with the login shell. A `cd` that fails prints its error and leaves the
-/// shell in the home folder.
-fn ssh_shell_command(cwd: Option<&str>) -> String {
-    match cwd.map(str::trim).filter(|d| !d.is_empty()) {
-        None => String::new(),
-        Some(dir) => format!("cd -- {}; exec \"${{SHELL:-/bin/sh}}\" -l", ide_ssh::shell::tilde_quote(dir)),
-    }
-}
-
-enum SshInput {
-    Data(Vec<u8>),
-    Resize(u16, u16),
-    Close,
-}
-
-/// Input of an SSH shell, sent in order by one task.
-struct SshTerminal(tokio::sync::mpsc::UnboundedSender<SshInput>);
-
-impl ide_terminal::TerminalChannel for SshTerminal {
-    fn write(&self, data: &[u8]) -> IdeResult<()> {
-        self.0.send(SshInput::Data(data.to_vec())).map_err(|_| ide_core::IdeError::invalid("the SSH session has ended"))
-    }
-
-    fn resize(&self, cols: u16, rows: u16) -> IdeResult<()> {
-        let _ = self.0.send(SshInput::Resize(cols, rows));
-        Ok(())
-    }
-
-    fn close(&self) {
-        let _ = self.0.send(SshInput::Close);
-    }
 }
 
 #[command(trust = always)]

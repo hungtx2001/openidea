@@ -203,16 +203,6 @@ describe("History for Selection tab", () => {
     expect(screen.getByTestId("diff").textContent).toBe("aaaaaaa^: TWO\nthree\n| aaaaaaa: TWO\nTHREE\n");
   });
 
-  it("still shows revisions from a released remote server", async () => {
-    remoteSession.mockImplementation(() => ({ commands: ["vcs_block_history"] }));
-    vcsBlockHistory.mockReturnValue(ok({ headLines: [1, 2], head: "TWO\nTHREE\n", revisions: [first, second] }));
-    open({ path: "/p/src/a.txt", lines: [1, 2], text: TEXT });
-    fireEvent.click(await screen.findByText("Shout two"));
-    expect(screen.getByTestId("diff").textContent).toContain("bbbbbbb: TWO");
-    expect(vcsBlockHistoryRevisions).not.toHaveBeenCalled();
-    expect(vcsBlockHistoryRevisionsAt).not.toHaveBeenCalled();
-  });
-
   it("says why there is nothing to show", async () => {
     vcsBlockHistorySummary.mockReturnValue(ok({ anchor: null, head: null, diffs: [], rest: [] }));
     const { unmount } = open({ path: "/p/a.txt", lines: [0, 0], text: "new\n" });
@@ -277,18 +267,6 @@ describe("History for Selection tab", () => {
         deep[2]!.id,
         deep[3]!.id,
       ]);
-      expect(vcsBlockHistoryRevisionsAt).not.toHaveBeenCalled();
-    });
-
-    it("falls back to --skip when a remote server lacks vcs_block_history_revisions_at", async () => {
-      remoteSession.mockImplementation(() => ({
-        commands: ["vcs_block_history", "vcs_block_history_summary", "vcs_block_history_revisions"],
-      }));
-      vcsBlockHistorySummary.mockReturnValue(ok(long));
-      vcsBlockHistoryRevisions.mockReturnValue(ok(deep.slice(3)));
-      open({ path: "/p/src/a.txt", lines: [1, 2], text: TEXT });
-      fireEvent.click(await screen.findByText("Edit 3"));
-      await waitFor(() => expect(vcsBlockHistoryRevisions).toHaveBeenCalled());
       expect(vcsBlockHistoryRevisionsAt).not.toHaveBeenCalled();
     });
 

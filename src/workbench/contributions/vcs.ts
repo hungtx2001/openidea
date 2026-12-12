@@ -1,16 +1,6 @@
 import type { ComponentType } from "react";
 import { create } from "zustand";
 
-type GitLogChecksCell = ComponentType<{ root: string; revision: string }>;
-export const useGitLogChecks = create<{ cell: GitLogChecksCell | null }>(() => ({ cell: null }));
-
-export function registerGitLogChecks(cell: GitLogChecksCell): () => void {
-  useGitLogChecks.setState({ cell });
-  return () => {
-    if (useGitLogChecks.getState().cell === cell) useGitLogChecks.setState({ cell: null });
-  };
-}
-
 export interface WorktreeReview {
   title: string;
   open: () => Promise<void>;

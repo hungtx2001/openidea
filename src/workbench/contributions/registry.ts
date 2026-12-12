@@ -112,7 +112,7 @@ export interface OverlayContribution {
 
 /**
  * The newer version of each installed language server or debugger that has one, by tool name:
- * published by features/tools, shown where servers are listed (the status bar's Language Servers).
+ * shown where servers are listed (the status bar's Language Servers).
  */
 export const useToolUpdates = create<{ latest: Readonly<Record<string, string>> }>(() => ({ latest: {} }));
 

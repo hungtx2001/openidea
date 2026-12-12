@@ -11,9 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import clsx from "clsx";
-import { call, commands, type RecentProject, type RecentProjectGroup } from "@/platform/ipc";
+import type { RecentProject, RecentProjectGroup } from "@/platform/ipc";
 import { revealInFileManager, showInFileManagerLabel } from "@/platform/fileManager";
-import { parseRemoteLocation } from "@/platform/remote";
 import {
   HighlightedText,
   Icon,
@@ -28,7 +27,7 @@ import { promptInput } from "@/workbench/inputDialogs";
 import { confirm, showError } from "@/workbench/messages";
 import { describeError } from "@/platform/errorLog";
 import { projectWindowOverride, type ModifierKeys } from "@/workbench/projectWindow";
-import { ProjectAvatar, RemoteProjectCorner } from "@/workbench/ProjectBadge";
+import { ProjectAvatar } from "@/workbench/ProjectBadge";
 import { hasCustomProjectIcon, setProjectIcon } from "@/workbench/projectIcon";
 import { openProjectColorPicker } from "@/workbench/TabColorPicker";
 import { open as openDialog } from "@/platform/dialog";
@@ -78,16 +77,13 @@ export function ProjectBadge({
   missing?: boolean;
 }) {
   useSyncExternalStore(subscribeTabColors, tabColorsVersion);
-  const remote = Boolean(parseRemoteLocation(path));
   return (
     <span
-      className={clsx(styles.tile, remote && styles.tileRemote, missing && styles.tileMissing, className)}
+      className={clsx(styles.tile, missing && styles.tileMissing, className)}
       style={tabColorVars(name, tabColorOverride(path))}
-      data-remote-badge={remote ? "" : undefined}
       aria-hidden
     >
       <ProjectAvatar name={name} root={path} />
-      {remote && <RemoteProjectCorner className={styles.remoteCorner} />}
     </span>
   );
 }
@@ -114,9 +110,8 @@ async function resetProjectIcon(root: string) {
 export function projectAppearanceMenu(project: Pick<RecentProject, "path" | "name">): MenuItem[] {
   const items: MenuItem[] = [
     { id: "color", label: "Change Project Color…", run: () => openProjectColorPicker(project.path, project.name) },
+    { id: "icon", label: "Change Project Icon…", run: () => void chooseProjectIcon(project.path) },
   ];
-  if (parseRemoteLocation(project.path)) return items;
-  items.push({ id: "icon", label: "Change Project Icon…", run: () => void chooseProjectIcon(project.path) });
   if (hasCustomProjectIcon(project.path))
     items.push({ id: "resetIcon", label: "Reset Project Icon", run: () => void resetProjectIcon(project.path) });
   return items;
@@ -185,8 +180,6 @@ export function groupMenu(group: RecentProjectGroup): MenuItem[] {
 }
 
 export function recentMenu(project: RecentProject, onOpened?: () => void, onRemove?: () => void): MenuItem[] {
-  // A remote project has no local folder.
-  const remote = parseRemoteLocation(project.path);
   const items: MenuItem[] = [
     {
       id: "open",
@@ -194,22 +187,12 @@ export function recentMenu(project: RecentProject, onOpened?: () => void, onRemo
       icon: "folder-open",
       run: () => void openRecent(project).then((ok) => ok && onOpened?.()),
     },
-    remote
-      ? {
-          id: "openInNewWindow",
-          label: "Open in New Window",
-          icon: "folder-open",
-          run: () =>
-            void call(commands.windowOpenRemote(remote.target, remote.path, true, false))
-              .then(() => onOpened?.())
-              .catch(() => undefined),
-        }
-      : { kind: "action", action: "file.openInNewWindow", arg: project.path, label: "Open in New Window" },
+    { kind: "action", action: "file.openInNewWindow", arg: project.path, label: "Open in New Window" },
     {
       id: "reveal",
       label: showInFileManagerLabel(),
       icon: "external-link",
-      run: () => void revealInFileManager(project.path, null).catch(() => undefined),
+      run: () => void revealInFileManager(project.path).catch(() => undefined),
     },
     {
       id: "copy",
@@ -220,8 +203,8 @@ export function recentMenu(project: RecentProject, onOpened?: () => void, onRemo
     { kind: "separator" },
     ...projectAppearanceMenu(project),
     { kind: "separator" },
-    // Groups hold local projects (remote ones live in this window's own list).
-    ...(remote ? [] : [moveToGroupMenu(project), { kind: "separator" } as const]),
+    moveToGroupMenu(project),
+    { kind: "separator" },
     {
       id: "remove",
       label: "Remove from Recent Projects…",
@@ -230,7 +213,7 @@ export function recentMenu(project: RecentProject, onOpened?: () => void, onRemo
       run: () => void askRemoveRecent(project, onRemove),
     },
   ];
-  return remote ? items.filter((i) => !("id" in i && i.id === "reveal")) : items;
+  return items;
 }
 
 function relativeTime(ms: number | null): string | null {

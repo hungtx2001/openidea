@@ -3,7 +3,6 @@ import { activeEditor, useEditorRegistry, type TextEditorHandle } from "@/editor
 import { imageName, imageStem, MAX_IMAGE_BYTES, relativeImagePath } from "@/editor/core/cm/markdownImages";
 import { tx } from "@/platform/i18n";
 import { call, commands, isTauri, IpcError } from "@/platform/ipc";
-import { useRemote } from "@/platform/remote";
 import { confirm } from "@/workbench/messages";
 import { notifications } from "@/workbench/contributions";
 import { isMarkdownPath } from "../fileKinds";
@@ -19,7 +18,6 @@ const IMAGE_SIGNATURES = new Map<string, (bytes: string) => boolean>([
   ["image/webp", (bytes) => bytes.startsWith("RIFF") && bytes.slice(8, 12) === "WEBP"],
 ]);
 const LITERAL_HTML = /^(?:code|pre|script|style|textarea|title|xmp|iframe|noembed|noframes)$/i;
-const EXTRACTION_COMMANDS = ["fs_entry_kind", "fs_create_dir", "fs_create_file_bytes"];
 
 interface ImageDestination {
   from: number;
@@ -32,13 +30,7 @@ export function canExtractImages(editor: TextEditorHandle | null = activeEditor(
   if (!editor?.tabId || editor.ctx.virtual || editor.ctx.readOnly || editor.view.state.readOnly || !isTauri())
     return false;
   const { path, doc } = editor.ctx;
-  const { session, lost } = useRemote.getState();
-  return (
-    (path.startsWith("/") || /^[a-z]:\//i.test(path)) &&
-    isMarkdownPath(path, "source") &&
-    !running.has(doc) &&
-    (!session || (!lost && EXTRACTION_COMMANDS.every((command) => session.commands.includes(command))))
-  );
+  return (path.startsWith("/") || /^[a-z]:\//i.test(path)) && isMarkdownPath(path, "source") && !running.has(doc);
 }
 
 export async function extractImages() {
@@ -48,18 +40,14 @@ export async function extractImages() {
   const { view } = editor;
   const { path, doc } = editor.ctx;
   const snapshot = view.state.doc;
-  const session = useRemote.getState().session;
   const checkDocument = () => {
-    const remote = useRemote.getState();
     if (
       !useEditorRegistry.getState().editors.has(editor) ||
       editor.ctx.path !== path ||
       editor.ctx.doc !== doc ||
       editor.ctx.readOnly ||
       view.state.readOnly ||
-      view.state.doc !== snapshot ||
-      remote.session !== session ||
-      remote.lost
+      view.state.doc !== snapshot
     )
       throw new Error(tx("The document changed or is no longer editable."));
   };

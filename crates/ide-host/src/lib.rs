@@ -1,20 +1,14 @@
-//! The IDE backend without a UI toolkit: open projects per window, terminals,
-//! processes, settings and the remote services. The desktop shell (`src-tauri`)
-//! wraps one [`Host`] and adds windows and menus; `openidea-server`
-//! runs one on a remote machine and serves it over JSON-RPC ([`rpc`]).
+//! The IDE backend without a UI toolkit: open projects per window, terminals and
+//! processes. The desktop shell (`src-tauri`) wraps one [`Host`] and adds
+//! windows and menus; `openidea-server` serves it over local JSON-RPC ([`rpc`]).
 
 pub mod catalogue;
-pub mod clients;
 pub(crate) mod clone;
-#[cfg(unix)]
-pub mod daemon;
 pub mod data_dirs;
-pub mod devcontainer;
 pub mod diagnostics_store;
 mod direnv;
 pub mod environment;
 mod formatter;
-pub mod github_auth;
 mod java_runtime;
 pub mod jetbrains;
 mod kotlin_bridge;
@@ -25,13 +19,12 @@ mod project;
 mod proxy;
 mod python_move;
 mod python_signature;
-pub mod relay;
 mod requests;
 pub mod rpc;
+pub mod secrets;
 pub mod settings_webdav;
 pub mod shell_env;
 pub(crate) mod singleflight;
-pub mod svn;
 mod swiftlint;
 pub mod trust;
 mod ts_code_style;
@@ -69,16 +62,13 @@ pub struct HostConfig {
     /// The window that owns what `window` starts (e.g. a settings window's parent).
     pub owner: fn(&str) -> &str,
     pub runtime: tokio::runtime::Handle,
-    /// Apply the open project's `devcontainer.json` (`remoteEnv`, `postStartCommand`) to
-    /// this process's children: the remote server, which has one project.
-    pub project_environment: bool,
 }
 
 #[cfg(test)]
 impl HostConfig {
     /// A host under `base` for unit tests: `config`, `data` and `data` again for the machine-local
     /// directory, built-in languages, no grammars, a sink that drops events, the window as its own
-    /// owner, the current tokio runtime and no project environment. Override fields with
+    /// owner and the current tokio runtime. Override fields with
     /// `HostConfig { sink_for: .., ..HostConfig::for_test(base) }`. Call it inside a runtime.
     pub(crate) fn for_test(base: &Path) -> Self {
         Self {
@@ -90,7 +80,6 @@ impl HostConfig {
             sink_for: Box::new(|_| Arc::new(ide_core::NullSink)),
             owner: |w| w,
             runtime: tokio::runtime::Handle::current(),
-            project_environment: false,
         }
     }
 }
@@ -99,8 +88,6 @@ pub struct Host {
     pub(crate) local_desktop: bool,
     /// Finders of non-Git working copies ([`Host::with_vcs_provider`]); Git is built in.
     pub(crate) vcs_providers: Vec<Arc<dyn ide_vcs::BackendProvider>>,
-    /// Subversion is on ([`Host::with_subversion`]); `Some(true)` shows svn's prompts in dialogs.
-    pub(crate) subversion: Option<bool>,
     /// Every `Diagnostics` event the host ever emitted, per file and producer:
     /// the snapshot the problems view reads, independent of windows and reports.
     pub diagnostics: Arc<diagnostics_store::DiagnosticsStore>,
@@ -122,18 +109,12 @@ pub struct Host {
     pub(crate) java_build: Arc<ide_build::jbuild::JavaBuildService>,
     pub(crate) java_build_coordinator: Arc<ide_lsp::JavaBuildCoordinator>,
     pub(crate) metrics_sampler: Mutex<ops::host_metrics::HostMetricsSampler>,
-    /// SSH connections of Settings › SSH Configurations.
-    pub ssh: Arc<ide_ssh::SshManager>,
-    /// SFTP deployment, remote file editing and runs on run targets.
-    pub remote: Arc<ide_remote::RemoteService>,
-    /// Tunnels of Docker connections made through an SSH configuration.
-    pub docker_tunnels: ops::docker::DockerTunnels,
-    /// What child processes get beyond this process's environment (Reload Environment, `remoteEnv`).
+    /// What child processes get beyond this process's environment (Reload Environment).
     pub environment: environment::Environment,
     /// The HTTP proxy's saved password (see `proxy.rs`).
-    proxy_password: ide_ssh::secrets::SecretFile,
+    proxy_password: crate::secrets::SecretFile,
     /// Settings Sync's WebDAV password (see `ops::settings_sync`).
-    settings_sync_password: ide_ssh::secrets::SecretFile,
+    settings_sync_password: crate::secrets::SecretFile,
     /// The WebDAV password when it could not be saved (no credential store).
     settings_sync_session_password: Mutex<Option<String>>,
     /// The proxy password when it could not be saved (no credential store).
@@ -210,14 +191,6 @@ impl Host {
         self
     }
 
-    /// Adds Subversion: every project gets its own svn settings ([`svn`]) and finds its
-    /// working copies. `prompts` routes svn's login and certificate prompts to the project's
-    /// window (the desktop app, which answers them with `ssh_askpass_answer`).
-    pub fn with_subversion(mut self, prompts: bool) -> Self {
-        self.subversion = Some(prompts);
-        self
-    }
-
     /// Sets the global event sink used for app-wide background task updates.
     pub fn with_global_sink(self, sink: SharedSink) -> Self {
         self.clone_tasks.set_sink(sink);
@@ -230,17 +203,7 @@ impl Host {
     }
 
     pub fn new(config: HostConfig) -> Self {
-        let HostConfig {
-            config_dir,
-            data_dir,
-            local_data_dir,
-            languages,
-            syntax,
-            sink_for,
-            owner,
-            runtime,
-            project_environment,
-        } = config;
+        let HostConfig { config_dir, data_dir, local_data_dir, languages, syntax, sink_for, owner, runtime } = config;
         // Every sink the host hands out records diagnostics into the shared store first.
         let diagnostics: Arc<diagnostics_store::DiagnosticsStore> = Arc::default();
         let window_sink_for: Arc<dyn Fn(&str) -> SharedSink + Send + Sync> = Arc::from(sink_for);
@@ -249,25 +212,17 @@ impl Host {
             Box::new(move |window| window_sink_for(window))
         });
         let global_settings = SettingsStore::load(&config_dir, None);
-        let ssh = Arc::new(ide_ssh::SshManager::new(data_dir.join("ssh-passwords.json")));
-        let migration = ssh.clone();
-        runtime.spawn_blocking(move || migration.start_password_migration());
-        ssh.set_configs(global_settings.effective().ssh.configs);
         let global_sink = (sink_for)("main");
         let host = Self {
             local_desktop: false,
             vcs_providers: Vec::new(),
-            subversion: None,
             diagnostics,
             trust: std::sync::Arc::new(trust::TrustStore::load(&config_dir, &data_dir)),
-            proxy_password: ide_ssh::secrets::SecretFile::new(data_dir.join("proxy-password.json")),
-            settings_sync_password: ide_ssh::secrets::SecretFile::new(data_dir.join("settings-sync-password.json")),
+            proxy_password: crate::secrets::SecretFile::new(data_dir.join("proxy-password.json")),
+            settings_sync_password: crate::secrets::SecretFile::new(data_dir.join("settings-sync-password.json")),
             settings_sync_session_password: Mutex::default(),
             proxy_session_password: Mutex::default(),
-            remote: Arc::new(ide_remote::RemoteService::new(ssh.clone())),
-            ssh,
-            docker_tunnels: Default::default(),
-            environment: environment::Environment::new(project_environment, local_data_dir.clone()),
+            environment: environment::Environment::new(local_data_dir.clone()),
             global_settings,
             dependency_versions: Arc::new(ide_workspace::dependencies::VersionCache::new(
                 data_dir.join("cache/dependency-versions"),
@@ -420,12 +375,8 @@ impl Host {
         // The producers will re-report when a project reopens; until then the snapshot
         // must not answer for files whose project is gone.
         self.diagnostics.forget_root(&project.root);
-        if !project.light {
-            self.environment.project_closed();
-            if self.windows_for_root(&project.root).is_empty() {
-                self.environment.direnv_closed(&project.root);
-                crate::github_auth::clear_project_env(&project);
-            }
+        if !project.light && self.windows_for_root(&project.root).is_empty() {
+            self.environment.direnv_closed(&project.root);
         }
         if let Some(bridge) = &project.kotlin_bridge {
             bridge.stop();
@@ -440,9 +391,6 @@ impl Host {
             watch.stop();
         }
         project.documents.clear_workspace_edit_history();
-        project.flutter.stop();
-        project.devtools.stop();
-        project.widget_preview.stop();
         // Detach runs and terminals synchronously so a new project opened in the same window
         // never collides with them, then terminate them on the background thread.
         let processes = self.processes.detach_project_kills(&project.root);
@@ -596,11 +544,6 @@ impl Host {
         self.processes.kill_all();
         self.terminals.kill_all();
         self.java_build.servers.shutdown();
-        for project in self.projects() {
-            project.flutter.kill();
-            project.devtools.kill();
-            project.widget_preview.kill();
-        }
     }
 
     /// Called before desktop exit, which may bypass document destructors.
@@ -610,31 +553,8 @@ impl Host {
         }
     }
 
-    /// Clients of a persistent server left: `gone` names their windows, `connected` the windows
-    /// of clients still connected, and `last` says no client is left. Their windows stay open
-    /// for them to come back to; what they were shown is dropped, and a project no connected
-    /// client shows releases its clean documents (unsaved edits stay).
-    pub fn clients_left(&self, gone: &dyn Fn(&str) -> bool, connected: &dyn Fn(&str) -> bool, last: bool) {
-        let windows: Vec<String> = self.projects.read().keys().filter(|w| gone(w)).cloned().collect();
-        for window in &windows {
-            for request in self.project_requests.write().remove(self.owner_window(window)).unwrap_or_default() {
-                self.cancel_request(request);
-            }
-            self.terminals.drop_viewer(window);
-        }
-        if last {
-            self.terminals.detach_output();
-            self.processes.detach_output();
-        }
-        for project in self.projects() {
-            if !project.views.windows().iter().any(|w| connected(w)) {
-                project.documents.release_client_refs();
-            }
-        }
-    }
-
     /// Stops what this host started: language servers, runs and terminals.
-    /// For a process that exits without dropping the host (the remote server).
+    /// For a process that exits without dropping the host.
     pub async fn shutdown(&self) {
         self.environment.shutdown();
         self.terminals.kill_all();
@@ -643,9 +563,6 @@ impl Host {
         for project in &projects {
             project.closed.cancel();
             project.files_events_active.store(false, std::sync::atomic::Ordering::Release);
-            project.flutter.kill();
-            project.devtools.kill();
-            project.widget_preview.kill();
         }
         for project in &projects {
             if let Some(bridge) = &project.kotlin_bridge {

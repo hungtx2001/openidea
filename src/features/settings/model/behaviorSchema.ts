@@ -16,7 +16,6 @@ function defaultAntialiasing(): Antialiasing {
   return usePlatform.getState().os === "windows" ? "subpixel" : "greyscale";
 }
 export type OpenProjectIn = "ask" | "new" | "same" | "tab";
-export type CloseRemoteWindow = "ask" | "keep" | "stop";
 export type NotificationDisplay = "balloon" | "sticky" | "none";
 export type NavigationBarPosition = "top" | "statusBar" | "hidden";
 export type BackgroundImageFill = "scale" | "plain" | "tile";
@@ -131,8 +130,6 @@ export const BUILD_UPDATE_CHANNEL: UpdateChannelSetting = appVersion.includes("-
 
 export interface GeneralExtras {
   openProjectIn: OpenProjectIn;
-  /** Remote Development › When closing a remote window: ask, or always keep / stop the backend. */
-  closeRemoteWindow: CloseRemoteWindow;
   updateSource: UpdateSourceSetting;
   /** System Settings › Updates › Update channel; defaults to the running build's channel. */
   updateChannel: UpdateChannelSetting;
@@ -219,7 +216,6 @@ const NAV_BAR_POSITIONS: readonly NavigationBarPosition[] = ["top", "statusBar",
 
 export const DEFAULT_GENERAL_EXTRAS: GeneralExtras = {
   openProjectIn: "ask",
-  closeRemoteWindow: "ask",
   updateSource: "auto",
   updateChannel: BUILD_UPDATE_CHANNEL,
   autoCheckUpdates: true,
@@ -334,7 +330,6 @@ export function validateGeneralExtras(raw: unknown): GeneralExtras {
   const df = obj(g.dateFormat);
   return {
     openProjectIn: oneOf(g.openProjectIn, ["ask", "new", "same", "tab"] as const, d.openProjectIn),
-    closeRemoteWindow: oneOf(g.closeRemoteWindow, ["ask", "keep", "stop"] as const, d.closeRemoteWindow),
     updateSource: oneOf(g.updateSource, ["auto", "github", "cnb"] as const, d.updateSource),
     updateChannel: oneOf(g.updateChannel, ["stable", "nightly"] as const, d.updateChannel),
     autoCheckUpdates: bool(g.autoCheckUpdates, d.autoCheckUpdates),

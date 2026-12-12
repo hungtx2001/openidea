@@ -27,7 +27,6 @@ import {
 import { registerActions } from "@/platform/actions";
 import { IpcError, type ErrorKind } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
 import { hideContextMenu, resolveMenuItems, useContextMenuStore } from "@/ui";
 import { evaluateWhen, getContext, setContext } from "@/platform/context";
 import { installKeyboardDispatcher } from "@/platform/keymap";
@@ -1004,11 +1003,6 @@ describe("EditorController", () => {
     const openIn = () => resolveMenuItems(resolveMenuItems(tabMenu()).find((i) => i.label === "Open In")!.submenu!);
     const reveal = "project.revealInFinder|/p/a.ts";
     expect(openIn().map((i) => i.key)).toContain(reveal);
-    useRemote.setState({
-      session: { target: { kind: "ssh", config: "box" }, root: "/p", host: "box", os: "linux", commands: [] },
-    });
-    expect(openIn().map((i) => i.key)).not.toContain(reveal);
-    useRemote.setState({ session: null });
     dispose();
     useProject.setState({ project: null, settings: null });
   });
@@ -1072,20 +1066,14 @@ describe("EditorController", () => {
         ["vcs.merge", "vcs.rebase"],
         ["vcs.branches", "vcs.newBranch", "vcs.newTag", "vcs.resetHead"],
         ["vcs.stash", "vcs.unstash"],
-        ["GitHub", "vcs.manageRemotes", "vcs.clone"],
+        ["vcs.manageRemotes", "vcs.clone"],
       ];
-      const github = [
-        "github.pullRequests",
-        "github.createPullRequest",
-        "github.checkoutPullRequest",
-        "github.openInBrowser",
-      ];
-      const ids = new Set([...groups.flat().filter((id) => id !== "GitHub"), ...github, "vcs.showHistoryForSelection"]);
+      const ids = new Set([...groups.flat(), "vcs.showHistoryForSelection"]);
       const dispose = registerActions(
         [...ids].map((id) => ({
           id,
           title: id,
-          when: id === "vcs.clone" ? undefined : id.startsWith("github.") ? "projectOpen" : "vcsAvailable",
+          when: id === "vcs.clone" ? undefined : "vcsAvailable",
           run: () => undefined,
         })),
       );
@@ -1118,8 +1106,6 @@ describe("EditorController", () => {
         ).toEqual(groups.flatMap((group, i) => (i ? ["-", ...group] : group)));
         const resolved = resolveMenuItems(gitItems());
         expect(resolved.filter((item) => item.kind === "item").every((item) => !item.disabled)).toBe(true);
-        const githubItems = resolved.find((item) => item.label === "GitHub")!.submenu!;
-        expect(resolveMenuItems(githubItems).map((item) => item.key)).toEqual(github);
         expect(gitItems()).toContainEqual({
           kind: "action",
           action: "vcs.compareWithBranch",
@@ -1134,8 +1120,6 @@ describe("EditorController", () => {
             .every((item) => item.disabled),
         ).toBe(true);
         expect(resolveMenuItems(gitItems()).find((item) => item.key === "vcs.clone")?.disabled).toBe(false);
-        setContext("projectOpen", false);
-        expect(resolveMenuItems(githubItems).every((item) => item.disabled)).toBe(true);
       } finally {
         dispose();
         hideContextMenu();

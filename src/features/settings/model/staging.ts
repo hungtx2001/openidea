@@ -77,8 +77,6 @@ export interface SettingsDialogState {
   /** "Settings for New Projects": every page edits the global layer. */
   newProjects: boolean;
   staged: Record<string, StagedChange>;
-  /** SSH credentials stay outside settings JSON until Apply / OK. */
-  stagedSecrets: Record<string, string>;
   stagedExternal: Record<string, ExternalChange>;
   /** Values written outside settings JSON since opening the dialog. */
   externalApplied: Record<string, unknown>;
@@ -97,7 +95,6 @@ export interface SettingsDialogState {
 }
 
 export const DEFAULT_PAGE = "appearance";
-export const SSH_SETTINGS_PAGE = "tools.sshConfigurations";
 
 export const useSettingsDialog = create<SettingsDialogState>(() => ({
   open: false,
@@ -112,7 +109,6 @@ export const useSettingsDialog = create<SettingsDialogState>(() => ({
   globalBase: validateSettings(undefined),
   newProjects: false,
   staged: {},
-  stagedSecrets: {},
   stagedExternal: {},
   externalApplied: {},
   scopes: {},
@@ -146,7 +142,6 @@ export function openSettings(pageId?: string, opts: { newProjects?: boolean; glo
     globalBase: opts.globalBase ?? base,
     newProjects,
     staged: {},
-    stagedSecrets: {},
     stagedExternal: {},
     externalApplied: {},
     history: { stack: [target.pageId], index: 0 },
@@ -180,7 +175,6 @@ export function openProjectStructure(section?: string, module: string | null = n
     globalBase: base,
     newProjects: false,
     staged: {},
-    stagedSecrets: {},
     stagedExternal: {},
     externalApplied: {},
     saving: false,
@@ -212,7 +206,6 @@ export function closeProjectStructure() {
     projectStructureQuery: "",
     projectStructureModule: null,
     staged: {},
-    stagedSecrets: {},
     stagedExternal: {},
     externalApplied: {},
     error: null,
@@ -256,7 +249,6 @@ export function closeSettings() {
   useSettingsDialog.setState({
     open: false,
     staged: {},
-    stagedSecrets: {},
     stagedExternal: {},
     externalApplied: {},
     error: null,
@@ -435,16 +427,6 @@ export function stage(page: string, scope: Scope, key: string, value: unknown) {
   });
 }
 
-/** An empty field leaves the stored credential unchanged. */
-export function stageSshSecret(id: string, value: string) {
-  useSettingsDialog.setState((s) => {
-    const stagedSecrets = { ...s.stagedSecrets };
-    if (value) stagedSecrets[id] = value;
-    else delete stagedSecrets[id];
-    return { stagedSecrets, error: null };
-  });
-}
-
 export const externalKey = (page: string, key: string) => `${page}|${key}`;
 
 export function stageExternal<T>(page: string, key: string, value: T, base: T, apply: (value: T) => Promise<T>) {
@@ -462,7 +444,6 @@ export function stageExternal<T>(page: string, key: string, value: T, base: T, a
 export function resetPage(page: string) {
   useSettingsDialog.setState((s) => ({
     staged: Object.fromEntries(Object.entries(s.staged).filter(([, c]) => c.page !== page)),
-    stagedSecrets: page === SSH_SETTINGS_PAGE ? {} : s.stagedSecrets,
     stagedExternal: Object.fromEntries(Object.entries(s.stagedExternal).filter(([, c]) => c.page !== page)),
     error: null,
   }));
@@ -477,7 +458,6 @@ export function pendingChanges(s: Bases & Pick<SettingsDialogState, "staged">): 
 
 export interface PersistDeps {
   set(scope: Scope, key: string, json: string): Promise<Settings>;
-  setSecret(id: string, secret: string, save: boolean): Promise<void>;
   /** Re-reads effective settings into `useProject`. */
   reload(): Promise<void>;
   /** Without a backend (plain browser) changes apply to the session only. */
@@ -486,7 +466,6 @@ export interface PersistDeps {
 
 const defaultDeps = (): PersistDeps => ({
   set: (scope, key, json) => call(commands.settingsSet(scope, key, json)),
-  setSecret: (id, secret, save) => commands.sshSetSecret(id, secret, save),
   reload: loadSettings,
   backend: isTauri(),
 });
@@ -533,9 +512,8 @@ export async function applySettings(deps: PersistDeps = defaultDeps()): Promise<
   const initial = useSettingsDialog.getState();
   if (initial.saving) return false;
   const changes = pendingChanges(initial);
-  const secrets = Object.entries(initial.stagedSecrets);
   const external = Object.entries(initial.stagedExternal);
-  if (!changes.length && !secrets.length && !external.length) return true;
+  if (!changes.length && !external.length) return true;
   useSettingsDialog.setState({ saving: true, error: null });
   const root = useProject.getState().project?.root;
   if (
@@ -571,28 +549,6 @@ export async function applySettings(deps: PersistDeps = defaultDeps()): Promise<
     ),
   }));
   await loadGlobalBase();
-  if (!error) {
-    for (const [id, secret] of secrets) {
-      const current = useSettingsDialog.getState();
-      const config = current.globalBase.ssh.configs.find((c) => c.id === id);
-      // A removed configuration or discarded credential must never be written.
-      if (current.stagedSecrets[id] !== secret) continue;
-      try {
-        if (config && config.auth !== "openSsh" && deps.backend) {
-          // oxlint-disable-next-line no-await-in-loop -- staged secrets are re-read from live state each iteration; the first failure stops the loop
-          await deps.setSecret(id, secret, config.saveSecret);
-        }
-        useSettingsDialog.setState((s) => {
-          const stagedSecrets = { ...s.stagedSecrets };
-          if (stagedSecrets[id] === secret) delete stagedSecrets[id];
-          return { stagedSecrets };
-        });
-      } catch (e) {
-        error = `SSH secret: ${e instanceof Error ? e.message : String(e)}`;
-        break;
-      }
-    }
-  }
   if (!error) {
     for (const [id, change] of external) {
       if (useSettingsDialog.getState().stagedExternal[id] !== change) continue;

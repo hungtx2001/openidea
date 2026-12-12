@@ -14,17 +14,6 @@ export interface CMakeValid {
 
 export type ToolchainValid = Required<Toolchain>;
 
-export const DEFAULT_TOOLCHAIN: ToolchainValid = {
-  name: "Default",
-  kind: "system",
-  path: "",
-  arch: "",
-  cmake: "",
-  buildTool: "",
-  cCompiler: "",
-  cxxCompiler: "",
-};
-
 const TOOLCHAIN_KINDS: ToolchainKind[] = ["system", "mingw", "visualStudio"];
 
 export function validateToolchains(raw: unknown): ToolchainValid[] {
@@ -44,18 +33,6 @@ export function validateToolchains(raw: unknown): ToolchainValid[] {
       debugger: string(t.debugger),
     }));
 }
-
-export const DEFAULT_CMAKE_PROFILE: CMakeProfileValid = {
-  name: "Debug",
-  buildType: "Debug",
-  generator: "",
-  cmakeArgs: [],
-  buildDir: "",
-  buildArgs: [],
-  env: {},
-  enabled: true,
-  toolchain: "",
-};
 
 export function validateCMake(raw: unknown): CMakeValid {
   const cmake = (raw ?? {}) as {

@@ -26,7 +26,7 @@ import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
 import { formatDateTime } from "@/platform/dateFormat";
 import { tx, useTxTemplate } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
-import { canDragOut, canDragOutRemote, dragOut, dragOutRemote, isDraggingOut } from "@/platform/dragOut";
+import { canDragOut, dragOut, isDraggingOut } from "@/platform/dragOut";
 import { nativeDropPoint } from "@/platform/nativeDrop";
 import { rootFor, validateProjectStructure, type RootFolder } from "@/platform/languageSettings";
 import { useDetectedRoots, useEffectiveRoots, useProjectRoots } from "@/platform/projectRoots";
@@ -990,12 +990,6 @@ export function ProjectView() {
           const out = outNodes.map((n) => n.path);
           cleanup();
           void dragOut(out);
-          return;
-        }
-        if (canDragOutRemote("remoteProject")) {
-          const out = outNodes.map((n) => ({ path: n.path, name: nameOf(n.path), isDir: n.dir }));
-          cleanup();
-          void dragOutRemote({ kind: "remoteProject" }, out);
           return;
         }
       }

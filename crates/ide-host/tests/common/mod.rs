@@ -18,7 +18,6 @@ pub fn host_config(base: &Path) -> HostConfig {
         sink_for: Box::new(|_| Arc::new(ide_core::NullSink)),
         owner: |w| w,
         runtime: tokio::runtime::Handle::current(),
-        project_environment: false,
     }
 }
 

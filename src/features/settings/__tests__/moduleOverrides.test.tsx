@@ -151,14 +151,6 @@ describe("Project Structure module overrides", () => {
     expect(screen.getAllByText("mod").length).toBeGreaterThan(0);
   });
 
-  it("imports an external Maven project from this page without the directory override picker", async () => {
-    await act(async () => {
-      addMenuItem("Import Module from Existing Sources…");
-    });
-    expect(imported).toHaveBeenCalledOnce();
-    expect(open).not.toHaveBeenCalled();
-  });
-
   it("selects the innermost module holding a path, like IDEA's Open Module Settings", () => {
     const mods = [{ key: "." }, { key: "a" }, { key: "a/b" }, { key: "ab" }];
     expect(moduleOfPath(mods, "a/b/src/X.java")).toBe("a/b");

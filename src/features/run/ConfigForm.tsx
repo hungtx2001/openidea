@@ -5,14 +5,12 @@
  */
 import { writeClipboardText } from "@/platform/clipboard";
 import { isJvmApplication, parseJavaArgs } from "@/platform/javaLaunch";
-import { useRunTargets, withRunTarget } from "@/platform/runTargetSelection";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
-import { isTauri, type BuildPolicy, type ComposeOverride, type RunConfig } from "@/platform/ipc";
+import { isTauri, type BuildPolicy, type RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { relativePath, useProject } from "@/platform/project";
-import { isRemoteWindow } from "@/platform/remote";
-import { choosePath, choosePaths as chooseHostPaths } from "@/platform/choosePath";
+import { choosePath, choosePaths as chooseLocalPaths } from "@/platform/choosePath";
 import { txPart, useTx, useTxTemplate } from "@/platform/i18n";
 import {
   Button,
@@ -33,7 +31,6 @@ import {
   type SelectOption,
 } from "@/ui";
 import type { RunConfigTypeContribution } from "@/workbench/contributions";
-import { ComposePortWarning } from "./ComposePortWarning";
 import { BeforeLaunchTasks } from "./BeforeLaunchTasks";
 import { ExpandableTextarea } from "./ExpandableTextarea";
 import { CWD_MACROS } from "./cwdMacros";
@@ -192,13 +189,10 @@ export interface ConfigFormProps {
   modifyRequest: number;
 }
 
-/**
- * Picks files or a directory on the project host, opened at `from`; empty when cancelled.
- * A remote window browses the remote host.
- */
+/** Picks files or a directory, opened at `from`; empty when cancelled. */
 async function choosePaths(opts: { directory?: boolean; multiple?: boolean; from: string | null }): Promise<string[]> {
   const options = { directory: !!opts.directory, defaultPath: opts.from ?? undefined };
-  if (opts.multiple) return chooseHostPaths(options);
+  if (opts.multiple) return chooseLocalPaths(options);
   const picked = await choosePath(options);
   return picked === null ? [] : [picked];
 }
@@ -281,7 +275,7 @@ function CwdMacroButton({
         anchor={ref}
         placement="bottom-end"
         aria-label={tx("Macros")}
-        items={CWD_MACROS.filter((m) => m !== "USER_HOME" || !isRemoteWindow()).map((m) => ({
+        items={CWD_MACROS.map((m) => ({
           id: m,
           label: `$${m}$`,
           shortcut: tx(CWD_MACRO_LABELS[m]),
@@ -303,11 +297,7 @@ export function ConfigForm({
   modifyRequest,
 }: ConfigFormProps) {
   const openByDefault = useWorkflowSettings((s) => s.run.showOnStart);
-  const runTargets = useRunTargets();
-  const effectiveTarget = useProject(() => withRunTarget(config).target);
-  const compose = runTargets.find((t) => t.id === effectiveTarget && t.kind === "compose");
   const tx = useTx();
-  const txTemplate = useTxTemplate();
   const root = useProject((s) => s.project?.root ?? null);
   const cwdInput = useRef<HTMLInputElement>(null);
   const gradle = useBuildModel((s) => s.model?.gradle);
@@ -395,14 +385,6 @@ export function ConfigForm({
       })),
   ]);
 
-  const targetOptions: SelectOption[] = [
-    { value: "__default", label: "Default run target" },
-    { value: "", label: "Local machine" },
-    ...runTargets.map((t) => ({ value: t.id, verbatim: true, label: t.name.trim() || t.id })),
-  ];
-  if (config.target && !runTargets.some((t) => t.id === config.target))
-    targetOptions.push({ value: config.target, label: txTemplate(`${config.target} (missing)`) });
-
   const chips = (
     [
       "allowParallel",
@@ -460,42 +442,6 @@ export function ConfigForm({
         />
       ) : (
         <div className={styles.formSettings}>
-          {!noProcess && (
-            <Field
-              label="Run on"
-              hint={
-                config.target && !compose
-                  ? "Debugging is not available on run targets."
-                  : runTargets.length
-                    ? undefined
-                    : "Add SSH hosts in Settings › Build, Execution, Deployment › Run Targets."
-              }
-            >
-              <Select
-                value={config.target ?? "__default"}
-                options={targetOptions}
-                onChange={(target) => {
-                  const { target: _previous, composeOverride, ...rest } = config;
-                  const next: RunConfig = target === "__default" ? rest : { ...rest, target };
-                  onChange(
-                    composeOverride && withRunTarget(next).target === effectiveTarget
-                      ? { ...next, composeOverride }
-                      : next,
-                  );
-                }}
-                aria-label="Run on"
-              />
-            </Field>
-          )}
-          {!noProcess && compose && (
-            <ComposeRunFields
-              key={`${config.id}:${compose.id}`}
-              target={compose}
-              config={config}
-              all={template ? [] : all}
-              onChange={onChange}
-            />
-          )}
           <div className={styles.formSection}>
             <span className={styles.formSectionTitle}>{tx(type?.label ?? kindLabel(config.kind))}</span>
             <button
@@ -1091,65 +1037,6 @@ function MemberPicker({
         />
       </div>
     </Popup>
-  );
-}
-
-function ComposeRunFields({
-  target,
-  config,
-  all,
-  onChange,
-}: Pick<ConfigFormProps, "config" | "all" | "onChange"> & {
-  target: ComposeOverride & { id: string };
-}) {
-  const tx = useTx();
-  const [draft, setDraft] = useState<string | null>(null);
-  const override = config.composeOverride;
-  const values = override ?? target;
-  return (
-    <>
-      <Field label="">
-        <Checkbox
-          label="Inherit ports and run options from target"
-          checked={!override}
-          onChange={(inherit) => {
-            setDraft(null);
-            const { composeOverride: _previous, ...rest } = config;
-            onChange(
-              inherit
-                ? rest
-                : { ...rest, composeOverride: { ports: [...target.ports], runOptions: target.runOptions } },
-            );
-          }}
-        />
-      </Field>
-      <Field label="Published ports">
-        <Input
-          mono
-          className={styles.composeValue}
-          aria-label={tx("Published ports")}
-          readOnly={!override}
-          value={(override && draft) ?? values.ports.join(", ")}
-          onBlur={() => setDraft(null)}
-          onChange={(e) => {
-            const text = e.target.value;
-            setDraft(text);
-            onChange({ ...config, composeOverride: { ...values, ports: text.split(/[\s,;]+/).filter(Boolean) } });
-          }}
-        />
-        <ComposePortWarning config={config} all={all} target={target} />
-      </Field>
-      <Field label="Run options">
-        <Input
-          mono
-          className={styles.composeValue}
-          aria-label={tx("Run options")}
-          readOnly={!override}
-          value={values.runOptions}
-          onChange={(e) => onChange({ ...config, composeOverride: { ...values, runOptions: e.target.value } })}
-        />
-      </Field>
-    </>
   );
 }
 

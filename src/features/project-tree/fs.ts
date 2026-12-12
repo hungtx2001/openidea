@@ -5,11 +5,7 @@
 import type { FileEntry } from "@/bindings";
 import { notifyFileOperation } from "@/platform/fileOps";
 import { toBase64 } from "@/platform/base64";
-import { call, commands, emitLocalIdeEvent, isTauri, IpcError, nextRequestId } from "@/platform/ipc";
-import { isRemoteWindow } from "@/platform/remote";
-import { invokeLocal } from "@/platform/tauriCore";
-import { tx } from "@/platform/i18n";
-import { upsertTask } from "@/workbench/tasks";
+import { call, commands, emitLocalIdeEvent, isTauri, IpcError } from "@/platform/ipc";
 import { isInside, joinPath, nameOf, parentOf } from "./paths";
 
 export interface ProjectFs {
@@ -24,7 +20,7 @@ export interface ProjectFs {
   copy(from: string, to: string): Promise<void>;
   /** Whether both paths, on the project's machine, reach the same file; rejects when either is missing. */
   sameFile(a: string, b: string): Promise<boolean>;
-  importLocal(from: string, to: string, upload?: LocalImport): Promise<string[]>;
+  importLocal(from: string, to: string): Promise<string[]>;
 }
 
 export const tauriFs: ProjectFs = {
@@ -49,60 +45,12 @@ export const tauriFs: ProjectFs = {
     notifyFileOperation({ kind: "created", paths: [to] });
   },
   sameFile: (a, b) => call(commands.fsSameFile(a, b)),
-  importLocal: async (from, to, upload) => {
-    if (!isRemoteWindow()) {
-      await tauriFs.copy(from, to);
-      return [];
-    }
-    const batch = upload ?? beginLocalImport();
-    try {
-      const request = batch.start(from);
-      const skipped = await call(commands.remoteImportLocal(from, to, request));
-      notifyFileOperation({ kind: "created", paths: [to] });
-      return skipped;
-    } finally {
-      if (!upload) batch.finish();
-    }
+  importLocal: async (from, to) => {
+    await tauriFs.copy(from, to);
+    notifyFileOperation({ kind: "created", paths: [to] });
+    return [];
   },
 };
-
-interface LocalImport {
-  readonly cancelled: boolean;
-  start(from: string): number;
-  finish(): void;
-}
-
-/** One task spans every selected path; cancellation also stops paths not started yet. */
-export function beginLocalImport(): LocalImport {
-  let cancelled = false;
-  let request = nextRequestId();
-  const task = {
-    id: `file-import-${request}`,
-    title: tx("Uploading files"),
-    message: null as string | null,
-    fraction: null,
-    cancel: () => {
-      cancelled = true;
-      void invokeLocal("cancel_request", { id: request }).catch(() => {});
-    },
-  };
-  upsertTask({ ...task, done: false });
-  return {
-    get cancelled() {
-      return cancelled;
-    },
-    start(from) {
-      if (cancelled) throw new IpcError({ kind: "cancelled", message: "Cancelled" });
-      request = nextRequestId();
-      task.message = nameOf(from);
-      upsertTask({ ...task, done: false });
-      return request;
-    },
-    finish() {
-      upsertTask({ ...task, done: true });
-    },
-  };
-}
 
 type MemNode = { kind: "file"; size: number } | { kind: "dir" } | { kind: "symlink"; target: string };
 

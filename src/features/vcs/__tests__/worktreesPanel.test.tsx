@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const { list, add, branches, move, remove, open, confirm, windowOpenRemote } = vi.hoisted(() => ({
@@ -40,7 +40,6 @@ import { showNewWorktree } from "../NewWorktreeDialog";
 import { VcsDialogHost } from "../dialogs";
 import { useVcs } from "../store";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
 import { registerAction } from "@/platform/actions";
 import { commands } from "@/platform/ipc";
 import { registerWorktreeReviewProvider, type WorktreeReview } from "@/workbench/contributions";
@@ -50,8 +49,6 @@ const worktrees = [
   { path: "/work/app", branch: "main", head: "12345678", main: true, locked: false, prunable: false },
   { path: "/work/app-feature", branch: "feature", head: "12345678", main: false, locked: false, prunable: false },
 ];
-const ssh = { kind: "ssh", config: "test-linux" } as const;
-const wsl = { kind: "wsl", distro: "Ubuntu" } as const;
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const fail = (message: string) => ({ status: "error", error: { kind: "invalidInput", message, detail: null } });
 
@@ -255,28 +252,7 @@ it("keeps the error and selected worktree after force removal fails", async () =
   expect(screen.getByRole("treeitem", { name: /feature/ })).toHaveAttribute("aria-selected", "true");
 });
 
-afterEach(() => useRemote.setState({ session: null }));
-
-it.each([
-  ["toolbar", ssh],
-  ["double click", ssh],
-  ["toolbar", wsl],
-] as const)("opens a remote worktree via %s with the current target", async (entry, target) => {
-  useRemote.setState({
-    session: { target, root: "/work/app-feature", host: "demo-linux", os: "linux", commands: [] },
-  });
-  windowOpenRemote.mockReset().mockResolvedValue(ok({ kind: "opened", label: "git-main" }));
-  render(<WorktreesPanel />);
-  const row = await screen.findByRole("treeitem", { name: /main/ });
-  fireEvent.mouseDown(row);
-  if (entry === "toolbar") fireEvent.click(screen.getByRole("button", { name: "Open in New Window" }));
-  else fireEvent.doubleClick(row);
-  await waitFor(() => expect(windowOpenRemote).toHaveBeenCalledExactlyOnceWith(target, "/work/app", true, false));
-  expect(useProject.getState().project?.root).toBe("/work/app-feature");
-});
-
 it.each(["toolbar", "double click"])("preserves the local project open via %s", async (entry) => {
-  useRemote.setState({ session: null });
   windowOpenRemote.mockReset();
   const run = vi.fn();
   const dispose = registerAction({ id: "file.openProjectPath", title: "Open Project Path", run });

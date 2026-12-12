@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 pub use crate::editor_settings::*;
 pub use crate::inspection_settings::*;
 pub use crate::proxy_settings::{ProxyKind, ProxyMode, ProxySettings};
-pub use crate::remote_settings::*;
 pub use crate::workflow_settings::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
@@ -59,11 +58,6 @@ pub struct Settings {
     pub inspections: InspectionSettings,
     /// Editor › Natural Languages › Spelling.
     pub spelling: SpellingSettings,
-    /// Tools › SSH Configurations.
-    pub ssh: SshSettings,
-    pub remote_development: RemoteDevelopmentSettings,
-    /// Build, Execution, Deployment › Run Targets.
-    pub run_targets: Vec<RunTarget>,
     pub cmake: CMakeSettings,
     /// Build, Execution, Deployment › Toolchains; the first is the default.
     pub toolchains: Vec<Toolchain>,
@@ -413,9 +407,6 @@ impl Default for Settings {
             tool_downloads: ToolDownloadSettings::default(),
             inspections: InspectionSettings::default(),
             spelling: SpellingSettings::default(),
-            ssh: SshSettings::default(),
-            remote_development: RemoteDevelopmentSettings::default(),
-            run_targets: Vec::new(),
             cmake: CMakeSettings::default(),
             toolchains: Vec::new(),
             scopes: Vec::new(),
@@ -504,8 +495,6 @@ pub struct GeneralSettings {
     pub close_tabs_with_window: bool,
     /// Where Open… puts a project while one is open: `ask` | `new` | `same` | `attach`.
     pub open_project_in: String,
-    /// What closing a remote development window does with its backend: `ask` | `keep` | `stop`.
-    pub close_remote_window: String,
     /// Initial folder of the Open / Clone dialogs; empty = the OS default.
     pub default_project_directory: String,
     /// Save all files after `idle_seconds` without input.
@@ -534,7 +523,6 @@ impl Default for GeneralSettings {
             close_without_welcome: false,
             close_tabs_with_window: false,
             open_project_in: "ask".into(),
-            close_remote_window: "ask".into(),
             default_project_directory: String::new(),
             save_on_idle: false,
             idle_seconds: 15,
@@ -1357,24 +1345,11 @@ impl Default for PythonSettings {
     }
 }
 
-impl PythonSettings {
-    /// What `interpreter` starts with when the project interpreter is a run target's.
-    pub const TARGET_PREFIX: &str = "target:";
-
-    /// The run target whose Python is the project interpreter (`target:<id>`), if one is.
-    pub fn run_target(&self) -> Option<&str> {
-        let id = self.interpreter.trim().strip_prefix(Self::TARGET_PREFIX)?.trim();
-        (!id.is_empty()).then_some(id)
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PhpSettings {
     /// `php` CLI executable; empty = the one on `PATH`.
     pub interpreter: String,
-    /// Run PHP/Composer or Node/package-manager commands in this target; empty = project default, `local` = local.
-    pub run_target: String,
     /// PHP version the language server checks the code against (`7.4`); empty = from
     /// `composer.json` (`config.platform.php`, else the lowest version `require.php` allows).
     pub language_level: String,
@@ -1402,8 +1377,6 @@ pub struct RubySettings {
 pub struct NodeSettings {
     /// `node` executable; empty = the one on `PATH`.
     pub interpreter: String,
-    /// Run PHP/Composer or Node/package-manager commands in this target; empty = project default, `local` = local.
-    pub run_target: String,
     /// `npm` | `pnpm` | `yarn`; empty = detect from the lock file / `packageManager`.
     pub package_manager: String,
     /// Runtime for running JavaScript / TypeScript files: `node` | `bun` | `deno`; empty = from the
@@ -1979,16 +1952,6 @@ mod tests {
         assert_eq!(log(r#""--trace""#), TsServerLog::Off);
         assert_eq!(log("3"), TsServerLog::Off);
         assert_eq!(serde_json::to_value(TsServerLog::RequestTime).unwrap(), "requestTime");
-    }
-
-    #[test]
-    fn python_interpreter_may_name_a_run_target() {
-        let python = |interpreter: &str| PythonSettings { interpreter: interpreter.into(), ..Default::default() };
-        assert_eq!(python("target:web").run_target(), Some("web"));
-        assert_eq!(python(" target: web ").run_target(), Some("web"));
-        for local in ["", "target:", "/usr/bin/python3", ".venv/bin/python", "targets/python"] {
-            assert_eq!(python(local).run_target(), None, "{local}");
-        }
     }
 
     #[test]

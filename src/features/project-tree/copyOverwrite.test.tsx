@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IpcError } from "@/platform/ipc";
-import { useRemote } from "@/platform/remote";
 import { provideEditorService, provideNotificationService, type EditorService } from "@/workbench/contributions";
 import { setOsClipboardForTests } from "./clipboard";
 import { closeFileRefactorDialog, FileRefactorDialogHost } from "./FileRefactorDialogs";
@@ -55,7 +54,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   provideEditorService(undefined as unknown as EditorService);
   setOsClipboardForTests(null);
-  useRemote.setState({ session: null });
   setProjectFsForTests(null);
   initProjectTree(null);
 });
@@ -143,7 +141,7 @@ describe("a file pasted or dropped where it already is", () => {
     vi.spyOn(fs, "sameFile").mockImplementation(async (a, b) => a === "/alias/a.txt" && b === "/p/src/a.txt");
     const imported = vi.spyOn(fs, "importLocal").mockResolvedValue([]);
     await importExternal(["/alias/a.txt"], "/p/src");
-    expect(imported).toHaveBeenCalledExactlyOnceWith("/alias/a.txt", "/p/src/a copy.txt", undefined);
+    expect(imported).toHaveBeenCalledExactlyOnceWith("/alias/a.txt", "/p/src/a copy.txt");
     expect(askMock).not.toHaveBeenCalled();
     expect(size("/p/src/a.txt")).toBe(7);
   });
@@ -158,22 +156,6 @@ describe("a file pasted or dropped where it already is", () => {
     expect(size("/p/src/b.txt")).toBe(4);
     expect(size("/p/src/a.txt")).toBe(7);
     expect(size("/p/src/a copy.txt")).toBe(7);
-  });
-
-  it("is another file when the project is on a remote host", async () => {
-    useRemote.setState({
-      session: { target: { kind: "ssh", config: "ssh" }, root: "/p", host: "host", os: "linux", commands: ["fs_copy"] },
-    });
-    askMock.mockResolvedValue({ button: "overwrite", checked: false });
-    const same = vi.spyOn(fs, "sameFile");
-    const imported = vi.spyOn(fs, "importLocal").mockImplementation(async (_from, to) => {
-      await fs.createFileBytes(to, new Uint8Array(3));
-      return [];
-    });
-    await pasteFiles("/p/src/a.txt");
-    expect(same).not.toHaveBeenCalled();
-    expect(imported).toHaveBeenCalledExactlyOnceWith("/p/src/a.txt", "/p/src/a.txt", expect.anything());
-    expect(size("/p/src/a.txt")).toBe(3);
   });
 });
 

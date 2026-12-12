@@ -24,7 +24,6 @@ import { auxiliaryWindow } from "@/platform/auxWindow";
 import { useProject } from "@/platform/project";
 import { hiddenMenuEntries, onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import { useOtherVcsRoots } from "@/platform/gitEnabled";
-import { syncRemoteRecentMenu } from "@/platform/remote";
 import { useContributions, useMenuSlotItems, useStandaloneEditor } from "@/workbench/contributions";
 import { useDistractionFree } from "@/workbench/distractionFree";
 import { useFullscreen } from "@/workbench/zenMode";
@@ -272,7 +271,6 @@ export function installMenuBridge(): () => void {
     .catch(() => {});
 
   push();
-  syncRemoteRecentMenu();
   const onFocus = () => {
     push();
     pushEnablement(true);

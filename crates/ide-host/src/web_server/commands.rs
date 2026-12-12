@@ -138,7 +138,7 @@ struct LogLocation {
 /// update check (updates are managed with the server).
 fn web_menu_model(recent: &[RecentProject]) -> Vec<menu::MenuNode> {
     let spec = menu::without_action(menu::spec(menu::Os::Linux), "app.checkForUpdates");
-    menu::model(&spec, &menu::recent_items(recent, &[], dirs::home_dir().as_deref()), &menu::MenuConfig::default())
+    menu::model(&spec, &menu::recent_items(recent, dirs::home_dir().as_deref()), &menu::MenuConfig::default())
 }
 
 #[derive(Deserialize)]
@@ -384,17 +384,12 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         ("window_group_current", Always),
         ("system_font_families", Always),
         ("system_probe_hotkeys", Always),
-        ("wsl_distros", Always),
-        ("git_credentials", Always),
-        ("android_devices", Trusted),
         ("clipboard_file_list", Always),
     ] {
         dispatcher.add(empty_list, trust, |_| async move { Ok(Vec::<Value>::new()) });
     }
 
-    for (null_opt, trust) in
-        [("wsl_resolve", Always), ("remote_current", Always), ("clipboard_text", Always), ("clipboard_image", Always)]
-    {
+    for (null_opt, trust) in [("clipboard_text", Always), ("clipboard_image", Always)] {
         dispatcher.add(null_opt, trust, |_| async move { Ok(Value::Null) });
     }
 
@@ -447,6 +442,4 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
             Ok(root)
         }
     });
-
-    dispatcher.add("ssh_askpass_answer", TrustClass::Always, |_| async move { Ok(Value::Null) });
 }

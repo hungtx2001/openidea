@@ -5,9 +5,6 @@
  * diagnostic; navigation, completion and usages then fail without saying why.
  */
 import { useSyncExternalStore } from "react";
-import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
-import { isSameOrInside } from "@/platform/paths";
-import { useProject } from "@/platform/project";
 import type { EditorBannerContribution } from "@/workbench/contributions";
 import { diagnosticsFor, subscribeDiagnostics } from "./diagnostics";
 
@@ -65,11 +62,6 @@ export function outsideProjectReason(path: string): string | null {
   return noticeFor(path)?.text ?? null;
 }
 
-const RELOADS = [
-  { id: "maven.reload", label: "Reload Maven Projects" },
-  { id: "gradle.reload", label: "Reload Gradle Project" },
-];
-
 /** The notice above an editor whose file a language server treats as outside its projects. */
 export const outsideProjectBanner: EditorBannerContribution = {
   id: "lsp.outsideProject",
@@ -79,17 +71,7 @@ export const outsideProjectBanner: EditorBannerContribution = {
       (l) => subscribeDiagnostics(path, l),
       () => noticeFor(path),
     );
-    const inProject = useProject(({ project }) =>
-      [project?.root, ...(project?.workspace?.projects ?? [])].some((root) => !!root && isSameOrInside(path, root)),
-    );
     if (!notice) return null;
-    const actions =
-      notice.reload && inProject
-        ? RELOADS.filter(({ id }) => {
-            const action = getAction(id);
-            return action && isActionEnabled(action);
-          }).map(({ id, label }) => ({ label, run: () => void executeAction(id) }))
-        : [];
-    return { text: notice.text, level: "warning", actions };
+    return { text: notice.text, level: "warning" };
   },
 };

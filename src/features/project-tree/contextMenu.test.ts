@@ -4,7 +4,6 @@ import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { useBuildPresentation } from "@/platform/projectPresentation";
 import { useProjectRoots } from "@/platform/projectRoots";
-import { useRemote } from "@/platform/remote";
 import { resolveMenuItems, type MenuItem } from "@/ui";
 import { registerMenuGroup } from "@/workbench/contributions";
 import { contextMenuItems, keyLabel, revealLabel } from "./contextMenu";
@@ -92,7 +91,6 @@ afterEach(() => {
   useProject.setState({ project: null, settings: null });
   useProjectTree.setState({ root: null });
   useProjectRoots.setState({ root: null, detected: [] });
-  useRemote.setState({ session: null });
 });
 
 describe("project view context menu", () => {
@@ -224,27 +222,6 @@ describe("project view context menu", () => {
         : undefined;
 
     expect(commit).toMatchObject({ kind: "action", action: "vcs.commit", arg: "/p/module" });
-  });
-
-  it("offers the GitHub group in the Git menu, like the editor menus do", () => {
-    const dispose = registerActions(
-      ["github.pullRequests", "github.createPullRequest", "github.checkoutPullRequest", "github.openInBrowser"].map(
-        (id) => ({ id, title: id, when: "projectOpen", run: () => undefined }),
-      ),
-    );
-    try {
-      const git = resolveMenuItems(contextMenuItems([node(`${ROOT}/a.py`)])).find((r) => r.label === "Git")!;
-      const isLabelled = (i: MenuItem): i is Extract<MenuItem, { kind?: "item" }> => "label" in i;
-      const subs = git.submenu!.filter(isLabelled).find((i) => i.label === "GitHub")?.submenu;
-      expect(subs && resolveMenuItems(subs).map((i) => i.key)).toEqual([
-        "github.pullRequests",
-        "github.createPullRequest",
-        "github.checkoutPullRequest",
-        "github.openInBrowser",
-      ]);
-    } finally {
-      dispose();
-    }
   });
 
   /** Runs Copy Path/Reference… and returns the chooser's rows as `label: preview`. */
@@ -402,35 +379,6 @@ describe("project view context menu", () => {
     }
   });
 
-  it("hides the OS file manager in an SSH or dev-container window, whose files are not on this desktop", () => {
-    const library = { ...node("/root/.m2/lib.jar"), readOnly: true };
-    expect(sub(contextMenuItems([library]), "Open In")).toEqual([revealLabel(), "Associated Application"]);
-    for (const target of [
-      { kind: "ssh", config: "box" },
-      { kind: "devContainer", folder: "/Users/me/app", config: "" },
-    ] as const) {
-      useRemote.setState({ session: { target, root: ROOT, host: "h", os: "linux", commands: [] } });
-      expect(sub(contextMenuItems([node(`${ROOT}/src/a.py`)]), "Open In")).toEqual(["Terminal"]);
-      expect(labels(contextMenuItems([library]))).not.toContain("Open In");
-    }
-  });
-
-  it("offers Download to… for remote project files only (#4718)", () => {
-    const off = registerActions([{ id: "project.downloadTo", title: "Download to…", run: () => undefined }]);
-    try {
-      const files = [node(`${ROOT}/src`, true), node(`${ROOT}/a.py`)];
-      expect(labels(contextMenuItems(files))).not.toContain("Download to…");
-      useRemote.setState({
-        session: { target: { kind: "ssh", config: "box" }, root: ROOT, host: "h", os: "linux", commands: [] },
-      });
-      const l = labels(contextMenuItems(files));
-      expect(l.indexOf("Download to…")).toBe(l.indexOf("Open In") + 1);
-      expect(labels(contextMenuItems([node(`${SCRATCHES}/s.py`)]))).not.toContain("Download to…");
-    } finally {
-      off();
-    }
-  });
-
   it("offers file revision actions only for a single file", () => {
     expect(sub(contextMenuItems([node("/p/a.py")]), "Git")).toEqual(
       expect.arrayContaining(["Compare with Revision…", "Show Current Revision"]),
@@ -523,7 +471,6 @@ describe("project view context menu", () => {
         { ...dir, placeholder: "dir" as const },
         { ...dir, readOnly: true },
         { ...dir, group: true },
-        { ...dir, virtualFolder: true as const },
       ]) {
         expect(sub(contextMenuItems([dir, other]), "Mark Directory as")).toBeUndefined();
       }
@@ -552,20 +499,6 @@ describe("project view context menu", () => {
     expect(reformat([node("/p/bin", true)])).toBeUndefined();
     expect(reformat([node("/p/a.sh"), node("/p/b.sh")])).toBeUndefined();
     expect(reformat([node(ROOT, true, true)])).toBeUndefined();
-  });
-
-  it("offers Import Module from Existing Sources on the project root only", () => {
-    const off = registerActions([
-      { id: "maven.importExternal", title: "Import Module from Existing Sources", run: () => undefined },
-    ]);
-    try {
-      expect(labels(contextMenuItems([node(ROOT, true, true)]))).toContain("Import Module from Existing Sources");
-      expect(labels(contextMenuItems([node(`${ROOT}/src`, true)]))).not.toContain(
-        "Import Module from Existing Sources",
-      );
-    } finally {
-      off();
-    }
   });
 
   it("keeps the project root menu short and disables what cannot apply", () => {

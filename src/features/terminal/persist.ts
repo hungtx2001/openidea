@@ -3,7 +3,6 @@
  * working directory and rename, and how the tab groups were split. Shell
  * scrollback is not kept; a tab comes back as a new session in that directory.
  */
-import { parseRemoteLocation } from "@/platform/remote";
 import type { GroupLayout, SplitOrientation } from "./store";
 
 const STORAGE_PREFIX = "openidea.terminal.tabs.v1:";
@@ -37,9 +36,7 @@ export function storageKey(root: string): string {
 
 export function readStored(root: string): StoredTerminals | null {
   try {
-    const raw =
-      localStorage.getItem(storageKey(root)) ??
-      (parseRemoteLocation(root) ? localStorage.getItem(storageKey(parseRemoteLocation(root)!.path)) : null);
+    const raw = localStorage.getItem(storageKey(root));
     return decode(JSON.parse(raw ?? "null"));
   } catch {
     return null;

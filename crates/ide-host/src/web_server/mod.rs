@@ -251,13 +251,7 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
         sink_for: Box::new(move |window| sink_hub.sink_for(window.to_owned())),
         owner: |w| w,
         runtime: tokio::runtime::Handle::current(),
-        project_environment: true,
     }));
-    if let Some(root) = std::env::var_os(crate::trust::TRUSTED_ROOT_ENV)
-        && let Err(e) = host.trust.inherit(Path::new(&root))
-    {
-        tracing::warn!("cannot trust {}: {e}", root.to_string_lossy());
-    }
 
     let default_project = config.project.as_ref().map(|p| dunce::canonicalize(p).unwrap_or_else(|_| p.clone()));
     if config.trust_project
@@ -924,7 +918,7 @@ where
                     .send(ServerMessage::Ready {
                         window: label,
                         instance: state.instance.clone(),
-                        server: rpc::server_info(None),
+                        server: rpc::server_info(),
                     })
                     .is_err()
                 {

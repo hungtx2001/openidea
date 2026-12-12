@@ -324,8 +324,7 @@ describe("build wrapper per execution host", () => {
   const UNIX = ["./gradlew", "./mvnw"];
 
   beforeEach(() => registerBuiltinTypes());
-  afterEach(async () => {
-    (await import("@/platform/remote")).disableRemote();
+  afterEach(() => {
     usePlatform.setState({ os: "macos" });
   });
 
@@ -334,16 +333,5 @@ describe("build wrapper per execution host", () => {
     expect(wrapperCommands()).toEqual(WINDOWS);
     usePlatform.setState({ os: "linux" });
     expect(wrapperCommands()).toEqual(UNIX);
-  });
-
-  it.each([
-    { desktop: "windows", host: "linux", target: { kind: "wsl", distro: "Ubuntu" }, expected: UNIX },
-    { desktop: "windows", host: "macos", target: { kind: "ssh", config: "box" }, expected: UNIX },
-    { desktop: "macos", host: "windows", target: { kind: "ssh", config: "win" }, expected: WINDOWS },
-  ] as const)("follows the $host server of a remote window opened from $desktop", async (c) => {
-    usePlatform.setState({ os: c.desktop });
-    const { enableRemote } = await import("@/platform/remote");
-    enableRemote({ target: c.target, root: "/app", host: "h", os: c.host, commands: [] });
-    expect(wrapperCommands()).toEqual(c.expected);
   });
 });

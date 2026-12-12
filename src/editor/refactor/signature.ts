@@ -14,7 +14,6 @@ import { offsetToPos } from "@/editor/lsp/positions";
 import { showHint } from "@/editor/lsp/hint";
 import { openPopup } from "@/editor/lsp/popupStore";
 import { summarizeWorkspaceEdit } from "@/editor/lsp/workspaceEdit";
-import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { IpcError, commands, isCancelled, nextRequestId, unavailableText } from "@/platform/ipc";
 import { ask } from "@/workbench/messages";
@@ -191,10 +190,6 @@ export async function startChangeSignature(view: EditorView): Promise<void> {
     });
   } catch (e) {
     if (isCancelled(e) || run.signal.aborted) return;
-    // Python needs rope, which the pylsp-rope environment has: offer to install it.
-    if (e instanceof IpcError && e.data?.type === "tool" && e.data.missing) {
-      void executeAction("tools.promptInstall", { name: e.data.tool, refactoring: "Change Signature" });
-    }
     showHint(view, cannotPerform(errorText(e)));
   } finally {
     run.signal.removeEventListener("abort", abort);

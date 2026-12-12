@@ -10,7 +10,6 @@ import { useContextKeys } from "@/platform/context";
 import { isMacHost } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { notifications, registerMenuSlotItem } from "@/workbench/contributions";
-import { isFlutterConfig } from "@/workbench/flutterDevices";
 import { withExpandedCwd } from "./cwdMacros";
 import { dartTool } from "./flutterType";
 import { joinPath } from "./links";
@@ -42,7 +41,7 @@ async function flutterPackage(): Promise<string | null> {
   const root = useProject.getState().project?.root;
   if (!root) return null;
   const { configs, selectedId } = useRun.getState();
-  const flutter = configs.filter(isFlutterConfig);
+  const flutter = configs.filter((c) => c.kind === "flutter");
   const config = flutter.find((c) => c.id === selectedId) ?? flutter[0];
   const cwd = config ? (await withExpandedCwd(config)).cwd : null;
   return joinPath(root, cwd ?? "");

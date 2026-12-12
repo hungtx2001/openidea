@@ -4,7 +4,6 @@ const logFrontend = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const emitTo = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const defaultInit = () => ({
   launch: null,
-  remote: null,
   project: null,
   globalSettings: {},
   updates: false,
@@ -32,7 +31,6 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
     commands: {
       ...real.commands,
       logFrontend,
-      remoteCurrent: () => Promise.resolve(null),
       projectCurrent,
       settingsGet: () => Promise.resolve({}),
       settingsGetGlobal,
@@ -54,10 +52,9 @@ vi.mock("../dialog/LazySettingsDialog", () => ({
 }));
 
 const { activateSettingsWindow } = await import("..");
-const { disableRemote } = await import("@/platform/remote");
 const { useProject } = await import("@/platform/project");
 const { editorService } = await import("@/workbench/contributions");
-const { stage, useSettingsDialog } = await import("../model/staging");
+const { useSettingsDialog } = await import("../model/staging");
 
 describe("the native Settings window", () => {
   it("opens even when a page fails to register, and logs why", async () => {
@@ -75,62 +72,11 @@ describe("the native Settings window", () => {
     dispose();
   });
 
-  it("hydrates from windowTakeSettingsInit without blocking on SSH and rebases base while keeping staged edits", async () => {
-    loadBuiltinPages.mockClear().mockResolvedValue(() => {});
-    settingsGetGlobal.mockClear();
-    windowTakeLaunch.mockClear().mockResolvedValueOnce(null);
-    let resolveRemoteRefresh!: (v: unknown) => void;
-    projectCurrent.mockReturnValueOnce(new Promise((r) => (resolveRemoteRefresh = r)));
-    windowTakeSettingsInit.mockResolvedValueOnce({
-      launch: { settingsPage: "keymap", newProjects: false },
-      remote: {
-        target: { type: "ssh", config: "devbox" },
-        root: "/home/dev/repo",
-        host: "devbox",
-        os: "linux",
-        commands: ["project_current"],
-      },
-      project: null,
-      globalSettings: { appearance: { theme: "dark" }, editor: { tabSize: 4 } },
-      updates: true,
-    });
-
-    const dispose = activateSettingsWindow("main");
-    // Unblocks pagesLoading immediately from local client settings while SSH projectCurrent is still pending.
-    await vi.waitFor(() => expect(useSettingsDialog.getState().pagesLoading).toBe(false));
-    await vi.waitFor(() => expect(windowTakeLaunch).toHaveBeenCalledTimes(1));
-    expect(loadBuiltinPages).toHaveBeenCalledTimes(1);
-    expect(loadBuiltinPages).toHaveBeenCalledWith({ pageId: "keymap", updates: true });
-    expect(useSettingsDialog.getState().pageId).toBe("keymap");
-    expect(useSettingsDialog.getState().base.appearance.theme).toBe("dark");
-    expect(useSettingsDialog.getState().globalBase.editor.tabSize).toBe(4);
-    expect(settingsGetGlobal).not.toHaveBeenCalled();
-
-    // Even if the user stages an edit before SSH returns, remote `base` updates while `staged` stays intact.
-    stage("editor.codeStyle.other", "project", "editor.tabSize", 8);
-    resolveRemoteRefresh({
-      root: "/home/dev/repo",
-      name: "repo",
-      displayName: "repo",
-      trusted: true,
-      isGit: true,
-      settings: { editor: { tabSize: 6 }, appearance: { theme: "dark" } },
-    });
-    await vi.waitFor(() => expect(useSettingsDialog.getState().base.editor.tabSize).toBe(6));
-    expect(useProject.getState().project?.root).toBe("/home/dev/repo");
-    expect(useSettingsDialog.getState().staged["project|editor.tabSize"]?.value).toBe(8);
-
-    disableRemote();
-    useProject.setState({ project: null, settings: null });
-    dispose();
-  });
-
   it("picks up a launch queued between windowTakeSettingsInit and listen()", async () => {
     loadBuiltinPages.mockResolvedValue(() => {});
     windowTakeLaunch.mockResolvedValueOnce({ settingsPage: "appearance", newProjects: true });
     windowTakeSettingsInit.mockResolvedValueOnce({
       launch: { settingsPage: "keymap", newProjects: false },
-      remote: null,
       project: null,
       globalSettings: {},
       updates: false,
@@ -141,45 +87,6 @@ describe("the native Settings window", () => {
     await vi.waitFor(() => expect(useSettingsDialog.getState().newProjects).toBe(true));
     expect(useSettingsDialog.getState().pageId).toBe("appearance");
 
-    useProject.setState({ project: null, settings: null });
-    dispose();
-  });
-
-  it("reconciles globalBase with remote settings_get_global when supported by the remote server", async () => {
-    loadBuiltinPages.mockResolvedValue(() => {});
-    windowTakeLaunch.mockResolvedValueOnce(null);
-    settingsGetGlobal.mockResolvedValueOnce({
-      appearance: { theme: "dark" },
-      editor: { fontSize: 14 },
-    });
-    projectCurrent.mockResolvedValueOnce({
-      root: "/home/dev/repo",
-      name: "repo",
-      displayName: "repo",
-      trusted: true,
-      isGit: true,
-      settings: { appearance: { theme: "dark" }, editor: { fontSize: 13, tabSize: 8 } },
-    });
-    windowTakeSettingsInit.mockResolvedValueOnce({
-      launch: { settingsPage: "editor", newProjects: false },
-      remote: {
-        target: { type: "ssh", config: "devbox" },
-        root: "/home/dev/repo",
-        host: "devbox",
-        os: "linux",
-        commands: ["project_current", "settings_get_global"],
-      },
-      project: null,
-      globalSettings: { appearance: { theme: "dark" }, editor: { fontSize: 15 } },
-      updates: true,
-    });
-
-    const dispose = activateSettingsWindow("main");
-    await vi.waitFor(() => expect(useSettingsDialog.getState().pagesLoading).toBe(false));
-    await vi.waitFor(() => expect(useSettingsDialog.getState().globalBase.editor.fontSize).toBe(14));
-    expect(useSettingsDialog.getState().base.editor.tabSize).toBe(8);
-
-    disableRemote();
     useProject.setState({ project: null, settings: null });
     dispose();
   });

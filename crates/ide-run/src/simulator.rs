@@ -1,8 +1,7 @@
 //! iOS Simulators, through `xcrun simctl`, and connected iPhones and iPads, through
 //! `xcrun devicectl` (macOS only): the devices an Xcode project can run on.
 //!
-//! Flutter projects get theirs from `flutter daemon` (`ide-flutter`), so only native Xcode
-//! projects use this.
+//! Only native Xcode projects use this.
 
 use ide_core::process::prepare;
 use ide_core::{IdeError, IdeResult};

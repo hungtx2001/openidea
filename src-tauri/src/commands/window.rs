@@ -68,29 +68,6 @@ pub async fn window_open_file_in_new_window(
     windows::open_file_in_new_window(&app, project, file)
 }
 
-/// [`window_open_project`] for folder `path` of `target` (an SSH host or a WSL distribution;
-/// Remote Development); a new window connects itself.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub async fn window_open_remote(
-    app: AppHandle,
-    window: WebviewWindow,
-    target: crate::remote_dev::RemoteTarget,
-    path: String,
-    new_window: bool,
-    in_tab: bool,
-) -> IdeResult<OpenOutcome> {
-    let tab_anchor = in_tab.then(|| window.label());
-    let outcome = windows::open_remote_window(&app, &target, &path, new_window, tab_anchor)?;
-    if (tab_anchor.is_some() || crate::window_groups::open_in_tab_enabled(&app))
-        && !matches!(outcome, OpenOutcome::Current)
-    {
-        crate::window_groups::persist(&app).await?;
-    }
-    Ok(outcome)
-}
-
 /// Opens an empty (welcome) window; returns its label.
 #[desktop_command(trust = always)]
 #[tauri::command]
@@ -184,15 +161,6 @@ pub async fn window_open_clone(
     windows::open_clone_window(&app, &window, url, background)
 }
 
-/// Opens this window's Remote Development window (or focuses it). `background` (`#rrggbb`)
-/// paints a new window until its page has loaded.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub async fn window_open_connect(app: AppHandle, window: WebviewWindow, background: Option<String>) -> IdeResult<()> {
-    windows::open_connect_window(&app, &window, background)
-}
-
 /// Focuses the next / previous window (⌘` / ⇧⌘`).
 #[desktop_command(trust = always)]
 #[tauri::command]
@@ -282,7 +250,6 @@ pub fn window_take_launch(window: WebviewWindow, windows: State<'_, WindowsState
 #[serde(rename_all = "camelCase")]
 pub struct SettingsWindowInit {
     pub launch: Option<Launch>,
-    pub remote: Option<crate::remote_dev::RemoteSession>,
     pub project: Option<ide_host::ops::project::ProjectInfo>,
     pub global_settings: ide_core::settings::Settings,
     pub updates: bool,
@@ -301,18 +268,9 @@ pub fn window_take_settings_init(
 ) -> SettingsWindowInit {
     let owner = AppState::owner_window(window.label());
     let launch = windows.take_launch(window.label());
-    let (remote, project) = if let Some(c) = state.remote_dev.get(owner) {
-        // Leave `project` empty on remote sessions: the Settings page tree renders immediately
-        // from local client settings, and `projectCurrent()` fills in project-scoped settings
-        // right after first paint without keeping a shadow cache in sync.
-        (Some(c.snapshot()), None)
-    } else {
-        let project = state.project(owner).ok().filter(|p| !p.light).map(|p| ide_host::ops::project::info(&p));
-        (None, project)
-    };
+    let project = state.project(owner).ok().filter(|p| !p.light).map(|p| ide_host::ops::project::info(&p));
     SettingsWindowInit {
         launch,
-        remote,
         project,
         global_settings: state
             .host
@@ -337,8 +295,6 @@ pub struct OpenProject {
     pub root: PathBuf,
     /// Open in the calling window.
     pub current: bool,
-    /// Where the project lives when the window is connected to a remote host (`root` is then a path there).
-    pub remote: Option<crate::remote_dev::RemoteTarget>,
 }
 
 /// Projects open in project windows, in window order (title bar project widget).
@@ -354,18 +310,11 @@ pub fn window_open_projects(
         .into_iter()
         .filter_map(|label| {
             let current = label == window.label();
-            // A remote window's project lives on the server: it has no local project here.
-            if let Some(c) = state.remote_dev.get(&label) {
-                let root = PathBuf::from(&c.root);
-                let name = c.root.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_owned();
-                return Some(OpenProject { name, root, current, remote: Some(c.target.clone()) });
-            }
             let project = state.project(&label).ok().filter(|p| !p.light)?;
             Some(OpenProject {
                 name: project.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 root: project.root.clone(),
                 current,
-                remote: None,
             })
         })
         .collect())
@@ -517,23 +466,7 @@ pub fn menu_model(app: AppHandle, state: State<'_, AppState>, menu_state: State<
     let home = dirs::home_dir();
     let config = menu_state.config.lock().clone();
     let spec = menu::without_hidden(spec, &config);
-    let remote = menu_state.remote_recent.lock().clone();
-    menu::model(&spec, &menu::recent_items(&state.recent.list(), &remote, home.as_deref()), &config)
-}
-
-/// The Remote Development projects of the frontend's recent list, for Open Recent.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub fn menu_set_remote_recent(
-    app: AppHandle,
-    menu_state: State<'_, MenuState>,
-    state: State<'_, AppState>,
-    projects: Vec<menu::RemoteRecent>,
-) {
-    if menu::store_remote_recent(&menu_state, projects) {
-        menu::install(&app, &menu_state, &state.recent.list());
-    }
+    menu::model(&spec, &menu::recent_items(&state.recent.list(), home.as_deref()), &config)
 }
 
 /// Action ids the focused window cannot run now: their native menu items are
@@ -1192,7 +1125,6 @@ ide_command::desktop_domain!(
     menu_model,
     menu_refresh,
     menu_set_disabled,
-    menu_set_remote_recent,
     window_begin_prompt,
     window_close_context,
     window_complete_launch,
@@ -1203,7 +1135,6 @@ ide_command::desktop_domain!(
     window_new,
     window_open_clone,
     window_open_comparison,
-    window_open_connect,
     window_open_diff,
     window_open_editor,
     window_open_file_in_new_window,
@@ -1211,7 +1142,6 @@ ide_command::desktop_domain!(
     window_open_files,
     window_open_project,
     window_open_projects,
-    window_open_remote,
     window_open_settings,
     window_ready_to_close,
     window_set_smooth_scrolling,

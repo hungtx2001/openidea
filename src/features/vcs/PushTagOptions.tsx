@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { PushTags } from "@/bindings";
 import { useProject } from "@/platform/project";
-import { remoteLocation, useRemote } from "@/platform/remote";
 import { Checkbox, Select } from "@/ui";
 import { useVcs } from "./store";
 import styles from "./common.module.css";
@@ -10,8 +9,7 @@ import styles from "./common.module.css";
 export function projectPushStorageKey(prefix: string): string | null {
   const root = useProject.getState().project?.root ?? useVcs.getState().root;
   if (!root) return null;
-  const target = useRemote.getState().session?.target;
-  return `${prefix}:${target ? remoteLocation(target, root) : root}`;
+  return `${prefix}:${root}`;
 }
 
 function readMode(key: string | null): PushTags | null {

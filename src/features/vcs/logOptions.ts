@@ -24,7 +24,6 @@ export interface LogOptions {
   showDate: boolean;
   showHash: boolean;
   showSignature: boolean;
-  showGitHubChecks: boolean;
   /** The row naming the columns, where they are resized and reordered. */
   showColumnHeaders: boolean;
   /** Draw a 1px divider on each column's left edge (off by default, like IDEA). */
@@ -69,7 +68,6 @@ export const DEFAULT_LOG_OPTIONS: LogOptions = {
   showDate: true,
   showHash: false,
   showSignature: false,
-  showGitHubChecks: false,
   showColumnHeaders: false,
   showColumnDividers: false,
   highlightMine: true,
@@ -103,7 +101,6 @@ const APPLICATION_LOG_OPTION_KEYS = [
   "showDate",
   "showHash",
   "showSignature",
-  "showGitHubChecks",
   "branchClickFilters",
   "diffPreview",
   "changesFromParents",

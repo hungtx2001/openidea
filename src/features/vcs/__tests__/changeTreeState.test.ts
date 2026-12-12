@@ -5,8 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { changeTreeKey, loadCollapsed, saveCollapsed } from "../changeTreeState";
 
-const commitKey = changeTreeKey("/p", "commit", null)!;
-const localKey = changeTreeKey("/p", "local", null)!;
+const commitKey = changeTreeKey("/p", "commit")!;
+const localKey = changeTreeKey("/p", "local")!;
 
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
@@ -21,7 +21,7 @@ describe("the commit tree's remembered collapsed nodes", () => {
     saveCollapsed(commitKey, ["group:changes", "dir:src"]);
     expect(loadCollapsed(commitKey)).toEqual(["group:changes", "dir:src"]);
     expect(loadCollapsed(localKey)).toEqual(["group:unversioned", "group:ignored"]);
-    expect(loadCollapsed(changeTreeKey("/other", "commit", null))).toEqual(["group:unversioned", "group:ignored"]);
+    expect(loadCollapsed(changeTreeKey("/other", "commit"))).toEqual(["group:unversioned", "group:ignored"]);
   });
 
   it("remembers everything expanded as an empty list", () => {

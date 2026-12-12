@@ -8,9 +8,6 @@ import { shortcutLabel } from "@/platform/keymap";
 import { configIcon } from "./configs";
 import { cmakeConfigName } from "./cmake";
 import { CMakeProfileChooser } from "./CMakeProfileChooser";
-import { FlutterDeviceChooser } from "./FlutterDeviceChooser";
-import { IosSimulatorChooser } from "./IosSimulatorChooser";
-import { useRemoteLabel } from "./remote";
 import { CURRENT_FILE, useRun, isLive } from "./store";
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import styles from "./Run.module.css";
@@ -20,7 +17,6 @@ import { useChromeIconSize } from "@/ui/density";
 export function RunWidget() {
   const iconSize = useChromeIconSize();
   const tx = useTx();
-  const label = useRemoteLabel();
   const configs = useRun((s) => s.configs);
   const selectedId = useRun((s) => s.selectedId);
   const sessions = useRun((s) => s.sessions);
@@ -54,8 +50,6 @@ export function RunWidget() {
   return (
     <div className={styles.widget}>
       <CMakeProfileChooser />
-      <FlutterDeviceChooser />
-      <IosSimulatorChooser />
       <BarButton
         variant="title"
         className={styles.widgetChooser}
@@ -75,9 +69,7 @@ export function RunWidget() {
           </span>
         )}
         <span className={styles.widgetName} data-toolbar-label="">
-          {selected
-            ? label({ name: selectedName, target: selected.target })
-            : tx(currentFile ? "Current File" : "Select Configuration")}
+          {selected ? selectedName : tx(currentFile ? "Current File" : "Select Configuration")}
         </span>
         <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
       </BarButton>

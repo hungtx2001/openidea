@@ -9,7 +9,6 @@ import { executeAction, getAction } from "@/platform/actions";
 import {
   canRevealInFileManager,
   fileManagerName,
-  fileManagerPath,
   openWithSystemApp,
   revealInFileManager,
 } from "@/platform/fileManager";
@@ -18,7 +17,7 @@ import { ask, confirm, confirmChecked } from "@/workbench/messages";
 import { osClipboard } from "./clipboard";
 import { lastFileRefactoring, nextFileOperation, runFileRefactoring, undoFileRefactoring } from "./fileRefactor";
 import { openFileRefactorDialog, rememberedOptions } from "./FileRefactorDialogs";
-import { beginLocalImport, projectFs } from "./fs";
+import { projectFs } from "./fs";
 import { renameCopiedJavaType } from "./javaCopy";
 import { javaPackageAt, pastedJavaClass, withJavaPackage } from "./javaPaste";
 import { currentRoots } from "@/platform/projectRoots";
@@ -54,7 +53,7 @@ import {
   useProjectTree,
 } from "./store";
 import { tx, txPart } from "@/platform/i18n";
-import { hostOs, isRemoteWindow } from "@/platform/remote";
+import { hostOs } from "@/platform/remote";
 import { usePlatform } from "@/platform/platformInfo";
 import { pathToCopy, type PathKind } from "@/platform/copyPath";
 import { projectFolder, relativePath, useProject } from "@/platform/project";
@@ -600,14 +599,8 @@ export function copySelection(cut: boolean) {
     selectedNodes().filter((n) => (cut ? mutable(n) : !n.root && !n.group && !isUnavailablePath(n.path))),
   );
   if (!paths.length) return;
-  // Remote paths are useful as text, but do not name files on the client.
-  const remote = isRemoteWindow();
-  const osWrite = (async () => {
-    if (!remote) return osClipboard().setFiles(paths);
-    await writeClipboardText(paths.join("\n"));
-    return true;
-  })().catch(() => false);
-  setClipboard({ paths, cut, remote, osWrite });
+  const osWrite = (async () => osClipboard().setFiles(paths))().catch(() => false);
+  setClipboard({ paths, cut, osWrite });
 }
 
 /** Files or an image on the OS clipboard, cached: `canPaste` runs while a menu renders. */
@@ -645,10 +638,7 @@ async function readOsClipboard(): Promise<string[] | null> {
   // every window focus, so a huge clipboard is not parsed for the menu item.
   const text = !osHasFiles && !image && isTauri() ? await readClipboardPlainText().catch(() => "") : "";
   osHasJava = text.length <= 1_000_000 && !!pastedJavaClass(text);
-  // Our remote text write removes file URLs, so any files were copied later.
-  // A failed write leaves ownership uncertain; retain the remote copy then.
-  if (handedOff && (clipboard?.remote ? external.length > 0 : !sameFiles(external, clipboard?.paths)))
-    setClipboard(null);
+  if (handedOff && !sameFiles(external, clipboard?.paths)) setClipboard(null);
   return external;
 }
 
@@ -677,8 +667,7 @@ export async function paste(target = targetFolder()) {
   const { clipboard } = get();
   // The last copy is the one the user expects to paste, so another app's files
   // win over ours — unless they are the copy we handed to the OS ourselves.
-  if (!clipboard?.remote && external.length && !sameFiles(external, clipboard?.paths))
-    return pasteFromOsClipboard(external, target);
+  if (external.length && !sameFiles(external, clipboard?.paths)) return pasteFromOsClipboard(external, target);
   if (!clipboard?.paths.length) {
     if (await pasteImage(target)) return;
     if (await pasteJavaCode(target)) return;
@@ -916,29 +905,20 @@ export async function transfer(
   const errors: string[] = [];
   let first: string | null = null;
   const newName = name;
-  const upload = source === "local" && isRemoteWindow() ? beginLocalImport() : undefined;
   const ask = source === "local" && !(paths.length === 1 && newName);
   const conflicts = ask ? paths.filter((p) => isTaken(nameOf(p))) : [];
   const own = new Set<string>();
-  // A client path that reads like a remote project's names another machine's file.
-  if (!upload)
-    await Promise.all(
-      conflicts.map(async (p) => {
-        if (await fs.sameFile(p, joinPath(target, nameOf(p))).catch(() => false)) own.add(p);
-      }),
-    );
+  await Promise.all(
+    conflicts.map(async (p) => {
+      if (await fs.sameFile(p, joinPath(target, nameOf(p))).catch(() => false)) own.add(p);
+    }),
+  );
   let conflictsLeft = conflicts.length - own.size;
   let forAll: ConflictChoice | null = null;
-  try {
+  {
     for (const src of paths) {
-      if (upload?.cancelled) break;
       const name = nameOf(src);
-      if (
-        !(source === "local" && isRemoteWindow()) &&
-        isSameOrInside(target, src) &&
-        target !== parentOf(src) &&
-        src !== target
-      ) {
+      if (isSameOrInside(target, src) && target !== parentOf(src) && src !== target) {
         errors.push(`${name}: cannot copy a folder into itself`);
         continue;
       }
@@ -969,7 +949,7 @@ export async function transfer(
       const to = joinPath(target, finalName);
       try {
         if (source === "local") {
-          const write = () => fs.importLocal(src, to, upload);
+          const write = () => fs.importLocal(src, to);
           // oxlint-disable-next-line no-await-in-loop -- cancellation is checked per source; each import feeds the taken-name set
           const skipped = await (replace ? replaceFile(to, write) : write());
           errors.push(...skipped);
@@ -988,8 +968,6 @@ export async function transfer(
         errors.push(`${name}: ${errorMessage(e)}`);
       }
     }
-  } finally {
-    upload?.finish();
   }
   if (errors.length)
     notifications().notify({ level: "error", title: "Some items could not be copied", body: errors.join("\n") });
@@ -1055,7 +1033,6 @@ export async function importExternal(paths: string[], target: string) {
   if (!root || !paths.length || isReadOnlyPath(target)) return;
   // The OS reports Windows paths as `E:\\dir\\file`; entries are named from `/`-separated paths.
   paths = paths.map(ipcPath);
-  if (isRemoteWindow()) return void (await transfer(paths, target, "copy", undefined, "local"));
   const inside = paths.filter((p) => isSameOrInside(p, root));
   const outside = paths.filter((p) => !isSameOrInside(p, root));
   if (inside.length) await dropPaths(inside, target, false);
@@ -1111,19 +1088,10 @@ async function copyText(text: string) {
   }
 }
 
-/**
- * The path the local OS's file manager can open: in a WSL session the node
- * paths are inside the distro (`/home/…`), which `revealItemInDir` reads as
- * local paths — translate them to `\\wsl.localhost\<distro>\…` UNC shares.
- */
-export function revealablePath(path: string): string {
-  return fileManagerPath(path);
-}
-
-/** For a reveal invoked where the menus hide it (shortcut, Search Everywhere) in an SSH or dev-container window. */
+/** For a reveal invoked where the menus hide it (shortcut, Search Everywhere). */
 export function notifyRevealUnavailable() {
   const fileManager = txPart(fileManagerName());
-  notifications().notify({ level: "warning", title: tx`Remote project files cannot be shown in ${fileManager}` });
+  notifications().notify({ level: "warning", title: tx`Files cannot be shown in ${fileManager}` });
 }
 
 export async function revealInFinder(nodes: ProjectNode[] = selectedNodes()) {

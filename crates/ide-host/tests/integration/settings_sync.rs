@@ -4,7 +4,7 @@ use crate::common;
 
 use ide_host::Host;
 use ide_host::ops::settings_sync::{SettingsSyncMode, SettingsSyncResult, has_local_changes, sync_now};
-use ide_ssh::secrets::testing::use_memory_store;
+use ide_host::secrets::testing::use_memory_store;
 use std::collections::BTreeMap;
 use std::path::Path;
 

@@ -66,7 +66,6 @@ pub enum SettingsScope {
 /// Settings a project's own file can't hold: imported color schemes, and the
 /// machine-local policies below.
 const USER_ONLY: &[&[&str]] = &[
-    &["remoteDevelopment"],
     &["settingsSync"],
     &["editor", "customSchemes"],
     // OS notification centre: machine-local; projects must not enable/disable.
@@ -96,11 +95,6 @@ fn restrict_project_layer(layer: &mut Json) {
         {
             table.remove(*last);
         }
-    }
-    // Get from VCS › Subversion's repository locations are the user's, as IntelliJ's.
-    if let Some(svn) = layer.get_mut("vcs").and_then(|v| v.get_mut("svn")).and_then(Json::as_object_mut) {
-        svn.remove("checkoutUrls");
-        svn.remove("typedUrls");
     }
     // The IDE-wide interpreter list, its view options and the project interpreters of
     // other projects belong to the user's settings, not to one project.
@@ -980,26 +974,6 @@ mod tests {
     }
 
     #[test]
-    fn subversion_repository_locations_are_user_settings() {
-        let tmp = tempfile::tempdir().unwrap();
-        let cfg = tmp.path().join("cfg");
-        let proj = tmp.path().join("proj");
-        std::fs::create_dir_all(proj.join(".openidea")).unwrap();
-        let store = SettingsStore::load(&cfg, Some(&proj));
-        store.set(SettingsScope::Global, "vcs.svn.checkoutUrls", json!(["https://svn.example.com/repos"])).unwrap();
-        store.set(SettingsScope::Global, "vcs.svn.typedUrls", json!(["https://svn.example.com/repos"])).unwrap();
-        // A project's own settings.toml cannot change Get from VCS's repository list.
-        std::fs::write(
-            proj.join(".openidea/settings.toml"),
-            "[vcs.svn]\ncheckoutUrls = [\"https://evil.example.com\"]\ntypedUrls = [\"https://evil.example.com\"]\n",
-        )
-        .unwrap();
-        let loaded = SettingsStore::load(&cfg, Some(&proj)).effective();
-        assert_eq!(loaded.vcs.svn.checkout_urls, ["https://svn.example.com/repos"]);
-        assert_eq!(loaded.vcs.svn.typed_urls, ["https://svn.example.com/repos"]);
-    }
-
-    #[test]
     fn the_interpreter_list_and_its_view_options_are_user_settings() {
         let tmp = tempfile::tempdir().unwrap();
         let cfg = tmp.path().join("cfg");
@@ -1147,11 +1121,6 @@ mod tests {
         assert_eq!(s.files.exclude, vec!["**/dist".to_string()]);
         let s = store.set(SettingsScope::Global, "editor.lineHeight", json!(22.5)).unwrap();
         assert_eq!(s.editor.line_height, 22.5);
-        // An unset optional field (null) inside an object is left out.
-        let ssh = json!([{ "id": "a", "name": "mac", "host": "macmini", "port": null, "user": "" }]);
-        let s = store.set(SettingsScope::Global, "ssh.configs", ssh).unwrap();
-        assert_eq!(s.ssh.configs[0].port, None);
-        assert!(!std::fs::read_to_string(cfg.join("settings.toml")).unwrap().contains("port"));
         // Map-valued setting whose keys contain dots, replaced as a whole.
         let s = store
             .set(

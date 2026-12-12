@@ -1,5 +1,4 @@
 /** Language server status: `lsp_servers` snapshot + `languageServer` / `languageServerRemoved` events. */
-import { getAction } from "@/platform/actions";
 import { create } from "zustand";
 import type { ServerId, ServerInfo, ServerStatus } from "@/bindings";
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
@@ -46,8 +45,6 @@ export function serverLabel(s: Pick<ServerEntry, "name" | "label">): string {
 function notifyMissing(e: ServerEntry) {
   if (notifiedMissing.has(e.name)) return;
   notifiedMissing.add(e.name);
-  // features/tools shows the same notification with an Install button.
-  if (getAction("tools.install")) return;
   notifications().notify({
     group: "lsp",
     level: "warning",
@@ -113,8 +110,6 @@ export async function restartServer(id: ServerId) {
       return;
     }
     const message = e instanceof Error ? e.message : String(e);
-    // features/tools offers the update for a build that has expired.
-    if (/This build of .+ has expired/.test(message) && getAction("tools.install")) return;
     notifications().notify({
       group: "lsp",
       level: "error",

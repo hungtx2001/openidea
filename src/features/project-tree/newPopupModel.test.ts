@@ -93,7 +93,7 @@ describe("New popup", () => {
     const file = newMenuItems(`${ROOT}/src`, { outsideTree: true })[0] as { label: string; run: () => void };
     expect(file.label).toBe("File");
     file.run();
-    expect(executeAction).toHaveBeenCalledWith("templates.new.file", { directory: `${ROOT}/src` });
+    expect(executeAction).not.toHaveBeenCalled();
   });
 
   it("opens with a fresh request each time", () => {

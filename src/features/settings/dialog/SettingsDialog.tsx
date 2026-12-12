@@ -59,7 +59,6 @@ import {
   setPageScope,
   setQuery,
   settingsTitle,
-  SSH_SETTINGS_PAGE,
   useSettingsDialog,
   type Scope,
 } from "../model/staging";
@@ -280,7 +279,7 @@ function SettingsDialogInner() {
 /** Page tree + current page; reads the shared settings staging store. */
 export function SettingsLayout() {
   const pages = useSettingsPages((s) => s.pages);
-  const { pageId, query, staged, stagedSecrets, stagedExternal, saving, pagesLoading } = useSettingsDialog();
+  const { pageId, query, staged, stagedExternal, saving, pagesLoading } = useSettingsDialog();
   const treeRef = useRef<TreeHandle>(null);
   const phone = useFormFactor((s) => s.formFactor === "phone");
   const [showPage, setShowPage] = useState(false);
@@ -304,10 +303,9 @@ export function SettingsLayout() {
   useSheetNav(sheetNav);
   const dirtyPages = useMemo(() => {
     const pages = new Set(Object.values(staged).map((c) => c.page));
-    if (Object.keys(stagedSecrets).length) pages.add(SSH_SETTINGS_PAGE);
     for (const c of Object.values(stagedExternal)) pages.add(c.page);
     return pages;
-  }, [staged, stagedSecrets, stagedExternal]);
+  }, [staged, stagedExternal]);
   const pageDirty = !!current && dirtyPages.has(current.key);
 
   const onQuery = (q: string) => {
@@ -439,7 +437,7 @@ export function SettingsLayout() {
 
 /** OK / Cancel / Apply, ordered per platform by the dialog primitive. */
 function useSettingsButtons(): DialogButton[] {
-  const { staged, stagedSecrets, stagedExternal, base, globalBase, saving } = useSettingsDialog();
+  const { staged, stagedExternal, base, globalBase, saving } = useSettingsDialog();
   const pending = useMemo(() => pendingChanges({ base, globalBase, staged }).length > 0, [base, globalBase, staged]);
   const ok = async () => {
     if (await applySettings()) closeSettings();
@@ -454,7 +452,7 @@ function useSettingsButtons(): DialogButton[] {
       : [
           {
             label: "Apply",
-            disabled: (!pending && !Object.keys(stagedSecrets).length && !Object.keys(stagedExternal).length) || saving,
+            disabled: (!pending && !Object.keys(stagedExternal).length) || saving,
             onClick: () => void applySettings(),
           },
         ]),

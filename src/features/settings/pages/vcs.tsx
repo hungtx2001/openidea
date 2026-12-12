@@ -50,17 +50,11 @@ function HistoryLimitRow() {
   );
 }
 
-type VcsChoice = "git" | "subversion" | "none";
+type VcsChoice = "git" | "none";
 const VCS_OPTIONS: SelectOption<VcsChoice>[] = [
   { value: "git", label: "Git" },
   { value: "none", label: "<none>" },
 ];
-/** A folder that is both a Git repository and a Subversion working copy is one or the other. */
-const GIT_OR_SVN_OPTIONS: SelectOption<VcsChoice>[] = [
-  { value: "git", label: "Git" },
-  { value: "subversion", label: "Subversion" },
-];
-
 /** A mapping's directory as stored: relative to the project root (`.` for the root), absolute outside it. */
 export function mappingKey(root: string, path: string): string {
   const p = path.replace(/[\\/]+$/, "");
@@ -76,8 +70,6 @@ function mappingPath(root: string, key: string): string {
 /**
  * IDEA's Directory Mappings: the detected repositories plus those added by hand. Choosing
  * `<none>` leaves a repository out of the Git and Commit tool windows; its files stay in the project.
- * A folder that also holds a Subversion working copy (`.git` and `.svn`) offers Subversion
- * instead: leaving its Git repository out hands the folder to Subversion.
  */
 function MappingsTable() {
   const project = useProject((s) => s.project);
@@ -85,8 +77,6 @@ function MappingsTable() {
   const [{ excluded, added }, setMappings] = useSetting<VcsSettingsValid["mappings"]>("vcs.mappings", "project");
   const [detected, setDetected] = useState<string[] | null>(null);
   const [registered, setRegistered] = useState<{ root: string; kind: VcsKind }[]>([]);
-  // Git roots that are Subversion working copies too, by mapping key.
-  const [svnFolders, setSvnFolders] = useState<ReadonlySet<string>>(() => new Set());
   const [selection, setSelection] = useState<{ keys: ReadonlySet<string>; anchor: string | null }>(() => ({
     keys: new Set(),
     anchor: null,
@@ -117,10 +107,7 @@ function MappingsTable() {
     if (!root) return [];
     const detectedKeys = new Set((detected ?? []).map((path) => mappingKey(root, path)));
     const registeredKeys = new Set(registered.map((r) => mappingKey(root, r.root)));
-    // Working copies of other systems (Subversion) are found by their own scan, not Git's.
-    const kinds = new Map(registered.map((r) => [mappingKey(root, r.root), r.kind]));
-    const others = registered.filter((r) => r.kind !== "git").map((r) => mappingKey(root, r.root));
-    const keys = new Set([...detectedKeys, ...others, ...added, ...excluded]);
+    const keys = new Set([...detectedKeys, ...added, ...excluded]);
     if (!keys.size && detected === null && project?.isGit) keys.add(".");
     return [...keys]
       .sort((a, b) => (a === "." ? -1 : b === "." ? 1 : a.localeCompare(b)))
@@ -129,33 +116,9 @@ function MappingsTable() {
         path: mappingPath(root, key),
         detected: detectedKeys.has(key),
         knownRoot: detectedKeys.has(key) || registeredKeys.has(key),
-        // Left out of Git for the Subversion working copy in the same folder: still mapped.
-        unregistered: excluded.includes(key) && !svnFolders.has(key),
-        kind: kinds.get(key) ?? ("git" as VcsKind),
-        both: svnFolders.has(key),
+        unregistered: excluded.includes(key),
       }));
-  }, [root, detected, registered, added, excluded, project?.isGit, svnFolders]);
-
-  // Every folder Git maps or could map, whichever system has it now.
-  const gitKeys = root
-    ? [...new Set([...(detected ?? []).map((path) => mappingKey(root, path)), ...added, ...excluded])].sort().join("\n")
-    : "";
-  useEffect(() => {
-    if (!root || !gitKeys) return;
-    let live = true;
-    const keys = gitKeys.split("\n");
-    void Promise.all(
-      keys.map((key) =>
-        call(commands.fsEntryKind(`${mappingPath(root, key)}/.svn`)).then(
-          (kind) => kind === "dir",
-          () => false,
-        ),
-      ),
-    ).then((svn) => live && setSvnFolders(new Set(keys.filter((_, i) => svn[i]))));
-    return () => {
-      live = false;
-    };
-  }, [root, gitKeys]);
+  }, [root, detected, registered, added, excluded, project?.isGit]);
 
   const activeRows = rows.filter((row) => !row.unregistered);
   const unregisteredRows = rows.filter((row) => row.unregistered);
@@ -163,10 +126,7 @@ function MappingsTable() {
   const selected = displayedRows.filter((row) => selection.keys.has(row.key));
   const selectedUnregistered = selected.filter((row) => row.unregistered);
   const canAdd = !selectedUnregistered.length || selectedUnregistered.length === selected.length;
-  // A working copy of another system is found by its own scan, not by these mappings: removing
-  // its row would change nothing.
-  const canRemove =
-    selected.length > 0 && !selectedUnregistered.length && selected.every((row) => row.kind === "git" && !row.both);
+  const canRemove = selected.length > 0 && !selectedUnregistered.length;
 
   const setVcs = (key: string, vcs: VcsChoice) =>
     setMappings({
@@ -282,21 +242,7 @@ function MappingsTable() {
           </span>
         </td>
         <td>
-          {row.both ? (
-            <Select
-              value={excluded.includes(row.key) ? "subversion" : "git"}
-              options={GIT_OR_SVN_OPTIONS}
-              variant="ghost"
-              className={styles.mappingSelect}
-              aria-label={tx`VCS of ${name}`}
-              onChange={(v) => setVcs(row.key, v)}
-            />
-          ) : row.kind === "subversion" ? (
-            <span className={styles.mappingDirectory}>
-              <Icon name="subversion" size={16} className={styles.mappingIcon} />
-              <T>Subversion</T>
-            </span>
-          ) : row.unregistered ? (
+          {row.unregistered ? (
             <T>Git</T>
           ) : (
             <Select
@@ -394,111 +340,6 @@ function GitExecutableRow() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Subversion
-
-function SvnExecutableRow() {
-  const [path, setPath] = useSetting<string>("vcs.svn.executable");
-  const [detected, setDetected] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [testing, setTesting] = useState(false);
-  const id = useId();
-  useEffect(() => {
-    if (!isTauri()) return;
-    void call(commands.svnVersion("")).then(
-      (info) => setDetected(info.detected),
-      () => undefined,
-    );
-  }, []);
-  const test = async () => {
-    setTesting(true);
-    setResult(null);
-    try {
-      const info = await call(commands.svnVersion(path));
-      setResult(
-        info.version && !info.error
-          ? { ok: true, text: tx`Subversion version is ${info.version}` }
-          : { ok: false, text: info.error ?? tx`Subversion was not found` },
-      );
-    } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setTesting(false);
-    }
-  };
-  return (
-    <Row
-      className={gitStyles.svnPath}
-      label="Path to Subversion executable"
-      htmlFor={id}
-      hint={
-        result ? (
-          <span className={clsx(gitStyles.testResult, result.ok ? styles.ok : styles.error)} role="status">
-            {result.text}
-          </span>
-        ) : undefined
-      }
-    >
-      <Input
-        id={id}
-        mono
-        value={path}
-        placeholder={detected ? tx`Auto-detected: ${detected}` : "Auto-detected"}
-        onChange={(e) => {
-          setPath(e.target.value);
-          setResult(null);
-        }}
-      />
-      <IconButton
-        icon="folder-open"
-        size="small"
-        title="Browse…"
-        onClick={async () => {
-          const chosen = await choosePath({ directory: false, defaultPath: path || detected || undefined });
-          if (chosen) {
-            setPath(chosen);
-            setResult(null);
-          }
-        }}
-      />
-      <Button disabled={testing || !isTauri()} onClick={() => void test()}>
-        <T>Test</T>
-      </Button>
-    </Row>
-  );
-}
-
-function SvnConfigDirRow() {
-  const [custom] = useSetting<boolean>("vcs.svn.useCustomConfigDir");
-  const [dir, setDir] = useSetting<string>("vcs.svn.configDir");
-  const id = useId();
-  return (
-    <>
-      <BoundToggle k="vcs.svn.useCustomConfigDir" label="Use custom configuration directory" />
-      <Row label="Configuration directory" htmlFor={id} className={clsx(gitStyles.svnPath, gitStyles.svnConfig)}>
-        <Input
-          id={id}
-          mono
-          disabled={!custom}
-          value={dir}
-          placeholder="~/.subversion"
-          onChange={(e) => setDir(e.target.value)}
-        />
-        <IconButton
-          icon="folder-open"
-          size="small"
-          title="Browse…"
-          disabled={!custom}
-          onClick={async () => {
-            const chosen = await choosePath({ directory: true, defaultPath: dir || undefined });
-            if (chosen) setDir(chosen);
-          }}
-        />
-      </Row>
-    </>
-  );
-}
-
 function ProtectedBranchesRow() {
   const [value, set] = useSetting<string>("vcs.git.protectedBranches");
   const id = useId();
@@ -513,69 +354,7 @@ function ProtectedBranchesRow() {
   );
 }
 
-/** Key prefix of a saved SSH private key passphrase (`ide-ssh::git_creds::SSH_KEY`). */
-const SSH_KEY = "ssh-key:";
-
 /** Saved git HTTPS credentials and SSH key passphrases (Settings › Git › Passwords): list and forget. */
-function GitCredentialsRow() {
-  const [hosts, setHosts] = useState<string[]>([]);
-  useEffect(() => {
-    if (!isTauri()) return;
-    void commands.gitCredentials().then(setHosts, () => undefined);
-  }, []);
-  const forget = async (key: string) => {
-    await commands.gitCredentialForget(key);
-    setHosts((h) => h.filter((k) => k !== key));
-  };
-  if (hosts.length === 0)
-    return (
-      <Row
-        label="Passwords"
-        hint={
-          'Credentials the IDE answers git\'s HTTPS prompts and SSH key passphrase prompts with. Saved after a successful fetch / pull / push when "Remember for this host" or "Save passphrase" was checked.'
-        }
-      >
-        <span className={styles.empty}>
-          <T>No saved credentials</T>
-        </span>
-      </Row>
-    );
-  return (
-    <Row
-      label="Passwords"
-      stacked
-      hint={
-        "Credentials the IDE answers git's HTTPS prompts and SSH key passphrase prompts with, stored in the app's own secret file (not git's credential.helper). A rejected credential is forgotten automatically."
-      }
-    >
-      <div className={styles.tableBox}>
-        <table className={styles.table} aria-label={tx("Saved git credentials")}>
-          <tbody>
-            {hosts.map((h) => (
-              <tr key={h}>
-                <td>
-                  {h.startsWith(SSH_KEY) ? (
-                    <>
-                      <T>SSH Key Passphrase</T> <span className={styles.mono}>{h.slice(SSH_KEY.length)}</span>
-                    </>
-                  ) : (
-                    <span className={styles.mono}>{h}</span>
-                  )}
-                </td>
-                <td style={{ width: 90 }}>
-                  <Button size="small" onClick={() => void forget(h)}>
-                    <T>Forget</T>
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Row>
-  );
-}
-
 function LargeFilesRow() {
   return (
     <ToggleNumber
@@ -951,37 +730,6 @@ export const VCS_PAGES: PageSpec[] = [
     ],
   },
   {
-    id: "vcs.svn",
-    title: "Subversion",
-    order: 9,
-    projectScope: true,
-    keywords: ["svn", "subversion", "executable", "interactive", "configuration directory", "certificate"],
-    sections: [
-      {
-        options: [
-          {
-            kind: "custom",
-            label: "Path to Subversion executable",
-            keywords: ["Test", "svn version", "Browse"],
-            component: SvnExecutableRow,
-          },
-          {
-            kind: "toggle",
-            key: "vcs.svn.interactive",
-            label: "Enable interactive mode",
-            hint: "Runs svn as it runs in a terminal. Password and passphrase prompts of svn+ssh repositories and untrusted server certificates of https repositories are then answered in dialogs. Off, svn never asks: a rejected login opens a login dialog once.",
-          },
-          {
-            kind: "custom",
-            label: "Use custom configuration directory",
-            keywords: ["config-dir", "~/.subversion"],
-            component: SvnConfigDirRow,
-          },
-        ],
-      },
-    ],
-  },
-  {
     id: "vcs.git",
     title: "Git",
     order: 8,
@@ -1172,17 +920,6 @@ export const VCS_PAGES: PageSpec[] = [
             component: () => (
               <SettingSelect k="vcs.git.fetchTagsMode" label="Fetch tags" options={FETCH_TAGS} alignDetails />
             ),
-          },
-        ],
-      },
-      {
-        title: "Passwords",
-        options: [
-          {
-            kind: "custom",
-            label: "Passwords",
-            keywords: ["credentials", "remember", "forget", "https"],
-            component: GitCredentialsRow,
           },
         ],
       },

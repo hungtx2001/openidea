@@ -13,7 +13,6 @@ import type {
 import { call, commands } from "./ipc";
 import { usePlatform } from "./platformInfo";
 import { useProject } from "./project";
-import { DEFAULT_REMOTE, validateRemote, type RemoteSettings } from "./remoteSettings";
 
 export type UpdateMethod = "merge" | "rebase";
 export type IncomingCheck = "auto" | "always" | "check" | "never";
@@ -232,7 +231,7 @@ export interface ExternalToolValid {
   openConsole: boolean;
 }
 
-export interface WorkflowSettings extends RemoteSettings {
+export interface WorkflowSettings {
   vcs: VcsSettingsValid;
   build: BuildSettingsValid;
   console: ConsoleSettingsValid;
@@ -406,7 +405,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
   actionsOnSave: { optimizeImports: false, rearrange: false, cleanup: false },
   externalTools: [],
   externalDiff: { enabled: false, path: "", parameters: "%1 %2 %3" },
-  ...DEFAULT_REMOTE,
 };
 
 type Obj = Record<string, unknown>;
@@ -683,7 +681,6 @@ export function validateWorkflow(raw: unknown): WorkflowSettings {
     actionsOnSave: validateActionsOnSave(root.actionsOnSave),
     externalTools: validateExternalTools(root.externalTools),
     externalDiff: validateExternalDiff(root.externalDiff),
-    ...validateRemote(root),
   };
 }
 

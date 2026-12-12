@@ -1,6 +1,6 @@
 /** Context menu and "New" popup of the project view. */
 import { openCopyPathChooser } from "@/editor/api";
-import { executeAction, getAction } from "@/platform/actions";
+import { getAction } from "@/platform/actions";
 import type { PathKind } from "@/platform/copyPath";
 import { getContext } from "@/platform/context";
 import { canOpenWithSystemApp, canRevealInFileManager, fileManagerName } from "@/platform/fileManager";
@@ -46,7 +46,6 @@ import {
   reloadFromDisk,
   revealInFinder,
 } from "./operations";
-import { canDownload } from "./download";
 import { isSameOrInside } from "./paths";
 import { isUnavailablePath, useProjectTree } from "./store";
 import { gitEnabled } from "@/platform/gitEnabled";
@@ -94,7 +93,6 @@ export function newMenuItems(parent: string | null, { outsideTree = false } = {}
     if (outsideTree) showProjectView();
     void start();
   };
-  const emptyFile = outsideTree && parent && getAction("templates.new.file");
   const dir: MenuItem = {
     id: "new.dir",
     label: "Directory",
@@ -102,14 +100,7 @@ export function newMenuItems(parent: string | null, { outsideTree = false } = {}
     run: inline(() => beginNew("dir", parent)),
   };
   return [
-    emptyFile
-      ? {
-          id: "new.file",
-          label: "File",
-          icon: "file",
-          run: () => void executeAction(emptyFile.id, { directory: parent }),
-        }
-      : { id: "new.file", label: "File", icon: "file", run: inline(() => beginNew("file", parent)) },
+    { id: "new.file", label: "File", icon: "file", run: inline(() => beginNew("file", parent)) },
     // IDEA offers "Package" instead of "Directory" inside a Java / Kotlin source root.
     pkg === "jvm"
       ? { id: "new.package", label: "Package", icon: "package", run: inline(() => beginNewPackage("jvm", parent)) }
@@ -260,7 +251,6 @@ export function contextMenuItems(
   push(
     { id: "new", label: "New", submenu: newMenuItems(folder, { outsideTree }) },
     single && single.chain.length > 1 && act("project.showIndividualFolders", single.path),
-    single?.root && act("maven.importExternal", undefined, "Import Module from Existing Sources"),
     { kind: "separator" },
   );
 
@@ -399,14 +389,6 @@ export function contextMenuItems(
       { kind: "separator" },
       ...menuGroupItems("openIn", menuGroupContext(nodes)),
     ]),
-    inWorkspace &&
-      canDownload() &&
-      delegated(
-        "project.downloadTo",
-        nodes.map((n) => n.path),
-        "Download to…",
-        { icon: "download" },
-      ),
     { kind: "separator" },
   );
 
@@ -485,7 +467,7 @@ export function contextMenuItems(
   push({ kind: "separator" });
 
   // Keep the existing single-module menu, but never bulk-mark a module or part of a selection.
-  if (nodes.every((n) => n.dir && !n.root && !n.placeholder && !n.group && (single || !isModuleNode(n))))
+  if (inWorkspace && nodes.every((n) => n.dir && !n.root && !n.placeholder && !n.group && (single || !isModuleNode(n))))
     push(markDirectoryMenu(nodes.map((n) => n.path)));
   else if (nodes.every((n) => !n.dir && !n.root && !n.placeholder && !n.group))
     push(markFileMenu(nodes.map((n) => n.path)));

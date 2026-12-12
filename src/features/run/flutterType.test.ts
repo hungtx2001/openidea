@@ -1,18 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FlutterDevice, RunConfig } from "@/platform/ipc";
-import { provideNotificationService } from "@/workbench/contributions";
-import { matchFlutterDevice, useFlutterDevices } from "@/workbench/flutterDevices";
+import { describe, expect, it } from "vitest";
+import type { RunConfig } from "@/platform/ipc";
 import { supportsHotReload } from "./flutterHotReload";
 import { flutterType } from "./flutterType";
-
-const device = (id: string, name: string, unavailable: string | null = null): FlutterDevice => ({
-  id,
-  name,
-  platformType: null,
-  category: "mobile",
-  emulator: false,
-  unavailable,
-});
 
 const config = (args: string[]): RunConfig => ({
   id: "flutter:run",
@@ -27,18 +16,6 @@ const config = (args: string[]): RunConfig => ({
 });
 
 describe("Flutter run configurations", () => {
-  const notify = vi.fn();
-
-  beforeEach(() => {
-    notify.mockClear();
-    provideNotificationService({ notify });
-    useFlutterDevices.setState({
-      preferred: "macos",
-      list: { status: { kind: "ready" }, devices: [device("macos", "macOS"), device("X1", "Pixel", "unauthorized")] },
-    });
-  });
-  afterEach(() => useFlutterDevices.setState({ preferred: null, list: null }));
-
   it("builds the command line from the form and reads it back", () => {
     const params = {
       entry: "lib/dev.dart",
@@ -98,33 +75,5 @@ describe("Flutter run configurations", () => {
       "chrome",
       "--dart-define=CFG=dev.dart",
     ]);
-  });
-
-  it("runs on the toolbar's device, with --machine", async () => {
-    const launch = await flutterType.prepareLaunch!(config([]));
-    expect(launch.args.slice(-3)).toEqual(["-d", "macos", "--machine"]);
-    expect(notify).not.toHaveBeenCalled();
-  });
-
-  it("keeps a pinned device and warns when it is not connected", async () => {
-    const pinned = config(["-d", "X1"]);
-    expect((await flutterType.prepareLaunch!(pinned)).args).toEqual([...pinned.args, "--machine"]);
-    const machine = config(["-d", "X1", "--machine"]);
-    expect((await flutterType.prepareLaunch!(machine)).args).toEqual(machine.args);
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "warning", key: "flutter.pinnedDevice" }));
-  });
-
-  it("does not warn before discovery has finished", async () => {
-    useFlutterDevices.setState({ list: { status: { kind: "starting" }, devices: [] } });
-    await flutterType.prepareLaunch!(config(["-d", "macos"]));
-    expect(notify).not.toHaveBeenCalled();
-  });
-
-  it("matches a pinned device the way flutter -d does", () => {
-    const devices = [device("00008110-AB", "Sam's iPhone"), device("macos", "macOS")];
-    expect(matchFlutterDevice("MACOS", devices)?.id).toBe("macos");
-    expect(matchFlutterDevice("sam", devices)?.id).toBe("00008110-AB");
-    expect(matchFlutterDevice("00008110", devices)?.id).toBe("00008110-AB");
-    expect(matchFlutterDevice("chrome", devices)).toBeNull();
   });
 });

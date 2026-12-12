@@ -3,8 +3,7 @@ import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { WindowTab } from "@/platform/ipc";
-import { basename, useProject } from "@/platform/project";
-import { parseRemoteLocation, targetName } from "@/platform/remote";
+import { useProject } from "@/platform/project";
 import { useWindowGroup } from "@/platform/windowGroups";
 import { showContextMenu, tooltipAttrs } from "@/ui";
 import { notifications } from "./contributions";
@@ -12,14 +11,9 @@ import { ProjectAvatar } from "./ProjectBadge";
 import { subscribeTabColors, tabColorOverride, tabColorVars, tabColorsVersion } from "./tabColors";
 import styles from "./ProjectWindowRail.module.css";
 
-const REMOTE_KIND_LABEL = { ssh: "SSH", wsl: "WSL", devContainer: "Dev Container" } as const;
-
-/** The project window's tooltip: its path, or where a remote workspace points. */
+/** The project window's tooltip: its path. */
 function tabTooltip(tab: WindowTab): string {
-  const remote = tab.root ? parseRemoteLocation(tab.root) : null;
-  if (!remote) return tab.root ?? tab.name;
-  const host = tab.remoteHost || targetName(remote.target);
-  return `${REMOTE_KIND_LABEL[remote.target.kind]}: ${host} — ${remote.path}`;
+  return tab.root ?? tab.name;
 }
 
 function run(work: Promise<unknown>) {
@@ -46,8 +40,7 @@ export function ProjectWindowRail({ showNames }: { showNames: boolean }) {
   return (
     <div className={styles.rail} role="group" aria-label={tx("Project windows")}>
       {tabs.map((tab, index) => {
-        const remote = tab.root ? parseRemoteLocation(tab.root) : null;
-        const colorName = remote ? basename(remote.path) || tab.name : tab.name;
+        const colorName = tab.name;
         return (
           <button
             key={tab.label}

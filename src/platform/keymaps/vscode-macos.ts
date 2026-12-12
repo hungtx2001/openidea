@@ -468,12 +468,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "diff.prevDifference": ["Shift+F7"],
   "diff.jumpToSource": [],
   // Database tool window (when the tree has focus).
-  "github.createPullRequest": [],
-  "github.refresh": [],
-  "github.issue.refresh": [],
-  "github.pullRequest.refresh": [],
-  "github.pullRequest.timeline.refresh": [],
-  "github.pullRequest.toggleViewed": [],
   "project.selectOpenedFile": [],
   // Find in Files popup (findPopupOpen): after the editor's keys, so these win while it is open.
   "find.popup.nextResult": ["Meta+G"],

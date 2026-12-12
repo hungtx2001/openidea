@@ -10,35 +10,15 @@ import { activate as editorLsp } from "@/editor/lsp";
 import { activate as welcome } from "./welcome";
 import { activate as projectTree } from "./project-tree";
 import { activate as search } from "./search";
-import { activate as dependencies } from "./dependencies";
 import { activate as codeInsight } from "./code-insight";
 import { activate as vcs } from "./vcs";
 import { activate as terminal } from "./terminal";
 import { activate as run } from "./run";
-import { activate as dotnet } from "./dotnet";
 import { activate as runAnything } from "./run-anything";
-import { activate as macros } from "./macros";
-import { activate as colorPreview } from "./color-preview";
-import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
-import { activate as templates } from "./templates";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
-import { activate as tools } from "./tools";
 import { activate as viewers } from "./viewers";
-import { activate as django } from "./django";
-import { activate as jinja } from "./jinja";
-import { activate as pythonPackages } from "./python-packages";
-import { activate as github } from "./github";
-import { activate as cucumber } from "./cucumber";
-import { activate as pytest } from "./pytest";
-import { activate as rails } from "./rails";
-import { activate as aspnet } from "./aspnet";
-import { activate as thymeleaf } from "./thymeleaf";
-import { activate as jni } from "./jni";
-import { activate as ssh } from "./ssh";
-import { activate as lspMessages } from "./lsp-messages";
-import { activate as remoteDev } from "./remote-dev";
 
 type Activate = () => void | (() => void);
 
@@ -51,33 +31,13 @@ const features: Array<[string, Activate]> = [
   ["project-tree", projectTree],
   ["search", search],
   ["code-insight", codeInsight],
-  ["dependencies", dependencies],
   ["vcs", vcs],
   ["terminal", terminal],
   ["run", run],
-  ["dotnet", dotnet],
   ["run-anything", runAnything],
-  ["macros", macros],
-  ["color-preview", colorPreview],
-  ["build-tools", buildTools],
   ["build", build],
-  ["templates", templates],
   ["settings", settings],
-  ["tools", tools],
-  ["django", django],
-  ["jinja", jinja],
-  ["python-packages", pythonPackages],
   ["viewers", viewers],
-  ["github", github],
-  ["cucumber", cucumber],
-  ["pytest", pytest],
-  ["rails", rails],
-  ["aspnet", aspnet],
-  ["thymeleaf", thymeleaf],
-  ["jni", jni],
-  ["ssh", ssh],
-  ["lsp-messages", lspMessages],
-  ["remote-dev", remoteDev],
 ];
 
 function activateAll(what: string, list: Array<[string, Activate]>): () => void {

@@ -22,8 +22,6 @@ ide-search = { path = "crates/ide-search" }
 ide-jsonrpc = { path = "crates/ide-jsonrpc" }
 ide-lsp = { path = "crates/ide-lsp" }
 ide-vcs = { path = "crates/ide-vcs" }
-ide-svn = { path = "crates/ide-svn" }
-ide-github = { path = "crates/ide-github" }
 ide-terminal = { path = "crates/ide-terminal" }
 ide-run = { path = "crates/ide-run" }
 ide-workspace = { path = "crates/ide-workspace" }
@@ -34,8 +32,6 @@ ide-spell = { path = "crates/ide-spell" }
 ide-clipboard = { path = "crates/ide-clipboard" }
 ide-drag-out = { path = "crates/ide-drag-out" }
 ide-fonts = { path = "crates/ide-fonts" }
-ide-ssh = { path = "crates/ide-ssh" }
-ide-remote = { path = "crates/ide-remote" }
 ide-host = { path = "crates/ide-host" }
 ide-command = { path = "crates/ide-command" }
 ide-scaffold = { path = "crates/ide-scaffold" }

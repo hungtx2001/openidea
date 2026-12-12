@@ -192,8 +192,6 @@ export interface TestTreeViewProps {
   cwd: string;
   /** The run's owning module, which picks between same-named files of a multi-module build. */
   module?: string | null;
-  /** The Docker / Compose run target the run is in (`containerTarget`). */
-  container?: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
   running: boolean;
@@ -215,7 +213,6 @@ export function TestTreeView({
   version,
   cwd,
   module,
-  container,
   selected,
   onSelect,
   running,
@@ -260,7 +257,7 @@ export function TestTreeView({
 
   const jumpToSource = (n: TestNode) => {
     const target = n.location ?? firstLocated(n)?.location;
-    if (target) void openTarget(target, cwd, true, module, container);
+    if (target) void openTarget(target, cwd, true, module);
   };
 
   const contextMenu = (node: TestNode | null, sel: Set<string>, e: MouseEvent) => {
@@ -396,7 +393,7 @@ export function TestTreeView({
     const step = tree.current?.selectOccurrence(dir);
     if (!step) return null;
     const n = step.node as TestNode;
-    if (n.location) void openTarget(n.location, cwd, focus, module, container);
+    if (n.location) void openTarget(n.location, cwd, focus, module);
     return step;
   });
   const hasPrevFailed = findOccurrence(roots, selected, -1, treeModel) !== null;

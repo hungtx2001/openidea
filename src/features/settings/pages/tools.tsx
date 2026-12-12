@@ -20,7 +20,6 @@ import { Button, Checkbox, IconButton, Input, Menu, type SelectOption, T } from 
 import { FormGroup, NumberInput, Row, SearchLabel, Section, Select, SettingSelect, Toggle } from "../components/Form";
 import { useLabelMatch, useSetting } from "../components/context";
 import { selectPage, setQuery } from "../model/staging";
-import { MirrorPrefixRow } from "./DownloadSources";
 import type { PageSpec } from "./spec";
 import { BoundToggle, Grid, PageLink, TableEditor } from "./workflowControls";
 import styles from "./Workflow.module.css";
@@ -790,50 +789,6 @@ export const TOOLS_PAGES: PageSpec[] = [
               "Open console for tool output",
             ],
             component: ExternalToolsEditor,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "tools.downloadSources",
-    title: "Download Mirrors",
-    group: TOOLS_GROUP,
-    order: 590,
-    keywords: [
-      "mirror",
-      "download",
-      "github",
-      "proxy",
-      "slow",
-      "language server",
-      "accelerate",
-      "registry",
-      "npm",
-      "maven central",
-      "nexus",
-      "artifactory",
-    ],
-    sections: [
-      {
-        title: "GitHub",
-        options: [
-          {
-            kind: "custom",
-            label: "Mirror prefix for GitHub downloads",
-            keywords: ["https://gh-proxy.com/", "info"],
-            component: MirrorPrefixRow,
-          },
-        ],
-      },
-      {
-        title: "Package Registries",
-        options: [
-          {
-            kind: "toggle",
-            key: "toolDownloads.configuredRegistriesOnly",
-            label: "Use only the configured package registries",
-            hint: "For a company registry such as Nexus or Artifactory: installing tools and agents never retries against the public npm registry when the configured one refuses or misses a package, and the IDE fetches nothing from Maven Central, npm, PyPI or crates.io itself (the JUnit launcher, dependency version completion).",
           },
         ],
       },

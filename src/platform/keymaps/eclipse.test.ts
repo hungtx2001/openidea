@@ -52,20 +52,8 @@ const shared = [
   ["refactor.move", "project.move"],
   ["editor.closeTab", "toolwindow.closeContent"],
   ["run.rerun", "find.rerun", "usages.rerun"],
-  [
-    "github.refresh",
-    "github.issue.refresh",
-    "github.pullRequest.refresh",
-    "github.pullRequest.timeline.refresh",
-    "vcs.log.refresh",
-  ],
-  [
-    "github.refresh",
-    "github.issue.refresh",
-    "github.pullRequest.refresh",
-    "github.pullRequest.timeline.refresh",
-    "vcs.log.refresh",
-  ],
+  ["vcs.log.refresh"],
+  ["vcs.log.refresh"],
   ["editor.increaseFontSize", "image.zoomIn"],
   ["editor.decreaseFontSize", "image.zoomOut"],
 ];

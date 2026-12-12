@@ -2,14 +2,14 @@ use crate::common;
 
 #[cfg(unix)]
 use ide_host::ops;
-use ide_host::{Host, HostConfig, catalogue::TrustClass, trust::TrustStore};
+use ide_host::{Host, catalogue::TrustClass, trust::TrustStore};
 use std::path::Path;
 use std::sync::Arc;
 #[cfg(unix)]
 use std::time::{Duration, Instant};
 
-fn host(base: &Path, environment: bool) -> Arc<Host> {
-    Arc::new(Host::new(HostConfig { project_environment: environment, ..common::host_config(base) }))
+fn host(base: &Path) -> Arc<Host> {
+    Arc::new(Host::new(common::host_config(base)))
 }
 
 /// Each class against each window state: a trusted project, a Restricted one, and no project.
@@ -20,7 +20,7 @@ async fn a_commands_trust_class_decides_where_it_runs() {
     let trusted = tmp.path().join("trusted");
     std::fs::create_dir(&restricted).unwrap();
     std::fs::create_dir(&trusted).unwrap();
-    let host = host(&tmp.path().join("app"), false);
+    let host = host(&tmp.path().join("app"));
     assert!(host.project("welcome").is_err());
     assert!(ide_host::ops::project::project_roots(&host, "welcome").is_err());
     assert!(!host.open_project("main", &restricted).unwrap().is_trusted());
@@ -58,47 +58,6 @@ async fn a_commands_trust_class_decides_where_it_runs() {
     .await
     .unwrap_err();
     assert_eq!(error.kind, ide_core::error::ErrorKind::InvalidInput);
-    host.shutdown().await;
-}
-
-#[tokio::test]
-async fn welcome_window_browses_selected_ssh_host_without_executing_commands() {
-    use ide_core::remote_settings::{SshAuth, SshConfiguration};
-    use ide_ssh::{SshFiles, SshManager};
-
-    let tmp = tempfile::tempdir().unwrap();
-    let server_root = tmp.path().join("server");
-    std::fs::create_dir_all(server_root.join("projects/demo")).unwrap();
-    std::fs::write(server_root.join("projects/README.md"), "remote file").unwrap();
-    let port = ide_ssh::testing::sshd(server_root, Arc::new(|cmd| panic!("unexpected SSH exec: {cmd}"))).await;
-    let ssh = Arc::new(SshManager::with_files(
-        tmp.path().join("secrets.json"),
-        SshFiles { known_hosts: tmp.path().join("known_hosts"), config: None },
-    ));
-    ssh.set_configs(vec![SshConfiguration {
-        id: "selected-host".into(),
-        host: "127.0.0.1".into(),
-        port: Some(port),
-        user: "dev".into(),
-        auth: SshAuth::Password,
-        ..Default::default()
-    }]);
-    ssh.set_secret("selected-host", Some("secret".into()), false).unwrap();
-    assert!(ssh.session("selected-host").await.is_err());
-    ssh.trust_host("selected-host").await.unwrap();
-
-    let mut host = host(&tmp.path().join("app"), false);
-    let state = Arc::get_mut(&mut host).unwrap();
-    state.ssh = ssh;
-    let ssh = state.ssh.clone();
-    assert!(host.project("welcome").is_err());
-    let fs = ide_ssh::RemoteFs::new(ssh.session("selected-host").await.unwrap().sftp().await.unwrap());
-    let entries = fs.list(&fs.resolve("/projects").await.unwrap()).await.unwrap();
-    assert!(entries.iter().any(|e| e.path == "/projects/demo" && e.is_dir));
-    assert!(entries.iter().any(|e| e.name == "README.md" && !e.is_dir));
-    assert!(fs.list(&fs.resolve("/projects/demo").await.unwrap()).await.unwrap().is_empty());
-    fs.close().await;
-    assert!(host.project("welcome").is_err());
     host.shutdown().await;
 }
 
@@ -172,11 +131,10 @@ async fn malicious_project_stays_editable_then_starts_in_place_after_trust() {
     script(&root, "gradlew", "build.marker");
     std::fs::write(root.join("build.gradle"), "plugins { id 'java' }").unwrap();
     std::fs::write(root.join("main.py"), "print('safe')\n").unwrap();
-    std::fs::write(root.join(".devcontainer.json"), r#"{"postStartCommand":["./hook"]}"#).unwrap();
     std::fs::write(root.join(".openidea/settings.toml"), format!(
         "[languageServers.trust-witness]\nlanguages = ['python']\ncommand = {:?}\n[languageServers.pyright]\nenabled = false\n", root.join("server").to_str().unwrap()
     )).unwrap();
-    let host = host(&tmp.path().join("app"), true);
+    let host = host(&tmp.path().join("app"));
     let project = host.open_project("main", &root).unwrap();
     assert!(!project.is_trusted());
     let doc = ops::doc::doc_open(&host, "main", root.join("main.py")).await.unwrap();
@@ -200,7 +158,7 @@ async fn malicious_project_stays_editable_then_starts_in_place_after_trust() {
     assert!(ops::sdk::sdk_locate_tools(&host, "main", vec!["server".into()], Some(root.clone())).await.is_err());
     assert!(host.authorize("main", TrustClass::Trusted).is_err());
     tokio::time::sleep(Duration::from_millis(200)).await;
-    for marker in ["hook.marker", "lsp.marker", "build.marker"] {
+    for marker in ["lsp.marker", "build.marker"] {
         assert!(!root.join(marker).exists(), "{marker}");
     }
     host.set_project_trust(&root, true, false).await.unwrap();
@@ -208,7 +166,7 @@ async fn malicious_project_stays_editable_then_starts_in_place_after_trust() {
     assert_eq!(project.documents.snapshot(doc.id).unwrap().text, doc.text);
     sync().await.unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
-    while !root.join("hook.marker").exists() || !root.join("lsp.marker").exists() {
+    while !root.join("lsp.marker").exists() {
         assert!(Instant::now() < deadline, "trusted services must start");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -226,7 +184,7 @@ async fn restricted_terminal_keeps_user_input_but_ignores_project_startup_comman
     let tmp = tempfile::tempdir().unwrap();
     let root = dunce::canonicalize(tmp.path()).unwrap().join("project");
     std::fs::create_dir_all(&root).unwrap();
-    let host = host(&tmp.path().join("app"), false);
+    let host = host(&tmp.path().join("app"));
     host.global_settings
         .set(
             ide_workspace::SettingsScope::Global,
@@ -328,7 +286,7 @@ async fn restricted_git_views_ignore_project_executables_and_mutations_cannot_ru
         format!("[vcs.git]\nexecutable = {:?}\n", executable.to_str().unwrap()),
     )
     .unwrap();
-    let host = host(&tmp.path().join("app"), false);
+    let host = host(&tmp.path().join("app"));
     let project = host.open_project("main", &root).unwrap();
     assert!(!project.with_repo(|repo| repo.status()).unwrap().is_empty());
     assert!(ops::vcs::vcs_stage(&host, "main", vec![file.clone()]).await.is_err());
@@ -347,7 +305,7 @@ async fn revocation_still_applies_when_a_project_folder_was_removed() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("project");
     std::fs::create_dir(&root).unwrap();
-    let host = host(&tmp.path().join("app"), false);
+    let host = host(&tmp.path().join("app"));
     host.trust.decide(&root, true, true).unwrap();
     let project = host.open_project("main", &root).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
@@ -389,7 +347,7 @@ fn attached_member_trust_is_required_after_restart_and_revocation() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_project_created_with_new_project_is_trusted() {
     let tmp = tempfile::tempdir().unwrap();
-    let host = host(&tmp.path().join("app"), false);
+    let host = host(&tmp.path().join("app"));
     let req: ide_scaffold::CreateRequest = serde_json::from_value(serde_json::json!({
         "generator": "empty",
         "location": tmp.path().join("projects").to_string_lossy(),

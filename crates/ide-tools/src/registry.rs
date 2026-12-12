@@ -156,17 +156,6 @@ pub static TOOLS: &[ToolSpec] = &[
         homepage: "https://prettier.io",
     },
     ToolSpec {
-        name: "devcontainer",
-        display: "Dev Containers CLI",
-        kind: Cli,
-        commands: &["devcontainer"],
-        method: Method::Npm { packages: &["@devcontainers/cli"] },
-        fallback: None,
-        version: ver("devcontainer"),
-        needs: NODE,
-        homepage: "https://github.com/devcontainers/cli",
-    },
-    ToolSpec {
         name: "gh",
         display: "GitHub CLI",
         kind: Cli,

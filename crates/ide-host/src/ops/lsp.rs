@@ -2018,7 +2018,6 @@ mod tests {
             sink_for: Box::new(|_| std::sync::Arc::new(|_| {})),
             owner: |w| w,
             runtime: tokio::runtime::Handle::current(),
-            project_environment: false,
         });
         host.trust.decide(&root, true, false).unwrap();
         let project = host.open_project("main", &root).unwrap();

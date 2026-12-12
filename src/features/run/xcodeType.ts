@@ -3,7 +3,6 @@
  * launch (`ide_run::xcode::prepare`); the command line here names what is built.
  */
 import type { RunConfigTypeContribution } from "@/workbench/contributions";
-import { iosSimulatorFor } from "@/workbench/iosSimulators";
 
 export const xcodeType: RunConfigTypeContribution = {
   id: "xcode",
@@ -22,20 +21,8 @@ export const xcodeType: RunConfigTypeContribution = {
     },
     { key: "scheme", label: "Scheme", required: true },
     { key: "configuration", label: "Build configuration", placeholder: "The scheme's" },
-    {
-      key: "simulator",
-      label: "Simulator or device",
-      mono: true,
-      placeholder: "A booted simulator, else the newest iPhone",
-      hint: "A simulator or device UDID (xcrun simctl list devices, xcrun devicectl list devices) pins this configuration to it; macos runs an app that also supports the Mac there",
-    },
     { key: "arguments", label: "Launch arguments", mono: true },
   ],
-  // A configuration without a pinned simulator runs on the toolbar's choice.
-  prepareLaunch: async (config) =>
-    config.params?.simulator?.trim()
-      ? config
-      : { ...config, params: { ...config.params, simulator: iosSimulatorFor(config) ?? "" } },
   commandLine: (p) => {
     const container = p.container?.trim() ?? "";
     if (!container || !p.scheme?.trim()) return null;

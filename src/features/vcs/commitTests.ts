@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
 import { runConfigurationChecks } from "@/workbench/contributions";
 import { upsertTaskSoon } from "@/workbench/tasks";
 import type { CommitCheckResult } from "./commitCheckRegistry";
@@ -13,9 +12,9 @@ interface TestSelection {
   enabled: boolean;
 }
 
-function commitTestsKey(project = useProject.getState().project, remote = useRemote.getState().session): string | null {
+function commitTestsKey(project = useProject.getState().project): string | null {
   if (!project?.trusted) return null;
-  return `openidea.vcs.commitTests:${JSON.stringify([remote?.target ?? null, project.root])}`;
+  return `openidea.vcs.commitTests:${project.root}`;
 }
 
 function readSelection(key: string): TestSelection | null {
@@ -33,8 +32,7 @@ const useSelections = create<Record<string, TestSelection>>(() => ({}));
 
 export function useCommitTestSelection() {
   const project = useProject((state) => state.project);
-  const remote = useRemote((state) => state.session);
-  const key = commitTestsKey(project, remote);
+  const key = commitTestsKey(project);
   const saved = useSelections((state) => (key ? state[key] : undefined));
   return saved ?? (key ? readSelection(key) : null);
 }

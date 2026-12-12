@@ -54,10 +54,10 @@ pub fn new_project_tab_target(app: &AppHandle, launch: &Launch) -> IdeResult<Opt
     });
     let active = active.filter(|w| {
         let host = app.state::<crate::state::AppState>();
-        host.project(w.label()).is_ok_and(|p| !p.light) || host.remote_dev.get(w.label()).is_some()
+        host.project(w.label()).is_ok_and(|p| !p.light)
     });
     let fullscreen = active.as_ref().is_some_and(|w| w.is_fullscreen().unwrap_or(false));
-    let light_edit = launch.project.is_none() && launch.remote.is_none();
+    let light_edit = launch.project.is_none();
     Ok(should_group_new_project(tabbing_preference(app)?, fullscreen, active.is_some(), light_edit)
         .then_some(active)
         .flatten())

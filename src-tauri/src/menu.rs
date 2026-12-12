@@ -57,18 +57,6 @@ pub struct MenuState {
     /// Visible menu last installed. Accelerators of actions that are not on the menu
     /// are not part of this, so they must not redraw the macOS menu bar.
     rendered: Mutex<Option<Vec<RenderedMenu>>>,
-    /// The Remote Development projects of the frontend's recent list.
-    pub remote_recent: Mutex<Vec<RemoteRecent>>,
-}
-
-/// Stores the remote recent list; `false` when it is unchanged.
-pub fn store_remote_recent(state: &MenuState, next: Vec<RemoteRecent>) -> bool {
-    let mut current = state.remote_recent.lock();
-    if *current == next {
-        return false;
-    }
-    *current = next;
-    true
 }
 
 /// Stores `next` when it differs from the config last used to build the menu.
@@ -596,7 +584,7 @@ pub fn install<R: Runtime>(app: &AppHandle<R>, menu_state: &MenuState, recent: &
         return;
     }
     let home = dirs::home_dir();
-    let items = recent_items(recent, &menu_state.remote_recent.lock(), home.as_deref());
+    let items = recent_items(recent, home.as_deref());
     let config = menu_state.config.lock().clone();
     let disabled = menu_state.disabled.lock().clone();
     let rendered = render_bar(&without_hidden(prepared_spec(app, Os::current()), &config), &config, &items);
@@ -1107,117 +1095,9 @@ mod tests {
             branch: None,
             missing: false,
         }];
-        let items = recent_items(&recent, &[], Some(Path::new("/home/me")));
+        let items = recent_items(&recent, Some(Path::new("/home/me")));
         assert_eq!(items[0].label, "openidea  —  ~/code/openidea");
         assert_eq!(items[0].path, "/home/me/code/openidea");
-    }
-
-    #[test]
-    fn remote_projects_group_open_recent_by_host_in_mru_order() {
-        let local = |path: &str, at: f64| ide_workspace::RecentProject {
-            path: path.into(),
-            name: path.rsplit('/').next().unwrap().into(),
-            opened_at_ms: at,
-            branch: None,
-            missing: false,
-        };
-        let recent = vec![local("/home/me/new", 30.0), local("/home/me/old", 10.0)];
-        let remote = [
-            RemoteRecent {
-                location: "ssh://devbox/home/coder/app".into(),
-                name: "app".into(),
-                detail: "dev@devbox.coder:22:/home/coder/app".into(),
-                opened_at_ms: 25.0,
-            },
-            RemoteRecent {
-                location: "wsl://Ubuntu/home/me/api".into(),
-                name: "api".into(),
-                detail: "Ubuntu:/home/me/api".into(),
-                opened_at_ms: 20.0,
-            },
-            RemoteRecent {
-                location: "ssh://devbox/home/coder/lib".into(),
-                name: "lib".into(),
-                detail: "dev@devbox.coder:22:/home/coder/lib".into(),
-                opened_at_ms: 5.0,
-            },
-        ];
-        let items = recent_items(&recent, &remote, Some(Path::new("/home/me")));
-        let paths: Vec<&str> = items.iter().map(|i| i.path.as_str()).collect();
-        assert_eq!(
-            paths,
-            [
-                "/home/me/new",
-                "/home/me/old",
-                "ssh://devbox/home/coder/app",
-                "ssh://devbox/home/coder/lib",
-                "wsl://Ubuntu/home/me/api",
-            ]
-        );
-        assert_eq!(items[0].section.as_ref().map(|s| s.label.as_str()), Some("Local"));
-        assert_eq!(items[2].section.as_ref().map(|s| s.label.as_str()), Some("SSH · dev@devbox.coder:22"));
-        assert_eq!(items[2].label, "app  —  /home/coder/app");
-        assert_eq!(items[4].section.as_ref().map(|s| s.label.as_str()), Some("WSL · Ubuntu"));
-        assert_eq!(items[4].label, "api  —  /home/me/api");
-
-        let spec = vec![sub("openRecent", "Open Recent", vec![Entry::RecentProjects])];
-        let mut config = MenuConfig::default();
-        config.labels.insert("menu.recent.local".into(), "本地".into());
-        let MenuNode::Submenu { children, .. } = &model(&spec, &items, &config)[0] else { panic!("not a submenu") };
-        assert_eq!(
-            children,
-            &[
-                MenuNode::Placeholder { id: "recent.local".into(), label: "本地".into() },
-                MenuNode::Action {
-                    id: OPEN_RECENT_ACTION.into(),
-                    label: "new  —  ~/new".into(),
-                    hint: None,
-                    arg: Some("/home/me/new".into()),
-                    checked: None,
-                },
-                MenuNode::Action {
-                    id: OPEN_RECENT_ACTION.into(),
-                    label: "old  —  ~/old".into(),
-                    hint: None,
-                    arg: Some("/home/me/old".into()),
-                    checked: None,
-                },
-                MenuNode::Separator,
-                MenuNode::Placeholder {
-                    id: "recent.section:ssh:dev@devbox.coder:22".into(),
-                    label: "SSH · dev@devbox.coder:22".into(),
-                },
-                MenuNode::Action {
-                    id: OPEN_RECENT_ACTION.into(),
-                    label: "app  —  /home/coder/app".into(),
-                    hint: None,
-                    arg: Some("ssh://devbox/home/coder/app".into()),
-                    checked: None,
-                },
-                MenuNode::Action {
-                    id: OPEN_RECENT_ACTION.into(),
-                    label: "lib  —  /home/coder/lib".into(),
-                    hint: None,
-                    arg: Some("ssh://devbox/home/coder/lib".into()),
-                    checked: None,
-                },
-                MenuNode::Separator,
-                MenuNode::Placeholder { id: "recent.section:wsl:Ubuntu".into(), label: "WSL · Ubuntu".into() },
-                MenuNode::Action {
-                    id: OPEN_RECENT_ACTION.into(),
-                    label: "api  —  /home/me/api".into(),
-                    hint: None,
-                    arg: Some("wsl://Ubuntu/home/me/api".into()),
-                    checked: None,
-                },
-            ]
-        );
-
-        let many: Vec<_> = (0..20).map(|i| local(&format!("/p/{i}"), f64::from(i))).collect();
-        let items = recent_items(&many, &remote[1..2], None);
-        assert_eq!(items.len(), MAX_RECENT);
-        assert_eq!([items[0].path.as_str(), items[1].path.as_str()], ["wsl://Ubuntu/home/me/api", "/p/19"]);
-        assert_eq!(items[MAX_RECENT - 1].path, format!("/p/{}", 20 - MAX_RECENT + 1), "the remote one takes a slot");
     }
 
     #[test]
@@ -1403,7 +1283,6 @@ mod tests {
                 [
                     DYNAMIC_TOOL_WINDOWS,
                     DYNAMIC_STATUS_BAR_WIDGETS,
-                    DYNAMIC_FLUTTER_BUILD,
                     DYNAMIC_XCODE_BUILD,
                     DYNAMIC_CMAKE_BUILD,
                     DYNAMIC_LAYOUTS
@@ -1500,14 +1379,10 @@ mod tests {
                 "vcs.newWorktree",
                 "vcs.worktrees",
                 "gitSubmodules",
-                "subversion",
-                "|",
                 "vcs.showLog",
                 "gitPatch",
                 "gitUncommittedChanges",
                 "gitCurrentFile",
-                "|",
-                "gitHub",
                 "vcs.manageRemotes",
                 "vcs.clone",
                 "|",
@@ -1570,37 +1445,7 @@ mod tests {
     }
 
     #[test]
-    fn flutter_build_submenu_leads_build_only_when_filled() {
-        let build_items = |config: &MenuConfig| {
-            render_bar(&spec(Os::Mac), config, &[]).into_iter().find(|m| m.id == "build").expect("Build menu").items
-        };
-        let mut config = MenuConfig::default();
-        assert!(matches!(&build_items(&config)[0], RenderedItem::Action { id, .. } if id == "build.buildProject"));
-
-        config.labels.insert("menu.build.flutter".into(), "Flutter".into());
-        config.dynamic.insert(
-            DYNAMIC_FLUTTER_BUILD.into(),
-            vec![
-                dynamic_item("flutter.build.apk", None, "Build APK"),
-                dynamic_item("flutter.build.web", None, "Build Web"),
-            ],
-        );
-        let items = build_items(&config);
-        let RenderedItem::Submenu { id, title, items: flutter, .. } = &items[0] else { panic!("no Flutter submenu") };
-        assert_eq!((id.as_str(), title.as_str(), flutter.len()), ("build.flutter", "Flutter", 2));
-        assert!(matches!(items[1], RenderedItem::Separator));
-        let model = model(&spec(Os::Mac), &[], &config);
-        let build = model.iter().find_map(|n| match n {
-            MenuNode::Submenu { id, children, .. } if id == "build" => Some(children),
-            _ => None,
-        });
-        assert!(
-            matches!(&build.unwrap()[0], MenuNode::Submenu { id, children, .. } if id == "build.flutter" && children.len() == 2)
-        );
-    }
-
-    #[test]
-    fn xcode_build_submenu_follows_flutter_when_filled() {
+    fn xcode_build_submenu_leads_build_when_filled() {
         let mut config = MenuConfig::default();
         config.dynamic.insert(
             DYNAMIC_XCODE_BUILD.into(),
@@ -1609,18 +1454,17 @@ mod tests {
                 dynamic_item("xcode.deleteDerivedData", None, "Delete DerivedData"),
             ],
         );
-        config.dynamic.insert(DYNAMIC_FLUTTER_BUILD.into(), vec![dynamic_item("flutter.build.ios", None, "Build iOS")]);
         let build = render_bar(&spec(Os::Mac), &config, &[]).into_iter().find(|m| m.id == "build").unwrap().items;
         let ids: Vec<_> = build
             .iter()
-            .take(4)
+            .take(3)
             .map(|i| match i {
                 RenderedItem::Submenu { id, title, items, .. } => format!("{id}:{title}:{}", items.len()),
                 RenderedItem::Separator => "-".into(),
                 _ => "?".into(),
             })
             .collect();
-        assert_eq!(ids, ["build.flutter:Flutter:1", "-", "build.xcode:Xcode:2", "-"]);
+        assert_eq!(ids, ["build.xcode:Xcode:2", "-", "?"]);
     }
 
     #[test]

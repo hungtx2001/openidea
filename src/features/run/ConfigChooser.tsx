@@ -18,10 +18,8 @@ import {
 } from "@/ui";
 import { useRowHeight } from "@/ui/density";
 import type { RunConfig } from "@/platform/ipc";
-import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { commandLine, configIcon, groupConfigs } from "./configs";
 import { cmakeChooserConfigs, cmakeConfigName, isCMakeCTest, isCMakeProjectConfig } from "./cmake";
-import { targetName } from "./remote";
 import {
   canDeleteConfig,
   CURRENT_FILE,
@@ -217,7 +215,6 @@ function ConfigChooser() {
   const recent = useRun((s) => s.recent);
   const allExpanded = useRun((s) => s.allExpanded);
   const collapsedGroups = useRun((s) => s.collapsedGroups);
-  const runTargets = useWorkflowSettings((s) => s.runTargets);
   const sessions = useRun((s) => s.sessions);
   const [query, setQuery] = useState("");
   const rows = useMemo(
@@ -483,7 +480,7 @@ function ConfigChooser() {
             if (r.type !== "config") return null;
             const c = r.config;
             const name = cmakeConfigName(c);
-            const target = c.target ? targetName(c, runTargets) : null;
+            const target = null;
             const running = selectedTarget(c.id, sessions);
             return (
               <span className={styles.chooserRow} title={commandLine(c)}>

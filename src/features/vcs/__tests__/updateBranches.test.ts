@@ -132,28 +132,6 @@ describe("Update Selected", () => {
     expect(mocks.openWorktree).toHaveBeenCalledWith("/worktrees/topic");
   });
 
-  it("offers GitHub account settings for an unchecked branch's HTTPS failure", async () => {
-    mocks.update.mockResolvedValue([
-      result("topic", "failed", "/p", "fatal: repository 'https://github.com/acme/private.git/' not found"),
-    ]);
-    mocks.ghAccountStatus.mockResolvedValue({
-      status: "ok",
-      data: {
-        ghInstalled: true,
-        accounts: [
-          { login: "personal", active: true },
-          { login: "work", active: false },
-        ],
-        effectiveAccount: "personal",
-      },
-    });
-    await updateBranches([target("topic", "/p")]);
-    const [action] = mocks.notify.mock.lastCall![0].actions;
-    expect(action.label).toBe("GitHub Settings");
-    action.run();
-    expect(mocks.execute).toHaveBeenCalledWith("file.settings", "vcs.github");
-  });
-
   it("offers Update Selected in the context menu of a multi-selection", () => {
     const selected = [target("a", "/p"), target("b", "/p")];
     const items = branchMenu(selected[0]!.branch, "main", () => {}, { selected });

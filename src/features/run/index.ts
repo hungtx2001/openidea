@@ -28,7 +28,6 @@ import {
   onBuildCompleted,
 } from "@/workbench/contributions";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
-import { restartFlutterDaemon, selectFlutterDevice, useFlutterDevices } from "@/workbench/flutterDevices";
 import { chooserJustClosed, ConfigChooserOverlay } from "./ConfigChooser";
 import {
   discover,
@@ -46,7 +45,6 @@ import { registerExternalTools } from "./externalTools";
 import { openImport } from "./importConfigs";
 import { registerComposerInstall } from "./composerInstall";
 import { registerNpmInstall } from "./npmInstall";
-import { registerInstallDependencies } from "./installDependencies";
 import { registerXcodeFiles } from "./xcodeFiles";
 import { registerPubspecCommands } from "./pubspec";
 import { registerGoActions } from "./goActions";
@@ -442,7 +440,6 @@ export function activate(): () => void {
     registerRunTabActions(),
     registerComposerInstall(),
     registerNpmInstall(),
-    registerInstallDependencies(),
     syncClangdDatabase(),
     registerXcodeFiles(),
     registerPubspecCommands(),
@@ -600,35 +597,6 @@ export function activate(): () => void {
         keywords: ["cmake", "cache", "CMakeCache.txt", "clean", "reconfigure"],
         run: () => void reloadCMake(true),
       },
-      {
-        id: "run.flutterChooseDevice",
-        title: "Select Flutter Device…",
-        category: "Run",
-        when: "flutterProject",
-        run: () => {
-          const chooserOpen = !useFlutterDevices.getState().chooserOpen;
-          useFlutterDevices.setState({ chooserOpen });
-          if (chooserOpen) void call(commands.flutterDevicesRefresh()).catch(() => undefined);
-        },
-      },
-      {
-        id: "run.flutterSelectDevice",
-        title: "Use Flutter Device",
-        category: "Run",
-        hidden: true,
-        when: "flutterProject",
-        run: ({ arg }) => {
-          if (typeof arg === "string") selectFlutterDevice(arg);
-        },
-      },
-      {
-        id: "run.flutterRestartDaemon",
-        title: "Restart Flutter Daemon",
-        category: "Run",
-        when: "flutterProject",
-        run: () => restartFlutterDaemon(),
-      },
-
       {
         id: "run.flutterHotReload",
         title: "Hot Reload",

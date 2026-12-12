@@ -5,13 +5,7 @@ import { useActions } from "@/platform/actions";
 import { isWebMode } from "@/platform/webBridge";
 import { shortcutLabel, useKeymap } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import {
-  openingDisplayName,
-  openingDisplayPath,
-  parseRemoteLocation,
-  remoteLocation,
-  useRemote,
-} from "@/platform/remote";
+import { openingDisplayName, openingDisplayPath } from "@/platform/remote";
 import { BarButton, Icon, IconButton, Menu, type MenuItem, showContextMenu, T } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { useContributions, useWorkbenchSlots, type TitleItemContribution } from "./contributions";
@@ -33,7 +27,7 @@ import {
 import { WindowControls } from "./WindowControls";
 import { captionButtons } from "./windowButtons";
 import { usePlatform } from "@/platform/platformInfo";
-import { ProjectAvatar, RemoteProjectCorner } from "./ProjectBadge";
+import { ProjectAvatar } from "./ProjectBadge";
 import { keymapItems, themeItems, themePreview, type ThemePreview, VIEW_MODE_ITEMS } from "./quickSwitch";
 import { currentThemeChoice, useThemeOverride } from "./theme";
 import styles from "./TitleBar.module.css";
@@ -71,10 +65,7 @@ export function ProjectButton() {
   );
   const openingPath = useProject((s) => s.openingPath);
   const projectRoot = useProject((s) => s.project?.root);
-  const remoteTarget = useRemote((s) => s.session?.target ?? null);
-  const location =
-    openingPath ?? (remoteTarget && projectRoot ? remoteLocation(remoteTarget, projectRoot) : projectRoot);
-  const remote = Boolean(location && parseRemoteLocation(location));
+  const location = openingPath ?? projectRoot;
   const tooltip = location ? openingDisplayPath(location) : undefined;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -102,14 +93,8 @@ export function ProjectButton() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span
-          className={clsx(styles.avatar, remote && styles.avatarRemote)}
-          aria-hidden="true"
-          data-project-widget-icon=""
-          data-remote-badge={remote ? "" : undefined}
-        >
+        <span className={styles.avatar} aria-hidden="true" data-project-widget-icon="">
           <ProjectAvatar name={label} root={location} />
-          {remote && <RemoteProjectCorner className={styles.remoteCorner} />}
         </span>
         <span className={styles.widgetText} data-toolbar-label="">
           {label}

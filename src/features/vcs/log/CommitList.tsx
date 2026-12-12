@@ -5,7 +5,6 @@ import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { Scrollbar, Spinner, T, hideNativeScrollbar } from "@/ui";
 import { useRowHeight } from "@/ui/density";
-import { useGitLogChecks } from "@/workbench/contributions";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import {
@@ -44,7 +43,7 @@ import {
 } from "../logStore";
 import { formatTime } from "../model";
 import { commitKey, commitRepo, graphCommit, type RepoCommit } from "../multiRoot";
-import { currentRepo, currentRepoRoot, useVcs } from "../store";
+import { currentRepo, useVcs } from "../store";
 import { ColumnHeaders } from "./ColumnHeaders";
 import { CommitSignature } from "./CommitMessage";
 import { CommitRow } from "./CommitRow";
@@ -87,7 +86,6 @@ export function CommitList({ fileHistory = false }: { fileHistory?: boolean }) {
     const extraColumns = options.columnOrder.filter((id) => id !== "author" && id !== "date");
     return { ...options, columnOrder: ["author", "date", SUBJECT_COLUMN.id, ...extraColumns] };
   }, [fileHistory, options]);
-  const ChecksCell = useGitLogChecks((s) => s.cell);
   const bookmarks = useGitLog((s) => s.bookmarks);
   const fragments = useGitLog((s) => s.fragments);
   const { expanded: expandedFragments, collapsed: collapsedFragments, merges: expandedMerges } = fragments;
@@ -124,32 +122,10 @@ export function CommitList({ fileHistory = false }: { fileHistory?: boolean }) {
       ...(opts.showSignature
         ? [{ id: "signature", title: "Signature", width: 100, render: (c: Commit) => <CommitSignature commit={c} /> }]
         : []),
-      ...(opts.showGitHubChecks && ChecksCell
-        ? [
-            {
-              id: "github-checks",
-              title: "GitHub Commit Checks",
-              width: 44,
-              render: (c: Commit) => {
-                const root = commitRepo(c) ?? currentRepoRoot();
-                return root && !(c as RepoCommit).readOnly ? <ChecksCell root={root} revision={c.id} /> : null;
-              },
-            },
-          ]
-        : []),
     ];
     const order = [...new Set([...opts.columnOrder, ...builtins.map((c) => c.id)])];
     return builtins.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  }, [
-    opts.showAuthor,
-    opts.showDate,
-    opts.showHash,
-    opts.showSignature,
-    opts.showGitHubChecks,
-    opts.commitTimestamp,
-    opts.columnOrder,
-    ChecksCell,
-  ]);
+  }, [opts.showAuthor, opts.showDate, opts.showHash, opts.showSignature, opts.commitTimestamp, opts.columnOrder]);
   const user = useGitLog((s) => s.user);
   const headCommit = useVcs((s) => s.branch?.headCommit ?? null);
   const branches = useVcs((s) => s.branches);

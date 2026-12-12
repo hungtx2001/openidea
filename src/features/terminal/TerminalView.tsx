@@ -470,7 +470,6 @@ function GroupTabs({ group }: { group: string }) {
   const renameTarget = renaming && tabs.find((t) => t.id === renaming.id);
   const sessionItems: MenuItem[] = [
     ...shellItems(shells),
-    { kind: "action", action: "ssh.startSession", label: "SSH Session…" },
     { kind: "separator" },
     { kind: "action", action: "file.settings", arg: "tools.terminal", label: "Settings", icon: "settings" },
   ];

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { useProject } from "@/platform/project";
-import { remoteLocation, useRemote } from "@/platform/remote";
 import { Dialog, T } from "@/ui";
 import { RecentList } from "./RecentList";
 import { loadRecent } from "./recent";
@@ -18,9 +17,7 @@ const close = () => useRecentPopup.setState({ open: false });
 /** File › Open Recent: chooser over recent projects (overlay contribution). */
 export function RecentProjectsPopup() {
   const open = useRecentPopup((s) => s.open);
-  const root = useProject((s) => s.project?.root ?? null);
-  const session = useRemote((s) => s.session);
-  const current = root && session?.root === root ? remoteLocation(session.target, root) : root;
+  const current = useProject((s) => s.project?.root ?? null);
   useEffect(() => {
     if (open) void loadRecent();
   }, [open]);

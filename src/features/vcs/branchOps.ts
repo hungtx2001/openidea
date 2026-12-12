@@ -17,7 +17,6 @@ import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { openWorktree } from "./openWorktree";
-import { githubHttpsFailureHelp } from "./githubHttpsFailure";
 import { activeRepository } from "./activeRepository";
 import { ask, confirmChecked, showError } from "@/workbench/messages";
 import { branchNamePrefixes, isFavoriteBranch, isProtectedBranch, pushRecent, shortRemoteName } from "./branches";
@@ -360,11 +359,6 @@ interface BranchPreset {
 
 /** New Branch from the current HEAD or a selected revision. */
 export async function newBranch(from?: BranchSource, repo = currentRepo(), preset?: BranchPreset) {
-  // A Subversion working copy has no local branches: New Branch is Create Branch or Tag.
-  if (vcsKindOf(repo) === "subversion") {
-    const { createSvnLine } = await import("./svn");
-    return createSvnLine(repo);
-  }
   // Git's branches: the project's Git repositories only (a working copy has none to make).
   const roots = useVcs.getState().roots.filter((root) => vcsKindOf(root) === "git");
   if (!from && roots.length > 1) return createBranch(roots, from, repo && roots.includes(repo) ? repo : roots[0]);
@@ -1486,11 +1480,7 @@ export async function updateBranches(targets: readonly BranchUpdateTarget[]) {
     const results = await runBranchUpdates(new Map([...byRepo].map(([repo, names]) => [repo, [...names]])));
     if (!results || useProject.getState().project !== project) return;
     const { lines, ...summary } = branchUpdateSummary(results, heads.length > 1);
-    const help = await githubHttpsFailureHelp(
-      results.flatMap((r) => (r.status === "failed" && r.message ? [r.message] : [])),
-    );
     if (useProject.getState().project !== project) return;
-    if (help) lines.push(help.message);
     const body = createElement(Fragment, null, ...lines.map((line) => createElement("div", { key: line }, line)));
     const worktrees = [...new Set(results.flatMap((r) => (r.status === "failed" && r.worktree ? [r.worktree] : [])))];
     notifications().notify({
@@ -1504,7 +1494,6 @@ export async function updateBranches(targets: readonly BranchUpdateTarget[]) {
           const name = repoName(path);
           return { label: tx`Open Worktree ${name}`, run: () => void openWorktree(path) };
         }),
-        ...(help ? [help.action] : []),
       ],
     });
   }

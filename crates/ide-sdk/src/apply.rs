@@ -71,11 +71,7 @@ pub fn ruff_configuration(root: &Path, configured: &str) -> IdeResult<Option<Pat
 /// else the Python the project pins for mise / asdf. A configured interpreter whose executable is gone (uninstalled,
 /// moved) is skipped like PyCharm's "Invalid" SDKs, so runs fall back instead of
 /// failing on a dead path.
-/// `None` when the project interpreter is a run target's (see [`crate::container_python`]).
 pub fn python_interpreter(root: &Path, s: &Settings) -> Option<PathBuf> {
-    if s.languages.python.run_target().is_some() {
-        return None;
-    }
     setting_path(root, &s.languages.python.interpreter)
         .filter(|p| p.is_file())
         .or_else(|| project_venv_python(root))
@@ -150,9 +146,6 @@ pub fn python_server_interpreter(root: &Path, server_root: &Path, s: &Settings) 
 
 /// An explicit project interpreter wins; otherwise use the closest virtualenv to the file.
 pub fn python_interpreter_near(root: &Path, near: Option<&Path>, s: &Settings) -> Option<PathBuf> {
-    if s.languages.python.run_target().is_some() {
-        return None;
-    }
     if let Some(python) = setting_path(root, &s.languages.python.interpreter).filter(|p| p.is_file()) {
         return Some(python);
     }
@@ -2012,36 +2005,6 @@ fn add_maven_options(args: &mut Vec<String>, options: &[String], additive_profil
     args.splice(0..0, missing);
 }
 
-/// The interpreter target or project default; an explicit local choice returns an empty id.
-pub fn run_target<'a>(config: &RunConfig, settings: &'a Settings) -> Option<&'a str> {
-    let name = ide_run::wrap::program_name(&config.command);
-    let target = if matches!(name.as_str(), "php" | "composer" | "phpunit" | "pest")
-        || matches!(config.kind.as_str(), "php" | "composer" | "phpunit")
-    {
-        &settings.languages.php.run_target
-    } else if matches!(name.as_str(), "node" | "npm" | "npx" | "pnpm" | "yarn" | "bun")
-        || matches!(config.kind.as_str(), "node" | "npm" | "vitest" | "jest" | "mocha")
-    {
-        &settings.languages.node.run_target
-    } else if let Some(target) = settings.languages.python.run_target().filter(|_| is_python_config(config, &name)) {
-        // The project interpreter is a run target's: Python runs there.
-        return Some(target);
-    } else {
-        return non_empty(&settings.run.default_target);
-    };
-    if target == "local" {
-        Some("")
-    } else if target.is_empty() {
-        non_empty(&settings.run.default_target)
-    } else {
-        Some(target)
-    }
-}
-
-fn is_python_config(config: &RunConfig, program: &str) -> bool {
-    ide_run::is_python_kind(&config.kind) || is_python_command(program)
-}
-
 /// Whether the configuration's `JAVA_HOME` is the one Settings choose (the Maven runner JRE,
 /// the Gradle JVM) rather than a choice of its own: an IDE-generated build-tool configuration —
 /// a Maven goal or Gradle task from the tool window — carries the model's `JAVA_HOME`, which
@@ -2173,9 +2136,6 @@ pub fn apply_to_run_configs_in(configs: &mut [RunConfig], root: &Path, fallback:
         {
             rewrite_package_manager_name(&mut c.name, &c.command, pm);
             c.command = pm.to_owned();
-        }
-        if c.extras.target.is_none() {
-            c.extras.target = run_target(c, s).map(str::to_owned);
         }
         let owner = ide_run::scope::owner(root, c);
         resolve_run_command(c, root, s);
@@ -2357,9 +2317,6 @@ pub fn without_derived_in(config: &RunConfig, root: &Path, fallback: Option<&Pat
         c
     };
     let mut out = config.clone();
-    if out.extras.target.as_deref() == run_target(&out, s) {
-        out.extras.target = None;
-    }
     // Until nothing changes: some entries are derived only once others are gone
     // (the virtualenv's `PATH` is added only without `VIRTUAL_ENV`). An entry derived before
     // the configuration's own choice (an npm script's Node interpreter) is derived too.

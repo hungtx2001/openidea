@@ -324,7 +324,6 @@ fn global_settings_replaced(window: &Window, state: &AppState) -> Settings {
         let lsp = project.lsp.clone();
         tauri::async_runtime::spawn(async move { lsp.reconfigure().await });
     }
-    crate::commands::ssh::apply_ssh_settings(state);
     state.host.apply_proxy();
     state.host.apply_git_executable();
     state.updates.wake.notify_one();

@@ -3,7 +3,7 @@ use parking_lot::Mutex;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 /// Name of the single backend → UI event. Payload: [`IdeEvent`].
 pub const IDE_EVENT: &str = "ide://event";
@@ -160,16 +160,8 @@ impl EventSink for TauriSink {
     fn emit(&self, event: IdeEvent) {
         let result = match &self.window {
             Some(label) => {
-                let target =
-                    if matches!(&event, IdeEvent::Askpass { .. }) && self.app.get_webview_window(label).is_none() {
-                        crate::windows::primary_main_window(&self.app)
-                    } else {
-                        None
-                    };
-                let owner = target.as_deref().unwrap_or(label);
-                let peers =
-                    if target.is_some() { Vec::new() } else { crate::windows::document_windows(&self.app, owner) };
-                fan_out(&event, &peers, owner, |window, json| self.app.emit_str_to(window, IDE_EVENT, json))
+                let peers = crate::windows::document_windows(&self.app, label);
+                fan_out(&event, &peers, label, |window, json| self.app.emit_str_to(window, IDE_EVENT, json))
             }
             None => {
                 if matches!(&event, IdeEvent::CloneFinished { .. })

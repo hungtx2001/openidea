@@ -21,15 +21,6 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { LocalChangesView, StashContent, tabItems, useStashTabCounts } from "./CommitView";
 import styles from "./GitLog.module.css";
 import { WorktreesPanel } from "./WorktreesPanel";
-import { SvnIncomingPanel } from "./svnIncoming";
-import { SvnWorkingCopiesPanel } from "./svnWorkingCopies";
-import { closeSvnUpdate, isSvnUpdateTab, SvnUpdateInfo, useSvnUpdates } from "./svnUpdateInfo";
-
-/** Closes a Subversion update's Update Info tab, showing the Log if it was shown. */
-function closeSvnUpdateTab(id: string) {
-  if (useGitLog.getState().tab === id) selectGitTab("log");
-  closeSvnUpdate(id);
-}
 import { gitTabs, shownTab } from "./gitTabs";
 import { BranchesPanel } from "./log/BranchesPanel";
 import { CommitDetails, useDiffLocation } from "./log/CommitDetails";
@@ -63,23 +54,11 @@ function useGitTabs() {
   const available = useVcs((s) => s.available);
   const modal = useWorkflowSettings((s) => !s.vcs.commit.nonModal);
   const anyGit = useAnyGit();
-  const hasSvn = useVcs((s) => s.roots.some((r) => s.kinds[r] === "subversion"));
   const combine = useWorkflowSettings((s) => s.vcs.git.combineStashAndShelf) && anyGit;
   const tab = useGitLog((s) => s.tab);
   const logTabs = useGitLog((s) => s.logTabs);
   const counts = useStashTabCounts(available && modal);
-  const svnUpdates = useSvnUpdates((s) => s.updates);
-  const tabs = gitTabs({
-    modal,
-    combine,
-    tab,
-    logTabs,
-    ...counts,
-    noGit: !anyGit,
-    workingCopies: hasSvn,
-    hasSvn,
-    svnUpdates,
-  });
+  const tabs = gitTabs({ modal, combine, tab, logTabs, ...counts, noGit: !anyGit });
   return { tabs, shown: shownTab(tab, tabs, combine) };
 }
 
@@ -88,7 +67,6 @@ export function GitTabs() {
   const available = useVcs((s) => s.available);
   const external = useGitLog((s) => s.logTabs.some((t) => t.id === s.tab && t.readOnly));
   const { tabs, shown } = useGitTabs();
-  const system = useConsoleSystem();
   if (!available && !external) return null;
   return (
     <Tabs
@@ -96,8 +74,8 @@ export function GitTabs() {
       className={styles.headerTabs}
       activeId={shown}
       onSelect={selectGitTab}
-      onClose={(id) => (isSvnUpdateTab(id) ? closeSvnUpdateTab(id) : closeLogTab(id))}
-      aria-label={system === "git" ? "Git" : system === "subversion" ? "Subversion" : tx("Version Control")}
+      onClose={closeLogTab}
+      aria-label="Git"
       panelIdPrefix="openidea-git"
       items={tabItems(tabs)}
     />
@@ -141,14 +119,8 @@ export function GitToolWindow() {
         <StashContent tab={shown} toolWindow="git" />
       ) : shown === "console" ? (
         <ConsoleView />
-      ) : shown === "incoming" ? (
-        <SvnIncomingPanel />
       ) : shown === "worktrees" ? (
         <WorktreesPanel className={styles.worktrees} listClassName={styles.worktreeList} />
-      ) : shown === "svnInfo" ? (
-        <SvnWorkingCopiesPanel />
-      ) : isSvnUpdateTab(shown) ? (
-        <SvnUpdateInfo key={shown} id={shown} />
       ) : null}
       {keptLog && (
         <div ref={logHost} className={clsx(styles.logHost, !logShown && styles.logHidden)} inert={!logShown}>

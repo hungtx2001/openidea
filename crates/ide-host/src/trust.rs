@@ -17,50 +17,9 @@ pub struct TrustDecisions {
 pub struct TrustStore {
     file: PathBuf,
     state: Mutex<IdeResult<TrustDecisions>>,
-    /// Folders trusted for this process only, by the client that started it ([`TRUSTED_ROOT_ENV`]).
+    /// Folders trusted for this process only, by the `--project` flag of the web server.
     inherited: Mutex<Vec<PathBuf>>,
-    remote_file: PathBuf,
-    remote: Mutex<IdeResult<RemoteDecisions>>,
 }
-
-/// This machine's decisions about remote projects, by location (see [`TrustStore::remote_decision`]).
-#[derive(Clone, Default, Serialize, Deserialize)]
-struct RemoteDecisions {
-    trusted: Vec<String>,
-    restricted: Vec<String>,
-    /// Folders trusted with everything under them (Trust Folder), per target.
-    #[serde(default)]
-    locations: Vec<RemoteLocation>,
-}
-
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct RemoteLocation {
-    target: String,
-    folder: String,
-}
-
-/// The key of a remote project's decisions: `[<target>,"<root>"]`, as `serde_json` writes the
-/// `(target, root)` tuple (the format of earlier versions). `target` is the target's JSON.
-pub fn remote_key(target: &str, root: &str) -> String {
-    format!("[{target},{}]", serde_json::to_string(root).unwrap_or_default())
-}
-
-/// The folder Trust Folder trusts for remote project `root`: its parent (`/`-separated).
-fn remote_parent(root: &str) -> Option<&str> {
-    let root = root.trim_end_matches('/');
-    let (parent, _) = root.rsplit_once('/')?;
-    Some(if parent.is_empty() { "/" } else { parent })
-}
-
-fn remote_under(root: &str, folder: &str) -> bool {
-    let root = root.trim_end_matches('/');
-    let folder = folder.trim_end_matches('/');
-    root == folder || root.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
-}
-
-/// Set by the desktop when it starts the server in a dev container of a folder the user trusts
-/// there: the project folder in the container, trusted without asking again. Never persisted.
-pub const TRUSTED_ROOT_ENV: &str = "OPENIDEA_TRUSTED_ROOT";
 
 impl TrustStore {
     pub fn load(config: &Path, data: &Path) -> Self {
@@ -78,64 +37,7 @@ impl TrustStore {
             }
             Err(e) => Err(e.into()),
         };
-        let remote_file = data.join("remote-project-trust.json");
-        let remote = match std::fs::read(&remote_file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| IdeError::invalid(e.to_string())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(RemoteDecisions::default()),
-            Err(e) => Err(e.into()),
-        };
-        Self { file, state: Mutex::new(state), inherited: Mutex::default(), remote_file, remote: Mutex::new(remote) }
-    }
-
-    /// The decision made on this machine for the remote project `root` of `target` (the
-    /// target's JSON; `None`: none yet). Commands a remote window runs here follow it, not the
-    /// server's own trust. A project under a trusted folder of the same target is trusted.
-    pub fn remote_decision(&self, target: &str, root: &str) -> IdeResult<Option<bool>> {
-        let remote = self.remote.lock().clone()?;
-        let location = remote_key(target, root);
-        Ok(if remote.restricted.contains(&location) {
-            Some(false)
-        } else if remote.trusted.contains(&location)
-            || remote.locations.iter().any(|l| l.target == target && remote_under(root, &l.folder))
-        {
-            Some(true)
-        } else {
-            None
-        })
-    }
-
-    /// Records the decision for remote project `root` of `target`; `folder` also trusts its
-    /// parent folder (Trust Folder).
-    pub fn decide_remote(&self, target: &str, root: &str, trusted: bool, folder: bool) -> IdeResult<()> {
-        let location = remote_key(target, root);
-        let mut state = self.remote.lock();
-        let mut next = state.clone()?;
-        next.trusted.retain(|l| *l != location);
-        next.restricted.retain(|l| *l != location);
-        if trusted { &mut next.trusted } else { &mut next.restricted }.push(location);
-        if trusted
-            && folder
-            && let Some(parent) = remote_parent(root)
-        {
-            let parent = RemoteLocation { target: target.to_owned(), folder: parent.to_owned() };
-            if !next.locations.contains(&parent) {
-                next.locations.push(parent);
-            }
-        }
-        persist(&self.remote_file, &next)?;
-        *state = Ok(next);
-        Ok(())
-    }
-
-    /// Forgets trusted folder `folder` of `target` (Remove Trusted Location in a remote window).
-    pub fn remove_remote_location(&self, target: &str, folder: &str) -> IdeResult<()> {
-        let mut state = self.remote.lock();
-        let mut next = state.clone()?;
-        let folder = folder.trim_end_matches('/');
-        next.locations.retain(|l| l.target != target || l.folder.trim_end_matches('/') != folder);
-        persist(&self.remote_file, &next)?;
-        *state = Ok(next);
-        Ok(())
+        Self { file, state: Mutex::new(state), inherited: Mutex::default() }
     }
 
     pub fn decisions(&self) -> IdeResult<TrustDecisions> {
@@ -143,7 +45,7 @@ impl TrustStore {
     }
 
     /// Re-reads persisted `project-trust.json` from disk so trust revocations made by another
-    /// OpenIDEA process (e.g. desktop revoking trust while `--scheduler` or `--daemon` runs)
+    /// OpenIDEA process (e.g. desktop revoking trust while `openidea-server` runs)
     /// take effect immediately before scheduled execution.
     pub fn reload(&self) -> IdeResult<()> {
         let loaded = match std::fs::read(&self.file) {
@@ -182,7 +84,7 @@ impl TrustStore {
         Ok(true)
     }
 
-    /// Trusts `path` for this process without recording a decision (see [`TRUSTED_ROOT_ENV`]).
+    /// Trusts `path` for this process without recording a decision.
     pub fn inherit(&self, path: &Path) -> IdeResult<()> {
         let root = dunce::canonicalize(path)?;
         let mut inherited = self.inherited.lock();
@@ -314,25 +216,11 @@ impl crate::Host {
             crate::xcode_env::apply(&project);
             project.repos();
             if trusted {
-                if let Some(cmd) = self.environment.project_opened(&project.root, &project.sink) {
-                    self.environment.spawn_post_start(cmd, project.root.clone(), project.sink.clone());
-                }
                 self.environment.direnv_opened(&project.root, &project.sink);
-                {
-                    let p = project.clone();
-                    self.runtime.spawn_blocking(move || {
-                        crate::github_auth::apply_to_project(&p);
-                    });
-                }
                 project.lsp.set_execution_allowed(true);
                 project.lsp.prewarm_java_configuration();
             } else {
-                self.environment.project_closed();
                 self.environment.direnv_closed(&project.root);
-                crate::github_auth::clear_project_env(&project);
-                project.flutter.stop();
-                project.devtools.stop();
-                project.widget_preview.stop();
                 self.processes.kill_project(&project.root);
                 let windows: Vec<_> = self
                     .projects
@@ -349,7 +237,6 @@ impl crate::Host {
                 }
             }
             project.lsp.reconfigure().await;
-            crate::ops::sdk::container_python::ensure(self, &project);
             project.sink.emit(ide_core::IdeEvent::ProjectTrustChanged { root: project.root.clone().into(), trusted });
         }
         Ok(())
@@ -383,46 +270,5 @@ impl TrustStore {
         let trusted = self.trusted(&root)?;
         let state = self.decisions()?;
         Ok(TrustStatus { decided: trusted || state.restricted.contains(&root), root: root.into(), trusted })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-
-    #[test]
-    fn remote_project_decisions_are_kept_on_this_machine() {
-        let tmp = tempfile::tempdir().unwrap();
-        let load = || super::TrustStore::load(&tmp.path().join("config"), &tmp.path().join("data"));
-        let store = load();
-        let target = r#"{"kind":"ssh","config":"box"}"#;
-        assert_eq!(store.remote_decision(target, "/srv/app").unwrap(), None);
-        store.decide_remote(target, "/srv/app", true, false).unwrap();
-        assert_eq!(store.remote_decision(target, "/srv/app").unwrap(), Some(true));
-        assert_eq!(store.remote_decision(target, "/srv/other").unwrap(), None);
-        store.decide_remote(target, "/srv/app", false, false).unwrap();
-        assert_eq!(load().remote_decision(target, "/srv/app").unwrap(), Some(false));
-    }
-
-    #[test]
-    fn trusting_a_remote_folder_trusts_the_projects_under_it_on_that_target() {
-        let tmp = tempfile::tempdir().unwrap();
-        let load = || super::TrustStore::load(&tmp.path().join("config"), &tmp.path().join("data"));
-        let store = load();
-        let target = r#"{"kind":"ssh","config":"box"}"#;
-        let other = r#"{"kind":"ssh","config":"other"}"#;
-        store.decide_remote(target, "/srv/work/app", true, true).unwrap();
-        let store = load();
-        assert_eq!(store.remote_decision(target, "/srv/work/api").unwrap(), Some(true));
-        assert_eq!(store.remote_decision(target, "/srv/work/a/b").unwrap(), Some(true));
-        assert_eq!(store.remote_decision(target, "/srv/workshop").unwrap(), None);
-        assert_eq!(store.remote_decision(other, "/srv/work/api").unwrap(), None);
-        // An explicit Don't Trust of a project under it still wins.
-        store.decide_remote(target, "/srv/work/api", false, false).unwrap();
-        assert_eq!(store.remote_decision(target, "/srv/work/api").unwrap(), Some(false));
-        store.remove_remote_location(target, "/srv/work/").unwrap();
-        assert_eq!(load().remote_decision(target, "/srv/work/lib").unwrap(), None);
-        assert_eq!(load().remote_decision(target, "/srv/work/app").unwrap(), Some(true));
-        store.decide_remote(target, "/app", true, true).unwrap();
-        assert_eq!(store.remote_decision(target, "/anything").unwrap(), Some(true));
     }
 }

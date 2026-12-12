@@ -1,11 +1,9 @@
 /** Status bar widget listing language servers, with a popup to stop, restart or configure them. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { getAction, executeAction } from "@/platform/actions";
-import { BarButton, Button, Icon, IconButton, Popup, T, fileIconName } from "@/ui";
+import { BarButton, Icon, IconButton, Popup, T, fileIconName } from "@/ui";
 import { useEditorRegistry } from "@/editor/api";
 import { call, commands, isTauri, type ServerId } from "@/platform/ipc";
-import { downloadJdkActions } from "@/platform/jdk";
 import { relativePath, useProject } from "@/platform/project";
 import {
   STATUS_LABEL,
@@ -19,7 +17,6 @@ import {
 } from "./servers";
 import styles from "./ServerStatus.module.css";
 import { tx } from "@/platform/i18n";
-import { useToolUpdates } from "@/workbench/contributions";
 
 export function ServerStatus() {
   const map = useServers((s) => s.servers);
@@ -49,22 +46,15 @@ export function ServerStatus() {
   const others = servers.filter((s) => !ids?.has(s.id));
   const summary = serversSummary(current.length ? current : servers);
   const currentSummary = current.length ? summary : null;
-  // features/tools owns installing; without it, fall back to the manual hint text.
-  const canInstall = !!getAction("tools.install");
-  const canConfigure = !!getAction("tools.languageServers");
-  const latestVersions = useToolUpdates((s) => s.latest);
-  // Installed servers with a newer version; the same tool can back several servers.
-  const updatable = canInstall ? servers.filter((s) => latestVersions[s.name]) : [];
   const label = currentSummary ? tx`Language servers: ${currentSummary.text}` : tx("Language servers");
-  const updateLabel = updatable.length ? tx("Language server updates are available") : undefined;
   if (!root && !servers.length) return null;
   return (
     <>
       <BarButton
         ref={ref}
         aria-expanded={open}
-        aria-label={updateLabel ? `${label}. ${updateLabel}` : label}
-        tooltip={updatable.length ? "Language server updates are available" : "Language servers"}
+        aria-label={label}
+        tooltip="Language servers"
         onClick={() => setOpen((v) => !v)}
       >
         <span className={styles.widgetIcons} aria-hidden>
@@ -72,7 +62,6 @@ export function ServerStatus() {
           <Icon name={current.length && active ? fileIconName(active.path) : "file-json"} size={14} />
           {summary && <span className={clsx(styles.dot, styles.indicator, styles[summary.tone])} />}
         </span>
-        {updateLabel && <Icon name="update-available" size={12} className={styles.updateBadge} />}
       </BarButton>
       <Popup
         open={open}
@@ -95,9 +84,6 @@ export function ServerStatus() {
                 </div>
               )}
               {entries.map((s) => {
-                // jdtls without a JDK new enough to run it: "Download JDK 25".
-                const [jdkFix] = s.status === "misconfigured" ? downloadJdkActions(s.message) : [];
-                const latest = latestVersions[s.name];
                 return (
                   <div key={s.id} className={styles.server}>
                     <div className={styles.line}>
@@ -111,73 +97,21 @@ export function ServerStatus() {
                       <span className={styles.name}>{serverLabel(s)}</span>
                       <span className={styles.status}>{STATUS_LABEL[s.status]}</span>
                       <span className={styles.spacer} />
-                      {jdkFix ? (
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            setOpen(false);
-                            jdkFix.run();
-                          }}
-                        >
-                          {jdkFix.label}
-                        </Button>
-                      ) : (
-                        <>
-                          {latest && updatable.includes(s) && (
-                            <Button
-                              size="small"
-                              aria-label={tx`Update ${s.name}`}
-                              title={tx`Version ${latest} is available.`}
-                              onClick={() => {
-                                setOpen(false);
-                                void executeAction("tools.install", s.name);
-                              }}
-                            >
-                              <T>Update</T>
-                            </Button>
-                          )}
-                          {s.status === "missing" && canInstall && (
-                            <Button
-                              size="small"
-                              aria-label={tx`Install ${s.name}`}
-                              onClick={() => {
-                                setOpen(false);
-                                void executeAction("tools.install", s.name);
-                              }}
-                            >
-                              <T>Install</T>
-                            </Button>
-                          )}
-                          {canStop(s.status) && (
-                            <IconButton
-                              icon="stop"
-                              size="small"
-                              title={tx`Stop ${serverLabel(s)}`}
-                              onClick={() => void stopServer(s.id)}
-                            />
-                          )}
-                          {/* A missing server may have been installed outside the IDE since; restarting looks for it again. */}
-                          <IconButton
-                            icon="refresh"
-                            size="small"
-                            title={
-                              s.status === "missing" ? tx`Check for ${s.name} again` : tx`Restart ${serverLabel(s)}`
-                            }
-                            onClick={() => void restartServer(s.id)}
-                          />
-                        </>
-                      )}
-                      {canConfigure && (
+                      {canStop(s.status) && (
                         <IconButton
-                          icon="settings"
+                          icon="stop"
                           size="small"
-                          title={tx`Configure ${serverLabel(s)}…`}
-                          onClick={() => {
-                            setOpen(false);
-                            void executeAction("tools.languageServers", s.name);
-                          }}
+                          title={tx`Stop ${serverLabel(s)}`}
+                          onClick={() => void stopServer(s.id)}
                         />
                       )}
+                      {/* A missing server may have been installed outside the IDE since; restarting looks for it again. */}
+                      <IconButton
+                        icon="refresh"
+                        size="small"
+                        title={s.status === "missing" ? tx`Check for ${s.name} again` : tx`Restart ${serverLabel(s)}`}
+                        onClick={() => void restartServer(s.id)}
+                      />
                     </div>
                     {(s.languages.length > 0 || s.root) && (
                       <div className={styles.meta}>

@@ -1,7 +1,6 @@
 /** Opens file locations printed in run output (resolving relative and bare names). */
 import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
 import { editorService, notifications } from "@/workbench/contributions";
 import { streamSearch } from "@/platform/textSearch";
 import { useBuildModel } from "@/platform/buildModel";
@@ -9,7 +8,6 @@ import { joinPath, type FileTarget } from "./links";
 import { scopeToRunModule } from "./moduleScope";
 import { findRubyTest } from "./rubyTests";
 import { tx } from "@/platform/i18n";
-import { openCodeLocation } from "@/editor/api";
 
 async function exists(path: string): Promise<boolean> {
   const slash = path.lastIndexOf("/");
@@ -38,14 +36,7 @@ async function declaresPackage(path: string, pkg: string): Promise<boolean> {
 }
 
 async function indexedNamedPaths(name: string, module?: string | null): Promise<string[]> {
-  const remote = useRemote.getState().session;
-  // Older remote servers only have fuzzy search: request the whole inventory before filtering.
-  const found =
-    remote && !remote.commands.includes("find_files_named")
-      ? (await call(commands.findFiles(name, (await call(commands.indexStatus())).files)))
-          .filter((h) => h.relPath.split("/").pop() === name)
-          .map((h) => h.path)
-      : await call(commands.findFilesNamed(name));
+  const found = await call(commands.findFilesNamed(name));
   // A multi-module build compiles the same class in several modules; the run only has the
   // one on its classpath, so its module's folder decides before the name does.
   const build = useBuildModel.getState();
@@ -125,18 +116,8 @@ export function runDirectory(cwd: string | null | undefined): string {
  * `cwd` resolves relative paths; `module` is the run configuration's owning module (RunConfig
  * `module`), which picks between same-named files of a multi-module build.
  */
-export async function resolveTarget(
-  target: FileTarget,
-  cwd: string,
-  module?: string | null,
-  container?: string | null,
-): Promise<string | null> {
+export async function resolveTarget(target: FileTarget, cwd: string, module?: string | null): Promise<string | null> {
   if (target.resolve === "pythonModule") return findPythonModule(target.path, cwd, module);
-  // An absolute path a container printed: the project folder it mounts or the copy of its
-  // libraries. A file of this machine or of the same name elsewhere would be another file.
-  if (container && target.resolve === "path" && target.path.startsWith("/")) {
-    return call(commands.runContainerPath(target.path, container)).catch(() => null);
-  }
   if (target.resolve === "path") {
     const candidate = joinPath(cwd, target.path);
     if (await exists(candidate)) return candidate;
@@ -182,14 +163,7 @@ export async function declarationLine(path: string, test: string[], django = fal
   }
 }
 
-/** `container`: the Docker / Compose run target the output came from (`containerTarget`). */
-export async function openTarget(
-  target: FileTarget,
-  cwd: string,
-  focus = true,
-  module?: string | null,
-  container?: string | null,
-): Promise<void> {
+export async function openTarget(target: FileTarget, cwd: string, focus = true, module?: string | null): Promise<void> {
   if (!isTauri()) return;
   if (target.resolve === "rubyTest") {
     const site = target.className
@@ -208,7 +182,7 @@ export async function openTarget(
     await editorService().openFile(site.path, { selection: { line: site.line - 1, col: 0 }, focus });
     return;
   }
-  const path = await resolveTarget(target, cwd, module, container);
+  const path = await resolveTarget(target, cwd, module);
   if (!path && target.className) {
     // A library or JDK frame without sources: nothing to open, which is no error.
     notifications().notify({
@@ -234,9 +208,7 @@ export async function openTarget(
     target.line ??
     (target.test ? await declarationLine(path, target.test, target.resolve === "pythonModule") : undefined);
   const selection = line ? { line: line - 1, col: Math.max(0, (target.col ?? 1) - 1) } : undefined;
-  // The copy of a container's library opens read-only, like External Libraries.
-  if (container) await openCodeLocation(path, selection, { focus });
-  else await editorService().openFile(path, { selection, focus });
+  await editorService().openFile(path, { selection, focus });
 }
 
 export async function openUrl(url: string): Promise<void> {

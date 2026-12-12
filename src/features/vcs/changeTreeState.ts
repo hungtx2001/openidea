@@ -4,10 +4,8 @@
  * size: it is a preference of the view, not part of the project's settings.
  */
 
-import type { RemoteTarget } from "@/bindings";
-
-export function changeTreeKey(root: string | null, tree: "commit" | "local" | "dialog", target: RemoteTarget | null) {
-  return root && tree !== "dialog" ? `openidea.vcs.changeTree.${tree}:${JSON.stringify([target, root])}` : null;
+export function changeTreeKey(root: string | null, tree: "commit" | "local" | "dialog") {
+  return root && tree !== "dialog" ? `openidea.vcs.changeTree.${tree}:${root}` : null;
 }
 
 /** Groups that start collapsed when nothing was remembered, as IDEA opens a project. */

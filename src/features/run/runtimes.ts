@@ -6,7 +6,6 @@
  */
 import { validateLanguages } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
-import { withRunTarget } from "@/platform/runTargetSelection";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { isWindows } from "./jvmTypes";
 import { projectJavaLauncher, type LocatedTool, type ToolEnv } from "./producers";
@@ -136,23 +135,10 @@ export async function toolEnv(
   python: boolean,
   php = false,
 ): Promise<ToolEnv> {
-  const targetFor = (command: string) =>
-    withRunTarget({ command, kind: command } as import("@/bindings").RunConfig).target;
-  const targetTools = new Set(
-    names.filter(
-      (n) =>
-        ["php", "node", "npm", "npx", "pnpm", "yarn", "bun", "tsx", "ts-node"].includes(n) &&
-        targetFor(n === "tsx" || n === "ts-node" ? "node" : n),
-    ),
-  );
-  const phpTarget = php && targetFor("php");
   const [tools, py, phpInterpreter, markers] = await Promise.all([
-    locateTools(
-      names.filter((n) => !targetTools.has(n)),
-      file,
-    ),
+    locateTools(names, file),
     python ? projectPython(file) : Promise.resolve(null),
-    phpTarget ? Promise.resolve("php") : php ? projectPhp() : Promise.resolve(null),
+    php ? projectPhp() : Promise.resolve(null),
     names.includes("deno") || names.includes("bun")
       ? rootMarkers(root, file)
       : Promise.resolve({ deno: false, bun: false }),

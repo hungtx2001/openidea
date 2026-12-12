@@ -1039,11 +1039,6 @@ function ModulesSection() {
                       }),
                   },
                   { label: tx("Add Module Overrides…"), icon: "module", run: () => void addModule() },
-                  {
-                    label: tx("Import Module from Existing Sources…"),
-                    icon: "folder-open",
-                    run: () => void executeAction("maven.importExternal"),
-                  },
                   { kind: "separator" },
                   { kind: "header", label: tx("Framework") },
                   ...FACET_KINDS.map((kind) => ({

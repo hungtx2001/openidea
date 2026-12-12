@@ -68,16 +68,11 @@ const HINTS = new Set(["showHint"]);
 const ERRORS = new Set(["showError"]);
 const NOTIFY = new Set(["notify"]);
 
-/** Code templates shown as written, and the in-memory backends of plain-browser development. */
+/** In-memory backends of plain-browser development. */
 const UNCHECKED_FILES = new Set([
   // Pre-module failure UI carries its own English/Chinese text when catalogs cannot load.
   "public/boot.js",
   "src/editor/core/backend.ts",
-  "src/features/tools/backend.ts",
-  "src/features/templates/files/builtins.ts",
-  "src/features/templates/live/builtins.ts",
-  "src/features/templates/live/surrounders.ts",
-  "src/features/templates/postfix/model.ts",
 ]);
 
 /** Entries for text the code assembles from parts, which no literal spells out. */

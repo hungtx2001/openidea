@@ -6,19 +6,16 @@ import { provideProjectTrustPrompt } from "@/platform/projectTrust";
 import { useProject } from "@/platform/project";
 import { WorkspaceDialogHost, showWorkspaceDialog } from "../WorkspaceDialog";
 import { openProjectWithPolicy } from "../windows";
-import { openRemoteProject } from "@/workbench/projectWindow";
 
 vi.mock("../windows", () => ({ openProjectWithPolicy: vi.fn(async () => {}) }));
 const remote = vi.hoisted(() => ({ session: null as null | { target: { kind: "ssh"; config: string } } }));
 vi.mock("@/platform/remote", () => ({ isRemoteWindow: () => !!remote.session, useRemote: { getState: () => remote } }));
-vi.mock("@/workbench/projectWindow", () => ({ openRemoteProject: vi.fn(async () => true) }));
 // The folder chooser of the host the window's commands run on (the remote machine in a remote window).
 vi.mock("@/platform/choosePath", () => ({ choosePaths: vi.fn(async () => []), choosePath: vi.fn(async () => null) }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.mocked(openProjectWithPolicy).mockClear();
-  vi.mocked(openRemoteProject).mockClear();
   remote.session = null;
   vi.mocked(choosePaths).mockReset();
   vi.spyOn(commands, "projectTrustStatus").mockResolvedValue({
@@ -178,22 +175,6 @@ it("uses the shared opening policy after creation from an already open project",
   fireEvent.click(screen.getByRole("button", { name: /^Create$/ }));
   await waitFor(() => expect(openProjectWithPolicy).toHaveBeenCalledWith("/work/full"));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-});
-
-it("opens a workspace created in a remote window on that window's host (#9085)", async () => {
-  remote.session = { target: { kind: "ssh", config: "box" } };
-  useProject.setState({
-    project: { root: "/srv/app", name: "app", trusted: true, isGit: false, settings: {} },
-    settings: {},
-  } as never);
-  vi.spyOn(commands, "workspaceCreate").mockResolvedValue({ status: "ok", data: "/srv/workspace" });
-  showWorkspaceDialog("create");
-  render(<WorkspaceDialogHost />);
-  expect(screen.getByLabelText("Workspace location")).toHaveValue("/srv/workspace");
-  fireEvent.click(screen.getByRole("button", { name: /^Create$/ }));
-  await waitFor(() => expect(openRemoteProject).toHaveBeenCalledWith({ kind: "ssh", config: "box" }, "/srv/workspace"));
-  expect(commands.workspaceCreate).toHaveBeenCalledWith("/srv/workspace", "Workspace", ["/srv/app"]);
-  expect(openProjectWithPolicy).not.toHaveBeenCalled();
 });
 
 it("retains the form and linked folders when saving fails", async () => {

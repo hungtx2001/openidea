@@ -25,68 +25,6 @@ pub struct VcsSettings {
     pub issue_navigation: Vec<IssueLink>,
     /// Directory Mappings: repository roots added to or excluded from the detected ones.
     pub mappings: VcsMappings,
-    /// Settings › Version Control › GitHub: per-project GitHub CLI account selection.
-    pub github: GithubSettings,
-    /// Settings › Version Control › Subversion.
-    pub svn: SvnSettings,
-}
-
-/// Settings › Version Control › Subversion (`vcs.svn`).
-/// Branch and tag URL layout configured for one Subversion repository.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct SvnBranchConfig {
-    /// Trunk URL (e.g. `https://svn.example.com/repos/project/trunk`).
-    pub trunk_url: String,
-    /// Folders holding branches/tags (e.g. `["https://svn.example.com/repos/project/branches"]`).
-    pub branch_locations: Vec<String>,
-}
-
-/// Settings › Version Control › Subversion (`vcs.svn`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct SvnSettings {
-    /// Path to the svn executable; empty = auto-detect.
-    pub executable: String,
-    /// Run svn as if in a terminal: its password, passphrase and certificate prompts open
-    /// dialogs. Off, svn runs with `--non-interactive` and a rejected login asks once.
-    pub interactive: bool,
-    /// Pass `--config-dir config_dir` to every svn command.
-    pub use_custom_config_dir: bool,
-    pub config_dir: String,
-    /// Configured trunk/branch locations keyed by normalized repository root URL or WC root.
-    pub branch_configurations: std::collections::BTreeMap<String, SvnBranchConfig>,
-    /// Get from VCS › Subversion's repository locations (IntelliJ's `SvnApplicationSettings`
-    /// checkout URLs), newest first. Global only.
-    pub checkout_urls: Vec<String>,
-    /// URLs typed into New Repository Location / Edit Location URL, newest first (at most 20).
-    /// Global only.
-    pub typed_urls: Vec<String>,
-}
-
-impl Default for SvnSettings {
-    /// Interactive except on Windows: svn there asks on the console, which an IDE's child
-    /// process has hidden, so a prompt could not be answered (not verified on Windows yet).
-    fn default() -> Self {
-        Self {
-            executable: String::new(),
-            interactive: !cfg!(windows),
-            use_custom_config_dir: false,
-            config_dir: String::new(),
-            branch_configurations: std::collections::BTreeMap::new(),
-            checkout_urls: Vec::new(),
-            typed_urls: Vec::new(),
-        }
-    }
-}
-
-/// Settings › Version Control › GitHub (`vcs.github`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct GithubSettings {
-    /// GitHub CLI (`gh`) account login on `github.com` explicitly chosen for this project.
-    /// Empty means automatic (`gh`'s own active account, with no `GH_TOKEN` injected).
-    pub account: String,
 }
 
 /// Directory Mappings on top of repository detection. Paths are relative to the project
@@ -130,8 +68,6 @@ impl Default for VcsSettings {
             shelf: ShelfSettings::default(),
             issue_navigation: Vec::new(),
             mappings: VcsMappings::default(),
-            github: GithubSettings::default(),
-            svn: SvnSettings::default(),
         }
     }
 }
@@ -511,8 +447,6 @@ impl Default for ConsoleSettings {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RunSettings {
-    /// Target for configurations without an explicit target. Empty = local.
-    pub default_target: String,
     pub confirm_rerun: bool,
     /// Ask before closing a Run tab whose process is still running.
     pub confirm_terminate: bool,
@@ -526,7 +460,6 @@ pub struct RunSettings {
 impl Default for RunSettings {
     fn default() -> Self {
         Self {
-            default_target: String::new(),
             confirm_rerun: true,
             confirm_terminate: true,
             show_on_start: true,

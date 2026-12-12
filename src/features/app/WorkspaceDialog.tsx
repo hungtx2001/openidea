@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { call, commands, isCancelled, nextRequestId, type ProjectDiscovery, type RequestId } from "@/platform/ipc";
 import { choosePath, choosePaths } from "@/platform/choosePath";
-import { useRemote } from "@/platform/remote";
-import { openRemoteProject } from "@/workbench/projectWindow";
 import { confirmProjectTrust } from "@/platform/projectTrust";
 import { basename, dirname, useProject } from "@/platform/project";
 import { tx } from "@/platform/i18n";
@@ -97,10 +95,7 @@ function WorkspaceDialog({ mode, onClose }: { mode: "create" | "manage"; onClose
       const included = adding.trim() ? [...new Set([...projects, adding.trim()])] : projects;
       if (mode === "create") {
         const root = await call(commands.workspaceCreate(path.trim(), name.trim(), included));
-        // Created on this window's host: a remote window opens it there too.
-        const remote = useRemote.getState().session;
-        if (remote) await openRemoteProject(remote.target, root);
-        else await openProjectWithPolicy(root);
+        await openProjectWithPolicy(root);
       } else {
         for (const path of included.filter((p) => !workspace?.projects.includes(p))) {
           // oxlint-disable-next-line no-await-in-loop -- trust prompts are modal and must not stack for multiple paths

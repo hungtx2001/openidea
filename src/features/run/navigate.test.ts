@@ -91,28 +91,6 @@ describe("Django test modules without a reported file", () => {
   });
 });
 
-describe("paths printed in a container", () => {
-  const at = (path: string) => ({ path, line: 3, resolve: "path" as const });
-
-  it("open the mounted project file or the copied library, not any file of that name", async () => {
-    expect(await resolveTarget(at("/app/pkg/main.py"), "/p", null, "web")).toBe("/p/pkg/main.py");
-    expect(await resolveTarget(at("/usr/lib/site-packages/requests/api.py"), "/p", null, "web")).toBe(
-      "/snap/fs/usr/lib/site-packages/requests/api.py",
-    );
-  });
-
-  it("never open a host file or a same-named project file instead", async () => {
-    // Not copied (the standard library), or another target's run: nothing, not /p/pkg/__init__.py.
-    expect(await resolveTarget(at("/usr/local/lib/python3.12/json/__init__.py"), "/p", null, "web")).toBeNull();
-    expect(await resolveTarget(at("/app/pkg/main.py"), "/p", null, "worker")).toBeNull();
-    // A local run keeps the host file and the name search.
-    expect(await resolveTarget(at("/usr/lib/site-packages/requests/api.py"), "/p")).toBe(
-      "/usr/lib/site-packages/requests/api.py",
-    );
-    expect(await resolveTarget(at("/usr/local/lib/python3.12/json/__init__.py"), "/p")).toBe("/p/pkg/__init__.py");
-  });
-});
-
 describe("JVM stack frame resolution", () => {
   afterEach(() => {
     symbols.list = [];
@@ -151,31 +129,6 @@ describe("JVM stack frame resolution", () => {
       for (const path of [...otherPaths, source]) delete files[path];
     }
   });
-
-  it.each([false, true])(
-    "finds nonstandard package directories beyond the fuzzy limit (old remote: %s)",
-    async (legacy) => {
-      if (legacy)
-        useRemote.setState({
-          session: {
-            target: { kind: "wsl", distro: "Ubuntu" },
-            root: "/p",
-            host: "Ubuntu",
-            os: "linux",
-            commands: ["find_files", "index_status"],
-          },
-        });
-      const others = Array.from({ length: 65 }, (_, i) => `/p/other${i}/Orders.kt`);
-      const source = "/p/special/src/Orders.kt";
-      for (const [i, path] of others.entries()) files[path] = `package other${i}`;
-      files[source] = "package com.example.orders\nfun main() {}";
-      try {
-        expect(await resolveTarget(jvmFrameTarget("com.example.orders.OrdersKt", "Orders.kt", 1), "/p")).toBe(source);
-      } finally {
-        for (const path of [...others, source]) delete files[path];
-      }
-    },
-  );
 
   it("library classes open the language server's source, else nothing", async () => {
     expect(await resolveTarget(jvmFrameTarget("java.util.ArrayList", "ArrayList.java", 427), "/p")).toBeNull();

@@ -1,5 +1,5 @@
 use crate::events::{TauriSink, coalescing_sink};
-use ide_core::{EventSink, IdeEvent, IdeResult, SharedSink};
+use ide_core::{IdeResult, SharedSink};
 use ide_language::{LanguageRegistry, Syntax};
 use ide_workspace::RecentProjects;
 use std::path::Path;
@@ -17,10 +17,6 @@ pub struct AppState {
     pub startup: Startup,
     pub updates: crate::updates::Updates,
     pub recent: RecentProjects,
-    /// Credential prompts of `ssh` / `git` child processes (`None` if it failed to start).
-    pub askpass: Option<ide_ssh::askpass::AskpassServer>,
-    /// Remote development connections, by window label.
-    pub remote_dev: crate::remote_dev::Connections,
     /// Broadcasts to every window.
     pub sink: SharedSink,
 }
@@ -68,8 +64,6 @@ impl AppState {
             tracing::warn!(?local_data_dir, %error, "cannot create local data directory");
         }
         tracing::info!(?data_dir, ?local_data_dir, "application data directories");
-        // Saved git HTTPS credentials (askpass answers them silently).
-        ide_ssh::git_creds::init(data_dir.join("git-credentials.json"));
         // A newly chosen local-data directory from Settings › System Settings ›
         // Caches: the previous tree moves first, so a pending invalidation still
         // wipes what was just moved.
@@ -108,23 +102,14 @@ impl AppState {
                 }),
                 owner: Self::owner_window,
                 runtime,
-                project_environment: false,
             })
             .with_local_desktop()
-            .with_subversion(true)
             .with_global_sink(global_sink.clone()),
         );
-        let askpass = start_askpass(&app);
-        if let Some(server) = &askpass {
-            // An encrypted SSH key's passphrase is asked for in the same dialog as `ssh`'s.
-            host.ssh.set_auth_prompt(server.prompter());
-        }
         Ok(Self {
             recent: RecentProjects::load(&config_dir),
             updates: Default::default(),
-            askpass,
             sink: global_sink,
-            remote_dev: crate::remote_dev::Connections::default(),
             host,
             startup: Startup {
                 process_to_main,
@@ -161,9 +146,6 @@ impl AppState {
     pub fn open_project(&self, window: &str, root: &Path) -> IdeResult<Arc<Project>> {
         let project = self.host.open_project(window, root)?;
         self.record_project(&project)?;
-        // Drop the remote connection only once the local project is actually open.
-        // A failed open leaves the window on the host it is still routing to.
-        self.remote_dev.disconnect(window);
         Ok(project)
     }
 
@@ -176,14 +158,12 @@ impl AppState {
     /// Opens `window` for editing the loose file `file` (LightEdit); not a recent project.
     pub fn open_light(&self, window: &str, file: &Path) -> IdeResult<Arc<Project>> {
         let project = self.host.open_light(window, file)?;
-        self.remote_dev.disconnect(window);
         Ok(project)
     }
 
     /// LightEdit without a file (File › New File from a welcome window).
     pub fn open_light_empty(&self, window: &str) -> IdeResult<Arc<Project>> {
         let project = self.host.open_light_empty(window)?;
-        self.remote_dev.disconnect(window);
         Ok(project)
     }
 
@@ -191,7 +171,6 @@ impl AppState {
     /// command), so it must not wait for the project's workers to shut down.
     pub fn close_project(&self, window: &str) {
         crate::system_notifications::clear_window(window);
-        self.remote_dev.disconnect(window);
         self.host.close_project_detached(window);
     }
 }
@@ -226,42 +205,4 @@ fn system_ui_language() -> Option<String> {
         .into_iter()
         .filter_map(|key| std::env::var(key).ok())
         .find(|value| !value.is_empty())
-}
-
-/// Serves askpass prompts to the focused window and routes `git`'s prompts there.
-fn start_askpass(app: &AppHandle) -> Option<ide_ssh::askpass::AskpassServer> {
-    let exe = std::env::current_exe().ok()?;
-    let handle = app.clone();
-    let on_prompt = Arc::new(move |p: ide_ssh::askpass::AskpassPrompt| {
-        // A focused Settings window shows the prompt itself (Test Connection asks for a key's
-        // passphrase there); other auxiliary windows hand it to their project window.
-        let window = crate::windows::target_window(&handle).map(|w| match crate::windows::auxiliary(w.label()) {
-            Some((crate::windows::AuxKind::Settings, _)) => w.label().to_owned(),
-            _ => AppState::owner_window(w.label()).to_owned(),
-        });
-        TauriSink { app: handle.clone(), window }.emit(IdeEvent::Askpass {
-            id: p.id,
-            prompt: p.prompt,
-            kind: p.kind,
-            remember: p.remember,
-        });
-    });
-    match ide_ssh::askpass::AskpassServer::start(exe, on_prompt) {
-        Ok(server) => {
-            ide_vcs::set_git_command_observer(
-                ide_ssh::askpass::COMMAND_ENV,
-                Arc::new(|id, success, stderr| {
-                    if let Some(store) = ide_ssh::git_creds::get() {
-                        store.command_finished(id, success, stderr);
-                    }
-                }),
-            );
-            ide_vcs::set_askpass_env(server.env());
-            Some(server)
-        }
-        Err(e) => {
-            tracing::warn!("askpass unavailable: {}", e.message);
-            None
-        }
-    }
 }

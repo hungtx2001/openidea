@@ -1,11 +1,8 @@
 //! `openidea-server`: the headless IDE backend.
 //!
-//! * `--stdio`: JSON-RPC over stdin/stdout for SSH / remote development clients.
-//! * `--attach <project>`: the host's persistent remote development daemon, serving `<project>`.
+//! * `--stdio`: JSON-RPC over stdin/stdout.
 //! * `--web`: HTTP + WebSocket server exposing the full OpenIDEA web interface on a configurable port.
-//! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
-use ide_host::catalogue::TrustClass;
 use ide_host::rpc::{self, Dispatcher};
 use ide_host::web_server::{self, WebServerConfig};
 use ide_host::{Host, HostConfig};
@@ -15,8 +12,6 @@ use std::sync::{Arc, OnceLock};
 
 enum Mode {
     Stdio,
-    #[cfg(unix)]
-    Daemon(PathBuf, ide_host::daemon::BuildId),
 }
 
 fn print_usage() {
@@ -25,8 +20,6 @@ fn print_usage() {
 usage:
   openidea-server --web [options] [<project>]
   openidea-server --stdio
-  openidea-server --attach <project-path>
-  openidea-server --connect <host> <port>
   openidea-server --version
 
 web mode options:
@@ -149,47 +142,8 @@ fn main() {
         print_usage();
         return;
     }
-    if args.first().is_some_and(|a| a == "--connect") {
-        // One forwarded connection (see `ide_host::relay`): stdout carries its bytes.
-        let code = match ide_host::relay::parse_args(&args[1..]).and_then(|(host, port)| {
-            ide_host::relay::relay(&host, port, std::io::stdin(), std::io::stdout().lock())
-                .map_err(|e| format!("cannot connect to {host}:{port}: {e}"))
-        }) {
-            Ok(()) => 0,
-            Err(e) => {
-                eprintln!("{e}");
-                1
-            }
-        };
-        std::process::exit(code);
-    }
 
     let base = server_home();
-    #[cfg(unix)]
-    if args.first().is_some_and(|a| a == "--attach") {
-        let Some(project_path) = args.get(1).filter(|p| !p.is_empty()) else {
-            eprintln!("usage: openidea-server --attach <project-path> [--replace]");
-            std::process::exit(2);
-        };
-        // `--replace`: stop another build's backend that still holds the project.
-        let replace = args.get(2).is_some_and(|a| a == "--replace");
-        let home = dirs::home_dir().unwrap_or_default();
-        let code = match ide_host::daemon::attach(
-            &base,
-            &home,
-            project_path,
-            replace,
-            std::io::stdin(),
-            std::io::stdout().lock(),
-        ) {
-            Ok(()) => 0,
-            Err(e) => {
-                eprintln!("{e}");
-                1
-            }
-        };
-        std::process::exit(code);
-    }
 
     if args.iter().any(|a| a == "--web") {
         let parsed = match parse_web_args(&args) {
@@ -215,16 +169,6 @@ fn main() {
     }
 
     let mode = match args.as_slice() {
-        #[cfg(unix)]
-        [flag, sock, build] if flag == "--daemon" => {
-            let Ok(build) = build.as_bytes().try_into() else {
-                eprintln!("invalid daemon build identifier");
-                std::process::exit(2);
-            };
-            Mode::Daemon(PathBuf::from(sock), build)
-        }
-        #[cfg(not(unix))]
-        [flag, _] if flag == "--attach" => Mode::Stdio,
         _ if args.iter().any(|a| a == "--stdio") => Mode::Stdio,
         _ => {
             print_usage();
@@ -280,106 +224,22 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
         Mode::Stdio => {
             let peer = Arc::new(OnceLock::new());
             let sink_peer = peer.clone();
-            let host = Arc::new(
-                Host::new(HostConfig {
-                    config_dir,
-                    local_data_dir: data_dir.clone(),
-                    data_dir,
-                    languages,
-                    syntax: Arc::default(),
-                    sink_for: Box::new(move |window| rpc::event_sink(sink_peer.clone(), Some(window.to_owned()))),
-                    owner: |w| w,
-                    runtime: tokio::runtime::Handle::current(),
-                    project_environment: true,
-                })
-                // The client answers no svn prompts here: svn runs non-interactively.
-                .with_subversion(false),
-            );
-            inherit_trust(&host);
+            let host = Arc::new(Host::new(HostConfig {
+                config_dir,
+                local_data_dir: data_dir.clone(),
+                data_dir,
+                languages,
+                syntax: Arc::default(),
+                sink_for: Box::new(move |window| rpc::event_sink(sink_peer.clone(), Some(window.to_owned()))),
+                owner: |w| w,
+                runtime: tokio::runtime::Handle::current(),
+            }));
             tracing::info!("openidea-server {} ready", env!("CARGO_PKG_VERSION"));
             let dispatcher = Dispatcher::standard();
             rpc::serve(host.clone(), dispatcher, peer, tokio::io::stdin(), tokio::io::stdout()).await;
             shutdown_all(&host).await;
             0
         }
-        #[cfg(unix)]
-        Mode::Daemon(socket, build) => {
-            let clients = Arc::new(ide_host::clients::Clients::default());
-            let sink_clients = clients.clone();
-            let recent = Arc::new(ide_workspace::RecentProjects::load(&config_dir));
-            let host = Arc::new(
-                Host::new(HostConfig {
-                    config_dir,
-                    local_data_dir: data_dir.clone(),
-                    data_dir,
-                    languages,
-                    syntax: Arc::default(),
-                    sink_for: Box::new(move |window| sink_clients.sink(window.to_owned())),
-                    owner: |w| w,
-                    runtime: tokio::runtime::Handle::current(),
-                    project_environment: true,
-                })
-                // The client answers no svn prompts here: svn runs non-interactively.
-                .with_subversion(false),
-            );
-            inherit_trust(&host);
-            tracing::info!("openidea-server {} daemon ready at {}", env!("CARGO_PKG_VERSION"), socket.display());
-            let mut dispatcher = Dispatcher::standard();
-            add_daemon_commands(&mut dispatcher, &recent);
-            let shutdown = ide_core::CancellationToken::new();
-            let result = ide_host::daemon::serve(
-                &socket,
-                build,
-                host.clone(),
-                dispatcher,
-                clients,
-                shutdown,
-                shutdown_all(&host),
-            )
-            .await;
-            match result {
-                Ok(()) => 0,
-                Err(e) => {
-                    eprintln!("daemon error: {e}");
-                    1
-                }
-            }
-        }
-    }
-}
-
-/// What a daemon answers besides the project commands: the projects opened on this host.
-#[cfg(unix)]
-fn add_daemon_commands(dispatcher: &mut Dispatcher, recent: &Arc<ide_workspace::RecentProjects>) {
-    use ide_core::IdeError;
-    let listing = recent.clone();
-    dispatcher.add("recent_projects", TrustClass::Always, move |_| {
-        let recent = listing.clone();
-        async move {
-            tokio::task::spawn_blocking(move || recent.list_live()).await.map_err(|e| IdeError::internal(e.to_string()))
-        }
-    });
-    let recording = recent.clone();
-    dispatcher.after("open_project", move |host, window| {
-        if let Ok(project) = host.project(window)
-            && !project.light
-            && let Err(e) = ide_host::ops::project::record_recent(&recording, &project)
-        {
-            tracing::warn!("cannot record {}: {}", project.root.display(), e.message);
-        }
-    });
-    if dispatcher.trust("languages").is_none() {
-        dispatcher.add("languages", TrustClass::Always, |c| async move {
-            Ok(c.host.languages.all().iter().map(ide_language::LanguageInfo::from).collect::<Vec<_>>())
-        });
-    }
-}
-
-fn inherit_trust(host: &Host) {
-    if let Some(root) = std::env::var_os(ide_host::trust::TRUSTED_ROOT_ENV)
-        && let Err(e) = host.trust.inherit(std::path::Path::new(&root))
-    {
-        tracing::warn!("cannot trust {}: {e}", root.to_string_lossy());
     }
 }
 

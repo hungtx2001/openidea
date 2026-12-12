@@ -12,9 +12,8 @@ import { offsetToPos } from "@/editor/lsp/positions";
 import { showHint } from "@/editor/lsp/hint";
 import { openPopup } from "@/editor/lsp/popupStore";
 import { summarizeWorkspaceEdit } from "@/editor/lsp/workspaceEdit";
-import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { IpcError, commands, isCancelled, unavailableText } from "@/platform/ipc";
+import { commands, isCancelled, unavailableText } from "@/platform/ipc";
 import { projectRelative } from "@/platform/projectRoots";
 import { cannotPerform } from "./catalog";
 import { applyEdit, cancellable, confirmProblems } from "./signature";
@@ -80,9 +79,6 @@ export async function startPythonMove(view: EditorView): Promise<void> {
     });
   } catch (e) {
     if (isCancelled(e) || run.signal.aborted) return;
-    if (e instanceof IpcError && e.data?.type === "tool" && e.data.missing) {
-      void executeAction("tools.promptInstall", { name: e.data.tool, refactoring: "Move" });
-    }
     showHint(view, cannotPerform(errorText(e)));
   } finally {
     if (running === run) running = null;

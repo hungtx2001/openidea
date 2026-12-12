@@ -234,11 +234,6 @@ async function format(target: EditorView | DocumentAttachment, opts: FormatDocum
     if (e instanceof IpcError && e.data?.type === "tool" && formatter) {
       const tool = e.data.tool;
       if (e.kind === "notFound" && e.data.missing) {
-        await executeAction("tools.promptInstall", {
-          name: tool,
-          sticky: !opts.onSave,
-          formatter: !opts.safeFix,
-        });
         // The formatter is not installed: a batch counts the file as having none.
         return { ...NOTHING, noFormatter: true };
       } else if (e.kind !== "cancelled") {

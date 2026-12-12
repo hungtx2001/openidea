@@ -56,7 +56,7 @@ it("stages opaque accent colors and persists them only through Settings Apply", 
   const set = vi.fn(async () => validateSettings({ appearance: { accent: "#ddeeff" } }));
   expect(set).not.toHaveBeenCalled();
   await act(async () => {
-    expect(await applySettings({ backend: true, set, setSecret: async () => {}, reload: async () => {} })).toBe(true);
+    expect(await applySettings({ backend: true, set, reload: async () => {} })).toBe(true);
   });
   expect(set).toHaveBeenCalledWith("global", "appearance.accent", JSON.stringify("#ddeeff"));
   fireEvent.click(trigger);

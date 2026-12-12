@@ -12,7 +12,7 @@ import { offsetToPos, posToOffset } from "@/editor/lsp/positions";
 import { caretAnchor, openPopup } from "@/editor/lsp/popupStore";
 import { dedupeLocations, locationItems, navigateTo } from "@/editor/lsp/navigation";
 import { showHint } from "@/editor/lsp/hint";
-import { registerActions, executeAction, type Action } from "@/platform/actions";
+import { registerActions, type Action } from "@/platform/actions";
 import { call, commands, isCancelled, nextRequestId, type Location, type OutlineItem, type Pos } from "@/platform/ipc";
 import { basename, relativePath, useProject } from "@/platform/project";
 import { currentRoots } from "@/platform/projectRoots";
@@ -20,9 +20,8 @@ import { isVirtualUri } from "@/platform/virtualDocs";
 import { editorService } from "@/workbench/contributions";
 import { fileIconName } from "@/ui";
 import { registerRelatedProvider, relatedItems } from "@/editor/relatedProviders";
-import { createTestFor, gotoTestOrSubject, type TestNavDeps } from "./gotoTest";
+import { gotoTestOrSubject, type TestNavDeps } from "./gotoTest";
 import { componentFileItems } from "./componentFiles";
-import { createPythonTest } from "./pythonCreateTest";
 import { headerSourceItems, switchHeaderSource } from "./headerSource";
 import { stubRelatedItems } from "./pythonStubs";
 import { projectPythonHierarchy, pythonSuperDeps } from "./pythonHierarchy";
@@ -141,9 +140,6 @@ async function superMethod(view: EditorView) {
   });
 }
 
-const RUST_TEST_MODULE =
-  "\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn it_works() {\n        \n    }\n}\n";
-
 function testDeps(view: EditorView, ctx: EditorDocContext): TestNavDeps {
   return {
     projectRoot: () => useProject.getState().project?.root ?? null,
@@ -162,9 +158,8 @@ function testDeps(view: EditorView, ctx: EditorDocContext): TestNavDeps {
         items: items.map((it, i) => ({
           id: `${i}`,
           label: it.label,
-          ...(it.kind === "create"
-            ? { icon: "plus", section: { id: "create-test" } }
-            : { icon: fileIconName(it.label), target: { container: null, path: it.detail } }),
+          icon: fileIconName(it.label),
+          target: { container: null, path: it.detail },
           run: it.run,
         })),
       }),
@@ -173,34 +168,7 @@ function testDeps(view: EditorView, ctx: EditorDocContext): TestNavDeps {
       const outline = await call(commands.docOutline(ctx.doc));
       return topLevelTypeAt(outline, offsetToPos(view.state.doc, view.state.selection.main.head))?.name ?? null;
     },
-    createPythonTest: (req) =>
-      void createPythonTest(view, ctx, req).catch((e) => showHint(view, String(e), { tone: "error" })),
-    createTest: ({ directory, name, extension }) =>
-      void executeAction("templates.newFromTemplate", { directory, name, extension, kindId: "test" }),
-    createRustTestModule: () => {
-      if (view.state.readOnly) return;
-      const end = view.state.doc.length;
-      const insert = (view.state.doc.sliceString(end - 1) === "\n" ? "" : "\n") + RUST_TEST_MODULE;
-      const caret = end + insert.indexOf("fn it_works() {\n") + "fn it_works() {\n        ".length;
-      view.dispatch({
-        changes: { from: end, insert },
-        selection: EditorSelection.cursor(caret),
-        scrollIntoView: true,
-        userEvent: "input",
-      });
-      view.focus();
-    },
   };
-}
-
-async function createTest(view: EditorView) {
-  const ctx = docOf(view);
-  if (!ctx || isVirtualUri(ctx.path)) return;
-  try {
-    await createTestFor(ctx.path, testDeps(view, ctx));
-  } catch (e) {
-    if (!isCancelled(e)) showHint(view, e instanceof Error ? e.message : String(e), { tone: "error" });
-  }
 }
 
 async function gotoTest(view: EditorView) {
@@ -320,9 +288,6 @@ export function registerNavigationActions(): () => void {
   });
   const unregister = registerActions([
     editorAction("navigate.gotoTest", "Test", gotoTest, { keywords: ["go to test", "test subject", "create test"] }),
-    editorAction("navigate.createTest", "Create Test…", createTest, {
-      keywords: ["new test", "generate test", "pytest"],
-    }),
     alsoInDiff(
       editorAction("navigate.superMethod", "Super Method", superMethod, {
         keywords: ["go to super", "overridden", "parent"],

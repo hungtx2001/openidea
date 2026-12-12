@@ -1237,8 +1237,8 @@ fn shell_env_for(dir: Option<&Path>) -> impl Iterator<Item = (OsString, OsString
 
 /// Variables every child process gets on top of this process's environment (`None`: removed)
 /// unless its call site sets them: an environment re-read after startup (this process's own
-/// can't change safely once threads run) and the project's (`remoteEnv`). Replaces the
-/// previous overlay; children already running keep what they started with.
+/// can't change safely once threads run). Replaces the previous overlay; children already
+/// running keep what they started with.
 pub fn set_env_overlay(changes: Vec<(OsString, Option<OsString>)>) {
     *OVERLAY.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(changes));
 }

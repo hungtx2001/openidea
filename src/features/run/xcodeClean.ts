@@ -10,7 +10,6 @@ import { registerActions } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { call, commands, type RunConfig } from "@/platform/ipc";
 import { notifications, registerMenuGroup, registerMenuSlotItem } from "@/workbench/contributions";
-import { iosSimulatorFor } from "@/workbench/iosSimulators";
 import { confirm } from "@/workbench/messages";
 import { startRun, useRun } from "./store";
 
@@ -55,7 +54,7 @@ export function cleanConfig(config: RunConfig, simulator: string | null): RunCon
 async function cleanBuildFolder(arg?: unknown) {
   const config = target(arg);
   if (!config) return;
-  const clean = cleanConfig(config, iosSimulatorFor(config));
+  const clean = cleanConfig(config, null);
   const [applied] = await call(commands.runApplySettings([clean]));
   await startRun(applied ?? clean);
 }

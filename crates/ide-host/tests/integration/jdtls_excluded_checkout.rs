@@ -73,7 +73,6 @@ async fn excluded_checkout_does_not_shadow_the_projects_own_build() {
         }),
         owner: |w| w,
         runtime: tokio::runtime::Handle::current(),
-        project_environment: false,
     }));
     host.trust.decide(&root, true, false).unwrap();
     host.open_project(WINDOW, &root).unwrap();

@@ -3,7 +3,6 @@ import { create } from "zustand";
 import { executeAction, registerActions } from "@/platform/actions";
 import { call, callDesktop, commands, onIdeEvent, type TrustDecisions, type TrustStatus } from "@/platform/ipc";
 import { dirname, useProject } from "@/platform/project";
-import { initializeRemoteTrustMigration, isRemoteRoot, isRemoteWindow } from "@/platform/remote";
 import { provideProjectTrustPrompt, type ProjectTrustScope } from "@/platform/projectTrust";
 import { askOverSplash } from "@/platform/splash";
 import { registerOverlay, registerSettingsPage, registerWorkbenchBanner } from "@/workbench/contributions";
@@ -257,7 +256,6 @@ async function decide(trusted: boolean) {
   } else {
     await call(commands.projectTrustSet(path, trusted, folder));
     if (cancelIfStale()) return;
-    if (isRemoteRoot(path)) await call(commands.remoteTrustSet(trusted, folder));
     const project = await commands.projectCurrent();
     if (cancelIfStale()) return;
     if (project) useProject.setState({ project, settings: project.settings });
@@ -308,7 +306,6 @@ async function trustProject() {
 }
 
 export function activate(): () => void {
-  initializeRemoteTrustMigration();
   const disposers = [
     provideProjectTrustPrompt(async (path, scope, requireTrust, isCurrent) => {
       const status = await (scope === "local"
@@ -316,12 +313,6 @@ export function activate(): () => void {
         : call(commands.projectTrustStatus(path)));
       if (isCurrent?.() === false) return false;
       if (requireTrust) return status.trusted || promptForTrust(status, scope, true, isCurrent);
-      if (scope === "current" && isRemoteRoot(path)) {
-        // The server's answer covers what runs there; commands run here need this machine's own.
-        const desktop = await call(commands.remoteTrustStatus());
-        if (status.decided && desktop.decided && status.trusted === desktop.trusted) return true;
-        return promptForTrust(status, scope, false, isCurrent);
-      }
       if (status.decided) return true;
       return promptForTrust(status, scope, false, isCurrent);
     }),
@@ -370,7 +361,6 @@ export function activate(): () => void {
           const path = typeof arg === "string" ? arg : useProject.getState().project?.root;
           if (!path) return;
           await call(commands.projectTrustSet(path, false, false));
-          if (isRemoteRoot(path)) await call(commands.remoteTrustSet(false, false));
         },
       },
       {
@@ -381,8 +371,6 @@ export function activate(): () => void {
         run: async ({ arg }) => {
           if (typeof arg !== "string") return;
           await call(commands.projectTrustRemoveLocation(arg));
-          // A remote window's folder is trusted on this machine too.
-          if (isRemoteWindow()) await call(commands.remoteTrustRemoveLocation(arg));
         },
       },
     ]),

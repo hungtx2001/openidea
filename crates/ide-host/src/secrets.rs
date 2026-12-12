@@ -1,7 +1,7 @@
-//! Saved passwords (SSH passwords / key passphrases by configuration id, git HTTPS
-//! credentials, the HTTP proxy's) in the OS credential store: Windows Credential
-//! Manager, the macOS Keychain, the Secret Service on Linux. The file at `path` only
-//! indexes them (an id and the keys, never a secret); owner-only on Unix.
+//! Saved passwords (the HTTP proxy's, Settings Sync's WebDAV password) in the OS
+//! credential store: Windows Credential Manager, the macOS Keychain, the Secret
+//! Service on Linux. The file at `path` only indexes them (an id and the keys, never
+//! a secret); owner-only on Unix.
 //!
 //! Older versions kept the secrets themselves in that file: they are moved to the
 //! credential store on first use. Without a credential store (a headless Linux
@@ -14,7 +14,7 @@ pub use keyring_core::{Error as StoreError, Result as StoreResult};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 const SERVICE: &str = "ai.l0ng.openidea";
@@ -24,14 +24,6 @@ static LOCK: Mutex<()> = Mutex::new(());
 
 /// Reads the secrets of an older version's file, by key (`None`: not that format).
 pub type Legacy = fn(serde_json::Value) -> Option<BTreeMap<String, String>>;
-
-#[derive(Clone, Copy, Deserialize, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum LegacyPasswordAction {
-    Check,
-    Retry,
-    RemovePlaintext,
-}
 
 /// Where the secrets are kept: the default credential store, or a stand-in in tests.
 pub trait Vault: Send + Sync {
@@ -85,7 +77,6 @@ pub struct SecretFile {
     path: PathBuf,
     legacy: Legacy,
     vault: Arc<dyn Vault>,
-    keep_legacy_until_moved: bool,
 }
 
 /// The file's contents. `id` keeps the credentials of different data directories
@@ -136,17 +127,12 @@ impl SecretFile {
         Self::with_legacy(path, |v| serde_json::from_value(v).ok())
     }
 
-    /// For the startup migration with a user-visible choice to retry or discard.
-    pub(crate) fn ssh_passwords(path: PathBuf) -> Self {
-        Self { keep_legacy_until_moved: true, ..Self::new(path) }
-    }
-
     pub fn with_legacy(path: PathBuf, legacy: Legacy) -> Self {
         Self::with_vault(path, legacy, Arc::new(DefaultStore))
     }
 
     pub fn with_vault(path: PathBuf, legacy: Legacy, vault: Arc<dyn Vault>) -> Self {
-        Self { path, legacy, vault, keep_legacy_until_moved: false }
+        Self { path, legacy, vault }
     }
 
     pub fn get(&self, key: &str) -> Option<String> {
@@ -266,50 +252,6 @@ impl SecretFile {
         }
     }
 
-    /// `Some` means plaintext remains. Never overwrite an index that another window
-    /// already migrated; an unreadable file is set aside, as on any other access.
-    pub(crate) fn resolve_legacy(&self, action: LegacyPasswordAction) -> IdeResult<Option<String>> {
-        off_runtime(|| {
-            let _g = LOCK.lock();
-            let old = match self.read() {
-                Ok(Stored::Legacy(old)) => old,
-                Ok(Stored::Index(_)) => return Ok(None),
-                Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
-                    return match self.set_aside(&e.to_string()) {
-                        Contents::Index(_) => Ok(None),
-                        Contents::Plaintext(_, why) => Err(unavailable(&why)),
-                    };
-                }
-                Err(e) => return Err(unavailable(&format!("{}: {e}", self.path.display()))),
-            };
-            if matches!(action, LegacyPasswordAction::Check) && !old.is_empty() {
-                return Ok(Some("Migration is incomplete.".into()));
-            }
-            if matches!(action, LegacyPasswordAction::RemovePlaintext) || old.is_empty() {
-                // A partial move may already have secured some keys. Preserve their
-                // namespace without needing the vault to be unlocked to remove plaintext.
-                let pending = self.pending_path();
-                let index = match std::fs::read_to_string(&pending) {
-                    Ok(id) if !id.trim().is_empty() => Index { id: id.trim().into(), keys: old.into_keys().collect() },
-                    Ok(_) => return Err(unavailable("empty migration id")),
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Index { id: new_id(), keys: BTreeSet::new() },
-                    Err(e) => return Err(unavailable(&format!("{}: {e}", pending.display()))),
-                };
-                self.write(&index)?;
-                if let Err(e) = std::fs::remove_file(&pending)
-                    && e.kind() != std::io::ErrorKind::NotFound
-                {
-                    tracing::warn!("saved passwords: could not remove {}: {e}", pending.display());
-                }
-                return Ok(None);
-            }
-            Ok(match self.migrate(old) {
-                Contents::Index(_) => None,
-                Contents::Plaintext(_, why) => Some(why),
-            })
-        })
-    }
-
     /// An unreadable file is renamed rather than overwritten (it may index
     /// credentials, or hold secrets); the store starts over.
     fn set_aside(&self, why: &str) -> Contents {
@@ -358,7 +300,7 @@ impl SecretFile {
                 Ok(()) => {
                     index.keys.insert(key.clone());
                 }
-                Err(e @ (StoreError::TooLong(..) | StoreError::Invalid(..))) if !self.keep_legacy_until_moved => {
+                Err(e @ (StoreError::TooLong(..) | StoreError::Invalid(..))) => {
                     tracing::warn!("saved passwords: {key} does not fit the credential store and is forgotten: {e}");
                 }
                 Err(e) => {
@@ -400,18 +342,7 @@ fn unavailable(why: &str) -> IdeError {
     IdeError::unavailable(format!("saved passwords: {why}"))
 }
 
-/// The passphrase macOS's `ssh` keeps for identity file `key` in the login Keychain
-/// (`ssh-add --apple-use-keychain`), which `UseKeychain yes` reads.
-pub(crate) fn openssh_keychain_passphrase(key: &Path) -> Option<String> {
-    let store = DefaultStore;
-    if !store.available() {
-        return None;
-    }
-    store.get("OpenSSH", &key.to_string_lossy()).ok()
-}
-
-/// Helpers for tests of crates that save secrets (feature `testing`).
-#[cfg(any(test, feature = "testing"))]
+/// Helpers for tests of crates that save secrets.
 pub mod testing {
     use std::path::{Path, PathBuf};
 
@@ -505,82 +436,6 @@ mod tests {
     }
 
     const OLD: &str = r#"{"https://a.example": "me\nold-a", "https://b.example": "me\nold-b"}"#;
-
-    #[test]
-    fn a_pending_plaintext_migration_can_be_retried_or_explicitly_discarded() {
-        use LegacyPasswordAction::{Check, RemovePlaintext, Retry};
-        for discard in [false, true] {
-            let tmp = tempfile::tempdir().unwrap();
-            let path = tmp.path().join("ssh-passwords.json");
-            let vault = Arc::new(FakeVault::default());
-            let file = with_fake(&path, &vault);
-            assert!(file.resolve_legacy(Check).unwrap().is_none());
-            assert!(!path.exists());
-            std::fs::write(&path, OLD).unwrap();
-            vault.fail("https://b.example", platform);
-            assert!(file.resolve_legacy(Retry).unwrap().is_some());
-            assert!(file.resolve_legacy(Check).unwrap().is_some());
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), OLD);
-            if discard {
-                assert!(file.resolve_legacy(RemovePlaintext).unwrap().is_none());
-            }
-            vault.heal();
-            assert!(file.resolve_legacy(Retry).unwrap().is_none());
-            // A stale action from another window cannot erase a migrated index.
-            assert!(file.resolve_legacy(RemovePlaintext).unwrap().is_none());
-            assert_eq!(files_containing(tmp.path(), "old-"), Vec::<PathBuf>::new());
-            assert_eq!(file.get("https://a.example").as_deref(), Some("me\nold-a"));
-            assert_eq!(file.get("https://b.example").as_deref(), (!discard).then_some("me\nold-b"));
-        }
-    }
-
-    #[test]
-    fn removing_plaintext_needs_no_vault_and_sets_an_unknown_format_aside() {
-        use LegacyPasswordAction::{RemovePlaintext, Retry};
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("ssh-passwords.json");
-        let vault = Arc::new(FakeVault { absent: true, ..Default::default() });
-        let file = with_fake(&path, &vault);
-        std::fs::write(&path, OLD).unwrap();
-        assert!(file.resolve_legacy(Retry).unwrap().is_some());
-        assert!(file.resolve_legacy(RemovePlaintext).unwrap().is_none());
-        assert!(files_containing(tmp.path(), "old-").is_empty());
-        assert!(file.keys().is_empty());
-        std::fs::write(&path, "unknown-format").unwrap();
-        assert!(file.resolve_legacy(RemovePlaintext).unwrap().is_none());
-        let aside = files_containing(tmp.path(), "unknown-format");
-        assert_eq!(aside.len(), 1);
-        assert_ne!(aside[0], path);
-    }
-
-    #[test]
-    fn ssh_keeps_the_only_copy_until_the_user_can_choose_what_to_do() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("ssh-passwords.json");
-        let vault = Arc::new(FakeVault::default());
-        let file = SecretFile { vault: vault.clone(), ..SecretFile::ssh_passwords(path.clone()) };
-        vault.fail("box", || StoreError::TooLong("password".into(), 2560));
-        std::fs::write(&path, r#"{"box":"legacy-value"}"#).unwrap();
-        assert!(file.resolve_legacy(LegacyPasswordAction::Retry).unwrap().is_some());
-        assert_eq!(file.get("box").as_deref(), Some("legacy-value"));
-        assert_eq!(files_containing(tmp.path(), "legacy-value"), std::slice::from_ref(&path));
-    }
-
-    #[test]
-    fn a_malformed_ssh_file_is_set_aside_instead_of_blocking_new_saves() {
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("ssh-passwords.json");
-        let vault = Arc::new(FakeVault::default());
-        let file = SecretFile { vault: vault.clone(), ..SecretFile::ssh_passwords(path.clone()) };
-        std::fs::write(&path, "{ malformed").unwrap();
-        assert!(file.resolve_legacy(LegacyPasswordAction::Check).unwrap().is_none());
-        let aside = files_containing(tmp.path(), "{ malformed");
-        assert_eq!(aside.len(), 1);
-        assert_ne!(aside[0], path);
-        file.set("box", "new-value").unwrap();
-        assert_eq!(file.get("box").as_deref(), Some("new-value"));
-        assert!(files_containing(tmp.path(), "new-value").is_empty());
-    }
 
     #[test]
     fn saved_secrets_never_reach_disk() {

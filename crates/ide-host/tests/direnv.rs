@@ -84,7 +84,6 @@ fn direnv_runs_in_trusted_projects_and_reaches_their_children() {
         owner: |w| w,
         runtime: runtime.handle().clone(),
         // The desktop: several projects in one process.
-        project_environment: false,
     }));
 
     // Restricted Mode: `.envrc` is project code and doesn't run.

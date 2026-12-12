@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { IdeError } from "@/bindings";
-import { getAction, registerAction } from "@/platform/actions";
+import { getAction } from "@/platform/actions";
 import { commands, IpcError } from "@/platform/ipc";
 import { useEditorRegistry } from "@/editor/api";
 import { registerLspActions } from "./actions";
@@ -49,44 +49,14 @@ describe.each(["prettier", "oxfmt", "biome", "dprint", "ruff", "csharpier"])("%s
   const display =
     ({ prettier: "Prettier", biome: "Biome", ruff: "Ruff", csharpier: "CSharpier" } as Record<string, string>)[name] ??
     name;
-  it("uses structured missing-tool information to request the shared install prompt", async () => {
-    const prompt = vi.fn();
-    const dispose = registerAction({
-      id: "tools.promptInstall",
-      title: "Install Missing Tool",
-      run: ({ arg }) => prompt(arg),
-    });
-    try {
-      failWith({ kind: "notFound", message: "unrelated diagnostic", data: { ...tool, missing: true } });
-      await formatDocument(viewFor());
-      expect(prompt).toHaveBeenCalledWith({ name, sticky: true, formatter: true });
-      await formatDocument(viewFor(), { explicit: false, onSave: true });
-      expect(prompt).toHaveBeenLastCalledWith({ name, sticky: false, formatter: true });
-      expect(useNotifications.getState().items).toHaveLength(0);
-    } finally {
-      dispose();
-    }
-  });
-
   it("does not treat text alone or a broken custom executable as a missing installation", async () => {
-    const prompt = vi.fn();
-    const dispose = registerAction({
-      id: "tools.promptInstall",
-      title: "Install Missing Tool",
-      run: ({ arg }) => prompt(arg),
-    });
-    try {
-      const request = failWith({ kind: "unavailable", message: "Prettier is not installed" });
-      const view = viewFor();
-      await formatDocument(view, { explicit: false });
-      expect(useNotifications.getState().items).toHaveLength(0);
-      request.mockRejectedValue(new IpcError({ kind: "notFound", message: "custom executable missing", data: tool }));
-      await formatDocument(view);
-      expect(prompt).not.toHaveBeenCalled();
-      expect(useNotifications.getState().items).toHaveLength(1);
-    } finally {
-      dispose();
-    }
+    const request = failWith({ kind: "unavailable", message: "Prettier is not installed" });
+    const view = viewFor();
+    await formatDocument(view, { explicit: false });
+    expect(useNotifications.getState().items).toHaveLength(0);
+    request.mockRejectedValue(new IpcError({ kind: "notFound", message: "custom executable missing", data: tool }));
+    await formatDocument(view);
+    expect(useNotifications.getState().items).toHaveLength(1);
   });
 
   it("keeps stderr untranslated in a Chinese notification and replaces failures per file, including on save", async () => {

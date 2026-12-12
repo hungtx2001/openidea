@@ -236,11 +236,7 @@ pub async fn fs_read_dir(host: &Host, window: &str, path: PathBuf) -> IdeResult<
 
 fn notify_vcs_of_created_file(project: &Project, path: &Path) {
     let paths = &[path.to_path_buf()];
-    let result = project.with_backend_of(path, |backend| match super::svn::as_svn(backend) {
-        // New SVN paths go through the same frontend confirmation as Git's.
-        Some(wc) => wc.restore_recreated_files(paths),
-        None => backend.files_added(paths),
-    });
+    let result = project.with_backend_of(path, |backend| backend.files_added(paths));
     if let Err(e) = result {
         tracing::debug!("vcs files_added for {}: {e}", path.display());
     }

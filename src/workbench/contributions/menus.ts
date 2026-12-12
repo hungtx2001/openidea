@@ -1,6 +1,5 @@
 import type { BuildTool } from "@/bindings";
 import { getContext } from "@/platform/context";
-import { tx } from "@/platform/i18n";
 import { argKeys, contextFor, getAction, isActionVisible } from "@/platform/actions";
 import type { MenuItem } from "@/ui/Menu";
 import type { ProjectType } from "@/ui/projectType";
@@ -73,7 +72,7 @@ export function projectViewRoots(map: ReadonlyMap<string, ProjectViewRootContrib
 // a feature can stop (features/run: run sessions).
 // `selectIn` is the Select In chooser (⌥F1): targets for a file besides the project view.
 // `new` is the New popup / New › submenu (IDEA's NewGroup): file kinds a feature creates
-// in `paths[0]`, the target directory (features/templates: file templates, http-client: HTTP Request).
+// in `paths[0]`, the target directory (http-client: HTTP Request).
 // `copyPath` is the Copy Path/Reference… chooser: more things to copy for a file (features/vcs: its
 // link on the Git remote), each item's `preview` the copied text.
 
@@ -227,45 +226,16 @@ export function gitMenuItems({ paths, dirs, file, ignore, editorSelection }: Git
   const scope = some ? { context: argKeys([...paths]), before: vcsScope?.(paths) } : {};
   const action = (id: string, label?: string): MenuItem | null =>
     listed(id) ? { kind: "action", action: id, ...(label ? { label } : {}), ...scope } : null;
-  const svn = ctx.vcsKind === "subversion";
   const nonNull = (items: (MenuItem | null)[]): MenuItem[] => items.filter((i): i is MenuItem => i !== null);
-  const leadPath = paths[0] ?? "";
-  const leadName = leadPath.split(/[\\/]/).filter(Boolean).pop() ?? leadPath;
-  const leadDot = leadName.lastIndexOf(".");
-  const leadExt = leadDot > 0 && leadDot < leadName.length - 1 ? `*${leadName.slice(leadDot)}` : null;
   const ignoreSubmenu = ignore
-    ? svn
-      ? leadPath
-        ? nonNull([
-            act("svn.ignoreName", tx`Ignore ${leadName}`),
-            ...(leadExt ? [act("svn.ignoreExtension", tx`Ignore ${leadExt}`)] : []),
-          ])
-        : []
-      : nonNull([act("vcs.ignoreShared", ".gitignore"), act("vcs.ignoreLocal", ".git/info/exclude")])
+    ? nonNull([act("vcs.ignoreShared", ".gitignore"), act("vcs.ignoreLocal", ".git/info/exclude")])
     : [];
-  const github = nonNull([
-    action("github.pullRequests"),
-    action("github.createPullRequest"),
-    action("github.checkoutPullRequest"),
-    action("github.openInBrowser"),
-    // The editor menu shares its selection (no argument); the others, their files.
-    editorSelection ? action("github.createGist") : act("github.createGist"),
-    action("github.shareProject"),
-    action("github.actions.show"),
-  ]);
   const items: (MenuItem | null)[] = [
     single && !dirs?.[0] ? act("vcs.commit", "Commit File…") : act("vcs.commit", "Commit…"),
     act("vcs.addToVcs", "Add"),
-    // Subversion's Update File / Update Directory, named for the selection as in IDEA.
-    act(
-      "svn.updateFiles",
-      single ? (dirs?.[0] ? "Update Directory" : "Update File") : dirs?.[0] ? "Update Directories" : "Update Files",
-    ),
-    ...(ignoreSubmenu.length
-      ? [{ label: svn ? "Ignore in Subversion (svn:ignore)" : "Add to .gitignore", submenu: ignoreSubmenu } as MenuItem]
-      : []),
+    ...(ignoreSubmenu.length ? [{ label: "Add to .gitignore", submenu: ignoreSubmenu } as MenuItem] : []),
     { kind: "separator" },
-    ...(file ? ([act("vcs.annotate", svn ? "Annotate" : "Annotate with Git Blame")] as (MenuItem | null)[]) : []),
+    ...(file ? ([act("vcs.annotate", "Annotate with Git Blame")] as (MenuItem | null)[]) : []),
     act("vcs.showDiff", "Show Diff"),
     ...(some ? ([act("vcs.compareWithBranch", "Compare with Branch…")] as (MenuItem | null)[]) : []),
     ...(file ? ([act("vcs.compareWithRevision", "Compare with Revision…")] as (MenuItem | null)[]) : []),
@@ -289,27 +259,6 @@ export function gitMenuItems({ paths, dirs, file, ignore, editorSelection }: Git
     action("vcs.stash", "Stash Changes…"),
     action("vcs.unstash", "Unstash Changes…"),
     { kind: "separator" },
-    // What only Subversion has.
-    ...(svn
-      ? [
-          action("svn.merge", "Merge From…"),
-          action("svn.updateOptions", "Update Directory…"),
-          act("svn.browseRepository", "Browse Repository…"),
-          act("svn.export", "Export…"),
-          action("svn.switchUrl", "Switch to URL…"),
-          action("svn.compareWithBranch", "Compare with Branch…"),
-          action("svn.configureBranches", "Configure Branches…"),
-          { kind: "separator" } as MenuItem,
-          act("svn.lock", "Lock…"),
-          act("svn.unlock", "Unlock"),
-          act("svn.properties", "Properties…"),
-          act("svn.cleanup", "Cleanup"),
-          act("svn.relocate", "Relocate…"),
-          act("svn.copyUrl", "Copy URL"),
-          { kind: "separator" } as MenuItem,
-        ]
-      : []),
-    ...(github.length && !svn ? [{ label: "GitHub", icon: "github", submenu: github } as MenuItem] : []),
     action("vcs.manageRemotes", "Manage Remotes…"),
     action("vcs.clone", "Get from Version Control…"),
   ];

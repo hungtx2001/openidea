@@ -166,13 +166,8 @@ pub const DYNAMIC_TOOL_WINDOWS: &str = "toolWindows";
 pub const DYNAMIC_LAYOUTS: &str = "toolWindowLayouts";
 /// View › Appearance › Status Bar Widgets: every titled widget with its check mark.
 pub const DYNAMIC_STATUS_BAR_WIDGETS: &str = "statusBarWidgets";
-/// Build › Flutter: the Flutter build actions, filled only in Flutter projects. Shown as a submenu
-/// first in Build (the Flutter plugin's anchor) when it has items, nothing otherwise.
-pub const DYNAMIC_FLUTTER_BUILD: &str = "flutterBuild";
-/// Id (and `menu.` label key) of the Build › Flutter submenu.
-pub const FLUTTER_BUILD_MENU: &str = "build.flutter";
 /// Build › Xcode: Clean Build Folder and Delete DerivedData, filled only when the project has
-/// Xcode schemes. A submenu after Build › Flutter when it has items, like it.
+/// Xcode schemes. A submenu first in Build when it has items, like the others.
 pub const DYNAMIC_XCODE_BUILD: &str = "xcodeBuild";
 /// Id (and `menu.` label key) of the Build › Xcode submenu.
 pub const XCODE_BUILD_MENU: &str = "build.xcode";
@@ -186,7 +181,6 @@ pub const CMAKE_BUILD_MENU: &str = "build.cmake";
 /// separator; `None`: its items are listed in place.
 pub fn dynamic_submenu(slot: &str) -> Option<(&'static str, &'static str)> {
     match slot {
-        DYNAMIC_FLUTTER_BUILD => Some((FLUTTER_BUILD_MENU, "Flutter")),
         DYNAMIC_XCODE_BUILD => Some((XCODE_BUILD_MENU, "Xcode")),
         DYNAMIC_CMAKE_BUILD => Some((CMAKE_BUILD_MENU, "CMake")),
         _ => None,
@@ -257,12 +251,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
         SEP,
         act("file.closeProject", "Close Project"),
         act("file.renameProject", "Rename Project…"),
-        SEP,
-        act("remote.connect", "Remote Development…"),
-        act("remote.reopenInContainer", "Reopen in Container"),
-        act("remote.disconnect", "Disconnect from Remote Host"),
-        act("remote.stopBackend", "Stop Remote Backend"),
-        act("remote.reloadEnvironment", "Reload Environment"),
         SEP,
         act("file.saveAs", "Save As…"),
         act("file.save", "Save All"),
@@ -646,7 +634,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
         "build",
         "Build",
         vec![
-            Entry::Dynamic(DYNAMIC_FLUTTER_BUILD),
             Entry::Dynamic(DYNAMIC_XCODE_BUILD),
             Entry::Dynamic(DYNAMIC_CMAKE_BUILD),
             act("build.buildProject", "Build Project"),
@@ -743,28 +730,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
                     act("vcs.syncSubmodules", "Sync Submodule URLs"),
                 ],
             ),
-            // What only a Subversion working copy has; disabled for a Git repository.
-            sub(
-                "subversion",
-                "Subversion",
-                vec![
-                    act("svn.merge", "Merge From…"),
-                    act("svn.updateOptions", "Update Directory…"),
-                    act("svn.browseRepository", "Browse Repository…"),
-                    act("svn.export", "Export…"),
-                    act("svn.switchUrl", "Switch to URL…"),
-                    act("svn.compareWithBranch", "Compare with Branch…"),
-                    act("svn.configureBranches", "Configure Branches…"),
-                    SEP,
-                    act("svn.cleanup", "Cleanup"),
-                    act("svn.lock", "Lock…"),
-                    act("svn.unlock", "Unlock"),
-                    act("svn.relocate", "Relocate…"),
-                    act("svn.properties", "Properties…"),
-                    act("svn.copyUrl", "Copy URL"),
-                ],
-            ),
-            SEP,
             act("vcs.showLog", "Show Git Log"),
             sub(
                 "gitPatch",
@@ -803,21 +768,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
                     act("localHistory.putLabel", "Put Label…"),
                 ],
             ),
-            SEP,
-            sub(
-                "gitHub",
-                "GitHub",
-                vec![
-                    act("github.pullRequests", "View Pull Requests"),
-                    act("github.createPullRequest", "Create Pull Request…"),
-                    act("github.checkoutPullRequest", "Checkout Pull Request…"),
-                    act("github.openInBrowser", "Open on GitHub"),
-                    SEP,
-                    act("github.createGist", "Create Gist…"),
-                    act("github.shareProject", "Share Project on GitHub"),
-                    act("github.actions.show", "GitHub Actions"),
-                ],
-            ),
             act("vcs.manageRemotes", "Manage Remotes…"),
             act("vcs.clone", "Clone…"),
             SEP,
@@ -830,12 +780,7 @@ pub fn spec(os: Os) -> Vec<Entry> {
         ],
     ));
 
-    let mut tools = vec![
-        act("code.saveAsLiveTemplate", "Save as Live Template…"),
-        SEP,
-        act("ssh.startSession", "Start SSH Session…"),
-        act("ssh.configurations", "SSH Configurations…"),
-    ];
+    let mut tools = vec![act("code.saveAsLiveTemplate", "Save as Live Template…")];
     if !mac {
         tools.extend([
             SEP,
@@ -1142,19 +1087,6 @@ impl MenuConfig {
     }
 }
 
-/// A recent Remote Development project (SSH, WSL, Dev Container), kept by the frontend: Open
-/// Recent lists it among the local projects, as Manage Projects does.
-#[derive(Debug, Clone, PartialEq, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct RemoteRecent {
-    /// `ssh://host/path`, `wsl://Ubuntu/path`…: what `file.openRecentProject` gets back.
-    pub location: String,
-    pub name: String,
-    /// Where it lives, as shown after the name (`me@host:/srv/app`).
-    pub detail: String,
-    pub opened_at_ms: f64,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentSection {
     pub id: String,
@@ -1168,94 +1100,24 @@ pub struct RecentItem {
     pub section: Option<RecentSection>,
 }
 
-fn parse_remote_recent(r: &RemoteRecent) -> (RecentSection, String) {
-    const SCHEMES: [(&str, &str, &str); 3] =
-        [("ssh://", "ssh", "SSH"), ("wsl://", "wsl", "WSL"), ("devcontainer://", "devContainer", "Dev Container")];
-    for (prefix, kind, kind_label) in SCHEMES {
-        if let Some(rest) = r.location.strip_prefix(prefix)
-            && let Some(slash) = rest.find('/')
-            && slash > 0
-        {
-            let remote_path = &rest[slash..];
-            let (host, shown_path) = match r.detail.strip_suffix(remote_path).and_then(|h| h.strip_suffix(':')) {
-                Some(host) if !host.is_empty() => (host, remote_path),
-                _ => r.detail.split_once(':').unwrap_or((&rest[..slash], remote_path)),
+/// The recent projects, newest first, labelled with `~` for the home directory.
+pub fn recent_items(recent: &[ide_workspace::RecentProject], home: Option<&Path>) -> Vec<RecentItem> {
+    let mut items: Vec<RecentItem> = recent
+        .iter()
+        .map(|p| {
+            let shown = match home.and_then(|h| p.path.strip_prefix(h).ok()) {
+                Some(rest) => format!("~/{}", rest.display()),
+                None => p.path.display().to_string(),
             };
-            return (
-                RecentSection {
-                    id: format!("{RECENT_SECTION_PREFIX}{kind}:{host}"),
-                    label: format!("{kind_label} · {host}"),
-                },
-                format!("{}  —  {shown_path}", r.name),
-            );
-        }
-    }
-    let (host, shown_path) = r.detail.split_once(':').unwrap_or((r.detail.as_str(), r.detail.as_str()));
-    (
-        RecentSection { id: format!("{RECENT_SECTION_PREFIX}remote:{host}"), label: host.to_owned() },
-        format!("{}  —  {shown_path}", r.name),
-    )
-}
-
-/// The local and remote recent projects, grouped by host in MRU order when remote projects exist.
-pub fn recent_items(
-    recent: &[ide_workspace::RecentProject],
-    remote: &[RemoteRecent],
-    home: Option<&Path>,
-) -> Vec<RecentItem> {
-    enum Candidate<'a> {
-        Local { path: String, label: String },
-        Remote(&'a RemoteRecent),
-    }
-
-    let local = recent.iter().map(|p| {
-        let shown = match home.and_then(|h| p.path.strip_prefix(h).ok()) {
-            Some(rest) => format!("~/{}", rest.display()),
-            None => p.path.display().to_string(),
-        };
-        (
-            p.opened_at_ms,
-            Candidate::Local {
-                path: p.path.to_string_lossy().into_owned(), label: format!("{}  —  {shown}", p.name)
-            },
-        )
-    });
-    let remote_candidates = remote.iter().map(|r| (r.opened_at_ms, Candidate::Remote(r)));
-    let mut items: Vec<(f64, Candidate<'_>)> = local.chain(remote_candidates).collect();
-    // Stable: the local list's own order holds among equal times.
-    items.sort_by(|a, b| b.0.total_cmp(&a.0));
+            RecentItem {
+                path: p.path.to_string_lossy().into_owned(),
+                label: format!("{}  —  {shown}", p.name),
+                section: None,
+            }
+        })
+        .collect();
     items.truncate(MAX_RECENT);
-
-    let has_remote = items.iter().any(|(_, c)| matches!(c, Candidate::Remote(_)));
-    if !has_remote {
-        return items
-            .into_iter()
-            .filter_map(|(_, c)| match c {
-                Candidate::Local { path, label } => Some(RecentItem { path, label, section: None }),
-                Candidate::Remote(_) => None,
-            })
-            .collect();
-    }
-
-    let mut groups: Vec<(String, Vec<RecentItem>)> = Vec::new();
-    for (_, candidate) in items {
-        let (section, path, label) = match candidate {
-            Candidate::Local { path, label } => {
-                (RecentSection { id: RECENT_LOCAL_ID.into(), label: "Local".into() }, path, label)
-            }
-            Candidate::Remote(r) => {
-                let (section, label) = parse_remote_recent(r);
-                (section, r.location.clone(), label)
-            }
-        };
-        let item = RecentItem { path, label, section: Some(section.clone()) };
-        if let Some((_, members)) = groups.iter_mut().find(|(id, _)| *id == section.id) {
-            members.push(item);
-        } else {
-            groups.push((section.id, vec![item]));
-        }
-    }
-    groups.into_iter().flat_map(|(_, members)| members).collect()
+    items
 }
 
 /// A menu entry for a menu bar drawn by the frontend (Windows title bar).

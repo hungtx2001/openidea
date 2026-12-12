@@ -2,7 +2,7 @@
  * Navigate › Test / Test Subject (⇧⌘T): from a class to its tests and back,
  * by the naming conventions of `testNaming.ts` and the project's source /
  * test roots. One match opens it; several show a chooser; with none (or
- * always, in the chooser) "Create New Test…" creates one from the file templates.
+ * always, in the chooser).
  */
 import { basename, dirname } from "@/platform/project";
 import { tx } from "@/platform/i18n";
@@ -10,7 +10,6 @@ import { isTestFile, rootOfPath } from "@/platform/projectRoots";
 import type { RootFolder } from "@/platform/languageSettings";
 import {
   isTestName,
-  newTestName,
   rankCandidates,
   rustTestModuleOffset,
   splitName,
@@ -21,7 +20,7 @@ import {
 export type ChooserItem = {
   label: string;
   run: () => void | Promise<void>;
-} & ({ kind: "target"; detail: string } | { kind: "create" });
+} & { kind: "target"; detail: string };
 
 export interface TestNavDeps {
   projectRoot: () => string | null;
@@ -31,11 +30,6 @@ export interface TestNavDeps {
   open: (path: string, offset?: number) => Promise<void>;
   choose: (title: string, items: ChooserItem[]) => void;
   hint: (text: string) => void;
-  /** Create New Test… in `directory` (file templates), or a Rust test module in the file itself. */
-  createTest: (req: { directory: string; name: string; extension: string; subject: string }) => void;
-  createRustTestModule: () => void;
-  /** Create Test for a Python module: pytest stubs added to `existing` (its test file), else to a new file at `path`. */
-  createPythonTest?: (req: { existing: string | null; path: string }) => void;
   /** Name of the top-level class, interface, enum or object around the caret, if any. */
   classAtCaret?: () => Promise<string | null>;
 }
@@ -136,8 +130,9 @@ export async function gotoTestOrSubject(path: string, text: string, deps: TestNa
       detail: `${name} (#[cfg(test)])`,
       run: () => deps.open(path, inFile),
     });
+  if (!items.length) return deps.hint(tx`No tests found`);
   if (items.length === 1) return void (await items[0]!.run());
-  deps.choose(tx`Choose Test for ${stem} (${items.length} found)`, [...items, createItem(path, name, tests, deps)]);
+  deps.choose(tx`Choose Test for ${stem} (${items.length} found)`, items);
 }
 
 /** Tests of the subject file `path`, best first (none on the test side). */
@@ -145,33 +140,4 @@ async function testsOf(path: string, name: string, deps: TestNavDeps): Promise<s
   const roots = deps.roots();
   const found = (await findAll(testNamesFor(name), path, deps)).filter((p) => isTestSide(p, roots));
   return rankCandidates(path, found, belowRoot(deps.projectRoot(), roots));
-}
-
-function createItem(path: string, name: string, tests: readonly string[], deps: TestNavDeps): ChooserItem {
-  const roots = deps.roots();
-  const root = deps.projectRoot();
-  const { ext } = splitName(name);
-  const directory = testDirectoryFor(path, root, roots);
-  return {
-    kind: "create",
-    label: "Create New Test…",
-    run: () =>
-      path.endsWith(".rs")
-        ? deps.createRustTestModule()
-        : path.endsWith(".py") && deps.createPythonTest
-          ? deps.createPythonTest({ existing: tests[0] ?? null, path: `${directory}/${newTestName(name)}` })
-          : deps.createTest({
-              directory,
-              name: splitName(newTestName(name)).stem,
-              extension: ext.replace(/^\./, ""),
-              subject: name,
-            }),
-  };
-}
-
-/** Create Test… on a subject file: what "Create New Test…" in the Test chooser does, without the chooser. */
-export async function createTestFor(path: string, deps: TestNavDeps): Promise<void> {
-  if (isTestSide(path, deps.roots())) return deps.hint("This is a test file");
-  const name = await subjectFileName(path, deps);
-  await createItem(path, name, await testsOf(path, name, deps), deps).run();
 }

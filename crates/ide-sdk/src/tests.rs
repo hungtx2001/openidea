@@ -291,32 +291,6 @@ fn a_run_target_interpreter_hides_local_pythons() {
 }
 
 #[test]
-fn python_configurations_run_on_the_interpreters_target() {
-    let tmp = tempfile::tempdir().unwrap();
-    fake_venv(tmp.path(), ".venv");
-    let mut s = Settings::default();
-    s.languages.python.interpreter = "target:web".into();
-    s.run.default_target = "box".into();
-    let mut own = run("python", "python3", &["main.py"]);
-    own.extras.target = Some(String::new());
-    let mut configs = vec![
-        run("python", "python3", &["manage.py", "runserver"]),
-        run("pytest", "python3", &["-m", "pytest"]),
-        run("npm", "npm", &["run", "dev"]),
-        own,
-    ];
-    apply_to_run_configs(&mut configs, tmp.path(), &s);
-    assert_eq!(configs[0].extras.target.as_deref(), Some("web"));
-    assert_eq!(configs[0].command, "python3", "the container resolves the interpreter");
-    assert!(!configs[0].env.contains_key("VIRTUAL_ENV"));
-    assert_eq!(configs[1].extras.target.as_deref(), Some("web"));
-    assert_eq!(configs[2].extras.target.as_deref(), Some("box"), "other languages keep the default target");
-    assert_eq!(configs[3].extras.target.as_deref(), Some(""), "a configuration's own choice wins");
-    let derived = without_derived(&configs[0], tmp.path(), &s);
-    assert_eq!(derived.extras.target, None, "the target is derived from the interpreter");
-}
-
-#[test]
 fn jdtls_vm_args() {
     let tmp = tempfile::tempdir().unwrap();
     let mut s = Settings::default();

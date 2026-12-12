@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { registerAction } from "@/platform/actions";
 import { useEditorRegistry } from "@/editor/api";
 import { useProject } from "@/platform/project";
 import { ServerStatus } from "./ServerStatus";
@@ -12,9 +11,6 @@ vi.mock("@/platform/ipc", async (original) => {
   const ipc = await original<typeof import("@/platform/ipc")>();
   return { ...ipc, isTauri: () => true, commands: { ...ipc.commands, lspDocumentServers: documentServers } };
 });
-
-const ISSUE_49 =
-  "jdtls needs JDK 25 or newer to run (found JDK 8, 17, 21). Download JDK 25, or pick an installed one in Settings › Languages & Frameworks › Java › Language Server › JDK (it restarts automatically); the project can still target an older Java version.";
 
 const server = (status: ServerEntry["status"], message: string | null): ServerEntry =>
   ({ id: 1, name: "jdtls", status, message, languages: ["Java"], root: null }) as unknown as ServerEntry;
@@ -80,56 +76,6 @@ describe("Language server status popup", () => {
     expect(icons).toHaveLength(1);
     expect(icons[0]!.parentElement?.lastElementChild?.className).toMatch(/indicator/);
     expect(button).toHaveTextContent(/^$/);
-  });
-
-  it("marks a server with a newer version and updates it from its row (#7365)", () => {
-    const install = vi.fn();
-    const off = registerAction({ id: "tools.install", title: "Install", run: ({ arg }) => install(arg) });
-    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
-    useToolUpdates.setState({ latest: { jdtls: "1.64.0" } });
-    render(<ServerStatus />);
-    const button = screen.getByRole("button", { name: "Language servers. Language server updates are available" });
-    expect(button).toHaveAttribute("data-tooltip", "Language server updates are available");
-    expect(button.querySelectorAll("svg")).toHaveLength(2);
-    fireEvent.click(button);
-    fireEvent.click(screen.getByRole("button", { name: "Update jdtls" }));
-    expect(install).toHaveBeenCalledWith("jdtls");
-    off();
-  });
-
-  it("shows no update mark without one", () => {
-    const off = registerAction({ id: "tools.install", title: "Install", run: () => {} });
-    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
-    render(<ServerStatus />);
-    const button = screen.getByRole("button", { name: "Language servers" });
-    expect(button).toHaveAttribute("data-tooltip", "Language servers");
-    expect(button.querySelectorAll("svg")).toHaveLength(1);
-    fireEvent.click(button);
-    expect(screen.queryByRole("button", { name: "Update jdtls" })).toBeNull();
-    off();
-  });
-
-  it("offers Download JDK N when jdtls can't start for want of a JDK", () => {
-    const run = vi.fn();
-    const off = registerAction({ id: "java.downloadJdk", title: "Download JDK…", run: ({ arg }) => run(arg) });
-    useServers.setState({ servers: new Map([[1 as never, server("misconfigured", ISSUE_49)]]) });
-    render(<ServerStatus />);
-    fireEvent.click(screen.getByRole("button", { name: /Language servers/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Download JDK 25" }));
-    expect(run).toHaveBeenCalledWith({ version: 25, languageServer: true });
-    off();
-  });
-
-  it("opens a server's settings from its row", () => {
-    const run = vi.fn();
-    const off = registerAction({ id: "tools.languageServers", title: "Language Servers…", run: ({ arg }) => run(arg) });
-    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
-    render(<ServerStatus />);
-    fireEvent.click(screen.getByRole("button", { name: /Language servers/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Configure jdtls…" }));
-    expect(run).toHaveBeenCalledWith("jdtls");
-    expect(screen.queryByRole("button", { name: "Configure jdtls…" })).toBeNull();
-    off();
   });
 
   it("keeps Restart for other failures", () => {

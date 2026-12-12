@@ -2,7 +2,6 @@
 
 pub mod caches;
 pub mod dependencies;
-pub mod devcontainer;
 pub mod documents;
 pub mod editorconfig;
 pub mod file_defaults;

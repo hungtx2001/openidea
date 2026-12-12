@@ -24,20 +24,6 @@ pub enum IdeEvent {
     WindowGroupsChanged,
     /// A window entered or left full screen, itself or as a member of a full-screen window group.
     WindowFullscreenChanged,
-    /// This remote window's connection ended or another window took over the session.
-    RemoteConnectionLost {
-        host: String,
-        #[serde(default)]
-        taken_over: bool,
-        /// Plain-language explanation when a dev container exited from the OOM killer (`OOMKilled` / exit 137).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[specta(optional)]
-        oom_message: Option<String>,
-        /// Local configuration file (`devcontainer.json` or Compose file) that sets the container's limit.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[specta(optional)]
-        oom_config_path: Option<String>,
-    },
     ProjectTrustChanged {
         root: crate::IpcPath,
         trusted: bool,
@@ -47,10 +33,6 @@ pub enum IdeEvent {
     Direnv {
         root: crate::IpcPath,
         status: DirenvStatus,
-    },
-    /// The project's `flutter daemon` changed state, or a device came or went.
-    FlutterDevices {
-        list: FlutterDeviceList,
     },
     /// Files or directories changed on disk (after debouncing, ignore rules applied).
     FsChanged {
@@ -245,88 +227,6 @@ pub enum IdeEvent {
     ProjectRootsChanged {
         root: crate::IpcPath,
     },
-    /// A child process (`ssh`, `git`) asks for a credential; answered with `ssh_askpass_answer`.
-    Askpass {
-        id: u64,
-        prompt: String,
-        kind: AskpassKind,
-        /// The dialog offers "Remember" for the answer (git HTTPS passwords).
-        remember: bool,
-    },
-    /// Prompt `id` was answered (in any window) or gave up.
-    AskpassDone {
-        id: u64,
-    },
-}
-
-/// What an askpass prompt asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum AskpassKind {
-    /// Password or passphrase: hidden input.
-    Secret,
-    /// User name: visible input.
-    Text,
-    /// Yes / no (an unknown host key); answered with `yes` or `no`.
-    Confirm,
-}
-
-/// A target `flutter run -d <id>` can name, or an Android device adb sees but Flutter can't use yet.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FlutterDevice {
-    pub id: String,
-    pub name: String,
-    /// `android`, `ios`, `macos`, `web`, …
-    pub platform_type: Option<String>,
-    /// `mobile`, `desktop` or `web`.
-    pub category: Option<String>,
-    pub emulator: bool,
-    /// The adb state keeping it from being used (`unauthorized`, `offline`, …).
-    pub unavailable: Option<String>,
-    /// The [`FlutterEmulator`] it runs on: an AVD name, or `apple_ios_simulator`.
-    #[serde(default)]
-    #[specta(optional)]
-    pub emulator_id: Option<String>,
-}
-
-/// An Android emulator (AVD) or the iOS Simulator that `flutter emulators --launch` can start.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FlutterEmulator {
-    pub id: String,
-    pub name: String,
-    /// `android` or `ios`.
-    pub platform_type: Option<String>,
-}
-
-/// See [`FlutterDeviceList`].
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum FlutterDaemonStatus {
-    #[default]
-    Stopped,
-    /// Started; the first device discovery has not finished.
-    Starting,
-    Ready,
-    /// No `flutter` executable on the search path.
-    NotInstalled,
-    /// The daemon could not start or exited: what it printed last. It is not restarted on its own.
-    Failed {
-        message: String,
-    },
-}
-
-/// The project's Flutter devices, best default first.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FlutterDeviceList {
-    pub status: FlutterDaemonStatus,
-    pub devices: Vec<FlutterDevice>,
-    /// The emulators that no listed device runs on.
-    #[serde(default)]
-    #[specta(optional)]
-    pub emulators: Vec<FlutterEmulator>,
 }
 
 /// See [`IdeEvent::Direnv`].

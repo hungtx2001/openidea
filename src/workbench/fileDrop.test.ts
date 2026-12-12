@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "@/platform/ipc";
 import { dragOut } from "@/platform/dragOut";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
-import type { RemoteSession } from "@/platform/ipc";
 import { handleFileDrop, registerFileDropHandler, type FileDropDeps } from "./fileDrop";
 
 function deps(dirs: string[] = []) {
@@ -36,22 +34,7 @@ describe("files dropped from the OS", () => {
   });
   afterEach(() => {
     useProject.setState({ project: null } as never);
-    useRemote.setState({ session: null });
     document.body.innerHTML = "";
-  });
-
-  it("lets an editor consume image drops before opening files, including remote windows", async () => {
-    useRemote.setState({ session: { id: "remote" } as unknown as RemoteSession });
-    const { d, calls } = deps();
-    const handler = vi.fn(() => true);
-    const unregister = registerFileDropHandler(handler);
-    try {
-      await handleFileDrop(["/local/image.png"], 1, 1, d);
-      expect(handler).toHaveBeenCalledWith(["/local/image.png"], 1, 1);
-      expect(calls).toEqual([]);
-    } finally {
-      unregister();
-    }
   });
 
   it("ignores its own files dragged out of the window and dropped back on it", async () => {
@@ -119,16 +102,6 @@ describe("files dropped from the OS", () => {
     const { d, calls } = deps();
     await handleFileDrop(["/a.ts"], 9, 9, d);
     expect(calls).toEqual(["file /a.ts (focus)"]);
-  });
-
-  it("leaves drops to the Welcome screen when no project is open, and ignores remote windows", () => {
-    const { d } = deps();
-    useProject.setState({ project: null } as never);
-    expect(handleFileDrop(["/a.ts"], 1, 1, d)).toBeNull();
-    useProject.setState({ project: { root: "/p", name: "p" } } as never);
-    useRemote.setState({ session: {} as RemoteSession });
-    expect(handleFileDrop(["/a.ts"], 1, 1, d)).toBeNull();
-    expect(handleFileDrop([], 1, 1, d)).toBeNull();
   });
 
   it("opens drops on a LightEdit window as more tabs there; a folder still opens as a project", async () => {

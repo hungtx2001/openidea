@@ -45,7 +45,7 @@ import { ownTerminalInput } from "./imeInput";
 import { resolvePath, type TerminalLink } from "./links";
 import { parseShellCommand } from "@/platform/commandLine";
 import { useProject } from "@/platform/project";
-import { hostOs, useRemote } from "@/platform/remote";
+import { hostOs } from "@/platform/remote";
 import { usePlatform } from "@/platform/platformInfo";
 import { workflowSettings, type TerminalSettingsValid } from "@/platform/workflowSettings";
 import { editorPrefs } from "@/platform/editorSettings";
@@ -594,20 +594,14 @@ export class TerminalSession {
   };
 
   private clipboardTarget = () => {
-    const remote = useRemote.getState().session;
     const id = this.ptyId;
     if (id === null || this.disposed) return null;
-    const generation = this.generation;
     return {
       id,
-      supported: !remote || remote.commands.includes("term_store_image"),
-      remote: !!remote,
+      supported: true,
+      remote: false,
       shell: this.snapshot.title,
-      current: () =>
-        !this.disposed &&
-        this.ptyId === id &&
-        this.generation === generation &&
-        useRemote.getState().session === remote,
+      current: () => !this.disposed && this.ptyId === id,
     };
   };
 

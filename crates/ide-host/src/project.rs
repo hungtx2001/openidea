@@ -61,13 +61,10 @@ pub struct Project {
     /// Held for a whole scan of `backends`, so overlapping scans (project open, trust change)
     /// finish in turn and the last one reads the current trust.
     backend_scan: Arc<Mutex<()>>,
-    /// Folders with a working-copy marker that a scan did not make roots (svn missing, a format
-    /// it cannot read), with the marker's time then: saving files there does not scan again
-    /// until the marker or the svn settings change.
+    /// Folders with a working-copy marker that a scan did not make roots (a format the
+    /// provider cannot read), with the marker's time then: saving files there does not scan
+    /// again until the marker or the provider's settings change.
     unresolved_markers: Arc<Mutex<HashMap<PathBuf, Option<std::time::SystemTime>>>>,
-    /// How svn runs for this project (Settings › Version Control › Subversion, its prompts);
-    /// `None` without Subversion support.
-    pub svn: Option<Arc<ide_svn::SvnContext>>,
     /// Explicitly opened external logs remain read-only and outside project indexing.
     pub(crate) external_log_repos: RwLock<Vec<Arc<Repo>>>,
     /// Incrementally maintained syntax trees of the open documents.
@@ -90,12 +87,6 @@ pub struct Project {
     pub(crate) java_launches: crate::ops::java::cache::Sessions,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
-    /// Flutter's devices; its daemon starts when the UI first asks for them.
-    pub(crate) flutter: ide_flutter::FlutterDaemon,
-    /// Flutter DevTools; its server starts when the UI first asks for it.
-    pub(crate) devtools: ide_flutter::ToolServer,
-    /// Flutter Widget Preview; its server starts when its tool window first opens.
-    pub(crate) widget_preview: ide_flutter::ToolServer,
     pub(crate) kotlin_bridge: Option<Arc<crate::kotlin_bridge::KotlinBridge>>,
     pub(crate) phpstan: Option<Arc<crate::phpstan::Phpstan>>,
     pub(crate) swiftlint: Option<Arc<crate::swiftlint::SwiftLint>>,
@@ -238,10 +229,7 @@ impl Host {
         self.close_project_detached(window);
         self.wait_detached_closes_for(&root);
         let (views, sink) = self.project_sink(window);
-        // Before anything the project starts: its children get the project's environment.
         let trusted = Arc::new(AtomicBool::new(self.trust.window_trusted(&root)?));
-        let post_start =
-            trusted.load(Ordering::Acquire).then(|| self.environment.project_opened(&root, &sink)).flatten();
         if trusted.load(Ordering::Acquire) {
             self.environment.direnv_opened(&root, &sink);
         }
@@ -370,19 +358,14 @@ impl Host {
                 ide_sdk::apply::configure_styled(cfg, server_root, styled.as_deref());
                 // After the global plugins: they keep the IDE's copies.
                 ide_sdk::apply::configure_tsconfig_plugins(cfg, server_root, &data_dir);
-                let container_python = effective.languages.python.run_target().is_some();
-                crate::ops::sdk::container_python::configure_server(cfg, &data_dir, root, &effective);
                 // Attached dependency projects are source, so basedpyright/Pyright should
-                // resolve imports into them. A container target already supplies its own
-                // `extraPaths` (the site-packages snapshot); don't mix local sources into it.
-                if !container_python {
-                    let mut paths = python_dependency_roots(&effective, root);
-                    // The folders added to the paths of the interpreter this server analyses with.
-                    if let Some(python) = ide_sdk::apply::python_server_interpreter(root, server_root, &effective) {
-                        paths.extend(ide_sdk::apply::interpreter_user_paths(&python, &effective));
-                    }
-                    ide_sdk::apply::configure_python_extra_paths(cfg, &paths);
+                // resolve imports into them.
+                let mut paths = python_dependency_roots(&effective, root);
+                // The folders added to the paths of the interpreter this server analyses with.
+                if let Some(python) = ide_sdk::apply::python_server_interpreter(root, server_root, &effective) {
+                    paths.extend(ide_sdk::apply::interpreter_user_paths(&python, &effective));
                 }
+                ide_sdk::apply::configure_python_extra_paths(cfg, &paths);
                 if cfg.name == "jdtls" {
                     // Before anything reads the install the command resolves to.
                     let managed = ide_tools::tools_dir(&data_dir).join("jdtls").join("bin").join("jdtls");
@@ -599,7 +582,6 @@ impl Host {
         let phpstan = crate::phpstan::Phpstan::new(
             root.clone(),
             self.config_dir.clone(),
-            self.data_dir.clone(),
             settings.clone(),
             sink.clone(),
             trusted.clone(),
@@ -611,16 +593,7 @@ impl Host {
         documents.add_observer(tsc_watch.clone());
         let repos = Arc::new(RwLock::new(Repos::enclosing(&root)?));
         let backends: Arc<RwLock<Vec<Arc<dyn Backend>>>> = Arc::default();
-        // Subversion's settings and prompts belong to this project (and its window).
-        let svn = self.subversion.map(|prompts| crate::svn::context(&sink, prompts));
-        if let Some(ctx) = &svn {
-            ctx.set_settings(crate::svn::settings(&settings.read_effective(|s| s.vcs.svn.clone())));
-        }
-        let mut providers = self.vcs_providers.clone();
-        if let Some(ctx) = &svn {
-            providers.push(Arc::new(ide_svn::Provider::new(ctx.clone())));
-        }
-        let vcs_providers: Arc<[Arc<dyn BackendProvider>]> = providers.into();
+        let vcs_providers: Arc<[Arc<dyn BackendProvider>]> = Arc::from(self.vcs_providers.clone());
         let backend_scan: Arc<Mutex<()>> = Arc::default();
         let unresolved_markers: Arc<Mutex<HashMap<PathBuf, Option<std::time::SystemTime>>>> = Arc::default();
         for repo in repos.read().all() {
@@ -964,16 +937,6 @@ impl Host {
             trusted,
             unwatched_sync: closed.child_token(),
             closed,
-            flutter: ide_flutter::FlutterDaemon::new(
-                root.clone(),
-                sink.clone(),
-                flutter_tool(&root, &settings, "flutter"),
-            ),
-            devtools: ide_flutter::ToolServer::devtools(root.clone(), flutter_tool(&root, &settings, "dart")),
-            widget_preview: ide_flutter::ToolServer::widget_preview(
-                root.clone(),
-                flutter_tool(&root, &settings, "flutter"),
-            ),
             root,
             sink,
             views,
@@ -989,7 +952,6 @@ impl Host {
             vcs_providers,
             backend_scan,
             unresolved_markers,
-            svn,
             external_log_repos: RwLock::default(),
             structure: Arc::new(StructureService::new(syntax.clone())),
             syntax,
@@ -1065,16 +1027,6 @@ impl Host {
         if let Some(watch) = &project.tsc_watch {
             watch.apply(&self.runtime);
         }
-        if let Some(cmd) = post_start {
-            self.environment.spawn_post_start(cmd, project.root.clone(), project.sink.clone());
-        }
-        if project.is_trusted() {
-            let p = project.clone();
-            self.runtime.spawn_blocking(move || {
-                crate::github_auth::apply_to_project(&p);
-            });
-        }
-        crate::ops::sdk::container_python::ensure(self, &project);
         Ok(project)
     }
 }
@@ -1149,16 +1101,6 @@ impl Host {
             trusted: Arc::new(AtomicBool::new(false)),
             unwatched_sync: closed.child_token(),
             closed,
-            flutter: ide_flutter::FlutterDaemon::new(
-                dir.clone(),
-                sink.clone(),
-                flutter_tool(&dir, &settings, "flutter"),
-            ),
-            devtools: ide_flutter::ToolServer::devtools(dir.clone(), flutter_tool(&dir, &settings, "dart")),
-            widget_preview: ide_flutter::ToolServer::widget_preview(
-                dir.clone(),
-                flutter_tool(&dir, &settings, "flutter"),
-            ),
             sink,
             views,
             languages,
@@ -1173,7 +1115,6 @@ impl Host {
             vcs_providers: Arc::new([]),
             backend_scan: Arc::default(),
             unresolved_markers: Arc::default(),
-            svn: None,
             external_log_repos: RwLock::default(),
             structure: Arc::new(StructureService::new(syntax.clone())),
             syntax,
@@ -1330,12 +1271,6 @@ fn light_watcher(
         }),
         ide_vfs::WatchMode::Flat,
     )
-}
-
-/// `flutter` / `dart` as Settings › Flutter chooses them, read each time the daemon or DevTools starts.
-fn flutter_tool(root: &Path, settings: &Arc<SettingsStore>, command: &'static str) -> ide_flutter::Configured {
-    let (root, settings) = (root.to_path_buf(), settings.clone());
-    Box::new(move || ide_sdk::apply::tool_command(&root, &settings.effective(), command))
 }
 
 /// Looks for repositories nested below the project (and the one containing it);
@@ -1566,7 +1501,6 @@ impl Project {
     /// Looks for the non-Git working copies again: they are found in a trusted project only,
     /// so trusting it (or restricting it) changes the answer.
     pub fn refresh_backends(&self) {
-        self.apply_svn_settings();
         self.unresolved_markers.lock().clear();
         let scan = BackendScan {
             backends: &self.backends,
@@ -1577,24 +1511,6 @@ impl Project {
         scan.run(&self.root, &self.settings, &self.sink, &self.build_cache_dir());
     }
 
-    /// Settings › Version Control › Subversion as this project has them, for its next svn
-    /// command. An untrusted project's own svn settings never run (as with its Git executable):
-    /// the global ones apply. Written only when they changed.
-    pub fn apply_svn_settings(&self) {
-        let Some(ctx) = &self.svn else { return };
-        let svn = if self.is_trusted() {
-            self.settings.read_effective(|s| s.vcs.svn.clone())
-        } else {
-            self.settings.layer(ide_workspace::settings::SettingsScope::Global).vcs.svn
-        };
-        let next = crate::svn::settings(&svn);
-        if ctx.settings() != next {
-            ctx.set_settings(next);
-            // Another svn may read the folders this one could not.
-            self.unresolved_markers.lock().clear();
-        }
-    }
-
     /// Tells the UI that what version control reports changed without a file event (a file
     /// was opened for edit).
     pub fn vcs_changed(&self) {
@@ -1602,13 +1518,11 @@ impl Project {
     }
 
     /// The project's non-Git working copies; none while it is in Restricted Mode. A working
-    /// copy rooted where a Git repository is (a folder with both `.git` and `.svn`) is left to
-    /// Git, so each root is reported once.
+    /// copy rooted where a Git repository is is left to Git, so each root is reported once.
     pub fn backends(&self) -> Vec<Arc<dyn Backend>> {
         if !self.is_trusted() {
             return Vec::new();
         }
-        self.apply_svn_settings();
         let repos = self.repos.read();
         self.backends.read().iter().filter(|b| repos.at_root(b.root()).is_none()).cloned().collect()
     }
