@@ -1,5 +1,5 @@
 /** Sidebar rows: type groups, their folders (first), then loose configurations; collapsed nodes hide their children. */
-import { useRunTargets } from "@/platform/pluginRunTargets";
+import { useRunTargets } from "@/platform/runTargetSelection";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";

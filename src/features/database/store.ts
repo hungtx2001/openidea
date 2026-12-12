@@ -762,10 +762,7 @@ export async function duplicateSource(id: string): Promise<void> {
   let n = 2;
   while (names.has(`${src.name} [${n}]`)) n++;
   try {
-    await saveSource(
-      { ...src, id: newSourceId(), name: `${src.name} [${n}]`, pluginOwner: null, pluginSourceId: null },
-      undefined,
-    );
+    await saveSource({ ...src, id: newSourceId(), name: `${src.name} [${n}]` }, undefined);
   } catch (e) {
     notifications().notify({ level: "error", title: "Cannot duplicate the data source", body: message(e) });
   }

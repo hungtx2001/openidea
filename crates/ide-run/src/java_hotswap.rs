@@ -8,12 +8,30 @@ use std::path::Path;
 /// The JVM flag JetBrains Runtime takes.
 pub const OPTION: &str = "-XX:+AllowEnhancedClassRedefinition";
 
+/// Whether `java` is a JetBrains Runtime, read from the JDK's `release` file.
+fn is_jetbrains_jdk(java: &Path) -> bool {
+    release_field(java, "IMPLEMENTOR").is_some_and(|v| v.to_ascii_lowercase().contains("jetbrains"))
+}
+
+/// `KEY="value"` from the JDK `release` file next to `bin/java` (or JDK 8's `jre/bin/java`).
+fn release_field(java: &Path, key: &str) -> Option<String> {
+    let java = std::fs::canonicalize(java).unwrap_or_else(|_| java.to_path_buf());
+    let prefix = format!("{key}=");
+    java.ancestors().skip(2).take(2).find_map(|home| {
+        let text = std::fs::read_to_string(home.join("release")).ok()?;
+        text.lines().find_map(|l| {
+            let l = l.trim();
+            l.strip_prefix(&prefix).map(|v| v.trim().trim_matches('"').to_owned())
+        })
+    })
+}
+
 /// The flag when `java` (the launched `bin/java`; `None` when unknown) is JetBrains Runtime,
 /// else the console line saying why the session runs without it.
 pub fn enhanced_redefinition(java: Option<&Path>) -> Result<&'static str, String> {
     let java = java.filter(|java| java.components().count() > 1);
     match java {
-        Some(java) if crate::java_agent::jdk_allows(Some(java), Some("jetbrains")) => Ok(OPTION),
+        Some(java) if is_jetbrains_jdk(java) => Ok(OPTION),
         Some(java) => Err(format!(
             "Enhanced class redefinition is off for this session: {} is not a JetBrains Runtime. \
              Choose a JetBrains Runtime as the configuration's JRE.",

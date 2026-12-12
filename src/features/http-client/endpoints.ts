@@ -38,8 +38,8 @@ export async function endpointRequest(endpoint: EndpointEntry): Promise<string> 
   const root = useProject.getState().project?.root ?? null;
   // The server address of the endpoint's module (`server.port`, context path), as for Spring mappings.
   const host =
-    (!endpoint.pluginId && DEFAULT_HOSTS[endpoint.framework ?? ""]) ||
-    (!endpoint.pluginId && endpoint.framework === "ASP.NET Core"
+    DEFAULT_HOSTS[endpoint.framework ?? ""] ??
+    (endpoint.framework === "ASP.NET Core"
       ? await aspnetHost(endpoint.path, root)
       : await findHost(endpoint.path, root, sourceReader));
   return renderEndpoint(endpoint, host);
@@ -94,7 +94,6 @@ export async function endpointCompletion(context: CompletionContext): Promise<Co
 }
 
 const REFRESH_DELAY = 300;
-const isPluginProvider = (id: string) => id.startsWith("plugin:");
 
 type Mark = { pos: number; endpoints: EndpointEntry[] };
 const setMarks = StateEffect.define<Mark[]>();
@@ -166,8 +165,7 @@ export function endpointEditorExtension(ctx: EditorDocContext): Extension {
                 : /\.(?:cs|cshtml)$/i.test(ctx.path)
                   ? aspnetEndpointsOf(root, ctx.path, text()).catch(() => [])
                   : Promise.resolve([]);
-          void Promise.all([searchEndpoints(root, isPluginProvider), own]).then(([plugins, routes]) => {
-            const entries = [...plugins.filter((e) => e.pluginId), ...routes];
+          void own.then((entries) => {
             if (this.destroyed || seq !== this.seq) return;
             const byLine = new Map<number, EndpointEntry[]>();
             for (const e of entries) {

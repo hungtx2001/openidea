@@ -83,35 +83,9 @@ struct LaunchEnv {
     vars: BTreeMap<String, String>,
 }
 
-/// A shell-free stop command (executable + argv) authorized by the host.
-#[derive(Clone)]
-pub struct DirectStop {
-    pub program: PathBuf,
-    pub args: Vec<String>,
-    pub display: String,
-    /// Re-verified right before executing the stop command (e.g. plugin `process:` grant & pin).
-    pub verify: Option<Arc<dyn Fn() -> Result<PathBuf, String> + Send + Sync>>,
-}
-
-impl std::fmt::Debug for DirectStop {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DirectStop")
-            .field("program", &self.program)
-            .field("args", &self.args)
-            .field("display", &self.display)
-            .field("verify", &self.verify.is_some())
-            .finish()
-    }
-}
-
-enum StopKind {
-    Shell(String),
-    Direct(DirectStop),
-}
-
 /// A configuration's stop command and where it runs.
 struct StopCommand {
-    kind: StopKind,
+    line: String,
     cwd: PathBuf,
     env: LaunchEnv,
 }
@@ -173,10 +147,6 @@ pub struct StartOptions {
     pub junit_report_snapshot: Option<Arc<ReportSnapshot>>,
     /// The conda environment of a Python run's interpreter, activated for the run.
     pub conda_prefix: Option<PathBuf>,
-    /// Shell-free stop command (argv) authorized by the host (used for plugin-owned configs).
-    pub direct_stop: Option<DirectStop>,
-    /// Set by `ide-host` after authorizing a plugin-owned run configuration.
-    pub plugin_authorized: bool,
 }
 
 /// Owns the run process trees and kills any remaining processes on drop.
@@ -449,31 +419,6 @@ impl ProcessManager {
         if config.command.trim().is_empty() {
             return Err(IdeError::invalid("run configuration has no command"));
         }
-        let approved = if crate::external::is_plugin_owned(config) {
-            if options.plugin_authorized {
-                None
-            } else if config.detected && config.id.starts_with(crate::external::EXTERNAL_PREFIX) {
-                if config.extras.stop_command.as_deref().is_some_and(|s| !s.trim().is_empty()) {
-                    return Err(IdeError::new(
-                        ide_core::error::ErrorKind::PermissionDenied,
-                        "plugin stop commands must be authorized by the plugin host",
-                    ));
-                }
-                match crate::external::approved(config) {
-                    Some(Ok(c)) => Some(c),
-                    Some(Err(e)) => return Err(IdeError::new(ide_core::error::ErrorKind::PermissionDenied, e)),
-                    None => None,
-                }
-            } else {
-                return Err(IdeError::new(
-                    ide_core::error::ErrorKind::PermissionDenied,
-                    "plugin run configurations must be authorized by the plugin host",
-                ));
-            }
-        } else {
-            None
-        };
-        let config = approved.as_ref().unwrap_or(config);
         let plan = crate::go::plan(root, config)?;
         let followup = plan.as_ref().and_then(|p| p.run.as_ref()).map(|run| {
             let cwd = resolve_cwd(root, run.cwd.as_deref());
@@ -486,9 +431,6 @@ impl ProcessManager {
         }
         crate::detect::cmake::prepare(config, &cwd)?;
         let mut inv = invocation(config, &cwd);
-        if (options.plugin_authorized || approved.is_some()) && inv.shell {
-            return Err(IdeError::invalid("plugin run configurations must launch an executable directly"));
-        }
         let extras = &config.extras;
         if extras.emulate_terminal && extras.stdin_file.is_some() {
             return Err(IdeError::invalid("input cannot be redirected from a file when emulating a terminal"));
@@ -513,15 +455,11 @@ impl ProcessManager {
             Some(file) => tee_output(&resolve_cwd(root, Some(Path::new(file))), on_output)?,
             None => on_output,
         };
-        let stop = if let Some(direct) = options.direct_stop.clone() {
-            Some(StopCommand { kind: StopKind::Direct(direct), cwd: cwd.clone(), env: env.clone() })
-        } else {
-            extras.stop_command.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(|line| StopCommand {
-                kind: StopKind::Shell(line.to_owned()),
-                cwd: cwd.clone(),
-                env: env.clone(),
-            })
-        };
+        let stop = extras.stop_command.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(|line| StopCommand {
+            line: line.to_owned(),
+            cwd: cwd.clone(),
+            env: env.clone(),
+        });
         // A terminal re-encodes output itself; pipes carry the process's bytes as they are.
         let notice =
             if extras.emulate_terminal { None } else { match_console_encoding(&mut inv, &mut env, config, options) };
@@ -1243,31 +1181,8 @@ fn apply_env(cmd: &mut Command, env: &LaunchEnv) {
 
 /// Runs `stop` and waits for it (bounded), echoing it and any error output to the console.
 fn run_stop_command(stop: &StopCommand, entry: &Entry) {
-    let (inv, display) = match &stop.kind {
-        StopKind::Shell(line) => (shell_invocation(line, cfg!(windows), std::env::var("COMSPEC").ok()), line.clone()),
-        StopKind::Direct(direct) => {
-            let program = match &direct.verify {
-                Some(verify) => match verify() {
-                    Ok(pinned) => pinned,
-                    Err(reason) => {
-                        entry.emit_output(OutputChunk::Stderr { text: format!("Stop command refused: {reason}\n") });
-                        return;
-                    }
-                },
-                None => direct.program.clone(),
-            };
-            (
-                Invocation {
-                    program,
-                    args: direct.args.clone(),
-                    raw_args: false,
-                    shell: false,
-                    display: direct.display.clone(),
-                },
-                direct.display.clone(),
-            )
-        }
-    };
+    let inv = shell_invocation(&stop.line, cfg!(windows), std::env::var("COMSPEC").ok());
+    let display = stop.line.clone();
     entry.emit_output(OutputChunk::System { text: format!("{display}\n") });
     let mut cmd = Command::new(&inv.program);
     ide_core::process::prepare(&mut cmd);

@@ -37,11 +37,8 @@ vi.mock("./mermaidRealm", () => ({
 const files = vi.hoisted(() => ({ save: vi.fn(async (_options: unknown): Promise<string | null> => null) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: files.save }));
 
-const backend = vi.hoisted(() => ({ invokeLocal: vi.fn(async (): Promise<unknown> => null) }));
-vi.mock("@/platform/tauriCore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/platform/tauriCore")>()),
-  invokeLocal: backend.invokeLocal,
-}));
+const backend = vi.hoisted(() => ({ writeDesktopBase64: vi.fn(async (): Promise<void> => {}) }));
+vi.mock("@/platform/desktopFiles", () => ({ writeDesktopBase64: backend.writeDesktopBase64 }));
 
 /** The drawings under `root`, from the shadow roots that hold them. */
 function drawn(root: ParentNode): SVGSVGElement[] {
@@ -70,7 +67,7 @@ describe("mermaid in the markdown preview", () => {
     m.render.mockClear();
     m.initialize.mockClear();
     files.save.mockClear();
-    backend.invokeLocal.mockClear();
+    backend.writeDesktopBase64.mockClear();
     document.body.innerHTML = "";
   });
 
@@ -389,27 +386,6 @@ describe("mermaid in the markdown preview", () => {
     }
   });
 
-  it("re-renders when switching between plugin themes of the same light / dark base", async () => {
-    const root = document.documentElement;
-    const changed = vi.fn();
-    const off = subscribeTheme(changed);
-    try {
-      root.dataset.theme = "dark";
-      root.dataset.pluginTheme = "acme-themes/night";
-      const firstKey = themeKey();
-      await renderMermaidIn(preview(SEQ)).done;
-      root.dataset.pluginTheme = "acme-themes/dusk";
-      await Promise.resolve();
-      expect(changed).toHaveBeenCalled();
-      expect(themeKey()).not.toBe(firstKey);
-      await renderMermaidIn(preview(SEQ)).done;
-      expect(m.render).toHaveBeenCalledTimes(2);
-    } finally {
-      off();
-      delete root.dataset.pluginTheme;
-    }
-  });
-
   it("lifts dark-theme shapes off the editor background and paints labels with the foreground", async () => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
@@ -658,11 +634,8 @@ describe("mermaid in the markdown preview", () => {
       await renderMermaidIn(root).done;
       root.querySelector<HTMLButtonElement>('[data-mermaid-tools] button[aria-label="Download image"]')!.click();
 
-      await vi.waitFor(() => expect(backend.invokeLocal).toHaveBeenCalled());
-      expect(backend.invokeLocal).toHaveBeenCalledWith("plugin_web_save_file", {
-        path: "/tmp/diagram.png",
-        base64: "AAAA",
-      });
+      await vi.waitFor(() => expect(backend.writeDesktopBase64).toHaveBeenCalled());
+      expect(backend.writeDesktopBase64).toHaveBeenCalledWith("/tmp/diagram.png", "AAAA");
       expect(context.drawImage).toHaveBeenCalled();
       expect(files.save.mock.calls[0]![0]).toEqual(expect.objectContaining({ defaultPath: "mermaid-diagram.png" }));
     } finally {

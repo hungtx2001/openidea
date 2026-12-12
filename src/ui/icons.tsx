@@ -790,25 +790,7 @@ export type IconName = BaseName | `symbol-${SymbolKind}`;
 
 export const ICON_NAMES = Object.keys(ICONS) as BaseName[];
 
-/**
- * Specific icon names that fall back to a more general one: they look the same by default, and a
- * theme that overrides only the general name still restyles both. Overriding the specific name wins.
- */
-const ICON_FALLBACKS = {
-  "spring-config-yaml": "spring-config",
-  "spring-config-properties": "spring-config",
-} as const satisfies Partial<Record<BaseName, BaseName>>;
-
-function themedIcon(name: string): string | null | undefined {
-  const themed = fileIconTheme?.icon?.(name);
-  if (themed || !Object.hasOwn(ICON_FALLBACKS, name)) return themed;
-  return fileIconTheme?.icon?.(ICON_FALLBACKS[name as keyof typeof ICON_FALLBACKS]);
-}
-
 function iconPath(name: string): string | undefined {
-  const themed = themedIcon(name);
-  if (themed && EXTERNAL.has(themed)) return themed;
-  if (name.startsWith(EXTERNAL_PREFIX)) return EXTERNAL.has(name) ? name : undefined;
   if (name.startsWith("symbol-")) {
     const kind = name.slice(7);
     return Object.hasOwn(SYMBOL_ICONS, kind) ? SYMBOL_ICONS[kind as SymbolKind] : undefined;
@@ -816,97 +798,8 @@ function iconPath(name: string): string | undefined {
   return Object.hasOwn(ICONS, name) ? (ICONS as Record<string, string>)[name] : undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Icons supplied at runtime (plugin icon themes). The markup was sanitised by
-// the backend (`ide_host::plugins::sanitize_svg`); names are `ext:<source>/<icon>`.
-
-const EXTERNAL_PREFIX = "ext:";
-const EXTERNAL = new Map<string, string>();
-
-function forget(name: string) {
-  for (const size of ["16", "20"]) {
-    prepared.delete(`${name}|${size}`);
-    prepared.delete(`${name}|${size}|on-fill`);
-  }
-}
-
-/** Registers icons by name (`ext:…`); the returned function removes them. */
-export function registerExternalIcons(icons: ReadonlyArray<readonly [name: string, svg: string]>): () => void {
-  const names: string[] = [];
-  for (const [name, svg] of icons) {
-    if (!name.startsWith(EXTERNAL_PREFIX)) continue;
-    EXTERNAL.set(name, svg);
-    forget(name);
-    names.push(name);
-  }
-  return () => {
-    for (const name of names) {
-      EXTERNAL.delete(name);
-      forget(name);
-    }
-  };
-}
-
-/** A file icon theme (plugin `iconThemes`). Each method returns an icon name, or null for the built-in one. */
-export interface FileIconTheme {
-  file(fileName: string, path?: string | null): string | null;
-  /**
-   * A folder's icon. `role` is the role icon (`package`, `folder-source`, …) of a folder with a role:
-   * the theme returns a name or pattern match only for the roles it lists, and null otherwise.
-   */
-  folder(
-    folderName: string,
-    expanded: boolean,
-    holdsOpenFile?: boolean,
-    path?: string | null,
-    role?: string | null,
-  ): string | null;
-  icon?(name: string): string | null;
-  /** The user's choice: Java and Kotlin files show the theme's file icon instead of their code element icon. */
-  fileIconsForCode?: boolean;
-}
-
-let fileIconTheme: FileIconTheme | null = null;
-
-/** True while an icon theme is applied and its user asked for file icons on JVM source files. */
-export function fileIconsForCode(): boolean {
-  return !!fileIconTheme?.fileIconsForCode;
-}
-
-/** Bumped when the file icon theme changes; file lists subscribe to redraw their icons. */
+/** Bumped when a file icon provider changes; file lists subscribe to redraw their icons. */
 export const useFileIconRevision = create<number>(() => 0);
-
-/**
- * Sets the file icon theme: consulted after the user's own file type
- * associations and before the built-in icons.
- */
-export function setFileIconTheme(theme: FileIconTheme | null) {
-  if (fileIconTheme === theme) return;
-  fileIconTheme = theme;
-  useFileIconRevision.setState((n) => n + 1, true);
-}
-
-/**
- * The icon theme's (or plugin path provider's) icon for a plain folder, or null to keep the built-in one.
- * With `role` (the folder's role icon), only the icon theme's name match for that role.
- */
-export function themedFolderIconName(
-  folderName: string,
-  expanded = false,
-  holdsOpenFile = false,
-  path: string | null = null,
-  role: IconName | null = null,
-): IconName | null {
-  if (role) return (fileIconTheme?.folder(folderName, expanded, holdsOpenFile, path, role) ?? null) as IconName | null;
-  if (path) {
-    const normalized = path.replace(/\\/g, "/");
-    for (const provide of pathIconProviders) {
-      const icon = provide(normalized);
-      if (icon && iconPath(icon)) return icon as IconName;
-    }
-  }
-  return (fileIconTheme?.folder(folderName, expanded, holdsOpenFile, path) ?? null) as IconName | null;
-}
 
 // ---------------------------------------------------------------------------
 // SVG processing
@@ -929,7 +822,6 @@ interface Prepared {
 }
 
 function raw(path: string): string | undefined {
-  if (path.startsWith(EXTERNAL_PREFIX)) return EXTERNAL.get(path);
   return RAW[path.startsWith("openidea/") || path.startsWith("brands/") ? `./${path}.svg` : `./expui/${path}.svg`];
 }
 
@@ -970,25 +862,6 @@ function build(lightSrc: string, darkSrc: string | undefined, keepColours: boole
     `<g class="${styles.light}">${light.body.replace(/__ID__/g, "__ID__l")}</g>` +
     `<g class="${styles.dark}">${dark.body.replace(/__ID__/g, "__ID__d")}</g>`;
   return { viewBox, html, mono: false };
-}
-
-/**
- * Drawn in the button's foreground on a solid status fill (the running Run widget's Rerun and
- * Stop): an icon theme may restyle their shape, but its colours would vanish on the fill.
- */
-const ON_FILL = new Set<string>(["rerun-filled", "restart-debug-filled", "stop-filled"]);
-
-function prepareFor(name: string, path: string, large: boolean): Prepared | null {
-  const p = prepare(path, large);
-  if (!p || p.mono || !ON_FILL.has(name) || !EXTERNAL.has(path)) return p;
-  const key = `${path}|${large ? 20 : 16}|on-fill`;
-  let out = prepared.get(key);
-  if (out === undefined) {
-    const html = p.html.replace(COLOR_RE, "currentColor");
-    out = { viewBox: p.viewBox, html, hasIds: p.hasIds, mono: true };
-    prepared.set(key, out);
-  }
-  return out;
 }
 
 function prepare(path: string, large: boolean): Prepared | null {
@@ -1078,7 +951,7 @@ function SvgIcon({ name, size = 16, className, style, label }: IconProps) {
   useFileIconRevision();
   const uid = useId();
   const path = iconPath(name);
-  const p = (path && prepareFor(name, path, size >= 18)) || prepare(ICONS.file, size >= 18) || EMPTY;
+  const p = (path && prepare(path, size >= 18)) || prepare(ICONS.file, size >= 18) || EMPTY;
   const html = useMemo(() => withIds(p, `i${uid.replace(/[^a-zA-Z0-9_-]/g, "")}-`), [p, uid]);
   const ref = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
@@ -1114,7 +987,7 @@ export function iconMarkup(name: string, size = 16, className?: string): string 
 
 function markupAs(name: string, shown: string, size: number, className?: string): string | null {
   const path = iconPath(name);
-  const p = path && prepareFor(name, path, size >= 18);
+  const p = path && prepare(path, size >= 18);
   if (!p) return null;
   const cls = clsx(styles.icon, p.mono && styles.mono, className);
   const html = withIds(p, `m${++markupSeq}-`);
@@ -1421,10 +1294,7 @@ export function setFileIconOverride(resolve: ((fileName: string) => IconName | n
   iconOverride = resolve;
 }
 
-/** Icons for exact project paths (plugin `decorations.set-file-icon`), newest first: before filename globs. */
-let pathIconProviders: ReadonlyArray<(path: string) => string | null> = [];
-
-/** Icons for particular files (plugin `fileIcons`), newest first: after path providers, before the icon theme's. */
+/** Icons for particular files, newest first: before the built-in names. */
 let fileIconProviders: ReadonlyArray<(fileName: string, path: string | null) => string | null> = [];
 
 /** Bumps the file-icon revision so mounted trees and editor tabs re-resolve icons. */
@@ -1432,17 +1302,7 @@ export function bumpFileIconRevision() {
   useFileIconRevision.setState((n) => n + 1, true);
 }
 
-/** Adds an exact-path icon provider for files and plain folders; the returned function removes it. */
-export function addPathIconProvider(resolve: (path: string) => string | null): () => void {
-  pathIconProviders = [resolve, ...pathIconProviders];
-  bumpFileIconRevision();
-  return () => {
-    pathIconProviders = pathIconProviders.filter((p) => p !== resolve);
-    bumpFileIconRevision();
-  };
-}
-
-/** Adds a file icon provider (an `ext:` or built-in icon name or null); the returned function removes it. */
+/** Adds a file icon provider (a built-in icon name or null); the returned function removes it. */
 export function addFileIconProvider(resolve: (fileName: string, path: string | null) => string | null): () => void {
   fileIconProviders = [resolve, ...fileIconProviders];
   bumpFileIconRevision();
@@ -1456,19 +1316,10 @@ export function addFileIconProvider(resolve: (fileName: string, path: string | n
 export function fileIconName(fileName: string, path: string | null = null): IconName {
   const custom = iconOverride?.(fileName);
   if (custom) return custom;
-  if (path) {
-    const normalized = path.replace(/\\/g, "/");
-    for (const provide of pathIconProviders) {
-      const icon = provide(normalized);
-      if (icon && iconPath(icon)) return icon as IconName;
-    }
-  }
   for (const provide of fileIconProviders) {
     const icon = provide(fileName, path);
     if (icon && iconPath(icon)) return icon as IconName;
   }
-  const themed = fileIconTheme?.file(fileName, path);
-  if (themed) return themed as IconName;
   // A file `go test` builds as a test: the name is case-sensitive, and `_…` / `.…` files are ignored.
   if (/^[^._].*_test\.go$/.test(fileName)) return "file-go-test";
   const lower = fileName.toLowerCase();
@@ -1543,7 +1394,6 @@ export function folderIconName(kind: FolderKind = "plain"): IconName {
   }
 }
 
-/** Validated built-in and registered, sanitized plugin icons. */
 export function isIconName(name: string): name is IconName {
   return iconPath(name) !== undefined;
 }

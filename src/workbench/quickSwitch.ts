@@ -8,7 +8,7 @@ import { editorPrefs } from "@/platform/editorSettings";
 import { PRESET_TITLES, useKeymap } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { showContextMenu, useContextMenuStore, type MenuItem } from "@/ui";
-import { schemeGroups, themeGroups, useContributedSchemes, type ThemeChoiceId } from "@/platform/themes";
+import { themeChoices, type ThemeChoiceId } from "@/platform/themes";
 import { currentThemeChoice, previewTheme, setTheme } from "./theme";
 
 async function setGlobal(key: string, value: unknown, what: string) {
@@ -60,20 +60,15 @@ export function themePreview(): ThemePreview {
   };
 }
 
-/** The built-in themes, then each plugin's, a separator between them (as IDEA's Theme list). */
+/** The built-in themes (as IDEA's Theme list). */
 export function themeItems(themeId: string = currentThemeChoice(), preview?: ThemePreview): MenuItem[] {
-  return themeGroups().flatMap<MenuItem>((group, i) => [
-    ...(i > 0 ? [{ kind: "separator" as const }] : []),
-    ...group.themes.map<MenuItem>((c) => ({
-      id: `theme.${c.id}`,
-      label: c.label,
-      // Plugin themes keep their own names.
-      verbatim: !!c.origin,
-      checked: c.id === themeId,
-      onActive: preview && (() => preview.preview(c.id)),
-      run: () => (preview ? preview.choose(c.id) : void setTheme(c.id)),
-    })),
-  ]);
+  return themeChoices.map<MenuItem>((c) => ({
+    id: `theme.${c.id}`,
+    label: c.label,
+    checked: c.id === themeId,
+    onActive: preview && (() => preview.preview(c.id)),
+    run: () => (preview ? preview.choose(c.id) : void setTheme(c.id)),
+  }));
 }
 
 export function keymapItems(keymapId: string, customKeymaps: string[]): MenuItem[] {
@@ -87,8 +82,7 @@ export function keymapItems(keymapId: string, customKeymaps: string[]): MenuItem
 }
 
 export function colorSchemeItems(current: string | undefined): MenuItem[] {
-  const contributed = useContributedSchemes.getState().schemes;
-  const schemes = listSchemes(editorPrefs().customSchemes, contributed);
+  const schemes = listSchemes(editorPrefs().customSchemes);
   const value = current && schemes.some((s) => s.id === current) ? current : "theme-default";
   return [
     {
@@ -97,24 +91,12 @@ export function colorSchemeItems(current: string | undefined): MenuItem[] {
       checked: value === "theme-default",
       run: () => void setGlobal("editor.colorScheme", "theme-default", "color scheme"),
     },
-    ...schemes
-      .filter((s) => !s.pluginId)
-      .map<MenuItem>((s) => ({
-        id: `scheme.${s.id}`,
-        label: s.name,
-        checked: s.id === value,
-        run: () => void setGlobal("editor.colorScheme", s.id, "color scheme"),
-      })),
-    ...schemeGroups(contributed).flatMap<MenuItem>((group) => [
-      { kind: "header" as const, label: group.origin ?? group.pluginId, verbatim: true },
-      ...group.schemes.map<MenuItem>((s) => ({
-        id: `scheme.${s.id}`,
-        label: s.label,
-        verbatim: true,
-        checked: s.id === value,
-        run: () => void setGlobal("editor.colorScheme", s.id, "color scheme"),
-      })),
-    ]),
+    ...schemes.map<MenuItem>((s) => ({
+      id: `scheme.${s.id}`,
+      label: s.name,
+      checked: s.id === value,
+      run: () => void setGlobal("editor.colorScheme", s.id, "color scheme"),
+    })),
   ];
 }
 

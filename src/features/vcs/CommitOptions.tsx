@@ -11,8 +11,8 @@ import { tx } from "@/platform/i18n";
 import { loadSettings, useProject } from "@/platform/project";
 import { useTodoSettings } from "@/platform/todo";
 import { setTodoFilterSelection, useTodoFilterSelection } from "@/platform/todoFilterSelection";
-import { useWorkflowSettings, workflowSettings } from "@/platform/workflowSettings";
-import { runConfigurationChecks, useCommitCheckProviders } from "@/workbench/contributions";
+import { useWorkflowSettings } from "@/platform/workflowSettings";
+import { runConfigurationChecks } from "@/workbench/contributions";
 import { Checkbox, Menu, Popup, Select, T } from "@/ui";
 import { editTodoFiltersItem, todoFilterChoices } from "@/workbench/todoFilterMenu";
 import { CommitAuthorFields } from "./CommitAuthorFields";
@@ -35,19 +35,6 @@ async function setCheck(key: CommitCheck, value: boolean) {
   if (!isTauri()) return;
   try {
     await call(commands.settingsSet("global", `vcs.commit.${key}`, JSON.stringify(value)));
-    await loadSettings();
-  } catch {
-    // keep the previous value
-  }
-}
-
-async function setContributedCheck(key: string, on: boolean) {
-  if (!isTauri()) return;
-  const off = new Set(workflowSettings().vcs.commit.disabledPluginChecks);
-  if (on) off.delete(key);
-  else off.add(key);
-  try {
-    await call(commands.settingsSet("global", "vcs.commit.disabledPluginChecks", JSON.stringify([...off].sort())));
     await loadSettings();
   } catch {
     // keep the previous value
@@ -163,7 +150,6 @@ export function CommitOptionsBody({
   // Author, sign-off and hooks are Git's; a Subversion commit has only the checks.
   const git = useCommitTargetsGit();
   const savingCommitAll = useRunningActions((s) => s.running.has("vcs.toggleCommitAllWhenNothingStaged"));
-  const contributed = useCommitCheckProviders((s) => s.providers).flatMap((p) => p.checks());
   const check = (key: CommitCheck, label: string, extra?: ReactNode) => (
     <div className={styles.optRow}>
       <Checkbox checked={c[key]} onChange={(v) => void setCheck(key, v)} label={label} />
@@ -206,15 +192,6 @@ export function CommitOptionsBody({
         {check("analyzeCode", "Analyze code")}
         {check("checkTodo", "Check TODO", <ConfigureTodoFilter disabled={busy} />)}
         {c.nonModal && <TestOption busy={busy} />}
-        {contributed.map((k) => (
-          <div key={k.key} className={styles.optRow}>
-            <Checkbox
-              checked={!c.disabledPluginChecks.includes(k.key)}
-              onChange={(v) => void setContributedCheck(k.key, v)}
-              label={k.title}
-            />
-          </div>
-        ))}
       </Section>
       <div>
         <button

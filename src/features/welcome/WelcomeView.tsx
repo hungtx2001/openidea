@@ -1,6 +1,5 @@
 /** IntelliJ-style welcome window: brand + navigation on the left, the selected page on the right. */
 import { useEffect, useRef, useState } from "react";
-import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useT, useTx } from "@/platform/i18n";
 import { isTauri } from "@/platform/ipc";
@@ -8,8 +7,6 @@ import { useProject } from "@/platform/project";
 import { useRemoteProgress } from "@/platform/remote";
 import { stageLabel, useConnectDialog } from "@/features/remote-dev/model";
 import { Icon, IconButton, Menu, ProgressBar, Spinner, type MenuItem, Button, T } from "@/ui";
-import { useSettingsPages } from "@/workbench/contributions";
-import { ErrorBoundary, Slot } from "@/workbench/ErrorBoundary";
 import logo from "@/assets/openidea-logo.svg";
 import { CustomizePage } from "./CustomizePage";
 import { ProjectsPage } from "./ProjectsPage";
@@ -18,17 +15,13 @@ import { cancelReopen, useSession } from "./session";
 import styles from "./Welcome.module.css";
 import { ipcPath } from "@/platform/paths";
 
-export type WelcomePage = "projects" | "customize" | "plugins";
+export type WelcomePage = "projects" | "customize";
 
-/** Settings page id contributed by the plugins feature (embedded as Welcome › Plugins). */
-const PLUGINS_PAGE = "plugins";
-
-const PAGE_LABELS = { projects: "Projects", customize: "Customize", plugins: "Plugins" } as const;
+const PAGE_LABELS = { projects: "Projects", customize: "Customize" } as const;
 
 export const GEAR_MENU: MenuItem[] = [
   { kind: "action", action: "file.settings" },
   { kind: "action", action: "settings.keymap" },
-  { kind: "action", action: "plugins.installFromDisk" },
   { kind: "separator" },
   { kind: "action", action: "help.keymapReference" },
   { kind: "action", action: "help.showLog" },
@@ -146,10 +139,8 @@ export function WelcomeView() {
   const connectDialog = useConnectDialog((s) => s.open || s.inWindow);
   const listOpening = useRecent((s) => s.opening);
   const opening = useProject((s) => s.opening);
-  const Plugins = useSettingsPages((s) => s.pages.get(PLUGINS_PAGE)?.component);
   const [page, setPage] = useState<WelcomePage>("projects");
   const dropping = useFolderDrop();
-  const shown = page === "plugins" && !Plugins ? "projects" : page;
 
   useEffect(() => {
     void loadRecent();
@@ -172,27 +163,17 @@ export function WelcomeView() {
         </div>
         <p className={styles.tagline}>{t("app.about.tagline")}</p>
         <nav className={styles.nav} aria-label={tx("Welcome")}>
-          <NavItem id="projects" page={shown} onSelect={setPage} />
-          <NavItem id="customize" page={shown} onSelect={setPage} />
-          {Plugins && <NavItem id="plugins" page={shown} onSelect={setPage} />}
+          <NavItem id="projects" page={page} onSelect={setPage} />
+          <NavItem id="customize" page={page} onSelect={setPage} />
         </nav>
         <div className={styles.sidebarSpacer} />
         <div className={styles.sidebarFooter}>
           <GearButton />
         </div>
       </aside>
-      <section
-        className={clsx(styles.content, shown === "plugins" && styles.contentPlugins)}
-        aria-label={tx(PAGE_LABELS[shown])}
-        aria-busy={opening || undefined}
-      >
-        {shown === "projects" && <ProjectsPage />}
-        {shown === "customize" && <CustomizePage />}
-        {shown === "plugins" && Plugins && (
-          <ErrorBoundary name="welcome plugins page">
-            <Slot component={Plugins} />
-          </ErrorBoundary>
-        )}
+      <section className={styles.content} aria-label={tx(PAGE_LABELS[page])} aria-busy={opening || undefined}>
+        {page === "projects" && <ProjectsPage />}
+        {page === "customize" && <CustomizePage />}
         {dropping && (
           <div className={styles.dropOverlay} aria-hidden>
             <Icon name="folder-open" size={20} />

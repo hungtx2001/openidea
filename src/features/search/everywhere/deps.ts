@@ -2,7 +2,7 @@ import { allActions, isActionEnabled } from "@/platform/actions";
 import type { ContextKeys } from "@/platform/context";
 import { call, commands, nextRequestId, type LanguageInfo } from "@/platform/ipc";
 import { inFileSet } from "@/platform/projectRoots";
-import { searchCategories, searchEndpoints, searchableSettings, useProjectViewRoots } from "@/workbench/contributions";
+import { searchEndpoints, searchableSettings, useProjectViewRoots } from "@/workbench/contributions";
 import { projectRoot } from "../common/open";
 import { cancelRequest, streamSearch } from "@/platform/textSearch";
 import type { SeDeps } from "./controller";
@@ -39,7 +39,6 @@ export function ipcDeps(ctx: ContextKeys): SeDeps {
     now: () => performance.now(),
     inFileSet: (set, path) => inFileSet(set, path),
     routes: () => searchEndpoints(projectRoot()),
-    categories: searchCategories,
   };
 }
 

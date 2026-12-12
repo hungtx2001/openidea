@@ -23,14 +23,12 @@ import clsx from "clsx";
 import { EditorSelection, Text } from "@codemirror/state";
 import { editorController, useTabErrors, useTabs } from "@/editor/core/controller";
 import { Direction, EditorView } from "@codemirror/view";
-import { call, commands, isTauri, onIdeEvent, type ProjectInfo } from "@/platform/ipc";
+import { call, commands, isTauri } from "@/platform/ipc";
 import { editorPrefs, useEditorPrefs } from "@/platform/editorSettings";
-import { executeAction } from "@/platform/actions";
 import {
   useMarkdownPreviewFontSize,
   useMarkdownPreviewLayout,
   useMarkdownSoftLineBreaks,
-  useMdxExecutionPolicy,
 } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
 import { maybeEditorService, notifications, registerFontZoomSurface, usePaneShown } from "@/workbench/contributions";
@@ -39,16 +37,13 @@ import { editorsFor, setShownLine } from "@/editor/api";
 import { POINTER_DRAG_SLOP } from "@/editor/core/cm/prefs";
 import { highlightInto } from "@/editor/lsp/markdown";
 import {
-  Button,
   FloatingToolbar,
   Scrollbar,
   Spinner,
   SplitGroup,
   SplitHandle,
   SplitPanel,
-  T,
   hideNativeScrollbar,
-  lazyComponent,
   selectableText,
 } from "@/ui";
 import {
@@ -97,11 +92,9 @@ import { applyImageZoomWidth, svgDataUrlSize } from "@/ui/svgSize";
 import styles from "./Markdown.module.css";
 import { writeClipboardText } from "@/platform/clipboard";
 import { tx } from "@/platform/i18n";
-import { isVirtualUri } from "@/platform/virtualDocs";
 import { wheelZoomStep } from "@/platform/wheelZoom";
 import { setContext } from "@/platform/context";
 import { iconNode } from "@/ui/iconNode";
-import { create } from "zustand";
 import { isMarkdownPath, isMdxPath } from "../fileKinds";
 import { PreviewFind } from "./PreviewFind";
 import { attachPanZoom } from "../panZoom";
@@ -112,18 +105,6 @@ import { patchPreviewBlocks, hasPreviewBlocks } from "./previewBlocks";
 import { createPreviewWorker } from "./previewWorker";
 import { markTableMath } from "./tableMath";
 import { analyzeAndPreprocessMdx } from "./mdxStatic";
-
-const LazyMdxLivePreview = lazyComponent(() => import("./MdxLivePreview").then((m) => m.MdxLivePreview));
-
-type MdxTabChoice = "run" | "safe";
-
-export const useMdxTabExecution = create<{ byTab: Record<string, MdxTabChoice> }>(() => ({
-  byTab: {},
-}));
-
-export function setMdxTabExecution(tabId: string, choice: MdxTabChoice): void {
-  useMdxTabExecution.setState((s) => ({ byTab: { ...s.byTab, [tabId]: choice } }));
-}
 
 /**
  * Line of the heading `anchor` in the Markdown file `path`, from an open editor's text (unsaved
@@ -531,29 +512,6 @@ function attachCodeCopy(pre: HTMLElement, source: string) {
   block.append(pre, button);
 }
 
-function normalizeRootPath(p: string): string {
-  const norm = p.replace(/\\/g, "/").replace(/\/+$/, "");
-  return norm || "/";
-}
-
-function isPathInsideRoot(path: string, root: string): boolean {
-  const normPath = normalizeRootPath(path);
-  const normRoot = normalizeRootPath(root);
-  if (normRoot === "/") return normPath.startsWith("/");
-  return normPath === normRoot || normPath.startsWith(`${normRoot}/`);
-}
-
-function owningProjectRoot(project: ProjectInfo | null, path: string): string | null {
-  if (!project || isVirtualUri(path)) return null;
-  if (project.workspace) {
-    const member = project.workspace.projects
-      .filter((r) => isPathInsideRoot(path, r))
-      .sort((a, b) => b.length - a.length)[0];
-    if (member) return member;
-  }
-  return isPathInsideRoot(path, project.root) ? project.root : null;
-}
-
 function MdxPreviewPane({
   path,
   filePath,
@@ -566,155 +524,10 @@ function MdxPreviewPane({
   sync: boolean;
 }) {
   const rawText = useLiveMarkdown((s) => s[path]?.text) ?? Text.empty;
-  const fontZoom = useLiveMarkdown((s) => s[path]?.fontZoom ?? 0);
-  const fontSize = useMarkdownPreviewFontSize();
-  const policy = useMdxExecutionPolicy();
-  const project = useProject((s) => s.project);
-  const tabChoice = useMdxTabExecution((s) => s.byTab[tabId]);
-
   const rawString = useMemo(() => rawText.toString(), [rawText]);
   const analysis = useMemo(() => analyzeAndPreprocessMdx(rawString), [rawString]);
   const staticText = useMemo(() => Text.of(analysis.markdownText.split("\n")), [analysis.markdownText]);
-
-  const virtualDoc = isVirtualUri(filePath);
-  const ownerRoot = useMemo(() => owningProjectRoot(project, filePath), [filePath, project]);
-  const needsOwnerTrustCheck =
-    project?.trusted === true && ownerRoot !== null && (Boolean(project.workspace) || ownerRoot !== project.root);
-  const [ownerTrust, setOwnerTrust] = useState<{ root: string; trusted: boolean | null } | null>(null);
-  const trustCheckRef = useRef<{ seq: number; ownerRoot: string | null; mounted: boolean }>({
-    seq: 0,
-    ownerRoot: null,
-    mounted: true,
-  });
-
-  useEffect(() => {
-    const tracker = trustCheckRef.current;
-    tracker.mounted = true;
-    return () => {
-      tracker.mounted = false;
-      tracker.seq++;
-    };
-  }, []);
-
-  const fetchOwnerTrust = useMemo(
-    () => (targetRoot: string) => {
-      const tracker = trustCheckRef.current;
-      const mySeq = ++tracker.seq;
-      void call(commands.projectTrustStatus(targetRoot)).then(
-        (status) => {
-          if (tracker.mounted && mySeq === tracker.seq && tracker.ownerRoot === targetRoot) {
-            setOwnerTrust({ root: targetRoot, trusted: status.trusted });
-          }
-        },
-        () => {
-          if (tracker.mounted && mySeq === tracker.seq && tracker.ownerRoot === targetRoot) {
-            setOwnerTrust({ root: targetRoot, trusted: false });
-          }
-        },
-      );
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const tracker = trustCheckRef.current;
-    tracker.ownerRoot = ownerRoot;
-    if (!needsOwnerTrustCheck || !ownerRoot) return;
-    fetchOwnerTrust(ownerRoot);
-    const off = onIdeEvent("projectTrustChanged", () => {
-      setOwnerTrust({ root: ownerRoot, trusted: null });
-      fetchOwnerTrust(ownerRoot);
-    });
-    return () => {
-      tracker.seq++;
-      off();
-    };
-  }, [needsOwnerTrustCheck, ownerRoot, fetchOwnerTrust]);
-
-  const resolvedOwnerTrust = ownerTrust && ownerTrust.root === ownerRoot ? ownerTrust.trusted : null;
-  const ownerTrustChecking = needsOwnerTrustCheck && resolvedOwnerTrust === null;
-  // Require a current, affirmative trust result for the file's owning project on BOTH auto and manual Run JSX.
-  const ownerTrusted =
-    project?.trusted === true && ownerRoot !== null && (needsOwnerTrustCheck ? resolvedOwnerTrust === true : true);
-  const restricted = !ownerTrusted && !ownerTrustChecking;
-  const canTrustProject = project !== null && (project.trusted === false || ownerRoot !== null);
-  const liveActive =
-    !virtualDoc &&
-    ownerTrusted &&
-    policy !== "off" &&
-    (tabChoice === "run" || (tabChoice === undefined && policy === "trusted" && analysis.hasExecutableCode));
-
-  if (liveActive) {
-    return (
-      <LazyMdxLivePreview
-        key={filePath}
-        path={filePath}
-        text={rawString}
-        fontSize={Math.max(4, fontSize + fontZoom)}
-        onExitLive={() => setMdxTabExecution(tabId, "safe")}
-      />
-    );
-  }
-
-  const trustOwner = () => {
-    if (project?.trusted !== false && ownerRoot && ownerRoot !== project?.root) {
-      const tracker = trustCheckRef.current;
-      const mySeq = ++tracker.seq;
-      setOwnerTrust({ root: ownerRoot, trusted: null });
-      void call(commands.projectTrustSet(ownerRoot, true, false)).then(
-        () => {
-          if (tracker.mounted && mySeq === tracker.seq && tracker.ownerRoot === ownerRoot) {
-            fetchOwnerTrust(ownerRoot);
-          }
-        },
-        () => {
-          if (tracker.mounted && mySeq === tracker.seq && tracker.ownerRoot === ownerRoot) {
-            setOwnerTrust({ root: ownerRoot, trusted: false });
-          }
-        },
-      );
-      return;
-    }
-    void executeAction("project.trust");
-  };
-
-  const showBanner = !virtualDoc && policy !== "off" && (ownerTrusted || analysis.hasExecutableCode);
-
-  return (
-    <div className={styles.mdxPreviewStack}>
-      {showBanner && (
-        <div className={styles.mdxBanner} role="status">
-          <span className={styles.mdxBannerText}>
-            {restricted ? (
-              <T>Restricted Mode: trust the project to run JSX components in MDX preview.</T>
-            ) : analysis.hasExecutableCode ? (
-              <T>This MDX file contains JSX components or imports.</T>
-            ) : (
-              <T>Safe Mode</T>
-            )}
-          </span>
-          <div className={styles.mdxBannerActions}>
-            {restricted ? (
-              canTrustProject ? (
-                <Button size="small" onClick={trustOwner}>
-                  <T>Trust Project</T>
-                </Button>
-              ) : null
-            ) : ownerTrusted ? (
-              <Button
-                variant={analysis.hasExecutableCode ? "primary" : "secondary"}
-                size="small"
-                onClick={() => setMdxTabExecution(tabId, "run")}
-              >
-                <T>Run JSX</T>
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      )}
-      <MarkdownPreview path={path} filePath={filePath} tabId={tabId} sync={sync} overrideSource={staticText} />
-    </div>
-  );
+  return <MarkdownPreview path={path} filePath={filePath} tabId={tabId} sync={sync} overrideSource={staticText} />;
 }
 
 function MarkdownPreview({

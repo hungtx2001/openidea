@@ -1,6 +1,5 @@
 /** Color swatches in the editor gutter: literals and resolved `var()` usages (Settings › Editor › General › Gutter Icons). */
 import { registerEditorContribution } from "@/editor/api";
-import { pluginColorPreview } from "./pluginColors";
 import { lspColorPreview } from "./lspColors";
 import { colorPreviewGutter } from "./gutter";
 import { closeColorPickerFor, disposeColorPicker } from "./ColorPicker";
@@ -12,7 +11,6 @@ export function activate(): () => void {
     order: 59,
     extensions: (ctx) => [
       colorPreviewGutter(ctx),
-      pluginColorPreview(ctx),
       lspColorPreview(ctx),
       ViewPlugin.define((view) => ({ destroy: () => closeColorPickerFor(view) })),
     ],

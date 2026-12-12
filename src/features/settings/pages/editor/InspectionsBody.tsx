@@ -17,7 +17,6 @@ import {
   profileLabel,
   profileLocation,
   seenDiagnosticCodes,
-  useProducerNames,
   validateProfileName,
   type CustomProfiles,
   type InspectionLevel,
@@ -140,10 +139,9 @@ export function InspectionsPage() {
 
   const languages = useLanguages();
   const seen = useMemo(() => seenDiagnosticCodes(), []);
-  const producerNames = useProducerNames((s) => s.names);
   const tree = useMemo(
-    () => buildInspectionTree(languages, seen, [ideOverrides, projectOverrides], producerNames),
-    [languages, seen, ideOverrides, projectOverrides, producerNames],
+    () => buildInspectionTree(languages, seen, [ideOverrides, projectOverrides]),
+    [languages, seen, ideOverrides, projectOverrides],
   );
   const [query, setQuery] = useState("");
   const roots = useMemo(() => filterInspectionTree(tree, query), [tree, query]);

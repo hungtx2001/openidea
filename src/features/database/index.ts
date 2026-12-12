@@ -45,7 +45,7 @@ import { TABLE_KIND, tableTitle, type TableRef } from "./tableInput";
 import { DIAGRAM_KIND, diagramTitle } from "./erDiagram";
 import { isCsvPath } from "./csv";
 import { registerCsvLiveSource, useCsvSourceHidden } from "./csvModes";
-import { databaseRequest, projectRequest } from "./requests";
+import { projectRequest } from "./requests";
 import { nodeSchema, nodeTarget, type DbNode } from "./nodes";
 import { openTableData, registerDatabaseTreeActions } from "./treeActions";
 import {
@@ -56,10 +56,6 @@ import {
   setInEditorResults,
   loadSources,
   loadSourceFolders,
-  connect,
-  loadSchemas,
-  loadDatabases,
-  listsTreeDatabases,
   sourceById,
   newConsole,
   openConsole,
@@ -356,28 +352,6 @@ export function activate(): () => void {
     registerResultTabActions(),
     registerDatabaseTreeActions(),
     registerActions([
-      {
-        id: "db.pluginConnect",
-        title: "Connect Plugin Data Source",
-        category: "Tools",
-        when: "projectOpen",
-        run: async (e) => {
-          if (!useProject.getState().project?.trusted)
-            throw new Error(tx("Trust this project to connect plugin data sources"));
-          const id = e.arg;
-          if (typeof id !== "string") throw new Error(tx("Invalid data source id"));
-          const project = projectRequest();
-          await loadSources();
-          if (!project()) return;
-          const current = databaseRequest(id);
-          toolWindowService().show(DB_TOOL_WINDOW, true);
-          const connected = await connect(id);
-          if (!current()) return;
-          if (!connected) throw new Error(tx("Database connection failed"));
-          if (listsTreeDatabases(sourceById(id))) await loadDatabases(id);
-          else await loadSchemas(id);
-        },
-      },
       {
         id: "db.showToolWindow",
         title: "Database",

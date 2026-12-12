@@ -1,16 +1,7 @@
 import type { ReactNode } from "react";
-import type {
-  CommitSelection,
-  ConsoleLinkRule,
-  ConsoleRule,
-  FileMatches,
-  RunConfig,
-  RunId,
-  SearchQuery,
-} from "@/bindings";
-import { notifyEach } from "@/platform/listeners";
+import type { FileMatches, RunConfig, RunId, SearchQuery } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import type { MenuItem } from "@/ui/Menu";
-import { create } from "zustand";
 import type { EditorService } from "./editor";
 
 export interface ToolWindowService {
@@ -216,38 +207,6 @@ export function showFindResults(source: FindResultsSource) {
 }
 
 // ---------------------------------------------------------------------------
-// Console highlight rules: plugins supply them, the Run and Debug consoles apply
-// them to process output (`ui/consoleRules`).
-
-export const useConsoleRules = create<{ providers: ReadonlyMap<string, readonly ConsoleRule[]> }>(() => ({
-  providers: new Map(),
-}));
-
-/** Replaces the rules of one provider (a plugin id); an empty list removes them. */
-export function setConsoleRules(provider: string, rules: readonly ConsoleRule[]) {
-  useConsoleRules.setState((s) => {
-    const providers = new Map(s.providers);
-    if (rules.length) providers.set(provider, rules);
-    else if (!providers.delete(provider)) return s;
-    return { providers };
-  });
-}
-
-export const useConsoleLinks = create<{ providers: ReadonlyMap<string, readonly ConsoleLinkRule[]> }>(() => ({
-  providers: new Map(),
-}));
-
-/** Replaces the clickable link rules of one provider (a plugin id); an empty list removes them (API 1.21). */
-export function setConsoleLinks(provider: string, rules: readonly ConsoleLinkRule[]) {
-  useConsoleLinks.setState((s) => {
-    const providers = new Map(s.providers);
-    if (rules.length) providers.set(provider, rules);
-    else if (!providers.delete(provider)) return s;
-    return { providers };
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Processes a closing window or project would terminate. Features that own
 // child processes (Run/Debug sessions) publish them here, so the close guard can
 // ask first (IDEA's "Terminate processes?").
@@ -345,42 +304,4 @@ export function resetSurfaceFontZoom(): void {
   for (const entry of fontZoomSurfaces.values()) {
     if (!entry.isolated) entry.step(0);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Search Everywhere categories. Custom categories are opt-in tabs, never All sources.
-export type SearchCategoryId = `plugin:${string}:${string}`;
-export interface SearchCategory {
-  id: SearchCategoryId;
-  title: string;
-  search(
-    request: import("@/bindings").RequestId,
-    query: string,
-    limit: number,
-  ): Promise<import("@/bindings").PluginSearchPage>;
-  /** Resolve within this provider, rather than looking up an ambiguous global action id. */
-  command(id: string): import("@/platform/actions").Action | undefined;
-}
-const searchCategoryProviders = new Map<SearchCategoryId, SearchCategory>();
-const searchCategoryListeners = new Set<() => void>();
-export function searchCategories(): readonly SearchCategory[] {
-  return [...searchCategoryProviders.values()];
-}
-export function onSearchCategoriesChanged(listener: () => void): () => void {
-  searchCategoryListeners.add(listener);
-  return () => {
-    searchCategoryListeners.delete(listener);
-  };
-}
-function searchCategoriesChanged() {
-  notifyEach(searchCategoryListeners, (listener) => listener(), "search categories changed");
-}
-export function registerSearchCategory(category: SearchCategory): () => void {
-  searchCategoryProviders.set(category.id, category);
-  searchCategoriesChanged();
-  return () => {
-    if (searchCategoryProviders.get(category.id) !== category) return;
-    searchCategoryProviders.delete(category.id);
-    searchCategoriesChanged();
-  };
 }

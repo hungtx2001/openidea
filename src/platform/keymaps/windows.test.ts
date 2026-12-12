@@ -68,7 +68,7 @@ describe("VS Code's last-tab shortcuts", () => {
     ["linux", "vscode-windows", "Ctrl+9", "Alt+0", "Alt+9"],
   ])("binds the last and ninth tabs separately on %s", (os, preset, secondary, primary, ninth) => {
     usePlatform.setState({ os });
-    useKeymap.setState({ preset, overrides: {}, extensions: {} });
+    useKeymap.setState({ preset, overrides: {} });
     expect(bindingsFor("editor.goToLastTab")).toEqual([primary, secondary]);
     const owners = (key: string) => effectiveBindings().filter(([stroke]) => stroke === normalizeBinding(key));
     expect(owners(secondary)).toEqual([[normalizeBinding(secondary), "editor.goToLastTab"]]);

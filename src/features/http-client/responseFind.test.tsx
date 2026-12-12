@@ -101,7 +101,7 @@ describe("HTTP response find", () => {
   it("keeps Escape and F3 in the find bar away from the IDE keymap", () => {
     Element.prototype.scrollIntoView ??= () => {};
     const keymap = useKeymap.getState();
-    useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "intellij-macos", overrides: {} });
     const focusEditor = vi.fn();
     const bookmark = vi.fn();
     const disposers = [

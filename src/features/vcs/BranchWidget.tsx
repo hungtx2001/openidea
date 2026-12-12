@@ -4,8 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import clsx from "clsx";
 import { create } from "zustand";
 import type { Branch } from "@/bindings";
-import { executeAction, useActions } from "@/platform/actions";
-import { useContextKeys } from "@/platform/context";
+import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { bindingsFor, normalizeBinding, registerKeyClaim, shortcutLabel, strokeOf } from "@/platform/keymap";
@@ -25,7 +24,6 @@ import {
   T,
 } from "@/ui";
 import { useRowHeight } from "@/ui/density";
-import { isGitActionArgument, useGitBranchActions } from "@/workbench/gitActions";
 import type { PopupAnchor } from "@/ui/Popup";
 import { isSubmenuAim, type MenuPointer } from "@/ui/menuAim";
 import { useActiveRepository, useWidgetBranch } from "./activeRepository";
@@ -41,7 +39,6 @@ import {
 import { branchPresentation, extensionPopupActions, useBranchWidgetExtensions } from "./branchWidgetExtensions";
 import { branchMenu, commonBranchMenu, inRepo, tagMenu } from "./branchMenu";
 import { recentBranches, configuredRemoteNames, toggleFavoriteBranch, useFavoriteBranchesOf } from "./branchOps";
-import { gitBranchPopupActions } from "./gitPluginActions";
 import { inProgress, operationTitle, type InProgress } from "./operations";
 import {
   branchRepositoryRoots,
@@ -55,7 +52,6 @@ import {
 import {
   currentRepo,
   currentRepoRoot,
-  focusRepo,
   loadBranches,
   repoName,
   unfetchedBranch,
@@ -436,23 +432,7 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
   const multi = roots.length > 1;
   const worktreeFor = useBranchWorktrees();
   const extensions = useBranchWidgetExtensions((s) => s.extensions);
-  const kinds = useVcs((s) => s.kinds);
-  const menu = useGitBranchActions((s) => s["git.branches.popup"]);
-  const registered = useActions((s) => s.actions);
-  const context = useContextKeys();
-  const actions = useMemo(
-    () => [
-      ...POPUP_ACTIONS,
-      ...extensionPopupActions(extensions),
-      ...gitBranchPopupActions(
-        roots.filter((root) => (kinds[root] ?? "git") === "git"),
-        menu,
-        registered,
-        context,
-      ),
-    ],
-    [extensions, roots, kinds, menu, registered, context],
-  );
+  const actions = useMemo(() => [...POPUP_ACTIONS, ...extensionPopupActions(extensions)], [extensions]);
   // ⌥⌘N is also Inline (enabled while a popup is open over an editor): the search field handles it here.
   useEffect(() => registerKeyClaim((_e, stroke) => isNewBranchStroke(stroke)), []);
   const [initialSize] = useState(loadPopupSize);
@@ -608,7 +588,7 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
       void executeAction(id, { repo: root });
       return;
     }
-    void (root && !isGitActionArgument(arg) ? focusRepo(root) : Promise.resolve()).then(() => executeAction(id, arg));
+    void Promise.resolve().then(() => executeAction(id, arg));
   };
   const activate = (i: number) => {
     const row = rows[i];

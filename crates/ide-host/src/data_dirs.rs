@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub const LOCAL_DATA_ENV: &str = "OPENIDEA_LOCAL_DATA_DIR";
 /// Moves the configuration (settings, recent projects, language definitions, window state).
 pub const CONFIG_ENV: &str = "OPENIDEA_CONFIG_DIR";
-/// Moves the user data (plugins, scratches, Local History, trusted projects).
+/// Moves the user data (scratches, Local History, trusted projects).
 pub const DATA_ENV: &str = "OPENIDEA_DATA_DIR";
 /// Moves the logs.
 pub const LOG_ENV: &str = "OPENIDEA_LOG_DIR";
@@ -912,7 +912,6 @@ mod tests {
             "remote",
             "scratches",
             "consoles",
-            "plugins",
             "workspaces",
             "agents/models.json",
             "agents/project",

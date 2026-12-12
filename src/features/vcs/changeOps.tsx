@@ -1,6 +1,7 @@
 /** Local change operations: commit, rollback, add, stash. */
 import { useEffect, useId, useState } from "react";
-import type { CommitApplyKind, CommitSelection, FileStatus, Stash } from "@/bindings";
+import type { CommitApplyKind, FileStatus, Stash } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import { attachDocument } from "@/editor/api";
 import { executeAction } from "@/platform/actions";
 import { call, commands, IpcError, isTauri } from "@/platform/ipc";
@@ -9,7 +10,7 @@ import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { upsertTaskSoon } from "@/workbench/tasks";
 import { groupOf, remainingOverrides, renamedFromPath } from "./changes";
 import { runCommitChecks, runCommitModifications, syncCommitEdits } from "./commitChecks";
-import { commitTargetsGit, contributedCheckProblems, currentPlan, selectionOf } from "./commitSelection";
+import { commitTargetsGit, currentPlan, selectionOf } from "./commitSelection";
 import {
   captureCommitDraft,
   keepMessageAfterCommit,
@@ -388,12 +389,6 @@ async function prepareAndCommit(
   // After the checks: their modifications (reformat…) are part of the commit.
   const selection = await prepareSelection();
   if (review) {
-    const problems = await contributedCheckProblems(selection);
-    if (!current()) return;
-    if (problems.length) {
-      useCommit.setState({ checkResult: { ...review, problems: [...review.problems, ...problems], blocked: true } });
-      return;
-    }
     if (onlyChecks || review.problems.length) useCommit.setState({ checkResult: review });
   }
   if (onlyChecks || !current()) return;

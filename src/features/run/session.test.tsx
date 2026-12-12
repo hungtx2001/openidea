@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
+import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import type { RunConfig } from "@/platform/ipc";
 import {
   useDebugRunSessions,
-  providePluginTestSelector,
   provideNotificationService,
-  provideServicesActionService,
   provideToolWindowService,
   registerMenuGroup,
   type ToolWindowService,
@@ -19,7 +17,6 @@ import { buildRows, mnemonics } from "./ConfigChooser";
 import { activate } from "./index";
 import { launchProduced } from "./contextRun";
 import {
-  onRunExited,
   closeSessionTab,
   resetRuns,
   runtime,
@@ -27,8 +24,6 @@ import {
   debugSingleInstance,
   stopRunningInstances,
   useRun,
-  runSelectedTests,
-  rerunFailed,
   type RunSession,
 } from "./store";
 
@@ -398,134 +393,5 @@ describe("console input", () => {
     fireEvent.paste(log, { clipboardData: { getData: () => "1\r\n2\n3" } });
     expect(vi.mocked(input.onSubmit).mock.calls).toEqual([["x1"], ["2"]]);
     expect(input.onChange).toHaveBeenLastCalledWith("3");
-  });
-});
-
-describe("plugin test selection launches", () => {
-  it("keeps the owning configuration id, selected argv and original config when running tree tests", async () => {
-    const base = config("plugin:example:tests", {
-      kind: "plugin",
-      detected: true,
-      isTest: true,
-      params: { framework: "plugin" },
-      args: ["all"],
-    });
-    const session = (await startRun(base))!;
-    const tests = runtime(session.id)!.tests!;
-    tests.apply([{ type: "result", path: ["suite", "case"], status: "failed" }]);
-    const selector = vi.fn().mockResolvedValue(["--only", "suite::case"]);
-    const dispose = providePluginTestSelector(selector);
-    try {
-      expect(await runSelectedTests(session.id, ["suite"], false)).toBe(true);
-      const selected = useRun.getState().sessions.find((s) => s.id === session.id)!;
-      expect(selected.config.id).toBe(base.id);
-      expect(selected.config.args).toEqual(["--only", "suite::case"]);
-      expect(selected.baseConfig).toEqual(base);
-      expect(selector).toHaveBeenCalledWith(base.id, [["suite", "case"]]);
-      expect(useRun.getState().temporary).toEqual([]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it("does not launch when the plugin cannot filter the selection", async () => {
-    const base = config("plugin:example:tests", {
-      kind: "plugin",
-      detected: true,
-      isTest: true,
-      params: { framework: "plugin" },
-    });
-    const session = (await startRun(base))!;
-    runtime(session.id)!.tests!.apply([{ type: "result", path: ["case"], status: "failed" }]);
-    const dispose = providePluginTestSelector(async () => null);
-    try {
-      expect(await runSelectedTests(session.id, ["case"], false)).toBe(false);
-      expect(await rerunFailed(session.id)).toBe(false);
-      expect(useRun.getState().sessions[0]).toBe(session);
-    } finally {
-      dispose();
-    }
-  });
-});
-
-describe("Go SDK recovery", () => {
-  it.each([
-    ["mise ERROR No version is set for shim: go", "go", 1, true],
-    ["No version is set for shim: go", "shell", 1, false],
-    ["compile error", "go", 1, false],
-    ["No version is set for shim: go", "go", 0, false],
-  ] as const)("offers Go settings for %s (%s, %s)", async (text, kind, code, expected) => {
-    const notify = vi.fn();
-    provideNotificationService({ notify });
-    const session = (await startRun(config("go", { kind })))!;
-    runtime(session.id)!.console.append({ kind: "stderr", text: text.slice(0, 12) });
-    runtime(session.id)!.console.append({ kind: "stderr", text: text.slice(12) + "\n" });
-    const runId = 4321 as NonNullable<RunSession["runId"]>;
-    useRun.setState((s) => ({ sessions: s.sessions.map((x) => ({ ...x, runId })) }));
-    onRunExited(runId, code);
-    await vi.waitFor(() => expect(useRun.getState().sessions[0]!.status).toBe("finished"));
-    expect(notify).toHaveBeenCalledTimes(expected ? 1 : 0);
-    if (expected) expect(notify.mock.calls[0]![0].actions[0].label).toBe("Go Settings…");
-  });
-});
-
-describe("Services shortcuts", () => {
-  let dispose: () => void;
-  beforeEach(() => {
-    dispose = activate();
-    setContext("projectOpen", true);
-  });
-  afterEach(() => {
-    dispose();
-    provideServicesActionService(undefined);
-    setContext("toolWindowFocus", false);
-    setContext("activeToolWindow", "");
-    setContext("projectOpen", false);
-  });
-
-  it("routes run.rerun, run.run, run.debug and run.stop to Services while Services has focus", async () => {
-    const trigger = vi.fn(() => true);
-    provideServicesActionService({ trigger });
-
-    setContext("toolWindowFocus", true);
-    setContext("activeToolWindow", "services");
-
-    expect(isActionEnabled(getAction("run.rerun")!)).toBe(true);
-    await executeAction("run.rerun");
-    expect(trigger).toHaveBeenLastCalledWith(["run", "restart-all", "restart"]);
-
-    await executeAction("run.run");
-    expect(trigger).toHaveBeenLastCalledWith(["run", "run-all", "start"], undefined);
-
-    await executeAction("run.debug");
-    expect(trigger).toHaveBeenLastCalledWith(["debug"], undefined);
-
-    await executeAction("run.stop");
-    expect(trigger).toHaveBeenLastCalledWith(["stop", "stop-all"], { onlyEnabled: true });
-
-    // Title-bar widget clicks target the widget selection even while Services holds focus.
-    trigger.mockClear();
-    await executeAction("run.run", "widget");
-    await executeAction("run.debug", "widget");
-    await executeAction("run.stop", "widget");
-    expect(trigger).not.toHaveBeenCalled();
-  });
-
-  it("falls back to global stop when the selected service has no enabled stop action", async () => {
-    provideServicesActionService({ trigger: () => false });
-    const stopDebug = vi.fn();
-    const unregister = registerMenuGroup({
-      id: "test.services.stop",
-      menus: ["stopProcess"],
-      items: () => [{ label: "dbg", run: stopDebug }],
-    });
-    try {
-      setContext("toolWindowFocus", true);
-      setContext("activeToolWindow", "services");
-      await executeAction("run.stop");
-      expect(stopDebug).toHaveBeenCalledOnce();
-    } finally {
-      unregister();
-    }
   });
 });

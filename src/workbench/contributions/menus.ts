@@ -122,7 +122,7 @@ export function registerMenuSlotItem(slot: string, item: MenuSlotItem): () => vo
 
 export interface ProjectViewMenuContext {
   viewId: string;
-  nodes: { id: string; kind: "file" | "directory" | "virtualFolder"; path?: string }[];
+  nodes: { id: string; kind: "file" | "directory"; path?: string }[];
 }
 
 export interface MenuGroupContext {
@@ -343,31 +343,6 @@ export function provideProjectViewSelection(get: () => string[]): () => void {
 /** Selected project view paths (absolute); empty without a project view. */
 export const projectViewSelection = (): string[] => projectSelection?.() ?? [];
 
-// Project view folders whose contents are shown, for plugins that decorate the tree as it
-// opens (the `project-tree-expanded` event). Provided by features/project-tree.
-let projectExpanded: (() => string[]) | undefined;
-const projectExpandedListeners = new Set<(paths: readonly string[]) => void>();
-
-export function provideProjectViewExpanded(get: () => string[]): () => void {
-  projectExpanded = get;
-  return () => {
-    if (projectExpanded === get) projectExpanded = undefined;
-  };
-}
-
-/** Expanded project view folders (absolute paths); empty without a project view. */
-export const projectViewExpanded = (): string[] => projectExpanded?.() ?? [];
-
-/** Called by the project view with the folders it newly expanded. */
-export function notifyProjectViewExpanded(paths: readonly string[]): void {
-  for (const listener of projectExpandedListeners) listener(paths);
-}
-
-export function onProjectViewExpanded(listener: (paths: readonly string[]) => void): () => void {
-  projectExpandedListeners.add(listener);
-  return () => projectExpandedListeners.delete(listener);
-}
-
 const buildSyncedListeners = new Set<(tool: BuildTool, ok: boolean) => void>();
 
 /** Called by build tools when a Maven or Gradle sync finishes. */
@@ -378,28 +353,6 @@ export function notifyBuildSynced(tool: BuildTool, ok: boolean): void {
 export function onBuildSynced(listener: (tool: BuildTool, ok: boolean) => void): () => void {
   buildSyncedListeners.add(listener);
   return () => buildSyncedListeners.delete(listener);
-}
-
-/** One Java debug session's HotSwap reload: what it redefined, and how it went. */
-export interface JavaClassesRedefinedEvent {
-  /** The debug session's id. */
-  session: string;
-  /** Its run configuration's id; null for a session started without one (an attach). */
-  config: string | null;
-  classes: string[];
-  error: string | null;
-}
-
-const javaClassesRedefinedListeners = new Set<(event: JavaClassesRedefinedEvent) => void>();
-
-/** Called by the debugger after a session's HotSwap reload (the plugin runtime posts `java-classes-redefined`). */
-export function notifyJavaClassesRedefined(event: JavaClassesRedefinedEvent): void {
-  for (const listener of javaClassesRedefinedListeners) listener(event);
-}
-
-export function onJavaClassesRedefined(listener: (event: JavaClassesRedefinedEvent) => void): () => void {
-  javaClassesRedefinedListeners.add(listener);
-  return () => javaClassesRedefinedListeners.delete(listener);
 }
 
 // Commit / Local Changes selection while that tool window has focus. Provided by

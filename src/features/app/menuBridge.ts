@@ -153,7 +153,7 @@ function statusBarWidgetItems(): DynamicItem[] {
   return statusWidgetRows([...left, ...right], overrides).map((row) => ({
     action: "view.toggleStatusBarWidget",
     arg: row.id,
-    label: row.verbatim ? row.title : tx(row.title),
+    label: tx(row.title),
     checked: row.visible,
   }));
 }

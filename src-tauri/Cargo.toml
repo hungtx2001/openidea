@@ -65,8 +65,6 @@ ide-pair.workspace = true
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 whoami = { version = "2", default-features = false, features = ["std"] }
 ide-tools = { path = "../crates/ide-tools" }
-ide-plugin = { path = "../crates/ide-plugin" }
-ide-extension = { path = "../crates/ide-extension" }
 ide-docker = { path = "../crates/ide-docker" }
 ide-android = { path = "../crates/ide-android" }
 

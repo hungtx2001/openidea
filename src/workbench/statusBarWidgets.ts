@@ -40,8 +40,6 @@ export function useUnavailableStatusWidgets(): ReadonlySet<string> {
 export interface StatusWidgetRow {
   id: string;
   title: string;
-  /** Plugin widgets are named by their plugin, not translated. */
-  verbatim: boolean;
   visible: boolean;
 }
 
@@ -55,7 +53,6 @@ export function statusWidgetRows(
     .map((i) => ({
       id: i.id,
       title: i.title!,
-      verbatim: i.id.startsWith("plugin."),
       visible: isStatusItemVisible(i, overrides),
     }));
 }
@@ -69,7 +66,6 @@ export function statusBarMenu(
   return statusWidgetRows(items, overrides).map((row) => ({
     id: row.id,
     label: row.title,
-    verbatim: row.verbatim,
     checked: row.visible,
     run: () => set(row.id, !row.visible),
   }));

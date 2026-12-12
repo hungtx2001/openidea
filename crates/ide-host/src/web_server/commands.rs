@@ -359,9 +359,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         ("show_system_notification", Trusted),
         ("window_group_cancel_close", Always),
         ("window_group_restore", Always),
-        ("plugin_subscribe", Always),
-        ("plugin_activation_event", Trusted),
-        ("plugin_set_theme_frame", Always),
     ] {
         dispatcher.add(noop, trust, |_| async move { Ok(Value::Null) });
     }
@@ -390,8 +387,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         ("system_probe_hotkeys", Always),
         ("wsl_distros", Always),
         ("web_browsers", Always),
-        ("plugin_catalog", Always),
-        ("plugin_installed_intellij_themes", Always),
         ("git_credentials", Always),
         ("android_devices", Trusted),
         ("clipboard_file_list", Always),
@@ -399,19 +394,11 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         dispatcher.add(empty_list, trust, |_| async move { Ok(Vec::<Value>::new()) });
     }
 
-    for (null_opt, trust) in [
-        ("wsl_resolve", Always),
-        ("remote_current", Always),
-        ("plugin_market_url", Always),
-        ("clipboard_text", Always),
-        ("clipboard_image", Always),
-    ] {
+    for (null_opt, trust) in
+        [("wsl_resolve", Always), ("remote_current", Always), ("clipboard_text", Always), ("clipboard_image", Always)]
+    {
         dispatcher.add(null_opt, trust, |_| async move { Ok(Value::Null) });
     }
-
-    dispatcher.add("plugin_list", TrustClass::Always, |_| async move {
-        Ok(json!({ "plugins": [], "activeTheme": null, "ui": [] }))
-    });
 
     // Caches & LSP & Web & Workspace & HTTP helpers already available through ide-host dependencies.
     dispatcher.add("caches_local_data_info", TrustClass::Always, |c| async move {

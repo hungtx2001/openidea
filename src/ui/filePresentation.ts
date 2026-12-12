@@ -1,7 +1,7 @@
 /** Visible-file JVM presentation: one bounded IPC batch, shared cache and watcher. */
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { fileIconName, fileIconsForCode, useFileIconRevision, type IconName } from "./icons";
+import { fileIconName, useFileIconRevision, type IconName } from "./icons";
 import { call, commands, isTauri, onIdeEvent, type JvmPresentation } from "@/platform/ipc";
 import { basename, relativePath, useProject } from "@/platform/project";
 import { rootFor, type RootFolder } from "@/platform/languageSettings";
@@ -164,18 +164,7 @@ export function presentationIcon(
   const config = /^(application|bootstrap).*\.(yml|yaml|properties)$/.exec(name);
   if (config && (spring || role === "resources" || role === "testResources"))
     return config[2] === "properties" ? "spring-config-properties" : "spring-config-yaml";
-  const code = codeIcon(path, info, roots, root);
-  return code && !fileIconsForCode() ? code : fileIconName(name, path);
-}
-
-/** The code element icon, as a corner badge, while the file icon theme's icon stands in for it. */
-export function presentationBadge(
-  path: string,
-  info: JvmPresentation | null | undefined,
-  roots: readonly RootFolder[],
-  root: string | null,
-): IconName | null {
-  return fileIconsForCode() ? codeIcon(path, info, roots, root) : null;
+  return codeIcon(path, info, roots, root) ?? fileIconName(name, path);
 }
 
 export function useJvmPresentation(path: string, mtime?: number | null) {

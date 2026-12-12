@@ -8,7 +8,6 @@ import type { DocumentColor } from "@/platform/ipc";
 const ipc = vi.hoisted(() => ({
   lspDocumentColors: vi.fn(),
   lspColorPresentations: vi.fn(),
-  pluginLanguageVisuals: vi.fn(),
 }));
 vi.mock("@/platform/ipc", async (original) => ({
   ...(await original<typeof import("@/platform/ipc")>()),
@@ -28,7 +27,6 @@ const { lspColorPreview, serverOnlyColors } = await import("./lspColors");
 const { disposeColorPicker } = await import("./ColorPicker");
 const { mapColors } = await import("./providerSwatch");
 const { colorPreviewGutter } = await import("./gutter");
-const { pluginColorPreview } = await import("./pluginColors");
 const { useProject } = await import("@/platform/project");
 const views: EditorView[] = [];
 afterEach(() => {
@@ -68,10 +66,6 @@ const swatches = (view: EditorView) => [
 
 it("shares the four gutter slots with server colors on literals and shows the others in the text", async () => {
   vi.useFakeTimers();
-  ipc.pluginLanguageVisuals.mockResolvedValue({
-    status: "ok",
-    data: { version: 1, injections: [], gutterActions: [], colors: [["p", color(1, 8, 10, [1, 0, 0])]] },
-  });
   ipc.lspDocumentColors.mockResolvedValue({
     status: "ok",
     data: [
@@ -84,22 +78,20 @@ it("shares the four gutter slots with server colors on literals and shows the ot
   const view = new EditorView({
     state: EditorState.create({
       doc: `${Array(5).fill("#112233").join(" ")}\n#112233 p0 p1 p2 p3 p4 p5\np0 p1 p2 p3 p4`,
-      extensions: [colorPreviewGutter(ctx), pluginColorPreview(ctx), lspColorPreview(ctx)],
+      extensions: [colorPreviewGutter(ctx), lspColorPreview(ctx)],
     }),
     parent: document.body,
   });
   views.push(view);
   await vi.advanceTimersByTimeAsync(300);
-  expect(view.dom.querySelectorAll(".cm-openidea-gutter-colors span[title]")).toHaveLength(5);
-  expect(view.dom.querySelectorAll('button[data-color-source^="plugin:"]')).toHaveLength(1);
+  expect(view.dom.querySelectorAll(".cm-openidea-gutter-colors span[title]")).toHaveLength(4);
   expect(view.dom.querySelectorAll(".cm-gutter.cm-openidea-gutter-colors")).toHaveLength(1);
   const rows = [...view.dom.querySelectorAll(".cm-openidea-gutter-colors .cm-gutterElement")].filter((row) =>
     row.querySelector("[title]"),
   );
-  // Line 1: its literals (built-in and server); line 2: a literal and the plugin color. The server
-  // colors on `p0`…`p4` aren't literals: they are swatches in the text, as WebStorm shows Tailwind
-  // classes' colors.
-  expect(rows.map((row) => row.querySelectorAll("[title]").length)).toEqual([4, 2]);
+  // Line 1: its literals (built-in and server). The server colors on `p0`…`p4` aren't
+  // literals: they are swatches in the text, as WebStorm shows Tailwind classes' colors.
+  expect(rows.map((row) => row.querySelectorAll("[title]").length)).toEqual([4, 1]);
   const inline = view.contentDOM.querySelectorAll('button[data-color-source^="lsp:"]');
   expect(inline).toHaveLength(10);
   expect(view.contentDOM.querySelectorAll(".cm-line")[2]!.firstElementChild).toBe(inline[5]);

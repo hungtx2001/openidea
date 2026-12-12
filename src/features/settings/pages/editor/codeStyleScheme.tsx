@@ -12,7 +12,6 @@ import { usePageContext, useSearchQuery, useSetting } from "../../components/con
 import { labelMatches, queryTerms } from "../../model/pages";
 import { setPageScope, stage, stagedValue, useSettingsDialog, type Scope } from "../../model/staging";
 import { EditorSections, sectionLabels, type EditorSection } from "./kit";
-import { PluginFormattersSection } from "./pluginFormatters";
 import styles from "./CodeStyle.module.css";
 
 export const CODE_STYLE_SCOPE = "editor.codeStyle";
@@ -32,7 +31,6 @@ export const CODE_STYLE_KEYS = [
   "editor.codeStyle.formatterOffTag",
   "editor.codeStyle.formatterOnTag",
   "editor.codeStyle.formatterTagsRegexp",
-  "languages.pluginFormatters",
 ] as const;
 
 /** Stages the `from` scheme's values in the `to` scheme (`page` owns the staged edits). */
@@ -114,7 +112,7 @@ export const FORMATTER_SECTIONS: EditorSection[] = [
     ],
   },
 ];
-const FORMATTER_LABELS = [...sectionLabels(FORMATTER_SECTIONS), "Plugin Formatters"];
+const FORMATTER_LABELS = sectionLabels(FORMATTER_SECTIONS);
 
 export interface CodeStyleTab {
   id: string;
@@ -185,12 +183,7 @@ export function CodeStyleMain({ general }: { general: EditorSection[] }) {
             id: "formatter",
             label: "Formatter",
             keywords: FORMATTER_LABELS,
-            content: (
-              <>
-                <EditorSections sections={FORMATTER_SECTIONS} />
-                <PluginFormattersSection />
-              </>
-            ),
+            content: <EditorSections sections={FORMATTER_SECTIONS} />,
           },
         ]}
       />

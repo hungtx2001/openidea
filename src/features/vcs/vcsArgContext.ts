@@ -5,7 +5,6 @@
  */
 import type { ContextKeys } from "@/platform/context";
 import { registerArgContext } from "@/platform/actions";
-import { isGitActionArgument } from "@/workbench/gitActions";
 import { rootOf } from "./model";
 import { commitRepo } from "./multiRoot";
 import { provideVcsScope } from "@/workbench/contributions";
@@ -16,7 +15,6 @@ function rootsOf(arg: unknown, roots: readonly string[]): (string | null)[] {
   if (Array.isArray(arg)) return arg.flatMap((item) => rootsOf(item, roots));
   if (typeof arg === "string") return arg.startsWith("/") || /^[A-Za-z]:[\\/]/.test(arg) ? [rootOf(arg, roots)] : [];
   if (!arg || typeof arg !== "object") return [];
-  if (isGitActionArgument(arg)) return arg.gitAction.repositories.filter((repo) => roots.includes(repo));
   const o = arg as Record<string, unknown>;
   if ("summary" in o && "id" in o) {
     const repo = commitRepo(o as never);

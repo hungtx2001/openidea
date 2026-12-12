@@ -271,7 +271,6 @@ mod tests {
             env: Vec::new(),
             server_host: None,
             connect: None,
-            pinned: None,
             resolve_lazy_variables: false,
             shared: true,
         }

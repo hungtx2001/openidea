@@ -216,11 +216,6 @@ export function contextMenuItems(
   { outsideTree = false } = {},
 ): MenuItem[] {
   const contributionContext = projectViewMenuGroupContext(nodes);
-  const hasVirtualFolder = nodes.some((n) => n.virtualFolder);
-  if (hasVirtualFolder) {
-    nodes = nodes.filter((n) => !n.virtualFolder);
-    if (!nodes.length) return menuGroupItems("projectView", contributionContext);
-  }
   if (nodes.some((n) => n.readOnly))
     return libraryMenuItems(
       nodes.filter((n) => !n.group),
@@ -490,12 +485,9 @@ export function contextMenuItems(
   push({ kind: "separator" });
 
   // Keep the existing single-module menu, but never bulk-mark a module or part of a selection.
-  if (
-    !hasVirtualFolder &&
-    nodes.every((n) => n.dir && !n.root && !n.placeholder && !n.group && (single || !isModuleNode(n)))
-  )
+  if (nodes.every((n) => n.dir && !n.root && !n.placeholder && !n.group && (single || !isModuleNode(n))))
     push(markDirectoryMenu(nodes.map((n) => n.path)));
-  else if (!hasVirtualFolder && nodes.every((n) => !n.dir && !n.root && !n.placeholder && !n.group))
+  else if (nodes.every((n) => !n.dir && !n.root && !n.placeholder && !n.group))
     push(markFileMenu(nodes.map((n) => n.path)));
   if (inProject && canAddAsLibrary(nodes))
     push({
@@ -601,7 +593,7 @@ function copyPathItem(nodes: ProjectNode[], at: MenuPoint, library: boolean): En
 
 /** The filesystem targets shared by project menu groups. */
 export function menuGroupContext(nodes: ProjectNode[]): MenuGroupContext {
-  const real = nodes.filter((n) => !n.placeholder && !n.virtualFolder);
+  const real = nodes.filter((n) => !n.placeholder);
   return {
     paths: real.map((n) => n.menuPath ?? n.path),
     dirs: real.map((n) => (n.menuPath ? false : n.dir)),
@@ -614,12 +606,8 @@ export function projectViewMenuGroupContext(nodes: ProjectNode[]): MenuGroupCont
     projectView: {
       viewId: useProjectTree.getState().mode,
       nodes: nodes
-        .filter((n) => !n.placeholder && (!n.group || n.virtualFolder))
-        .map((n) =>
-          n.virtualFolder
-            ? { id: n.virtualFolderId ?? n.key, kind: "virtualFolder" }
-            : { id: n.key, kind: n.dir ? "directory" : "file", path: n.path },
-        ),
+        .filter((n) => !n.placeholder && !n.group)
+        .map((n) => ({ id: n.key, kind: n.dir ? "directory" : "file", path: n.path })),
     },
   };
 }

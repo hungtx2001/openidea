@@ -510,15 +510,6 @@ impl ClientHandler {
             _ => TauriSink { app: self.app.clone(), window: Some(self.window.clone()) }.emit(m.event),
         }
     }
-
-    /// Whether this machine trusts the connection's project. Until it does, the server may not
-    /// reach this machine's plugin keychain, OAuth listeners or plugin UI.
-    fn trusted(&self) -> bool {
-        self.connection
-            .get()
-            .and_then(std::sync::Weak::upgrade)
-            .is_some_and(|c| c.trusted_here(&self.app.state::<AppState>().host.trust) == Some(true))
-    }
 }
 
 impl Handler for ClientHandler {
@@ -536,16 +527,6 @@ impl Handler for ClientHandler {
                 }
                 Err(e) => tracing::warn!("remote event: {e}"),
             },
-            // Plugin code of this window's project runs on the server.
-            ide_host::plugins::remote_host::EVENT_NOTIFICATION if self.trusted() => {
-                match serde_json::from_value::<ide_host::plugins::remote_host::PluginEventMessage>(params) {
-                    Ok(m) if ide_host::plugins::remote_host::forwarded(&m.event) => {
-                        crate::commands::plugin::deliver_to(&self.window, m.event)
-                    }
-                    Ok(_) => {}
-                    Err(e) => tracing::warn!("remote plugin event: {e}"),
-                }
-            }
             "channel" => match serde_json::from_value::<ChannelMessage>(params) {
                 Ok(m) => {
                     let channel = self.channels.lock().get(&m.id).cloned();
@@ -559,36 +540,11 @@ impl Handler for ClientHandler {
         }
     }
 
-    fn on_request(&self, method: &str, params: Value) -> Result<Value, (i64, String)> {
-        use ide_host::plugins::remote_host::{
-            AUTH_REQUEST, AuthRequest, SECRET_REQUEST, SECRET_WRITE, SecretRequest, SecretWrite,
-        };
+    fn on_request(&self, method: &str, _params: Value) -> Result<Value, (i64, String)> {
         match method {
             ide_host::rpc::SESSION_REPLACED => {
                 self.taken_over.store(true, Ordering::Release);
                 Ok(Value::Null)
-            }
-            // A remote plugin's request header needs a secret from this machine's keychain.
-            SECRET_REQUEST | SECRET_WRITE | AUTH_REQUEST if !self.trusted() => {
-                Err((ide_jsonrpc::codes::INVALID_REQUEST, "Project is in Restricted Mode".into()))
-            }
-            SECRET_REQUEST => {
-                let r: SecretRequest =
-                    serde_json::from_value(params).map_err(|e| (ide_jsonrpc::codes::INVALID_PARAMS, e.to_string()))?;
-                let state = self.app.state::<AppState>();
-                Ok(serde_json::to_value(state.plugins.declared_secret(&r.plugin, &r.name)).unwrap_or(Value::Null))
-            }
-            SECRET_WRITE => {
-                let request: SecretWrite =
-                    serde_json::from_value(params).map_err(|e| (ide_jsonrpc::codes::INVALID_PARAMS, e.to_string()))?;
-                Ok(serde_json::to_value(self.app.state::<AppState>().plugins.remote_secret_write(request))
-                    .unwrap_or(Value::Null))
-            }
-            AUTH_REQUEST => {
-                let request: AuthRequest =
-                    serde_json::from_value(params).map_err(|e| (ide_jsonrpc::codes::INVALID_PARAMS, e.to_string()))?;
-                Ok(serde_json::to_value(self.app.state::<AppState>().plugins.remote_auth(&self.window, request))
-                    .unwrap_or(Value::Null))
             }
             _ => Err((ide_jsonrpc::codes::METHOD_NOT_FOUND, format!("unhandled method {method}"))),
         }
@@ -1020,7 +976,6 @@ pub async fn remote_connect(
     crate::window_groups::notify_changed(window.app_handle());
     let weak = Arc::downgrade(&connection);
     let peer = connection.peer.clone();
-    let auth_plugins = state.plugins.clone();
     let auth_window = label.clone();
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn(async move {
@@ -1029,42 +984,33 @@ pub async fn remote_connect(
             crate::mobile::remote_closed(&app, &connection);
         }
         let current = app.state::<AppState>().remote_dev.get(&auth_window);
-        if current.is_none() {
-            auth_plugins.forget_remote_loopbacks(&auth_window);
-        }
         let Some(connection) = weak.upgrade() else { return };
         connection.forwards.lock().clear();
         // Still the window's connection: not a disconnect or a replacement, so the window learns
         // its project is unreachable instead of failing every command with "connection closed".
-        if current.is_some_and(|c| Arc::ptr_eq(&c, &connection)) {
-            auth_plugins.forget_remote_loopbacks(&auth_window);
-            if !connection.stopping.load(Ordering::Acquire) || taken_over.load(Ordering::Acquire) {
-                let taken_over = taken_over.load(Ordering::Acquire);
-                let local_data_dir = app.state::<AppState>().host.local_data_dir.clone();
-                let oom = if !taken_over { inspect_devcontainer_oom(&connection, &local_data_dir).await } else { None };
-                let current = app.state::<AppState>().remote_dev.get(&auth_window);
-                if !current.is_some_and(|c| Arc::ptr_eq(&c, &connection)) {
-                    return;
-                }
-                tracing::info!(
-                    host = connection.host,
-                    taken_over,
-                    oom_killed = oom.is_some(),
-                    "remote backend disconnected"
-                );
-                TauriSink { app, window: Some(auth_window) }.emit(ide_core::IdeEvent::RemoteConnectionLost {
-                    host: connection.host.clone(),
-                    taken_over,
-                    oom_message: oom.as_ref().map(|o| o.message.clone()),
-                    oom_config_path: oom.and_then(|o| o.config_path),
-                });
+        if current.is_some_and(|c| Arc::ptr_eq(&c, &connection))
+            && (!connection.stopping.load(Ordering::Acquire) || taken_over.load(Ordering::Acquire))
+        {
+            let taken_over = taken_over.load(Ordering::Acquire);
+            let local_data_dir = app.state::<AppState>().host.local_data_dir.clone();
+            let oom = if !taken_over { inspect_devcontainer_oom(&connection, &local_data_dir).await } else { None };
+            let current = app.state::<AppState>().remote_dev.get(&auth_window);
+            if !current.is_some_and(|c| Arc::ptr_eq(&c, &connection)) {
+                return;
             }
+            tracing::info!(
+                host = connection.host,
+                taken_over,
+                oom_killed = oom.is_some(),
+                "remote backend disconnected"
+            );
+            TauriSink { app, window: Some(auth_window) }.emit(ide_core::IdeEvent::RemoteConnectionLost {
+                host: connection.host.clone(),
+                taken_over,
+                oom_message: oom.as_ref().map(|o| o.message.clone()),
+                oom_config_path: oom.and_then(|o| o.config_path),
+            });
         }
-    });
-    let plugins = state.plugins.clone();
-    tauri::async_runtime::spawn(async move {
-        sync_plugin_languages(&plugins, &connection, &label).await;
-        sync_plugin_packages(&plugins, &connection, &label).await;
     });
     if let Err(error) = crate::window_groups::persist(window.app_handle()).await {
         tracing::warn!(%error, "cannot save window session after opening remote project");
@@ -1079,74 +1025,6 @@ pub async fn remote_connect(
         commands,
         project,
     })
-}
-
-/// Sends the desktop's plugin languages, with the programs granted to them, to
-/// the window's server: `Workspace` contributions take effect where the project
-/// is. A server without the command answers an error, which is logged.
-pub async fn sync_plugin_languages(plugins: &ide_host::plugins::PluginHost, c: &Connection, _window: &str) {
-    use ide_host::plugins::remote::{SYNC_COMMAND, SyncReport};
-    let call = Invoke {
-        window: SERVER_WINDOW.to_owned(),
-        cmd: SYNC_COMMAND.into(),
-        args: serde_json::json!({ "languages": plugins.remote_languages() }),
-    };
-    match c.peer.request::<_, SyncReport>("invoke", call, None).await {
-        Ok(report) => {
-            for program in &report.unresolved {
-                tracing::info!("{}: plugin program {program} is not installed", c.host);
-            }
-            for rejected in &report.rejected {
-                tracing::warn!("{}: plugin language rejected: {rejected}", c.host);
-            }
-        }
-        Err(e) => tracing::warn!("{}: syncing plugin languages: {e}", c.host),
-    }
-}
-
-/// Sends the desktop's live code plugins to the window's server, which runs
-/// them next to the project: digests and grants first,
-/// then the files of the packages the server lacks, one per request.
-pub async fn sync_plugin_packages(plugins: &Arc<ide_host::plugins::PluginHost>, c: &Connection, _window: &str) {
-    use ide_host::plugins::remote_host::{PackageSyncReport, SYNC_PACKAGES};
-    let host = plugins.clone();
-    let Ok(packages) = tauri::async_runtime::spawn_blocking(move || host.remote_packages()).await else { return };
-    let sync = |files: serde_json::Value| Invoke {
-        window: SERVER_WINDOW.to_owned(),
-        cmd: SYNC_PACKAGES.into(),
-        args: serde_json::json!({ "packages": packages, "files": files }),
-    };
-    let report: PackageSyncReport = match c.peer.request("invoke", sync(Value::Null), None).await {
-        Ok(r) => r,
-        Err(e) => return tracing::warn!("{}: syncing plugins: {e}", c.host),
-    };
-    let mut failed = report.failed;
-    for id in report.missing {
-        let host = plugins.clone();
-        let pid = id.clone();
-        let files = match tauri::async_runtime::spawn_blocking(move || host.remote_package_files(&pid)).await {
-            Ok(Ok(files)) => files,
-            Ok(Err(e)) => {
-                failed.push(format!("{id}: {e}"));
-                continue;
-            }
-            Err(e) => {
-                failed.push(format!("{id}: {e}"));
-                continue;
-            }
-        };
-        match c
-            .peer
-            .request::<_, PackageSyncReport>("invoke", sync(serde_json::json!({ (id.clone()): files })), None)
-            .await
-        {
-            Ok(r) => failed.extend(r.failed),
-            Err(e) => failed.push(format!("{id}: {e}")),
-        }
-    }
-    for f in failed {
-        tracing::warn!("{}: plugin not available remotely: {f}", c.host);
-    }
 }
 
 #[derive(Serialize, Deserialize, Type)]
@@ -1322,14 +1200,6 @@ pub fn remote_trust_status(window: Window, state: State<'_, AppState>) -> IdeRes
 pub fn remote_trust_set(window: Window, state: State<'_, AppState>, trusted: bool, folder: bool) -> IdeResult<()> {
     let c = connection(&window, &state)?;
     state.host.trust.decide_remote(&c.target_key(), &c.root, trusted, folder)?;
-    if trusted {
-        let plugins = state.plugins.clone();
-        let label = AppState::owner_window(window.label()).to_owned();
-        tauri::async_runtime::spawn(async move {
-            sync_plugin_languages(&plugins, &c, &label).await;
-            sync_plugin_packages(&plugins, &c, &label).await;
-        });
-    }
     Ok(())
 }
 

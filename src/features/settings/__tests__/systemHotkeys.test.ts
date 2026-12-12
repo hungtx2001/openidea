@@ -52,7 +52,7 @@ beforeEach(() => {
   windowLabel.mockReset().mockReturnValue("main");
   _resetSystemHotkeyProbeForTests();
   usePlatform.setState({ os: "windows" });
-  useKeymap.setState({ preset: "intellij-windows", overrides: {}, extensions: {} });
+  useKeymap.setState({ preset: "intellij-windows", overrides: {} });
 });
 
 describe("systemHotkeyCandidates", () => {

@@ -183,8 +183,7 @@ fn read_layer(file: &Path) -> Option<Json> {
     }
 }
 
-/// The first appearance theme key of `file` naming a removed theme, if any. Plugin themes
-/// (`plugin:<id>/<theme>`) carry their plugin's id, so a plain id can only be a built-in's.
+/// The first appearance theme key of `file` naming a removed theme, if any.
 fn removed_theme_in(file: &Path) -> Option<String> {
     const KEYS: [&str; 3] = ["theme", "preferredLightTheme", "preferredDarkTheme"];
     let layer = read_layer(file)?;
@@ -882,7 +881,7 @@ mod tests {
         assert_eq!(SettingsStore::load(&cfg, Some(&proj)).named_removed_theme().as_deref(), Some("one-dark"));
         std::fs::write(
             cfg.join("settings.toml"),
-            "[appearance]\npreferredDarkTheme = \"one-dark\"\ntheme = \"plugin:acme.themes/night\"\n",
+            "[appearance]\npreferredDarkTheme = \"one-dark\"\ntheme = \"dark\"\n",
         )
         .unwrap();
         assert_eq!(SettingsStore::load(&cfg, Some(&proj)).named_removed_theme().as_deref(), Some("one-dark"));
@@ -1275,7 +1274,6 @@ mod tests {
                 "bodyLimit": 72,
                 "showRightMargin": true,
                 "wrapAtMargin": false,
-                "disabledPluginChecks": [],
                 "doubleClickOpensDiff": null,
                 "includeChangesByDefault": true,
                 "commitAllWhenNothingStaged": true,

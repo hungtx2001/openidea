@@ -73,7 +73,6 @@ const UNCHECKED_FILES = new Set([
   // Pre-module failure UI carries its own English/Chinese text when catalogs cannot load.
   "public/boot.js",
   "src/editor/core/backend.ts",
-  "src/features/plugins/backend.ts",
   "src/features/tools/backend.ts",
   "src/features/templates/files/builtins.ts",
   "src/features/templates/live/builtins.ts",

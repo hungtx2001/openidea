@@ -159,7 +159,7 @@ describe("Markdown navigation history with mouse click and Option+Command+Left/R
 
   beforeEach(() => {
     usePlatform.setState({ os: "macos" });
-    useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "intellij-macos", overrides: {} });
     disposers.push(registerMarkdownLiveSource());
     ctrl = new EditorController(
       createMemoryBackend({

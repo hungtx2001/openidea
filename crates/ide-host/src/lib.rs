@@ -16,6 +16,7 @@ pub mod environment;
 mod formatter;
 pub mod github_auth;
 mod java_runtime;
+pub mod jetbrains;
 mod kotlin_bridge;
 pub mod menu;
 pub mod notebook;
@@ -23,7 +24,6 @@ pub mod ops;
 #[cfg(unix)]
 pub mod phones;
 mod phpstan;
-pub mod plugins;
 mod project;
 mod proxy;
 mod python_move;
@@ -105,13 +105,10 @@ pub struct Host {
     pub(crate) vcs_providers: Vec<Arc<dyn ide_vcs::BackendProvider>>,
     /// Subversion is on ([`Host::with_subversion`]); `Some(true)` shows svn's prompts in dialogs.
     pub(crate) subversion: Option<bool>,
-    plugin_host: RwLock<std::sync::Weak<plugins::PluginHost>>,
     /// Every `Diagnostics` event the host ever emitted, per file and producer:
-    /// the snapshot plugins read (`problems`), independent of windows and reports.
+    /// the snapshot the problems view reads, independent of windows and reports.
     pub diagnostics: Arc<diagnostics_store::DiagnosticsStore>,
     pub trust: std::sync::Arc<trust::TrustStore>,
-    /// Editors each window reported to the plugins ([`plugins::editor_reports`]).
-    pub editor_reports: plugins::editor_reports::EditorReports,
     pub config_dir: PathBuf,
     /// Persistent user state, including credentials and recovery history.
     pub data_dir: PathBuf,
@@ -282,14 +279,12 @@ impl Host {
         ssh.set_configs(global_settings.effective().ssh.configs);
         let global_sink = (sink_for)("main");
         let host = Self {
-            plugin_host: RwLock::default(),
             local_desktop: false,
             local_database_tunnels: false,
             vcs_providers: Vec::new(),
             subversion: None,
             diagnostics,
             trust: std::sync::Arc::new(trust::TrustStore::load(&config_dir, &data_dir)),
-            editor_reports: Default::default(),
             proxy_password: ide_ssh::secrets::SecretFile::new(data_dir.join("proxy-password.json")),
             settings_sync_password: ide_ssh::secrets::SecretFile::new(data_dir.join("settings-sync-password.json")),
             settings_sync_session_password: Mutex::default(),
@@ -357,25 +352,6 @@ impl Host {
     /// The tree-sitter grammars (blocks only if start-up warm-up is still running).
     pub fn syntax(&self) -> Arc<Syntax> {
         self.syntax.get_or_init(|| Arc::new(Syntax::new())).clone()
-    }
-
-    /// Plugin languages or the servers they may start changed (they are part
-    /// of [`Self::languages`] and every project's fork): open documents are
-    /// detected again and language servers follow their new configuration.
-    pub fn plugin_languages_changed(&self) {
-        for project in self.projects() {
-            project.documents.redetect_languages();
-            let lsp = project.lsp.clone();
-            self.runtime.spawn(async move { lsp.reconfigure().await });
-        }
-    }
-
-    /// Associates the plugin runtime that executes this host's project operations.
-    pub fn set_plugin_host(&self, plugins: &Arc<plugins::PluginHost>) {
-        *self.plugin_host.write() = Arc::downgrade(plugins);
-    }
-    pub(crate) fn plugin_host(&self) -> Option<Arc<plugins::PluginHost>> {
-        self.plugin_host.read().upgrade()
     }
 
     /// Every open project (all windows), once each.
@@ -460,7 +436,6 @@ impl Host {
     /// event-loop thread) never blocks on disk I/O or process shutdown, and returns the
     /// background handle that stops its workers, terminals and processes.
     fn begin_close(&self, window: &str) -> Option<DetachedClose> {
-        self.editor_reports.forget(window);
         self.debugger.forget_breakpoints(self.owner_window(window));
         self.external_logs.write().remove(self.owner_window(window));
         let owner = self.owner_window(window);
@@ -481,22 +456,10 @@ impl Host {
             return None;
         }
         project.closed.cancel();
-        if let Some(plugins) = self.plugin_host() {
-            if self.windows_for_root(&project.root).is_empty() {
-                plugins.project_closed(&project.root, window);
-            } else {
-                plugins.forget_client(window);
-            }
-        }
         project.files_events_active.store(false, std::sync::atomic::Ordering::Release);
-        project.plugin_diagnostics.close();
         // The producers will re-report when a project reopens; until then the snapshot
         // must not answer for files whose project is gone.
         self.diagnostics.forget_root(&project.root);
-        if let Some(plugins) = plugins::editor_plugin_host() {
-            plugins.invalidate_client_navigation(&project.root, Some(window), None);
-            plugins.set_active_file(window, None, None);
-        }
         if !project.light {
             self.environment.project_closed();
             if self.windows_for_root(&project.root).is_empty() {
@@ -542,16 +505,8 @@ impl Host {
     /// `window` stops showing `project`, which stays open in its other windows: what the window
     /// watched stops reaching it, what it started keeps running.
     fn leave_project(&self, window: &str, project: &Project) {
-        self.editor_reports.forget(window);
-        if let Some(plugins) = self.plugin_host() {
-            plugins.forget_client(window);
-        }
-        if let Some(plugins) = plugins::editor_plugin_host() {
-            plugins.invalidate_client_navigation(&project.root, Some(window), None);
-            plugins.set_active_file(window, None, None);
-        }
         self.terminals.drop_viewer(window);
-        // What the window started for itself (a plugin's PTYs) ends with its view.
+        // What the window started for itself (a PTY) ends with its view.
         let own = self.terminals.detach_key(window);
         if !own.is_empty() {
             std::thread::spawn(move || own.terminate());
@@ -753,7 +708,6 @@ impl Host {
             project.widget_preview.kill();
         }
         for project in &projects {
-            project.plugin_diagnostics.close();
             if let Some(bridge) = &project.kotlin_bridge {
                 bridge.stop();
             }
@@ -862,7 +816,7 @@ impl Host {
     }
 
     /// Global Settings › Version Control › Git › Path to Git executable, for git started outside
-    /// a project's repositories (clone, init, gh, plugins). A project's own value stays
+    /// a project's repositories (clone, init, gh). A project's own value stays
     /// with its repositories ([`Project::repos`]).
     pub fn apply_git_executable(&self) {
         let exe = self.global_settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());

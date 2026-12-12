@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { addContributedSnippets, SettingsPageFocusContext, type SettingsPageFocus } from "@/workbench/contributions";
+import { SettingsPageFocusContext, type SettingsPageFocus } from "@/workbench/contributions";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -400,57 +400,4 @@ describe("dialogs", () => {
     fireEvent.keyDown(screen.getByRole("dialog").querySelector("[tabindex='0']")!, { key: "t" });
     expect(picked).toBe("t");
   });
-});
-
-it("shows plugin snippets as read-only live templates and duplicates them as editable user templates", () => {
-  const off = addContributedSnippets([
-    {
-      id: "plugin-snippet:test:file:0",
-      pluginName: "SQL plugin",
-      language: "sql",
-      prefixes: ["selectrows"],
-      body: "SELECT ${1:column}$0",
-      description: "Select rows",
-    },
-  ]);
-  const previousIds = new Set(useLiveTemplates.getState().templates.map((t) => t.id));
-  let copyId: string | undefined;
-  const view = render(<LiveTemplatesPage />);
-  try {
-    fireEvent.click(screen.getByText("selectrows"));
-    expect(screen.getByLabelText("Description")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Remove Template" })).toBeDisabled();
-    expect(screen.getByLabelText("Enable selectrows")).toBeDisabled();
-
-    const duplicate = screen.getByRole("button", { name: "Duplicate Template" });
-    expect(duplicate).toBeEnabled();
-    fireEvent.click(duplicate);
-    const copy = useLiveTemplates.getState().templates.find((t) => !previousIds.has(t.id));
-    if (!copy) throw new Error("Duplicate was not created");
-    copyId = copy.id;
-    expect(copy).toMatchObject({
-      id: expect.stringMatching(/^user\./),
-      group: "SQL plugin",
-      abbrev: "ABBREVIATION",
-      description: "Select rows",
-      body: "SELECT $P1$$END$",
-      contexts: ["sql"],
-      scope: "any",
-      variables: [{ name: "P1", defaultValue: '"column"' }],
-    });
-    expect(copy).not.toHaveProperty("pluginOrigin");
-    expect(useLiveTemplates.getState().custom.templates[copy.id]).toEqual(copy);
-    expect(screen.getByRole("button", { pressed: true })).toHaveTextContent("ABBREVIATION");
-    expect(screen.getByLabelText("Description")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Remove Template" })).toBeEnabled();
-
-    act(() => off());
-    expect(screen.queryByText("selectrows")).toBeNull();
-    expect(screen.getByRole("button", { pressed: true })).toHaveTextContent("ABBREVIATION");
-    expect(screen.getByLabelText("Template text")).toHaveValue("SELECT $P1$$END$");
-  } finally {
-    act(() => off());
-    view.unmount();
-    if (copyId) removeTemplate(copyId);
-  }
 });

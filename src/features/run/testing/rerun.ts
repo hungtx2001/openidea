@@ -2,7 +2,6 @@
  * "Rerun Failed Tests": derives a run configuration that runs only the failed
  * tests of a previous run, using each framework's own filter syntax.
  */
-import { selectPluginTests } from "@/workbench/contributions";
 import { phpunitArgs, phpunitFilter } from "./phpunit";
 import type { RunConfig } from "@/platform/ipc";
 import { formatArgs, parseArgs } from "../configs";
@@ -255,11 +254,6 @@ export function testsConfig(
   name: string,
 ): RunConfig | null | Promise<RunConfig | null> {
   if (!paths.length) return null;
-  if (config.params?.framework === "plugin") {
-    return selectPluginTests(config.id, paths)
-      .then((args) => (args === null ? null : { ...config, args, name, detected: true, env: { ...config.env } }))
-      .catch(() => null);
-  }
   return builtinTestsConfig(config, paths, name);
 }
 

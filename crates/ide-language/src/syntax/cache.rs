@@ -209,7 +209,6 @@ impl SyntaxCache {
                 // shortcut: no incremental re-parse for containers, upgrade when
                 // their trees join the cache.
                 .or_else(|| self.syntax.web_outline(lang, text))
-                .or_else(|| super::external::outline(lang, text))
                 .or_else(|| self.syntax.builtin_outline(lang, text))
             },
         )
@@ -226,7 +225,6 @@ impl SyntaxCache {
                 self.with_tree(doc, lang, version, text, |g, tree, text| {
                     Some(self.syntax.folding_with_scripts(g, tree, text, lang))
                 })
-                .or_else(|| super::external::folding(lang, text))
                 .or_else(|| self.syntax.web_folding(lang, text))
                 .or_else(|| Some(self.syntax.custom_folding(lang, text)))
             },
@@ -244,7 +242,6 @@ impl SyntaxCache {
                 self.with_tree(doc, lang, version, text, |g, tree, text| {
                     Some(highlight::highlights(g.highlight_query()?, tree, text))
                 })
-                .or_else(|| super::external::highlights(lang, text))
             },
         )))
     }

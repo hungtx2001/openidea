@@ -559,7 +559,7 @@ export function DatabaseView() {
       case "workspace":
         return t("Query Workspace");
       case "source":
-        return n.source.pluginOwner ? `${n.source.name} (${n.source.pluginOwner})` : (n.source.name ?? "");
+        return n.source.name ?? "";
       case "sourceFolder":
         return n.folder.name;
       case "database":

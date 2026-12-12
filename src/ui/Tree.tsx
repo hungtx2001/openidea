@@ -41,7 +41,6 @@ import { useTreeReorder, type TreeReorder } from "./treeReorder";
 import { startPointerDrag, type DragData } from "./pointerDrag";
 import { useTreeDirectoryContext } from "./treeDirectoryContext";
 import { useCompactMode, useRowHeight } from "./density";
-import { useIconRowHeight } from "./iconAppearance";
 
 export type { TreeReorder } from "./treeReorder";
 
@@ -423,9 +422,8 @@ export function Tree<T>(props: TreeProps<T>) {
   const indexOfKey = useMemo(() => new Map(rows.map((r, i) => [r.key, i])), [rows]);
   const leadIndex = lead != null ? (indexOfKey.get(lead) ?? -1) : -1;
 
-  const themedRowHeight = useIconRowHeight();
   const defaultRowHeight = useRowHeight();
-  const rowHeight = fixedRowHeight ?? themedRowHeight ?? defaultRowHeight;
+  const rowHeight = fixedRowHeight ?? defaultRowHeight;
   const getItemKey = useCallback((i: number) => rows[i]!.key, [rows]);
   // Tree.border top/bottom 4 (2 in compact); padding the virtual list keeps scrollToIndex exact.
   const padY = useCompactMode() ? 2 : 4;

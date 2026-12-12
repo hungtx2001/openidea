@@ -82,8 +82,6 @@ export interface CommitSettingsValid {
   bodyLimit: number;
   showRightMargin: boolean;
   wrapAtMargin: boolean;
-  /** Plugin before-commit checks turned off (`<plugin id>/<check id>`). */
-  disabledPluginChecks: string[];
   /** Double-click opens the diff (`true`), the source file (`false`), or follows the interface (`null`). */
   doubleClickOpensDiff: boolean | null;
 }
@@ -354,7 +352,6 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
       bodyLimit: 72,
       showRightMargin: true,
       wrapAtMargin: false,
-      disabledPluginChecks: [],
       doubleClickOpensDiff: null,
     },
     confirmation: {
@@ -544,7 +541,6 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
       bodyLimit: num(c.bodyLimit, d.commit.bodyLimit, L.messageLimit, true),
       showRightMargin: bool(c.showRightMargin, d.commit.showRightMargin),
       wrapAtMargin: bool(c.wrapAtMargin, d.commit.wrapAtMargin),
-      disabledPluginChecks: strings(c.disabledPluginChecks, d.commit.disabledPluginChecks),
       doubleClickOpensDiff: tri(c.doubleClickOpensDiff),
     },
     confirmation: {

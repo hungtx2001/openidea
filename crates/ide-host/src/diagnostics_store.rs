@@ -1,7 +1,7 @@
 //! Host-owned diagnostics snapshot: every `Diagnostics` event lands here, whoever
-//! emitted it and whatever window it was addressed to. Plugins read this instead of
-//! the UI-reported Problems reports, so what a plugin sees no longer depends on
-//! window lifetime, the invoking window's project, or the report loop's liveness.
+//! emitted it and whatever window it was addressed to. Consumers read this instead of
+//! the UI-reported Problems reports, so what they see does not depend on window
+//! lifetime, the invoking window's project, or the report loop's liveness.
 
 use ide_core::{Diagnostic, EventSink, IdeEvent, SharedSink};
 use parking_lot::RwLock;

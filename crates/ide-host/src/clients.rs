@@ -191,7 +191,7 @@ impl Clients {
 }
 
 impl PeerHandle for Clients {
-    /// The desktop that connected last: it answers the plugins' questions (secrets, sign-in).
+    /// The desktop that connected last: it answers the client's questions (secrets, sign-in).
     fn current(&self) -> Option<Peer> {
         self.inner.read().iter().rev().find(|c| matches!(c.kind, ClientKind::Desktop(_))).map(|c| c.peer.clone())
     }

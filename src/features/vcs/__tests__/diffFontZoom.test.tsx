@@ -80,7 +80,7 @@ describe("diff review font zoom", () => {
     resetAllEditorsFontZoom();
     resetAllDiffFontZoom();
     usePlatform.setState({ os: "macos" });
-    useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "intellij-macos", overrides: {} });
     useTabs.setState(initialTabsState(), true);
     useProject.setState({ settings: { editor: { fontSize: 13 } } as never });
     useContextKeys.setState({ projectOpen: true });
@@ -101,7 +101,7 @@ describe("diff review font zoom", () => {
   });
 
   it("scales both side-by-side panes via keymap font-size actions and keeps zoom when switching to unified view", async () => {
-    useKeymap.setState({ preset: "eclipse-macos", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "eclipse-macos", overrides: {} });
     const { container } = render(
       <EditorTabIdProvider value="diff-tab-1">
         <DiffEditor input={makeDiffInput("a", "split")} />
@@ -148,7 +148,6 @@ describe("diff review font zoom", () => {
         "editor.increaseFontSize": ["Alt+Shift+."],
         "editor.decreaseFontSize": ["Alt+Shift+,"],
       },
-      extensions: {},
     });
 
     const { container } = render(
@@ -182,7 +181,7 @@ describe("diff review font zoom", () => {
 
   it("clamps zoom to -6..36 on Windows/Linux keymap presets", async () => {
     usePlatform.setState({ os: "linux" });
-    useKeymap.setState({ preset: "eclipse-windows", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "eclipse-windows", overrides: {} });
 
     const { container } = render(
       <EditorTabIdProvider value="diff-tab-win">

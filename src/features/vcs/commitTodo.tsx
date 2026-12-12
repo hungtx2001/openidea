@@ -1,4 +1,5 @@
-import type { CommitSelection, FileStatus, LineHunk } from "@/bindings";
+import type { FileStatus, LineHunk } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import { editorsFor } from "@/editor/api";
 import { tx, txTemplate } from "@/platform/i18n";
 import { commands, isErrorKind } from "@/platform/ipc";

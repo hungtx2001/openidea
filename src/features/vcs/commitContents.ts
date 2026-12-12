@@ -1,4 +1,5 @@
-import type { CommitSelection, FileStatus, PartialCommitFile } from "@/bindings";
+import type { FileStatus, PartialCommitFile } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import { tx } from "@/platform/i18n";
 import { call, commands, isErrorKind, nextRequestId } from "@/platform/ipc";
 import { renamedFromPath } from "./changes";

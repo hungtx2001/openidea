@@ -3,7 +3,6 @@ import { IconButton, type MenuItem } from "@/ui";
 import { useProject } from "@/platform/project";
 import { userScopes } from "@/platform/scopes";
 import { useEditorPrefs } from "@/platform/editorSettings";
-import { isPluginProjectViewPane, projectViewPanes, useProjectViewPanes } from "@/workbench/projectViewPanes";
 import { openFileNestingDialog } from "./FileNestingDialog";
 import {
   VIEW_MODES,
@@ -24,8 +23,6 @@ export function useProjectTitleMenu(): { label: string; items: MenuItem[]; verba
   const scope = useProjectTree((s) => s.scope);
   const unity = useProjectTree((s) => s.unity);
   const unreal = useProjectTree((s) => s.unreal);
-  const pluginPanes = useProjectViewPanes((s) => s.panes);
-  const pluginPane = isPluginProjectViewPane(mode) ? pluginPanes.get(mode) : undefined;
   // The engine panes only exist in a project of that engine.
   const available = (id: string) => (id !== "unity" || Boolean(unity)) && (id !== "unreal" || Boolean(unreal));
   // User scopes (Settings › Scopes) follow the built-in panes, as in IDEA.
@@ -36,14 +33,6 @@ export function useProjectTitleMenu(): { label: string; items: MenuItem[]; verba
     checked: id === mode,
     run: () => setViewMode(id),
   }));
-  for (const pane of projectViewPanes(pluginPanes))
-    items.push({
-      id: pane.id,
-      label: pane.title,
-      verbatim: true,
-      checked: pane.id === mode,
-      run: () => setViewMode(pane.id),
-    });
   if (scopes.length) {
     items.push({ kind: "separator" });
     for (const s of scopes)
@@ -56,11 +45,7 @@ export function useProjectTitleMenu(): { label: string; items: MenuItem[]; verba
       });
   }
   return {
-    label:
-      mode === "scope"
-        ? (scope ?? "Project")
-        : (pluginPane?.title ?? VIEW_MODES.find(([id]) => id === mode)?.[1] ?? "Project"),
-    ...(pluginPane ? { verbatim: true } : {}),
+    label: mode === "scope" ? (scope ?? "Project") : (VIEW_MODES.find(([id]) => id === mode)?.[1] ?? "Project"),
     items,
   };
 }

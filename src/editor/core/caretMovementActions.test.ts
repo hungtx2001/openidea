@@ -97,7 +97,6 @@ afterEach(() => {
   useKeymap.setState({
     preset: initialKeymap.preset,
     overrides: initialKeymap.overrides,
-    extensions: initialKeymap.extensions,
   });
   useProject.setState({ settings: initialSettings });
   _resetI18nForTests();

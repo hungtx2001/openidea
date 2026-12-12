@@ -2,7 +2,7 @@ import { commands, isTauri } from "@/platform/ipc";
 import { onLanguageListChanged } from "@/platform/languageList";
 /**
  * Editor › Inspections tree: language → language server → diagnostic codes
- * seen, plugins' problems under Plugins, plus the built-in checks; enabled /
+ * seen, plus the built-in checks; enabled /
  * severity state against a profile's overrides (`@/platform/inspections`).
  */
 import {
@@ -42,27 +42,17 @@ export interface LanguageServers {
 }
 
 const OTHER = "Other";
-const PLUGINS = "Plugins";
-const PLUGIN_PREFIX = "plugin:";
 
-function serverNode(
-  group: string,
-  server: string,
-  codes: readonly SeenCode[],
-  languages: string,
-  plugin?: string,
-): InspectionNode {
+function serverNode(group: string, server: string, codes: readonly SeenCode[], languages: string): InspectionNode {
   const id = producerInspectionId(server);
   return {
     key: `${group}/${id}`,
     id,
-    name: plugin ?? server,
-    description: plugin
-      ? tx`Problems the ${plugin} plugin reports. Severity "As reported" keeps the level the plugin assigns; a code below can override it.`
-      : languages
-        ? tx`Problems the ${server} language server reports in ${languages} files. Severity "As reported" keeps the level the server assigns; a code below can override it.`
-        : tx`Problems the ${server} language server reports. Severity "As reported" keeps the level the server assigns; a code below can override it.`,
-    children: codeNodes(group, id, plugin ?? server, codes),
+    name: server,
+    description: languages
+      ? tx`Problems the ${server} language server reports in ${languages} files. Severity "As reported" keeps the level the server assigns; a code below can override it.`
+      : tx`Problems the ${server} language server reports. Severity "As reported" keeps the level the server assigns; a code below can override it.`,
+    children: codeNodes(group, id, server, codes),
   };
 }
 
@@ -81,14 +71,12 @@ function codeNodes(group: string, id: string, owner: string, codes: readonly See
 /**
  * The inspection tree: one group per language that has language servers, the
  * built-in checks under their category, and servers known only from seen
- * diagnostics or stored overrides under "Other", plugins (`plugin:<id>`,
- * named by `names`) under "Plugins". Groups sort by name.
+ * diagnostics or stored overrides under "Other". Groups sort by name.
  */
 export function buildInspectionTree(
   languages: readonly LanguageServers[],
   seen: readonly SeenCode[],
   overrides: readonly ProfileOverrides[] = [],
-  names: ReadonlyMap<string, string> = new Map(),
 ): InspectionNode[] {
   const codes = new Map<string, Map<string, SeenCode>>();
   const addCode = (c: SeenCode) => {
@@ -100,8 +88,8 @@ export function buildInspectionTree(
   // Codes with stored overrides stay listed even if not seen in this session.
   for (const profile of overrides) {
     for (const id of Object.keys(profile)) {
-      // `lsp:<producer>[:<code>]`; a plugin's producer is `plugin:<id>`.
-      const m = /^lsp:(plugin:[^:]+|[^:]+)(?::(.+))?$/.exec(id);
+      // `lsp:<producer>[:<code>]`.
+      const m = /^lsp:([^:]+)(?::(.+))?$/.exec(id);
       if (m?.[2]) addCode({ producer: m[1]!, code: m[2], source: "", sample: "" });
       else if (m && !codes.has(m[1]!)) codes.set(m[1]!, new Map());
       const builtin = BUILTIN_INSPECTIONS.find((b) => b.byCode && id.startsWith(`${b.id}:`));
@@ -139,10 +127,7 @@ export function buildInspectionTree(
   }
   for (const [producer, list] of codes) {
     if (servedBy.has(producer) || builtinProducers.has(producer)) continue;
-    if (producer.startsWith(PLUGIN_PREFIX)) {
-      const name = names.get(producer) ?? producer.slice(PLUGIN_PREFIX.length);
-      group(PLUGINS).children.push(serverNode(PLUGINS, producer, [...list.values()], "", name));
-    } else group(OTHER).children.push(serverNode(OTHER, producer, [...list.values()], ""));
+    group(OTHER).children.push(serverNode(OTHER, producer, [...list.values()], ""));
   }
   for (const g of groups.values()) {
     g.description = `${g.children.length} inspection${g.children.length === 1 ? "" : "s"}.`;

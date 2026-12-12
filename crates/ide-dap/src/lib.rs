@@ -1186,7 +1186,6 @@ impl DebugManager {
             .and_then(|v| v.as_str().map(str::to_owned))
         {
             spec.command = command;
-            spec.pinned = None;
         }
         // debugpy: run the adapter with the debuggee's interpreter (venvs carry their own debugpy),
         // or with the launcher's when the debuggee runs through a manager (`uv run python`).
@@ -1325,7 +1324,6 @@ impl DebugManager {
             env: Vec::new(),
             server_host: None,
             connect: None,
-            pinned: None,
             resolve_lazy_variables: false,
             shared: false,
         };

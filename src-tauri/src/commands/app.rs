@@ -17,7 +17,7 @@ pub struct AppInfo {
     pub platform: String,
     pub windows_build_number: Option<u32>,
     pub config_dir: ide_core::IpcPath,
-    /// User data (plugins, scratches, Local History); follows `OPENIDEA_DATA_DIR`.
+    /// User data (scratches, Local History); follows `OPENIDEA_DATA_DIR`.
     pub data_dir: ide_core::IpcPath,
     /// Linux on a Wayland display: GTK draws the frameless windows' shadow and resize edges.
     pub wayland: bool,
@@ -199,7 +199,6 @@ pub(crate) fn close_project(window: Window) {
 #[specta::specta]
 pub fn languages(state: State<'_, AppState>) -> Vec<LanguageInfo> {
     state.note_ipc();
-    // Includes plugin languages (built-in definitions win on id clashes).
     state.languages.all().iter().map(LanguageInfo::from).collect()
 }
 
@@ -244,9 +243,6 @@ fn settings_set_now(
 ) -> IdeResult<Settings> {
     let applied = ide_host::ops::project::set_settings(&state.host, window, scope, key, value)?;
     ide_host::ops::project::apply_setting(&state.host, window, key);
-    if key == "toolDownloads" || key.starts_with("toolDownloads.") {
-        state.plugins.set_downloads(state.host.global_settings.effective().tool_downloads);
-    }
     if key == "debugger" || key == "debugger.builtInServerPort" {
         let port = state.host.global_settings.effective().debugger.built_in_server_port;
         state.built_in_server.apply(state.app.clone(), state.host.clone(), port);
@@ -410,8 +406,8 @@ pub async fn settings_read_jetbrains(path: PathBuf) -> IdeResult<ide_workspace::
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
-pub async fn settings_list_jetbrains_ides() -> IdeResult<Vec<ide_host::plugins::intellij::InstalledIdeSettings>> {
-    tauri::async_runtime::spawn_blocking(|| Ok(ide_host::plugins::intellij::installed_ide_settings()))
+pub async fn settings_list_jetbrains_ides() -> IdeResult<Vec<ide_host::jetbrains::InstalledIdeSettings>> {
+    tauri::async_runtime::spawn_blocking(|| Ok(ide_host::jetbrains::installed_ide_settings()))
         .await
         .map_err(|e| IdeError::internal(e.to_string()))?
 }
@@ -498,9 +494,6 @@ pub fn log_frontend(level: LogLevel, message: String) {
 pub(crate) async fn project_trust_set(window: Window, path: PathBuf, trusted: bool, folder: bool) -> IdeResult<()> {
     let state = window.state::<AppState>();
     state.host.set_project_trust(&path, trusted, folder).await?;
-    if !trusted {
-        state.plugins.restrict_project(&dunce::canonicalize(&path).unwrap_or(path));
-    }
     Ok(())
 }
 
@@ -515,11 +508,7 @@ pub async fn project_trust_add_location(state: State<'_, AppState>, path: PathBu
 pub(crate) async fn project_trust_remove_location(window: Window, path: PathBuf) -> IdeResult<()> {
     let state = window.state::<AppState>();
     state.trust.remove_location(&path)?;
-    state.host.refresh_project_trust().await?;
-    for project in state.host.projects().into_iter().filter(|p| !p.is_trusted()) {
-        state.plugins.restrict_project(&project.root);
-    }
-    Ok(())
+    state.host.refresh_project_trust().await
 }
 
 /// The active Xcode's app icon as a PNG `data:` URL (macOS), for the New Project wizard's Xcode

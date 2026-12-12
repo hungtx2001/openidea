@@ -10,7 +10,6 @@ import { useProject } from "@/platform/project";
 import { isRemoteWindow, parseRemoteLocation, projectLocation } from "@/platform/remote";
 import { useSystemFontStore } from "@/platform/systemFonts";
 import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
-import { useContributedSchemes } from "@/platform/themes";
 import {
   EDITOR_TAB_MIME,
   maybeEditorService,
@@ -266,19 +265,6 @@ export function activate(): () => void {
         run: ({ arg }) => openNewTab(typeof arg === "string" && arg ? arg : undefined),
       },
       {
-        id: "terminal.pluginSession",
-        title: "Open Plugin Terminal Session",
-        category: "Terminal",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          const rt = await loadTerminalRuntime();
-          await rt.pluginSession(arg as Parameters<typeof rt.pluginSession>[0]);
-          toolWindowService().show(WINDOW, true);
-          focusActiveSoon();
-        },
-      },
-      {
         id: "terminal.runLines",
         title: "Run Lines in Terminal",
         description: "Opens a shell tab and types `{ lines, name?, cwd? }` into it.",
@@ -452,12 +438,6 @@ export function activate(): () => void {
       terminalRuntime()?.applySettingsToAll();
       terminalRuntime()?.applySettingsToClis();
     }),
-    // A theme plugin's editor scheme leaves or arrives with its plugin, without a settings change.
-    useContributedSchemes.subscribe(() => {
-      terminalRuntime()?.applyThemeToAll();
-      terminalRuntime()?.applyThemeToClis();
-      terminalRuntime()?.applyThemeToEmbedded();
-    }),
     // Another window of the project (a paired phone) opened a terminal: it shows here too.
     onIdeEvent("terminalOpened", (e) => {
       const rt = terminalRuntime();
@@ -515,10 +495,10 @@ export function activate(): () => void {
       terminalRuntime()?.applyThemeToClis();
       terminalRuntime()?.applyThemeToEmbedded();
     });
-    // A palette or plugin theme switch keeps data-theme when both themes share a light / dark base.
+    // A palette theme switch keeps data-theme when both themes share a light / dark base.
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "data-contrast", "data-color-theme", "data-plugin-theme", "style"],
+      attributeFilter: ["data-theme", "data-contrast", "data-color-theme", "style"],
     });
     disposers.push(() => observer.disconnect());
   }

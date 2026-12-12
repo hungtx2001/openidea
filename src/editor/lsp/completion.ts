@@ -1236,7 +1236,7 @@ export function smartTypeCompletion(view: EditorView): boolean {
 function gated(source: CompletionSource): CompletionSource {
   return (ctx) => {
     if (ctx.explicit && ctx.view) explicitLookups.add(ctx.view);
-    if (ctx.state.field(smartLookup, false) && source !== claimingLspSource) return null;
+    if (ctx.state.field(smartLookup, false) && source !== lspCompletionSource) return null;
     const only = exclusiveSource(ctx);
     if (only) return source === contributedSource ? only(ctx) : null;
     // At a Java declaration's name only names fit: IDEA lists no live templates there, and
@@ -1490,17 +1490,6 @@ const completionPopup = ViewPlugin.fromClass(
   },
 );
 
-let pluginClaim: { pos: number; claimed: Promise<boolean> } | null = null;
-
-const claimingLspSource: CompletionSource = (ctx) => {
-  const result = Promise.resolve(lspCompletionSource(ctx));
-  pluginClaim = {
-    pos: ctx.pos,
-    claimed: result.then((r) => !!r?.options.some((o) => isLsp(o) && o.lsp.server === 0)).catch(() => false),
-  };
-  return result;
-};
-
 const PATH_ONLY_WHEN_PATH_LIKE = new Set(["php", "blade"]);
 
 export function offersPaths(language: string, before: string): boolean {
@@ -1512,8 +1501,6 @@ export function offersPaths(language: string, before: string): boolean {
 const pathFallbackSource: CompletionSource = async (ctx) => {
   const line = ctx.state.doc.lineAt(ctx.pos);
   if (!offersPaths(ctx.state.facet(lspDoc)?.language ?? "", line.text.slice(0, ctx.pos - line.from))) return null;
-  const claim = pluginClaim;
-  if (claim && claim.pos === ctx.pos && (await claim.claimed)) return null;
   return pathCompletionSource(ctx);
 };
 
@@ -1525,7 +1512,7 @@ export function completionExtension() {
     endSmartLookup,
     autocompletion({
       override: [
-        gated(claimingLspSource),
+        gated(lspCompletionSource),
         gated(contributedSource),
         gated(pathFallbackSource),
         gated(cssVariableSource),

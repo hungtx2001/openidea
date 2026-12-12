@@ -3,7 +3,7 @@
  * test runner) and run/debug/stop actions.
  */
 import { registerEditorContribution } from "@/editor/api";
-import { executeAction, executeActionOrThrow, getAction, registerActions } from "@/platform/actions";
+import { executeAction, getAction, registerActions } from "@/platform/actions";
 import { useBuildModel } from "@/platform/buildModel";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { call, commands, onIdeEvent, type RunConfig } from "@/platform/ipc";
@@ -17,7 +17,6 @@ import {
   SERVICES_WINDOW,
   maybeServicesActionService,
   menuGroupItems,
-  parsePluginJavaDebug,
   useDebugRunSessions,
   notifications,
   provideRunConfigurationChecks,
@@ -59,10 +58,9 @@ import {
 } from "./contextRun";
 import { runWithExecutor } from "./executors";
 import { notifyCwdError, withExpandedCwd } from "./cwdMacros";
-import { debugPluginJava, debugWithAgent, jdwpLaunch } from "./javaDebug";
+import { debugWithAgent, jdwpLaunch } from "./javaDebug";
 import { debugDotnetTest } from "./dotnetDebug";
 import { debugXcodeApp } from "./xcodeDebug";
-import { attachesToChild, debugAttachingToChild } from "./pluginAttach";
 import { RunDialogsOverlay } from "./dialogs";
 import { registerExternalTools } from "./externalTools";
 import { openImport } from "./importConfigs";
@@ -97,7 +95,7 @@ import { runBeforeLaunch } from "./beforeLaunch";
 import { compoundChildren, createdConfigs } from "./configs";
 import { targetDebuggable, remoteDebugBlocked } from "./remote";
 import { debugOnTarget } from "./targetDebug";
-import { isDebugOnly, registerBuiltinTypes, typeForConfig } from "./types";
+import { isDebugOnly, registerBuiltinTypes } from "./types";
 import { isZigBuildStep, zigDebugTarget } from "./zigDebug";
 import { junitType } from "./junitType";
 import {
@@ -152,7 +150,6 @@ import {
 import { rerunFailedConfigs } from "./testing/rerun";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
 import { selectedTarget } from "./sessionTargets";
-import { onDevice } from "./devices";
 import { tx } from "@/platform/i18n";
 import { UNITY_CONFIG_KIND, showUnityAttach } from "./unity";
 
@@ -242,54 +239,12 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
   } catch (e) {
     return notifyCwdError(config, e);
   }
-  try {
-    config = await onDevice(config, "debug");
-  } catch (e) {
-    notifications().notify({
-      group: "run",
-      level: "error",
-      title: tx`Cannot prepare the device for '${config.name}'`,
-      body: e instanceof Error ? e.message : String(e),
-    });
-    return;
-  }
   if (!(await prepareLaunch(config, chain, show))) return;
-  const originalConfig = config;
-  const typePrepare = typeForConfig(config)?.prepareLaunch;
-  let typePrepared = false;
-  if (typePrepare && (config.kind.startsWith("plugin:") || typeForConfig(config)?.matches)) {
-    try {
-      config = await typePrepare(config, { mode: "debug" });
-      typePrepared = true;
-    } catch (error) {
-      notifications().notify({
-        group: "run",
-        level: "error",
-        title: `Cannot run '${config.name}'`,
-        body: error instanceof Error ? error.message : String(error),
-      });
-      return;
-    }
-  }
-  const debugArg = typePrepared
-    ? { config, origin: originalConfig, ...(show === false ? { show: false } : {}) }
-    : show === false
-      ? { config, show: false }
-      : config;
+  const debugArg = show === false ? { config, show: false } : config;
   if (config.kind === UNITY_CONFIG_KIND) return showUnityAttach(config);
   // Python on an SSH / Docker / Compose target: debugpy there, the debugger attaches.
   if (targetDebuggable(config) && getAction("debug.attach")) {
     await debugOnTarget(config);
-    return;
-  }
-  // A plugin configuration declaring a loopback JDWP attach target (API 1.21).
-  if (parsePluginJavaDebug(config) && getAction("debug.attach")) {
-    await debugPluginJava(config, { origin: originalConfig, show, prepared: true, typePrepared });
-    return;
-  }
-  // A plugin configuration whose debugger attaches to a process the run starts.
-  if (attachesToChild(config) && getAction("debug.attach")) {
-    await debugAttachingToChild(config, { show, prepared: true, typePrepared });
     return;
   }
   // An Xcode scheme: the app is launched suspended on the simulator and lldb-dap attaches to it.
@@ -362,7 +317,7 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
     body: tx`Running '${config.name}' without the debugger.`,
     key: "run-no-debugger",
   });
-  await startRun(config, undefined, undefined, { prepared: true, typePrepared, show });
+  await startRun(config, undefined, undefined, { prepared: true, show });
 }
 
 async function debugSelected(arg?: unknown) {
@@ -1146,141 +1101,6 @@ export function activate(): () => void {
         run: () => {
           clearRuntimeCache();
           return loadConfigs();
-        },
-      },
-      {
-        id: "run.pluginStart",
-        title: "Run Plugin Configuration",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          const a = arg as {
-            config: import("@/bindings").RunConfig;
-            debug: boolean;
-            onExit: (code: number | null, stopped: boolean) => void;
-          };
-          if (a.debug && parsePluginJavaDebug(a.config)) {
-            if (!getAction("debug.attach")) throw new Error("Debugger unavailable");
-            const session = await debugPluginJava(a.config, { onExit: a.onExit });
-            if (!session || session.status === "failed") throw new Error("Run did not start");
-            if (session.runId === null && session.status === "finished") a.onExit(session.exitCode, !!session.stopped);
-            return;
-          }
-          if (a.debug && attachesToChild(a.config)) {
-            if (!getAction("debug.attach")) throw new Error("Debugger unavailable");
-            const session = await debugAttachingToChild(a.config, { onExit: a.onExit });
-            if (!session || session.status === "failed") throw new Error("Run did not start");
-            if (session.runId === null && session.status === "finished") a.onExit(session.exitCode, !!session.stopped);
-            return;
-          }
-          if (a.debug) {
-            if (!getAction("debug.pluginStart")) throw new Error("Debugger unavailable");
-            await executeActionOrThrow("debug.pluginStart", a);
-            return;
-          }
-          const session = await startRun(a.config, undefined, undefined, { onExit: a.onExit });
-          if (!session || session.status === "failed") throw new Error("Run did not start");
-          if (session.runId === null && session.status === "finished") a.onExit(session.exitCode, !!session.stopped);
-        },
-      },
-      {
-        id: "run.pluginStop",
-        title: "Stop Plugin Run",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          const { id } = (arg ?? {}) as { id?: string };
-          if (!id) throw new Error("Missing run id");
-          const runSession = useRun
-            .getState()
-            .sessions.find((s) => String(s.runId) === id || s.config.params?.["plugin.operation"] === id);
-          if (runSession) {
-            await stopSession(runSession.id);
-            return;
-          }
-          const dbg = useDebugRunSessions
-            .getState()
-            .serviceSessions.find((d) => String(d.processId) === id && d.status !== "terminated");
-          if (dbg) {
-            await dbg.stop();
-            return;
-          }
-          throw new Error(`No active run '${id}'`);
-        },
-      },
-      {
-        id: "run.pluginUpsert",
-        title: "Save Plugin Run Configuration",
-        category: "Run",
-        hidden: true,
-        when: "projectOpen",
-        run: async ({ arg }) => {
-          const a = (arg ?? {}) as {
-            pluginId?: string;
-            draft?: {
-              id: string | null;
-              typeId: string;
-              name: string;
-              command: string | null;
-              args: string[];
-              cwd: string | null;
-              env: [string, string][];
-              params: [string, string][];
-              allowParallel: boolean;
-            };
-            onSaved?: (id: string) => void;
-          };
-          if (!a.pluginId || !a.draft) throw new Error("Missing run configuration draft");
-          await ensureConfigs();
-          const kind = `plugin:${a.pluginId}:${a.draft.typeId}`;
-          const existingAll = useRun.getState().configs;
-          const userConfigs = existingAll.filter((c) => !c.detected);
-          let id = a.draft.id?.trim() || "";
-          if (id) {
-            const match = existingAll.find((c) => c.id === id);
-            if (match && match.kind !== kind) {
-              throw new Error(`Configuration '${id}' belongs to '${match.kind}', not '${kind}'`);
-            }
-          } else {
-            id = `${kind}:${crypto.randomUUID().slice(0, 8)}`;
-          }
-          const base = existingAll.find((c) => c.id === id);
-          const nextConfig: RunConfig = {
-            ...(base ?? {
-              id,
-              name: a.draft.name,
-              kind,
-              command: "",
-              args: [],
-              cwd: null,
-              env: {},
-              detected: false,
-              isTest: false,
-              debugAdapter: null,
-              allowParallel: false,
-              emulateTerminal: false,
-              params: {},
-            }),
-            id,
-            kind,
-            name: a.draft.name,
-            command: a.draft.command ?? base?.command ?? "",
-            args: [...a.draft.args],
-            cwd: a.draft.cwd,
-            env: Object.fromEntries(a.draft.env),
-            params: { ...(base?.params ?? {}), ...Object.fromEntries(a.draft.params) },
-            allowParallel: a.draft.allowParallel,
-            detected: false,
-          };
-          const updated = userConfigs.some((c) => c.id === id)
-            ? userConfigs.map((c) => (c.id === id ? nextConfig : c))
-            : [...userConfigs, nextConfig];
-          const { saveUserConfigs } = await import("./store");
-          await saveUserConfigs(updated, []);
-          useRun.setState({ selectedId: id });
-          a.onSaved?.(id);
         },
       },
       {

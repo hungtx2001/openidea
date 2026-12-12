@@ -18,9 +18,6 @@ import { validateSettings } from "../model/schema";
 describe("languages settings", () => {
   it("defaults and normalises malformed values", () => {
     expect(validateLanguages(undefined)).toEqual(DEFAULT_LANGUAGES);
-    expect(validateLanguages({ pluginFormatters: { sql: "example.formatter", text: 42 } }).pluginFormatters).toEqual({
-      sql: "example.formatter",
-    });
     const v = validateLanguages({
       python: { interpreter: " /usr/bin/python3 ", activateVirtualenv: "yes" },
       node: { packageManager: "pip" },
@@ -273,13 +270,6 @@ describe("languages settings", () => {
       commandDirectory: "file",
     });
     expect(validateLanguages({ markdown: { commandDirectory: "elsewhere" } }).markdown.commandDirectory).toBeNull();
-  });
-
-  it("defaults MDX component execution to ask and accepts trusted or off", () => {
-    expect(validateLanguages({}).markdown.mdxExecution).toBe("ask");
-    expect(validateLanguages({ markdown: { mdxExecution: "trusted" } }).markdown.mdxExecution).toBe("trusted");
-    expect(validateLanguages({ markdown: { mdxExecution: "off" } }).markdown.mdxExecution).toBe("off");
-    expect(validateLanguages({ markdown: { mdxExecution: "always" } }).markdown.mdxExecution).toBe("ask");
   });
 
   it("keeps the Markdown page global, like IDEA's application-level setting", () => {

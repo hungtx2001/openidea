@@ -1839,7 +1839,6 @@ fn custom_server(name: &str, ls: &LanguageServerSettings) -> LanguageServerConfi
         resync_on_configuration: false,
         ignored_progress_token_prefixes: vec![],
         display_name: None,
-        pinned: None,
     }
 }
 
@@ -1849,8 +1848,6 @@ pub fn server_launch_overrides(cfg: &mut LanguageServerConfig, s: &Settings) {
     let Some(ls) = s.language_servers.get(&cfg.name) else { return };
     if let Some(command) = non_empty(ls.command.trim()) {
         cfg.command = command.to_owned();
-        // The user's own program, not the one approved for a plugin.
-        cfg.pinned = None;
     }
     if let Some(args) = &ls.args {
         cfg.args = args.clone();
@@ -2179,9 +2176,6 @@ pub fn apply_to_run_configs_in(configs: &mut [RunConfig], root: &Path, fallback:
         }
         if c.extras.target.is_none() {
             c.extras.target = run_target(c, s).map(str::to_owned);
-        }
-        if c.extras.target.as_deref().is_some_and(|t| t.starts_with("plugin-target:")) {
-            continue;
         }
         let owner = ide_run::scope::owner(root, c);
         resolve_run_command(c, root, s);

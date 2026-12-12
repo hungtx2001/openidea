@@ -16,6 +16,19 @@ const NETWORK_TIMEOUT: Duration = Duration::from_secs(120);
 const IDENTITY_FILE: &str = "identity.json";
 const BASE_DIR: &str = "base";
 
+/// Runtime for the Settings Sync HTTP requests: the sync runs on blocking threads.
+fn net_runtime() -> &'static tokio::runtime::Runtime {
+    static RT: std::sync::LazyLock<tokio::runtime::Runtime> = std::sync::LazyLock::new(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("settings-sync-net")
+            .enable_all()
+            .build()
+            .expect("settings sync network runtime")
+    });
+    &RT
+}
+
 pub struct WebdavStore {
     dir: PathBuf,
     /// The collection URL, with a trailing slash; a file's URL is this plus its name.
@@ -90,7 +103,7 @@ impl WebdavStore {
     /// Reads the named files the collection has; a missing file (or collection) is absent,
     /// not an error. Each present file's ETag is the version a later PUT must match.
     pub fn fetch(&self, names: &[String]) -> IdeResult<WebdavRemote> {
-        crate::plugins::net_runtime().block_on(async {
+        net_runtime().block_on(async {
             let client = self.client()?;
             let mut out = WebdavRemote::default();
             for name in names {
@@ -129,7 +142,7 @@ impl WebdavStore {
     /// error, never an overwrite; the caller fetches and merges again. A missing collection
     /// is created. On success the written files become the merge base.
     pub fn publish(&self, remote: &WebdavRemote, files: &BTreeMap<String, String>) -> IdeResult<()> {
-        crate::plugins::net_runtime().block_on(async {
+        net_runtime().block_on(async {
             let client = self.client()?;
             for (name, text) in files {
                 if remote.files.get(name) == Some(text) {

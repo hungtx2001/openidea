@@ -44,19 +44,6 @@
   min-height: 0;
   min-width: 0;
 }
-.groupPanels {
-  flex: none;
-  display: flex;
-  border-left: 1px solid var(--border);
-  background: var(--bg-editor);
-}
-.groupPanels[hidden] {
-  display: none;
-}
-.groupPanel {
-  flex: none;
-  display: flex;
-}
 .content {
   flex: 1;
   display: flex;

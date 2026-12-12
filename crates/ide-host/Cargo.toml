@@ -54,8 +54,6 @@ ide-remote.workspace = true
 ide-web.workspace = true
 ide-jsonrpc.workspace = true
 ide-notebook.workspace = true
-ide-extension.workspace = true
-ide-plugin.workspace = true
 ide-tools = { path = "../ide-tools" }
 ide-scaffold.workspace = true
 ide-docker = { path = "../ide-docker" }
@@ -89,7 +87,6 @@ ide-pair = { workspace = true, features = ["testing"] }
 ide-heap = { workspace = true, features = ["testing"] }
 ide-ssh = { workspace = true, features = ["testing"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util", "test-util"] }
-criterion = { version = "0.5", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 ide-pair.workspace = true
@@ -98,7 +95,3 @@ rustls.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
-
-[[bench]]
-name = "plugins"
-harness = false

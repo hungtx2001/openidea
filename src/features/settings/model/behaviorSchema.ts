@@ -5,10 +5,8 @@
  */
 
 import { isThemeChoiceId, type ThemeChoiceId } from "@/platform/themes";
-import type { FileIconThemeOptions } from "@/bindings";
 import { usePlatform } from "@/platform/platformInfo";
 import { ZOOM_LIMITS } from "@/platform/zoom";
-import { validateIconThemeOptionsMap } from "@/platform/iconThemeOptions";
 import { version as appVersion } from "../../../../package.json";
 
 export type Antialiasing = "subpixel" | "greyscale" | "none";
@@ -71,9 +69,6 @@ export interface AppearanceExtras {
   syncWithOs: boolean;
   preferredLightTheme: ConcreteTheme;
   preferredDarkTheme: ConcreteTheme;
-  /** A plugin's file icon theme (`<pluginId>/<themeId>`); empty for the built-in icons. */
-  fileIconTheme: string;
-  fileIconThemeOptions: Record<string, FileIconThemeOptions>;
   zoom: number;
   useCustomFont: boolean;
   uiFontFamily: string;
@@ -179,8 +174,6 @@ export const DEFAULT_APPEARANCE_EXTRAS: AppearanceExtras = {
   syncWithOs: false,
   preferredLightTheme: "light",
   preferredDarkTheme: "dark",
-  fileIconTheme: "",
-  fileIconThemeOptions: {},
   zoom: 100,
   useCustomFont: false,
   uiFontFamily: "Inter",
@@ -271,9 +264,6 @@ export function validateAppearanceExtras(raw: unknown): AppearanceExtras {
     syncWithOs: bool(a.syncWithOs, d.syncWithOs) || a.theme === "system",
     preferredLightTheme: concrete(a.preferredLightTheme, d.preferredLightTheme),
     preferredDarkTheme: concrete(a.preferredDarkTheme, d.preferredDarkTheme),
-    fileIconTheme:
-      typeof a.fileIconTheme === "string" && /^[^/\s]+\/[^/\s]+$/.test(a.fileIconTheme) ? a.fileIconTheme : "",
-    fileIconThemeOptions: validateIconThemeOptionsMap(a.fileIconThemeOptions),
     zoom: int(a.zoom, d.zoom, ZOOM_LIMITS),
     useCustomFont: b("useCustomFont"),
     uiFontFamily: typeof a.uiFontFamily === "string" && a.uiFontFamily.trim() ? a.uiFontFamily.trim() : d.uiFontFamily,

@@ -16,10 +16,6 @@ use std::path::{Path, PathBuf};
 pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) -> IdeResult<DebugSessionId> {
     let project = host.project(window)?;
     project.require_trust()?;
-    let plugin_run = take_plugin_run(&mut config)?;
-    if let Some(run) = &plugin_run {
-        verify_plugin_run(host, window, run, Some(&config.adapter)).await?;
-    }
     let cancel = project.closed.child_token();
     let unity_pid = if config.adapter == "unity" {
         if config.request != "attach" {
@@ -41,19 +37,14 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         None
     };
     let enhanced = take_enhanced_redefinition(&mut config);
-    let executor = take_executor(&mut config);
-    let java_exec = java_exec_path(&config);
-    let mut agents = if is_jvm_launch(&config) {
-        ide_run::java_agent::current_for_executor(java_exec.as_deref(), executor.as_deref())
-    } else {
-        ide_run::java_agent::Agents::default()
-    };
+    let mut options = Vec::new();
+    let mut notes = Vec::new();
     match enhanced {
-        Some(Ok(option)) => agents.options.insert(0, option.to_owned()),
-        Some(Err(note)) => agents.notes.push(note),
+        Some(Ok(option)) => options.push(option.to_owned()),
+        Some(Err(note)) => notes.push(note),
         None => {}
     }
-    let config = add_java_agents(config, &agents.options);
+    let config = add_vm_options(config, &options);
     let mut config = start_java_attach_listener(config, cfg!(windows));
     if config.adapter == "debugpy"
         && config.request == "launch"
@@ -79,12 +70,7 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         )?;
     }
     let label = window;
-    let mut window_sink = host.window_sink(label);
-    if let (Ok(project), Some(plugins)) = (host.project(label), host.plugin_host())
-        && project.require_trust().is_ok()
-    {
-        window_sink = plugins.wrap_debug_output_sink(label, None, window_sink);
-    }
+    let window_sink = host.window_sink(label);
     let (sink, flush_output) = output::coalescing_sink(window_sink);
     let owner = SessionOwner::new(host.owner_window(label), sink);
     let settings = match host.project(label) {
@@ -189,16 +175,13 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         return Err(ide_core::IdeError::cancelled());
     }
     host.require_trust(window)?;
-    if let Some(run) = &plugin_run {
-        verify_plugin_run(host, window, run, None).await?;
-    }
     let server_port = debug_server_port(&config);
     let exception_classes = server_port.and_then(|port| exception_class_backend(host, window, port));
     let result = host.debugger.start_with_cancel(config, owner, custom, exception_classes, cancel).await;
     flush_output();
     if let Ok(id) = &result {
         let sink = host.window_sink(label);
-        for note in &agents.notes {
+        for note in &notes {
             sink.emit(ide_core::IdeEvent::Debug {
                 session: *id,
                 event: ide_core::event::DebugEvent::Output { category: "console".into(), output: format!("{note}\n") },
@@ -214,36 +197,6 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         attach_jvm_inspector(host, window, *id, port);
     }
     result
-}
-
-#[derive(serde::Deserialize)]
-struct PluginRun {
-    config: ide_run::RunConfig,
-    program: String,
-}
-
-fn take_plugin_run(config: &mut LaunchConfig) -> IdeResult<Option<PluginRun>> {
-    let Some(raw) = &config.extra_json else { return Ok(None) };
-    if !raw.contains("__openideaPluginRun") {
-        return Ok(None);
-    }
-    let mut extra: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(raw).map_err(|e| ide_core::IdeError::invalid(e.to_string()))?;
-    let Some(run) = extra.remove("__openideaPluginRun") else { return Ok(None) };
-    extra.remove(ide_dap::native::ADAPTER_COMMAND);
-    config.extra_json = Some(serde_json::Value::Object(extra).to_string());
-    serde_json::from_value(run).map(Some).map_err(|e| ide_core::IdeError::invalid(e.to_string()))
-}
-
-async fn verify_plugin_run(host: &Host, window: &str, run: &PluginRun, adapter: Option<&str>) -> IdeResult<()> {
-    let denied = |message| ide_core::IdeError::new(ide_core::error::ErrorKind::PermissionDenied, message);
-    let plugins = host.plugin_host().ok_or_else(|| denied("plugin host is not available"))?;
-    let (window, config) = (window.to_owned(), run.config.clone());
-    let checked = host.blocking(move || plugins.prepare_debug_run(&window, config)).await?;
-    if checked.command != run.program || adapter.is_some_and(|name| checked.debug_adapter.as_deref() != Some(name)) {
-        return Err(denied("plugin debug configuration changed before launch"));
-    }
-    Ok(())
 }
 
 fn native_debugger_command(
@@ -336,7 +289,7 @@ fn is_jvm_launch(config: &LaunchConfig) -> bool {
         && matches!(config.adapter.as_str(), "java-debug" | ide_dap::kotlin::ADAPTER | ide_dap::adapter::JAVA_ANALYZER)
 }
 
-/// `javaExec` from the launch extras, for gating contributed `vmOptions` on JetBrains Runtime.
+/// `javaExec` from the launch extras: the JRE the launch names.
 fn java_exec_path(config: &LaunchConfig) -> Option<std::path::PathBuf> {
     let extra: serde_json::Value = serde_json::from_str(config.extra_json.as_deref()?).ok()?;
     extra.get("javaExec").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(std::path::PathBuf::from)
@@ -357,23 +310,9 @@ fn take_enhanced_redefinition(config: &mut LaunchConfig) -> Option<Result<&'stat
         .then(|| ide_run::java_hotswap::enhanced_redefinition(java_exec_path(config).as_deref()))
 }
 
-/// The plugin executor the session launches through (`executor` in the launch extras, which
-/// this removes): its plugin's executor-bound Java agent loads only then.
-fn take_executor(config: &mut LaunchConfig) -> Option<String> {
-    let Some(serde_json::Value::Object(mut extra)) =
-        config.extra_json.as_deref().and_then(|e| serde_json::from_str(e).ok())
-    else {
-        return None;
-    };
-    let executor = extra.remove("executor")?;
-    config.extra_json = Some(serde_json::Value::Object(extra).to_string());
-    executor.as_str().filter(|s| !s.is_empty()).map(str::to_owned)
-}
-
-/// Plugins' Java agents ([`ide_run::java_agent`]) after the configuration's VM options:
-/// java-debug's and java-analyzer's `vmArgs` (one line, or a list) or the Kotlin debugger's
-/// `vmArguments` (a list).
-fn add_java_agents(mut config: LaunchConfig, options: &[String]) -> LaunchConfig {
+/// Adds VM options after the configuration's own ones: java-debug's and java-analyzer's
+/// `vmArgs` (one line, or a list) or the Kotlin debugger's `vmArguments` (a list).
+fn add_vm_options(mut config: LaunchConfig, options: &[String]) -> LaunchConfig {
     if options.is_empty() || !is_jvm_launch(&config) {
         return config;
     }
@@ -384,17 +323,15 @@ fn add_java_agents(mut config: LaunchConfig, options: &[String]) -> LaunchConfig
     };
     let key = if config.adapter == ide_dap::kotlin::ADAPTER { "vmArguments" } else { "vmArgs" };
     let value = match extra.get(key) {
-        None | Some(serde_json::Value::Null) if key == "vmArgs" => {
-            ide_run::java_agent::add_to_vm_args_text("", options).into()
-        }
-        Some(serde_json::Value::String(text)) => ide_run::java_agent::add_to_vm_args_text(text, options).into(),
+        None | Some(serde_json::Value::Null) if key == "vmArgs" => add_to_vm_args_text("", options).into(),
+        Some(serde_json::Value::String(text)) => add_to_vm_args_text(text, options).into(),
         None | Some(serde_json::Value::Null) | Some(serde_json::Value::Array(_)) => {
             let mut list: Vec<String> = extra
                 .get(key)
                 .and_then(serde_json::Value::as_array)
                 .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
-            ide_run::java_agent::add_to_vm_args(&mut list, options);
+            add_to_vm_args(&mut list, options);
             list.into()
         }
         Some(_) => return config,
@@ -402,6 +339,71 @@ fn add_java_agents(mut config: LaunchConfig, options: &[String]) -> LaunchConfig
     extra.insert(key.into(), value);
     config.extra_json = Some(serde_json::Value::Object(extra).to_string());
     config
+}
+
+/// Adds `options` to a list of VM options, each once.
+fn add_to_vm_args(vm_args: &mut Vec<String>, options: &[String]) {
+    for option in options {
+        if !vm_args.contains(option) {
+            vm_args.push(option.clone());
+        }
+    }
+}
+
+/// The same for VM options written as one line (java-debug's `vmArgs`): an option with
+/// spaces is quoted the way the debugger's launch arguments are.
+fn add_to_vm_args_text(vm_args: &str, options: &[String]) -> String {
+    let present = split_text(vm_args);
+    let mut out = vm_args.trim().to_owned();
+    for option in options {
+        if present.contains(option) {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&quote(option));
+    }
+    out
+}
+
+/// As the frontend's `joinJavaArgs` writes one argument.
+fn quote(arg: &str) -> String {
+    if !arg.is_empty() && !arg.contains(|c: char| c.is_whitespace() || c == '"') {
+        return arg.to_owned();
+    }
+    let mut out = String::from('"');
+    for c in arg.chars() {
+        if c == '"' || c == '\\' {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    out
+}
+
+/// Splits a line of arguments written by [`quote`] (or by hand: unquoted words).
+fn split_text(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut chars = text.chars().peekable();
+    loop {
+        while chars.next_if(|c| c.is_whitespace()).is_some() {}
+        if chars.peek().is_none() {
+            return out;
+        }
+        let mut arg = String::new();
+        let mut quoted = false;
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => quoted = !quoted,
+                '\\' if quoted && matches!(chars.peek(), Some('"' | '\\')) => arg.extend(chars.next()),
+                c if c.is_whitespace() && !quoted => break,
+                c => arg.push(c),
+            }
+        }
+        out.push(arg);
+    }
 }
 
 /// The JVM memory tab reads the class table over the attach socket, which only exists once the
@@ -1253,36 +1255,35 @@ mod tests {
     }
 
     #[test]
-    fn plugin_java_agents_join_the_vm_options_of_jvm_launches() {
-        let agent = "-javaagent:/my plugins/agent.jar=port=0".to_owned();
-        let options = std::slice::from_ref(&agent);
+    fn vm_options_join_the_vm_options_of_jvm_launches() {
+        let option = "-XX:+AllowEnhancedClassRedefinition".to_owned();
+        let options = std::slice::from_ref(&option);
         let field = |config: &LaunchConfig, key: &str| {
             serde_json::from_str::<serde_json::Value>(config.extra_json.as_deref().unwrap()).unwrap()[key].clone()
         };
-        let debugged =
-            add_java_agents(launch("java-debug", "launch", serde_json::json!({"vmArgs": "-Xmx1g"})), options);
-        assert_eq!(vm_args(&debugged), "-Xmx1g \"-javaagent:/my plugins/agent.jar=port=0\"");
-        assert_eq!(add_java_agents(debugged.clone(), options).extra_json, debugged.extra_json, "not added twice");
-        let none = add_java_agents(launch("java-debug", "launch", serde_json::json!({"vmArgs": null})), options);
-        assert_eq!(vm_args(&none), "\"-javaagent:/my plugins/agent.jar=port=0\"");
-        let list = add_java_agents(launch("java-debug", "launch", serde_json::json!({"vmArgs": ["-Xmx1g"]})), options);
-        assert_eq!(vm_args(&list), serde_json::json!(["-Xmx1g", agent]));
+        let debugged = add_vm_options(launch("java-debug", "launch", serde_json::json!({"vmArgs": "-Xmx1g"})), options);
+        assert_eq!(vm_args(&debugged), "-Xmx1g -XX:+AllowEnhancedClassRedefinition");
+        assert_eq!(add_vm_options(debugged.clone(), options).extra_json, debugged.extra_json, "not added twice");
+        let none = add_vm_options(launch("java-debug", "launch", serde_json::json!({"vmArgs": null})), options);
+        assert_eq!(vm_args(&none), "-XX:+AllowEnhancedClassRedefinition");
+        let list = add_vm_options(launch("java-debug", "launch", serde_json::json!({"vmArgs": ["-Xmx1g"]})), options);
+        assert_eq!(vm_args(&list), serde_json::json!(["-Xmx1g", option]));
         let kotlin = launch(ide_dap::kotlin::ADAPTER, "launch", serde_json::json!({"vmArguments": ["-Xmx1g"]}));
-        assert_eq!(field(&add_java_agents(kotlin, options), "vmArguments"), serde_json::json!(["-Xmx1g", agent]));
+        assert_eq!(field(&add_vm_options(kotlin, options), "vmArguments"), serde_json::json!(["-Xmx1g", option]));
         let kotlin = launch(ide_dap::kotlin::ADAPTER, "launch", serde_json::json!({}));
-        assert_eq!(field(&add_java_agents(kotlin, options), "vmArguments"), serde_json::json!([agent]));
+        assert_eq!(field(&add_vm_options(kotlin, options), "vmArguments"), serde_json::json!([option]));
         let java_analyzer =
             launch(ide_dap::adapter::JAVA_ANALYZER, "launch", serde_json::json!({"vmArgs": ["-Xmx1g"]}));
-        assert_eq!(vm_args(&add_java_agents(java_analyzer, options)), serde_json::json!(["-Xmx1g", agent]));
-        // Attaching (remote debug included), other adapters, and no granted agent: unchanged.
+        assert_eq!(vm_args(&add_vm_options(java_analyzer, options)), serde_json::json!(["-Xmx1g", option]));
+        // Attaching (remote debug included), other adapters, and no option: unchanged.
         for config in [
             launch("java-debug", "attach", serde_json::json!({"vmArgs": "-Xmx1g"})),
             launch("debugpy", "launch", serde_json::json!({"vmArgs": "-Xmx1g"})),
         ] {
-            assert_eq!(add_java_agents(config.clone(), options).extra_json, config.extra_json);
+            assert_eq!(add_vm_options(config.clone(), options).extra_json, config.extra_json);
         }
         let config = launch("java-debug", "launch", serde_json::json!({"vmArgs": "-Xmx1g"}));
-        assert_eq!(add_java_agents(config.clone(), &[]).extra_json, config.extra_json);
+        assert_eq!(add_vm_options(config.clone(), &[]).extra_json, config.extra_json);
     }
 
     #[test]
@@ -1326,21 +1327,6 @@ mod tests {
             assert_eq!(take_enhanced_redefinition(&mut config), None);
             assert!(extras(&config).get("enhancedClassRedefinition").is_none());
         }
-    }
-
-    #[test]
-    fn the_executor_is_taken_out_of_the_launch_extras() {
-        let extras = |config: &LaunchConfig| {
-            serde_json::from_str::<serde_json::Value>(config.extra_json.as_deref().unwrap()).unwrap()
-        };
-        let mut config =
-            launch("java-debug", "launch", serde_json::json!({"vmArgs": "-Xmx1g", "executor": "acme.reload"}));
-        assert_eq!(take_executor(&mut config).as_deref(), Some("acme.reload"));
-        assert!(extras(&config).get("executor").is_none(), "not passed on to the adapter");
-        assert_eq!(extras(&config)["vmArgs"], "-Xmx1g");
-        let mut plain = launch("java-debug", "launch", serde_json::json!({"vmArgs": "-Xmx1g"}));
-        assert_eq!(take_executor(&mut plain), None);
-        assert_eq!(extras(&plain)["vmArgs"], "-Xmx1g");
     }
 
     #[test]

@@ -248,7 +248,7 @@ describe("editable result grid", () => {
     const first = show("SELECT * FROM users", [{ name: "id" }, { name: "name" }], [["1", "Ann"]]);
     useDatabase.setState({ results: [first, { ...first, id: nextId++, title: "Result 2" }] });
     const keymap = useKeymap.getState();
-    useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+    useKeymap.setState({ preset: "intellij-macos", overrides: {} });
     const dispose = registerResultTabActions();
     const uninstall = installKeyboardDispatcher(window);
     try {

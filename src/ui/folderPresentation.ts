@@ -4,7 +4,7 @@ import { basename, relativePath, useProject } from "@/platform/project";
 import { webResourceRoots } from "@/platform/projectFacets";
 import { moduleFolderIcon, useBuildPresentation, type BuildPresentation } from "@/platform/projectPresentation";
 import type { AttachedProject } from "@/platform/projectRoots";
-import { folderIconName, themedFolderIconName, type FolderKind, type IconName } from "./icons";
+import { folderIconName, type FolderKind, type IconName } from "./icons";
 
 const ROLE_KIND: Record<FolderRole, FolderKind> = {
   source: "source",
@@ -181,17 +181,13 @@ export function directoryIconName(opts: DirectoryIconOptions): IconName {
     attachedMember,
     webRoots,
   );
-  const named = (role: IconName) =>
-    themedFolderIconName(basename(path), !!opts.expanded, !!opts.holdsOpen, path, role) ?? role;
-  if (kind !== "plain") return named(folderIconName(kind));
+  if (kind !== "plain") return folderIconName(kind);
   const rel = ownerRoot ? (path === ownerRoot ? "" : relativePath(ownerRoot, path)) : null;
   if (build) {
     const key = ownerRoot && rel !== null && !attachedMember && build.modules.has(rel) ? rel : path;
     const mod = moduleFolderIcon(key, !!ownerRoot && path === ownerRoot, build.modules);
-    if (mod) return named(mod as IconName);
+    if (mod) return mod as IconName;
   }
   if (ownerRoot && path === ownerRoot) return "module";
-  const themed = themedFolderIconName(basename(path), !!opts.expanded, !!opts.holdsOpen, path);
-  if (themed) return themed;
   return opts.expanded ? "folder-open" : "folder";
 }

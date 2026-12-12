@@ -42,8 +42,6 @@ import { useContributions } from "@/workbench/contributions";
 import { parseIcls, SchemeParseError, importScheme, deleteScheme, exportIcls } from "@/platform/icls";
 import { tx, txPart, useTx } from "@/platform/i18n";
 import { selectPage } from "../../model/staging";
-import { usePlugins } from "@/features/plugins/store";
-import { useContributedSchemes } from "@/platform/themes";
 import { schemeSelectOptions } from "@/workbench/theme";
 
 type Overrides = Record<string, Record<string, TextAttributesOverride>>;
@@ -127,10 +125,9 @@ function previewVars(
   customs: CustomColorSchemes,
   language?: string,
   redGreen = false,
-  themeTokens?: Record<string, string>,
 ): CSSProperties {
   const vars: Record<string, string> = {};
-  const tokens = resolvedSchemeTokens(id, customs, redGreen, o, themeTokens);
+  const tokens = resolvedSchemeTokens(id, customs, redGreen, o);
   for (const [k, v] of tokens)
     if (
       k.startsWith("--syn-") ||
@@ -1795,8 +1792,6 @@ export function ColorSchemePage({
   const [redGreen = false] = useSetting<boolean>("appearance.redGreenVision", "global");
   const [rawCustoms, setCustoms] = useSetting<CustomColorSchemes>("editor.customSchemes", "global");
   const customs = useMemo(() => customSchemes(rawCustoms), [rawCustoms]);
-  // Theme plugins contribute their themes' editor colours as schemes; subscribe for live updates.
-  const contributed = useContributedSchemes((s) => s.schemes);
   const [report, setReport] = useState("");
   const [busy, setBusy] = useState(false);
   // One scope per page: the scope's own name is the page, not a tree level.
@@ -1841,10 +1836,6 @@ export function ColorSchemePage({
     crossPageReveal = null;
   });
   const id = effectiveScheme(scheme, undefined, customs);
-  // A scheme that follows the IDE theme shows a plugin theme's colours, as the editor does (`schemeCss`).
-  const pluginTheme = usePlugins((s) => s.activeTheme);
-  const followed = pluginTheme && id !== scheme ? pluginTheme.theme : undefined;
-  const themeTokens = followed?.tokens;
   const mine = overrides?.[id];
   /** Keys of every group containing an overridden attribute, so the blue marks the path to the root. */
   const modifiedKeys = useMemo(() => {
@@ -1863,18 +1854,18 @@ export function ColorSchemePage({
   const attr = ATTRIBUTES.find((a) => a.id === selected);
   const language = attr?.language;
   const inherited = useMemo(
-    () => (attr ? resolvedAttribute(id, attr.id, customs, redGreen, themeTokens, mine) : {}),
-    [id, attr, customs, redGreen, themeTokens, mine],
+    () => (attr ? resolvedAttribute(id, attr.id, customs, redGreen, mine) : {}),
+    [id, attr, customs, redGreen, mine],
   );
   const vars = useMemo(() => {
     const next = {
-      ...previewVars(id, mine, customs, language, redGreen, themeTokens),
+      ...previewVars(id, mine, customs, language, redGreen),
       ...fontWeightVars(weight, boldFontWeight),
     } as CSSProperties & Record<string, string>;
     // Console preview sits on the console background, not the editor surface.
     if (scopes[0] === "Console Colors" && next["--bg-console"]) next["--bg-editor"] = next["--bg-console"];
     return next;
-  }, [id, mine, customs, language, weight, boldFontWeight, scopes, redGreen, themeTokens]);
+  }, [id, mine, customs, language, weight, boldFontWeight, scopes, redGreen]);
   // The attribute list and its controls sit on the UI's surface: they take the scheme's editor
   // tokens, not its UI ones (`--fg-strong`, `--bg-app`, `--border-*`), which a scheme other than
   // the theme's own would turn into unreadable text on the theme's background.
@@ -1882,13 +1873,13 @@ export function ColorSchemePage({
     () =>
       ({
         ...Object.fromEntries(
-          Object.entries(previewVars(id, mine, customs, undefined, redGreen, themeTokens)).filter(
+          Object.entries(previewVars(id, mine, customs, undefined, redGreen)).filter(
             ([key]) => !/^--(?:fg|bg|border)-(?!editor)/.test(key),
           ),
         ),
         ...fontWeightVars(weight, boldFontWeight),
       }) as CSSProperties,
-    [id, mine, customs, weight, boldFontWeight, redGreen, themeTokens],
+    [id, mine, customs, weight, boldFontWeight, redGreen],
   );
   const update = (attrId: string, v: TextAttributesOverride | undefined) => {
     const next: Overrides = { ...(overrides ?? {}) };
@@ -1899,10 +1890,10 @@ export function ColorSchemePage({
     else delete next[id];
     setOverrides(next);
   };
-  const schemes = listSchemes(customs, contributed);
+  const schemes = listSchemes(customs);
   const sample = SAMPLES[scopes[0] ?? ""] ?? SAMPLES["Language Defaults"]!;
   const schemeName = schemes.find((s) => s.id === id)?.name ?? id;
-  const options = schemeSelectOptions(customs, scheme, contributed);
+  const options = schemeSelectOptions(customs, scheme);
   const handlers = useRef<Record<string, (path?: string) => Promise<void>>>({});
   useEffect(() => {
     handlers.current = {
@@ -1924,8 +1915,6 @@ export function ColorSchemePage({
             ?.replace(/\.[^.]+$/, "") || "Imported scheme";
         const parsed = parseIcls(await readDesktopText(path), fallbackName);
         let overwrite = false;
-        // A theme plugin's scheme shares its theme's name but is not an import target: only the
-        // built-in and imported schemes can collide with the imported name.
         const taken = new Set([...SCHEMES.map((s) => s.name), ...Object.values(customs).map((s) => s.name)]);
         if (taken.has(parsed.scheme.name)) {
           const canOverwrite = Object.values(customs).some((s) => s.name === parsed.scheme.name);
@@ -2040,9 +2029,7 @@ export function ColorSchemePage({
         </div>
       )}
       {scheme === "theme-default" && (
-        <div
-          className={styles.note}
-        >{tx`Follows the IDE theme: currently ${txPart(followed?.name ?? schemeName)}.`}</div>
+        <div className={styles.note}>{tx`Follows the IDE theme: currently ${txPart(schemeName)}.`}</div>
       )}
       {redGreen && (id === "dark" || id === "light") && (
         <div className={styles.note}>

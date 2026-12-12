@@ -5,19 +5,10 @@ import { create } from "zustand";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import {
-  baseTheme,
-  isBuiltinTheme,
   isThemeChoiceId,
-  parsePluginSchemeRef,
-  parsePluginThemeRef,
-  previewPluginTheme,
-  schemeGroups,
   themeChoices,
   themeKind,
-  useContributedSchemes,
-  useContributedThemes,
   type BuiltinThemeId,
-  type ContributedScheme,
   type ThemeChoice,
   type ThemeChoiceId,
 } from "@/platform/themes";
@@ -63,7 +54,7 @@ interface AppearanceLike {
 /**
  * The theme in effect as the settings name it: the chosen theme, or with
  * "Sync with OS" (legacy `theme = "system"`) the preferred light / dark theme
- * for the OS mode. A plugin theme (`plugin:<id>/<theme>`) is returned as is.
+ * for the OS mode.
  */
 export function resolveThemeChoice(a: AppearanceLike | undefined, systemLight: boolean): ThemeChoiceId {
   const concrete = (v: string | undefined, d: "dark" | "light") => (isThemeChoiceId(v) ? v : d);
@@ -72,13 +63,9 @@ export function resolveThemeChoice(a: AppearanceLike | undefined, systemLight: b
   return concrete(a?.theme, "light");
 }
 
-/**
- * Concrete built-in theme id: the one chosen, or the base of a chosen plugin
- * theme (its light / dark default, which also shows while its plugin is off).
- */
+/** The concrete built-in theme id in effect. */
 export function resolveThemeId(a: AppearanceLike | undefined, systemLight: boolean): BuiltinThemeId {
-  const sync = !!(a?.syncWithOs || a?.theme === "system");
-  return baseTheme(resolveThemeChoice(a, systemLight), sync && !systemLight ? "dark" : "light");
+  return resolveThemeChoice(a, systemLight);
 }
 
 /** `dark-hc` resolves to `dark` plus `data-contrast="high"`. */
@@ -92,8 +79,6 @@ export function useApplyTheme() {
   const appearance = useProject((s) => s.settings?.appearance);
   const override = useThemeOverride((s) => s.theme);
   const systemLight = useSyncExternalStore(subscribeScheme, prefersLight, () => false);
-  // A plugin theme's kind is known once its plugin is live.
-  useContributedThemes((s) => s.themes);
   const id = override
     ? resolveThemeId({ theme: override }, systemLight)
     : resolveThemeId(appearance as AppearanceLike | undefined, systemLight);
@@ -120,17 +105,9 @@ export function useApplyTheme() {
 
 /**
  * Sets `data-theme` / `data-contrast` / `data-color-theme` (the palette themes
- * over a light / dark base, tokens.css) for a built-in theme id. While a plugin
- * theme is active (`data-plugin-theme-kind`), its light / dark base wins.
+ * over a light / dark base, tokens.css) for a built-in theme id.
  */
 export function applyThemeAttributes(id: BuiltinThemeId, root: HTMLElement = document.documentElement) {
-  const pluginKind = root.dataset.pluginThemeKind;
-  if (pluginKind === "light" || pluginKind === "dark") {
-    delete root.dataset.colorTheme;
-    root.dataset.theme = pluginKind;
-    delete root.dataset.contrast;
-    return;
-  }
   if (id === "light" || id === "dark" || id === "dark-hc") delete root.dataset.colorTheme;
   else root.dataset.colorTheme = id;
   root.dataset.theme = themeKind(id);
@@ -207,13 +184,12 @@ export function currentTheme(): "dark" | "light" {
   return themeKind(currentThemeId());
 }
 
-/** Themes offered by the theme pickers and quick switch menus: built-in, then plugins'. */
-export function useThemeChoices(): ThemeChoice[] {
-  const contributed = useContributedThemes((s) => s.themes);
-  return themeChoices(contributed);
+/** Themes offered by the theme pickers and quick switch menus. */
+export function useThemeChoices(): readonly ThemeChoice[] {
+  return themeChoices;
 }
 
-/** The concrete built-in theme in effect (`dark-hc` kept distinct; a plugin theme's base). */
+/** The concrete built-in theme in effect (`dark-hc` kept distinct). */
 export function currentThemeId(): BuiltinThemeId {
   const override = useThemeOverride.getState().theme;
   return override
@@ -221,7 +197,7 @@ export function currentThemeId(): BuiltinThemeId {
     : resolveThemeId(useProject.getState().settings?.appearance as AppearanceLike | undefined, prefersLight());
 }
 
-/** The theme in effect as selected: built-in or a plugin's. */
+/** The theme in effect as selected. */
 export function currentThemeChoice(): ThemeChoiceId {
   const override = useThemeOverride.getState().theme;
   return override
@@ -256,15 +232,7 @@ export async function setTheme(next: ThemeSetting) {
  */
 export function previewTheme(id: ThemeChoiceId | null) {
   previewing = id !== null;
-  if (id === null) {
-    previewPluginTheme("selected");
-    applyThemeAttributes(currentThemeId());
-  } else if (isBuiltinTheme(id)) {
-    previewPluginTheme(null);
-    applyThemeAttributes(id);
-  } else {
-    previewPluginTheme(id);
-  }
+  applyThemeAttributes(id ?? currentThemeId());
   syncWindowBackground();
 }
 
@@ -272,81 +240,16 @@ export async function toggleTheme() {
   await setTheme(currentTheme() === "dark" ? "light" : "dark");
 }
 
-/** The plugin named beside a contributed theme, unless the theme carries its name already. */
-export function originDetail(t: { label: string; origin?: string }): string | undefined {
-  return t.origin && t.origin !== t.label ? t.origin : undefined;
+/** Options for a theme picker. */
+export function themeSelectOptions(choices: readonly ThemeChoice[], _selected?: string): SelectOption<ThemeChoiceId>[] {
+  return choices.map((c) => ({ value: c.id, label: c.label }));
 }
 
-/**
- * Options for a theme picker: built-in themes, then plugins' (with the plugin
- * named beside them). A selected plugin theme whose plugin is off stays listed.
- */
-/** The themes for a picker: each plugin's under a heading with its name (`choices` in `themeGroups` order). */
-export function themeSelectOptions(choices: readonly ThemeChoice[], selected?: string): SelectOption<ThemeChoiceId>[] {
-  const options: SelectOption<ThemeChoiceId>[] = [];
-  let group: string | undefined;
-  for (const c of choices) {
-    const pluginId = parsePluginThemeRef(c.id)?.pluginId;
-    if (pluginId && pluginId !== group)
-      options.push({ value: `plugin:${pluginId}`, label: c.origin ?? pluginId, section: true });
-    group = pluginId;
-    // Under its plugin's heading a theme needs no origin.
-    options.push({ value: c.id, label: c.label });
-  }
-  const missing = parsePluginThemeRef(selected);
-  if (missing && !options.some((o) => o.value === selected)) {
-    // Under its own plugin's heading, not the last one listed.
-    const option = { value: selected as ThemeChoiceId, label: missing.themeId, detail: "Plugin not enabled" };
-    const heading = options.findIndex((o) => o.section && o.value === `plugin:${missing.pluginId}`);
-    if (heading < 0)
-      options.push({ value: `plugin:${missing.pluginId}`, label: missing.pluginId, section: true }, option);
-    else {
-      let end = heading + 1;
-      while (end < options.length && !options[end]!.section) end++;
-      options.splice(end, 0, option);
-    }
-  }
-  return options;
-}
-
-/**
- * Options for an editor colour scheme picker: theme default, the built-in schemes, imported ones,
- * then each theme plugin's under a heading with the plugin's name. A selected plugin scheme whose
- * plugin is off stays listed.
- */
-export function schemeSelectOptions(
-  customs: CustomColorSchemes = {},
-  selected?: string,
-  contributed: readonly ContributedScheme[] = useContributedSchemes.getState().schemes,
-): SelectOption<string>[] {
-  const options: SelectOption<string>[] = [
+/** Options for an editor colour scheme picker: theme default, built-in schemes and imported ones. */
+export function schemeSelectOptions(customs: CustomColorSchemes = {}, _selected?: string): SelectOption<string>[] {
+  return [
     { value: "theme-default", label: "Theme default" },
     ...SCHEMES.map((s) => ({ value: s.id, label: s.name })),
     ...Object.entries(customSchemes(customs)).map(([id, s]) => ({ value: id, label: s.name })),
   ];
-  for (const group of schemeGroups(contributed)) {
-    options.push({
-      value: `plugin-scheme-group:${group.pluginId}`,
-      label: group.origin ?? group.pluginId,
-      section: true,
-    });
-    for (const scheme of group.schemes) options.push({ value: scheme.id, label: scheme.label });
-  }
-  const missing = parsePluginSchemeRef(selected);
-  if (missing && !options.some((o) => o.value === selected)) {
-    // Under its own plugin's heading, not the last one listed.
-    const option = { value: selected!, label: missing.themeId, detail: "Plugin not enabled" };
-    const heading = options.findIndex((o) => o.section && o.value === `plugin-scheme-group:${missing.pluginId}`);
-    if (heading < 0)
-      options.push(
-        { value: `plugin-scheme-group:${missing.pluginId}`, label: missing.pluginId, section: true },
-        option,
-      );
-    else {
-      let end = heading + 1;
-      while (end < options.length && !options[end]!.section) end++;
-      options.splice(end, 0, option);
-    }
-  }
-  return options;
 }

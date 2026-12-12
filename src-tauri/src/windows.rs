@@ -1226,15 +1226,8 @@ fn build_project_window(app: &AppHandle, mut config: WindowConfig) -> IdeResult<
         config.visible = false;
     }
     let state = app.try_state::<AppState>();
-    if let Some(state) = &state {
-        state.plugins.reopen_client(&config.label);
-    }
     let appearance = state.as_ref().map(|s| s.global_settings.effective().appearance);
-    // A plugin theme replaces the built-in one in either OS mode; the UI records its resolved frame.
-    let plugin_frame = state.as_ref().and_then(|s| s.plugins.startup_frame()).and_then(|c| hex_color(&c));
-    if let Some(color) = plugin_frame {
-        config.background_color = Some(color);
-    } else if let Some(a) = &appearance {
+    if let Some(a) = &appearance {
         config.background_color = Some(frame_color(a, os_prefers_dark()));
     }
     #[cfg(target_os = "linux")]
@@ -1270,7 +1263,7 @@ fn build_project_window(app: &AppHandle, mut config: WindowConfig) -> IdeResult<
     #[cfg(target_os = "macos")]
     align_titlebar(app, &window, app.try_state::<WindowsState>().is_some_and(|w| w.opens_project(window.label())));
     // "Sync with OS" needs the OS mode, known once the window exists.
-    if let Some(a) = appearance.filter(|a| plugin_frame.is_none() && (a.sync_with_os || a.theme == "system"))
+    if let Some(a) = appearance.filter(|a| a.sync_with_os || a.theme == "system")
         && window.theme().is_ok_and(|t| t == Theme::Dark)
     {
         let _ = window.set_background_color(Some(frame_color(&a, true)));
@@ -2335,10 +2328,6 @@ fn effective_appearance(app: &AppHandle, parent_label: &str) -> Option<Appearanc
 }
 
 fn default_aux_frame_color(app: &AppHandle, parent: &WebviewWindow, parent_label: &str) -> Option<Color> {
-    let state = app.try_state::<AppState>()?;
-    if let Some(color) = state.plugins.startup_frame().and_then(|c| hex_color(&c)) {
-        return Some(color);
-    }
     let appearance = effective_appearance(app, parent_label)?;
     let os_dark =
         (appearance.sync_with_os || appearance.theme == "system") && parent.theme().is_ok_and(|t| t == Theme::Dark);

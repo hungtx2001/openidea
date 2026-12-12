@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { RunConfig } from "@/platform/ipc";
 import { TestResults } from "./results";
 import {
@@ -9,8 +9,6 @@ import {
   testsConfig,
   testsConfigs,
 } from "./rerun";
-
-import { providePluginTestSelector } from "@/workbench/contributions";
 
 const cfg = (kind: string, command: string, args: string[]): RunConfig => ({
   id: `${kind}:test`,
@@ -494,68 +492,4 @@ it("keeps inherited Go build tags enabled when deriving a typed package rerun", 
     params: { goKind: "test", scope: "package", target: "./..." },
   };
   expect((await rerunFailedConfig(config, [["example.com/p", "TestChosen"]]))!.params?.useTags).toBe("true");
-});
-
-describe("plugin test selection", () => {
-  let dispose = () => {};
-  afterEach(() => dispose());
-  const pluginConfig = (): RunConfig => ({
-    ...cfg("plugin", "runner", ["test", "--old-filter"]),
-    id: "plugin:example:tests",
-    params: { framework: "plugin" },
-    env: { EXAMPLE: "yes" },
-    cwd: "/project",
-    target: "plugin:example:container",
-  });
-
-  it("passes the owning config and exact failed name paths, replacing argv and preserving launch settings", async () => {
-    const select = vi.fn().mockResolvedValue(["test", "--only", "suite::fails"]);
-    dispose = providePluginTestSelector(select);
-    const base = pluginConfig();
-    const results = new TestResults();
-    results.apply([
-      { type: "result", path: ["suite", "fails"], status: "failed" },
-      { type: "result", path: ["suite", "passes"], status: "passed" },
-    ]);
-    const configs = await rerunFailedConfigs(base, failedTestPaths(results));
-    expect(select).toHaveBeenCalledExactlyOnceWith(base.id, [["suite", "fails"]]);
-    expect(configs).toEqual([{ ...base, name: "Failed: plugin test", args: ["test", "--only", "suite::fails"] }]);
-    expect(configs[0]!.env).not.toBe(base.env);
-    expect(base.args).toEqual(["test", "--old-filter"]);
-  });
-
-  it("uses the same selection for test-tree suites and accepts empty replacement argv", async () => {
-    const select = vi.fn().mockResolvedValue([]);
-    dispose = providePluginTestSelector(select);
-    const base = pluginConfig();
-    const paths = [
-      ["suite", "one"],
-      ["suite", "two"],
-    ];
-    expect(await testsConfig(base, paths, "suite")).toEqual({ ...base, args: [], name: "suite" });
-    expect(await testsConfigs(base, paths, "suite")).toHaveLength(1);
-    expect(select).toHaveBeenCalledWith(base.id, paths);
-  });
-
-  it("returns unsupported for no provider, none, errors and empty selection", async () => {
-    const base = pluginConfig();
-    expect(await testsConfig(base, [["test"]], "selected")).toBeNull();
-    const select = vi.fn().mockResolvedValue(null);
-    dispose = providePluginTestSelector(select);
-    expect(await rerunFailedConfigs(base, [["test"]])).toEqual([]);
-    select.mockRejectedValue(new Error("timeout"));
-    expect(await testsConfigs(base, [["test"]], "selected")).toEqual([]);
-    select.mockClear();
-    expect(testsConfigs(base, [], "selected")).toEqual([]);
-    expect(select).not.toHaveBeenCalled();
-  });
-
-  it("keeps built-in selection synchronous without calling plugins", () => {
-    const select = vi.fn();
-    dispose = providePluginTestSelector(select);
-    const base = cfg("cargo", "cargo", ["test"]);
-    expect(testsConfig(base, [["src/lib.rs", "test"]], "test")).not.toBeInstanceOf(Promise);
-    expect(rerunFailedConfigs(base, [["src/lib.rs", "test"]])).not.toBeInstanceOf(Promise);
-    expect(select).not.toHaveBeenCalled();
-  });
 });

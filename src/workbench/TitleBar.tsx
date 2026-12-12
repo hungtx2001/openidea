@@ -35,7 +35,6 @@ import { captionButtons } from "./windowButtons";
 import { usePlatform } from "@/platform/platformInfo";
 import { ProjectAvatar, RemoteProjectCorner } from "./ProjectBadge";
 import { keymapItems, themeItems, themePreview, type ThemePreview, VIEW_MODE_ITEMS } from "./quickSwitch";
-import { useContributedThemes } from "@/platform/themes";
 import { currentThemeChoice, useThemeOverride } from "./theme";
 import styles from "./TitleBar.module.css";
 import { useNativeTitlebar } from "./nativeTitlebar";
@@ -259,7 +258,6 @@ function GearButton({ customize }: { customize: MenuItem[] }) {
   useActions((s) => s.actions);
   const preset = useKeymap((s) => s.preset);
   const customs = settings?.customKeymaps;
-  useContributedThemes((s) => s.themes);
   // One preview per opening: a theme shown from it goes away with the menu unless chosen.
   const preview = useMemo(() => (open ? themePreview() : undefined), [open]);
   const items = gearMenuItems(

@@ -3,7 +3,7 @@
  * shape, defaults and normalisation (mirrors `ide-core::settings`).
  */
 import { useMemo } from "react";
-import type { MarkdownPreviewLayout, MarkdownSoftLineBreaks, MdxExecutionPolicy } from "@/bindings";
+import type { MarkdownPreviewLayout, MarkdownSoftLineBreaks } from "@/bindings";
 import { useProject } from "./project";
 
 export interface GoBuildTags {
@@ -174,7 +174,6 @@ export interface ArtifactConfigValid {
 }
 
 export interface LanguagesValid {
-  pluginFormatters: Record<string, string>;
   python: {
     interpreter: string;
     activateVirtualenv: boolean;
@@ -284,8 +283,6 @@ export interface LanguagesValid {
     previewFontSize: number | null;
     /** How single newlines inside a paragraph are rendered in Markdown previews and notebook Markdown cells. */
     softLineBreaks: MarkdownSoftLineBreaks;
-    /** Whether `.mdx` previews ask before running JSX, run automatically in trusted projects, or stay disabled. */
-    mdxExecution: MdxExecutionPolicy;
     /** Run icons on shell code blocks and command lines. */
     runCommands: boolean;
     /** Where commands run; `null` asks when the project and the file's folder differ. */
@@ -337,7 +334,6 @@ export const PYTHON_PROFILERS = ["auto", "cprofile", "py-spy", "yappi"] as const
 export type PythonProfiler = (typeof PYTHON_PROFILERS)[number];
 
 export const DEFAULT_LANGUAGES: LanguagesValid = {
-  pluginFormatters: {},
   python: {
     interpreter: "",
     activateVirtualenv: true,
@@ -401,7 +397,6 @@ export const DEFAULT_LANGUAGES: LanguagesValid = {
     previewLayout: "sideBySide",
     previewFontSize: null,
     softLineBreaks: "standard",
-    mdxExecution: "ask",
     runCommands: true,
     commandDirectory: null,
   },
@@ -435,8 +430,6 @@ const markdownPreviewLayout = (v: unknown): MarkdownPreviewLayout =>
   oneOf(v, ["sideBySide", "stacked"], DEFAULT_LANGUAGES.markdown.previewLayout);
 const markdownSoftLineBreaks = (v: unknown): MarkdownSoftLineBreaks =>
   oneOf(v, ["standard", "break"], DEFAULT_LANGUAGES.markdown.softLineBreaks);
-const mdxExecutionPolicy = (v: unknown): MdxExecutionPolicy =>
-  oneOf(v, ["ask", "trusted", "off"], DEFAULT_LANGUAGES.markdown.mdxExecution);
 
 /** Project-relative folder: `/`-separated, no leading `./` or `/`, no trailing `/`. */
 export function normalizeFolder(path: string): string {
@@ -533,11 +526,6 @@ export function validateLanguages(raw: unknown): LanguagesValid {
   const gradle = obj(java.gradle);
   const markdown = obj(l.markdown);
   return {
-    pluginFormatters: Object.fromEntries(
-      Object.entries(obj(l.pluginFormatters)).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string",
-      ),
-    ),
     python: {
       interpreter: text(py.interpreter, d.python.interpreter),
       activateVirtualenv: bool(py.activateVirtualenv, d.python.activateVirtualenv),
@@ -640,7 +628,6 @@ export function validateLanguages(raw: unknown): LanguagesValid {
       previewLayout: markdownPreviewLayout(markdown.previewLayout),
       previewFontSize: previewSize(markdown.previewFontSize),
       softLineBreaks: markdownSoftLineBreaks(markdown.softLineBreaks),
-      mdxExecution: mdxExecutionPolicy(markdown.mdxExecution),
       runCommands: bool(markdown.runCommands, d.markdown.runCommands),
       commandDirectory:
         markdown.commandDirectory === "project" || markdown.commandDirectory === "file"
@@ -683,10 +670,6 @@ export function useMarkdownPreviewLayout(): MarkdownPreviewLayout {
 
 export function useMarkdownSoftLineBreaks(): MarkdownSoftLineBreaks {
   return useProject((s) => markdownSoftLineBreaks(s.settings?.languages?.markdown?.softLineBreaks));
-}
-
-export function useMdxExecutionPolicy(): MdxExecutionPolicy {
-  return useProject((s) => mdxExecutionPolicy(s.settings?.languages?.markdown?.mdxExecution));
 }
 
 function validateModuleDependencies(raw: unknown): ModuleDependencyValid[] {

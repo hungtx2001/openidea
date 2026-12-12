@@ -656,19 +656,12 @@ export function typeFor(kind: string): RunConfigTypeContribution | undefined {
   return useRunConfigTypes.getState().types.get(kind);
 }
 
-/** Resolves the contribution for `config`, matching `kind: "plugin"` entries via `matches`. */
+/** Resolves the contribution for `config`. */
 export function typeForConfig(
-  config: Pick<RunConfig, "id" | "kind">,
+  config: Pick<RunConfig, "kind">,
   map = useRunConfigTypes.getState().types,
 ): RunConfigTypeContribution | undefined {
-  const exact = map.get(config.kind);
-  if (exact) return exact;
-  if (config.kind === "plugin" && config.id.startsWith("plugin:")) {
-    for (const t of map.values()) {
-      if (t.matches?.(config as RunConfig)) return t;
-    }
-  }
-  return undefined;
+  return map.get(config.kind);
 }
 
 /** Only Debug applies to `c` (Remote JVM Debug, Go Remote…): it attaches and launches no process. */

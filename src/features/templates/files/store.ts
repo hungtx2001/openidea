@@ -4,8 +4,6 @@
  * is a copy for the open project (keyed by its root), seeded from Default on
  * first use.
  */
-import { useContributedFileTemplates } from "@/workbench/contributions";
-export { addContributedFileTemplate } from "@/workbench/contributions";
 import { create } from "zustand";
 import { useProject } from "@/platform/project";
 import { loadJson, saveJson } from "../storage";
@@ -30,14 +28,11 @@ interface Customizations {
 
 const EMPTY: Customizations = { templates: {}, deleted: [], includes: {}, deletedIncludes: [], code: {} };
 
-/** Templates plugins contribute (`fileTemplates`): treated like built-ins (customised, reset, hidden). */
-const contributed = () => useContributedFileTemplates.getState().templates;
-
-const isBase = (id: string) => BUILTIN_IDS.has(id) || contributed().some((t) => t.id === id);
+const isBase = (id: string) => BUILTIN_IDS.has(id);
 
 export function mergeFileTemplates(c: Pick<Customizations, "templates" | "deleted">): FileTemplate[] {
   const deleted = new Set(c.deleted);
-  const base = [...BUILTIN_FILE_TEMPLATES, ...contributed()];
+  const base = BUILTIN_FILE_TEMPLATES;
   const out = base
     .filter((t) => !deleted.has(t.id))
     .map((t) => {
@@ -100,10 +95,6 @@ function snapshot(root: string | null): FileTemplatesState {
 }
 
 export const useFileTemplates = create<FileTemplatesState>(() => snapshot(projectRoot()));
-useContributedFileTemplates.subscribe(() => {
-  useFileTemplates.setState((s) => ({ templates: mergeFileTemplates(s.custom) }));
-});
-
 function commit(custom: Customizations, scheme = useFileTemplates.getState().scheme) {
   const { root } = useFileTemplates.getState();
   saveJson(storageKey(scheme, root), custom);

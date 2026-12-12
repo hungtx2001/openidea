@@ -23,7 +23,6 @@ import { editorPrefs } from "@/platform/editorSettings";
 import { call, commands, type DocumentColor } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { colorGutter, colorMarkers, limitSwatches, lineSwatches, parseUpTo } from "./gutter";
-import { pluginSwatches } from "./pluginColors";
 import { ProviderSwatch, mapColors } from "./providerSwatch";
 import styles from "./ColorPreview.module.css";
 
@@ -121,7 +120,6 @@ export function lspColorPreview(ctx: EditorDocContext): Extension {
               ctx.language,
               view.state.field(colors).filter((c) => onLiteral(view.state, ctx.language, c)),
               (c) => c.range,
-              pluginSwatches(view.state, ctx.language).map(([, c]) => c.range),
             ).map((c) => swatch(view, c).range(view.state.doc.line(c.range.start.line + 1).from)),
           )
         : RangeSet.empty,

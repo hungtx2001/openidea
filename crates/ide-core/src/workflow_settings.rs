@@ -315,8 +315,6 @@ pub struct CommitSettings {
     pub body_limit: u32,
     pub show_right_margin: bool,
     pub wrap_at_margin: bool,
-    /// Plugin before-commit checks turned off (`<plugin id>/<check id>`); the rest run.
-    pub disabled_plugin_checks: Vec<String>,
     /// Double-click / Enter in the changes view: `None` follows the interface (the
     /// Commit tool window opens the diff, Local Changes the source file).
     ///
@@ -357,7 +355,6 @@ impl Default for CommitSettings {
             body_limit: 72,
             show_right_margin: true,
             wrap_at_margin: false,
-            disabled_plugin_checks: Vec::new(),
             double_click_opens_diff: None,
             agent_instructions: String::new(),
             agent: String::new(),

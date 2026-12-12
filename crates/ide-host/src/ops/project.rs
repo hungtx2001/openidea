@@ -109,8 +109,7 @@ pub async fn remote_idle_timeout_minutes(host: &Arc<Host>) -> IdeResult<u16> {
 }
 
 /// The removed built-in theme id a settings file of this window still names, if any:
-/// `settings_get` reports the built-in that stands in for it, so the notice about
-/// a theme that moved to a plugin can address the installs it concerns.
+/// `settings_get` reports the built-in that stands in for it, for the removal notice.
 #[command(trust = always, desktop_body = sync)]
 pub fn settings_removed_theme(host: &Host, window: &str) -> Option<String> {
     match host.project(window) {

@@ -363,25 +363,6 @@ describe("inspection controls in ⌥↵ (issue #42)", () => {
   );
 });
 
-describe("silent code actions", () => {
-  it("does not run lazy plugin actions that could prompt during Actions on Save", async () => {
-    const view = new EditorView({
-      state: EditorState.create({
-        doc: "f(1);",
-        extensions: [lspDoc.of({ doc: 1, path: "/p/a.ts", language: "typescript", uiMode: null, readOnly: false })],
-      }),
-    });
-    views.push(view);
-    lspCodeActions.mockResolvedValueOnce({
-      status: "ok",
-      data: [{ ...resolved, kind: "source.fixAll", server: 0, edit: null }],
-    });
-    expect(await applyKindSilently(view, "source.fixAll")).toBe(false);
-    expect(lspApplyCodeAction).not.toHaveBeenCalled();
-    expect(lspResolveCodeAction).not.toHaveBeenCalled();
-  });
-});
-
 describe("fix-all from every server", () => {
   const fixAll = (server: number, title: string): CodeAction => ({
     ...resolved,
@@ -440,29 +421,6 @@ describe("fix-all from every server", () => {
 });
 
 describe("intention preview", () => {
-  it("does not resolve lazy plugin actions while previewing", async () => {
-    const view = new EditorView({
-      state: EditorState.create({
-        doc: "f(1);",
-        extensions: [lspDoc.of({ doc: 1, path: "/p/a.ts", language: "typescript", uiMode: null, readOnly: false })],
-      }),
-    });
-    views.push(view);
-    const cache = new Map<CodeAction, Promise<CodeAction>>();
-    const preview = await intentionPreview(
-      view,
-      { ...resolved, server: 0, edit: null },
-      cache,
-      new AbortController().signal,
-    );
-    expect(preview).toEqual({ kind: "text", text: "Preview isn't available for this action" });
-    expect(lspResolveCodeAction).not.toHaveBeenCalled();
-    expect(cache.size).toBe(0);
-    expect(await intentionPreview(view, { ...resolved, server: 0 }, cache, new AbortController().signal)).toMatchObject(
-      { kind: "diff" },
-    );
-  });
-
   it("resolves the action once and shows its diff for this file", async () => {
     const view = new EditorView({
       state: EditorState.create({

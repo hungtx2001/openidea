@@ -2,14 +2,12 @@ use super::blocking;
 mod nearest;
 
 use crate::Host;
-use crate::plugins::{ProviderKind, editor_providers_for as editor_providers};
 use ide_command::command;
 use ide_core::error::ErrorKind;
 use ide_core::{
     CancellationToken, DocId, IdeError, IdeResult, Location, Pos, Range, RequestId, ServerId, TextEdit, WorkspaceEdit,
 };
 use ide_lsp::types::*;
-use ide_plugin::ProviderDocument;
 use std::path::Path;
 
 /// Select an embedded server only for point requests; formatting and rename keep the host.
@@ -87,295 +85,11 @@ async fn completion_answer(
     pos: Pos,
     trigger: Option<String>,
 ) -> IdeResult<CompletionList> {
-    let project = host.project(window)?;
-    // Typing on in a word whose list only some plugins marked incomplete: ask those plugins
-    // again and keep the rest (the language server's list, the other plugins' items).
-    let word = project
-        .documents
-        .line(doc, pos.line)
-        .ok()
-        .flatten()
-        .and_then(|line| CompletionWord::at_line(&line, pos.line, pos.col));
-    let resumed = match (&word, trigger.is_none()) {
-        (Some(word), true) => project
-            .completion_session
-            .lock()
-            .as_ref()
-            .filter(|s| s.resumes(doc, word))
-            .map(|s| (s.kept.clone(), s.incomplete.clone())),
-        _ => None,
-    };
-    if let Some((kept, only)) = resumed {
-        let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Completion) else {
-            *project.completion_session.lock() = None;
-            return Ok(CompletionList { is_incomplete: false, items: kept });
-        };
-        let asked = only.clone();
-        let answer = plugin_call(move || plugins.provide_completion_for_editor(&d, pos, None, Some(&asked)))
-            .await
-            .unwrap_or_default();
-        let mut items = kept;
-        items.extend(answer.items.into_iter().map(|(plugin, item, data)| plugin_completion(plugin, item, data)));
-        let mut session = project.completion_session.lock();
-        if let Some(s) = session.as_mut().filter(|s| s.incomplete == only) {
-            s.incomplete = answer.incomplete.clone();
-        }
-        return Ok(CompletionList { is_incomplete: !answer.incomplete.is_empty(), items });
-    }
-    *project.completion_session.lock() = None;
-
-    let lsp = project.lsp.clone();
+    let lsp = host.project(window)?.lsp.clone();
     let (target, cancel) = begin_position_request(host, window, request, doc, pos).await?;
-    let result = lsp.completion(target, pos, trigger.clone(), cancel).await;
+    let result = lsp.completion(target, pos, trigger, cancel).await;
     host.end_request(request);
-    // Plugin providers (`[[contributes.providers]]`) add theirs.
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Completion) else { return result };
-    let answer = plugin_call(move || plugins.provide_completion_for_editor(&d, pos, trigger.as_deref(), None))
-        .await
-        .unwrap_or_default();
-    if answer.items.is_empty() && answer.incomplete.is_empty() {
-        return if answer.covered {
-            Ok(result.unwrap_or(CompletionList { is_incomplete: true, items: Vec::new() }))
-        } else {
-            result
-        };
-    }
-    let mut list = result.unwrap_or(CompletionList { is_incomplete: false, items: Vec::new() });
-    let server_complete = !list.is_incomplete;
-    let mut fresh = Vec::new();
-    for (id, item, data) in answer.items {
-        let incomplete_plugin = answer.incomplete.contains(&id);
-        let item = plugin_completion(id, item, data);
-        if incomplete_plugin { fresh.push(item) } else { list.items.push(item) }
-    }
-    if !answer.incomplete.is_empty() {
-        // Only a complete server list can be kept; else typing on asks everyone, as before.
-        if let (true, Some(word)) = (server_complete, word) {
-            *project.completion_session.lock() =
-                Some(CompletionSession { doc, word, kept: list.items.clone(), incomplete: answer.incomplete });
-        }
-        list.is_incomplete = true;
-    }
-    list.items.extend(fresh);
-    Ok(list)
-}
-
-/// The word completion is asked in: its line and the line's text before the word.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct CompletionWord {
-    line: u32,
-    before: String,
-}
-
-impl CompletionWord {
-    /// The identifier ending at `col` of `line` (possibly empty, right after a `.`).
-    fn at_line(line: &str, line_number: u32, col: u32) -> Option<Self> {
-        let mut col_seen = 0u32;
-        let mut end = line.len();
-        for (i, c) in line.char_indices() {
-            if col_seen >= col {
-                end = i;
-                break;
-            }
-            col_seen += c.len_utf16() as u32;
-        }
-        if col_seen < col {
-            return None;
-        }
-        let head = &line[..end];
-        let word_len: usize =
-            head.chars().rev().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').map(char::len_utf8).sum();
-        let before = &head[..head.len() - word_len];
-        Some(Self { line: line_number, before: before.to_owned() })
-    }
-}
-
-/// A completion whose list some plugins marked incomplete (API 1.16): while the user types on in
-/// the same word, only those plugins are asked again.
-pub(crate) struct CompletionSession {
-    doc: DocId,
-    word: CompletionWord,
-    /// The language server's list (complete) and the other plugins' items.
-    kept: Vec<CompletionItem>,
-    /// The plugins asked again.
-    incomplete: std::collections::BTreeSet<String>,
-}
-
-impl CompletionSession {
-    fn resumes(&self, doc: DocId, word: &CompletionWord) -> bool {
-        self.doc == doc && &self.word == word && !self.incomplete.is_empty()
-    }
-}
-
-/// The plugin host and the document, when some plugin provides `kind`.
-pub(crate) fn plugin_providers(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    kind: ProviderKind,
-) -> Option<(std::sync::Arc<crate::plugins::PluginHost>, ProviderDocument)> {
-    let plugins = editor_providers(kind)?;
-    let snap = host.project(window).ok()?.documents.snapshot(doc).ok()?;
-    let d = ProviderDocument {
-        path: snap.path.0,
-        language: snap.language.0,
-        version: u64::from(snap.version),
-        text: snap.text,
-    };
-    Some((plugins, d))
-}
-
-/// Plugin calls block (the plugin's actor thread does the work).
-pub(crate) async fn plugin_call<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    tokio::task::spawn_blocking(f).await.ok()
-}
-
-fn provider_server<T: Default>(server: IdeResult<T>) -> IdeResult<T> {
-    match server {
-        Ok(v) => Ok(v),
-        Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable) => Ok(T::default()),
-        Err(e) => Err(e),
-    }
-}
-
-fn merge_language_locations(mut server: Vec<Location>, plugin: Vec<ide_plugin::Location>) -> Vec<Location> {
-    let mut seen: std::collections::HashSet<_> = server.iter().cloned().collect();
-    for l in plugin {
-        let loc = Location::file(l.path, l.range);
-        if seen.insert(loc.clone()) {
-            server.push(loc);
-        }
-    }
-    server
-}
-fn merge_language_highlights(
-    mut server: Vec<Highlight>,
-    plugin: Vec<ide_plugin::language_features::Highlight>,
-) -> Vec<Highlight> {
-    let mut seen: std::collections::HashSet<_> = server.iter().map(|h| h.range).collect();
-    for h in plugin {
-        if seen.insert(h.range) {
-            server.push(Highlight {
-                range: h.range,
-                kind: match h.kind.as_str() {
-                    "read" => HighlightKind::Read,
-                    "write" => HighlightKind::Write,
-                    _ => HighlightKind::Text,
-                },
-            });
-        }
-    }
-    server
-}
-
-/// Items from plugins (and the host's own Ruff Optimize Imports) carry no server: commands don't apply, and a code
-/// action is resolved by the plugin named in its `data` ([`PluginActionRef`]).
-const PLUGIN_SERVER: ServerId = ServerId(0);
-
-/// `data` of a plugin's code action whose edits it computes when picked.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct PluginActionRef {
-    plugin: String,
-    data: Option<String>,
-    /// Opened once the action is applied.
-    open: Option<ide_core::IpcPath>,
-    /// Listed by the plugin's `file-actions` export, which resolves it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    file: bool,
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct PluginCompletionRef {
-    plugin: String,
-    data: String,
-}
-
-/// A plugin's `completion-item.kind` (wit/providers.wit lists them).
-fn plugin_completion_kind(kind: &str) -> Option<CompletionKind> {
-    Some(match kind {
-        "text" => CompletionKind::Text,
-        "method" => CompletionKind::Method,
-        "function" => CompletionKind::Function,
-        "constructor" => CompletionKind::Constructor,
-        "field" => CompletionKind::Field,
-        "variable" => CompletionKind::Variable,
-        "class" => CompletionKind::Class,
-        "interface" => CompletionKind::Interface,
-        "module" => CompletionKind::Module,
-        "property" => CompletionKind::Property,
-        "unit" => CompletionKind::Unit,
-        "value" => CompletionKind::Value,
-        "enum" => CompletionKind::Enum,
-        "keyword" => CompletionKind::Keyword,
-        "snippet" => CompletionKind::Snippet,
-        "color" => CompletionKind::Color,
-        "file" => CompletionKind::File,
-        "reference" => CompletionKind::Reference,
-        "folder" => CompletionKind::Folder,
-        "enum-member" => CompletionKind::EnumMember,
-        "constant" => CompletionKind::Constant,
-        "struct" => CompletionKind::Struct,
-        "event" => CompletionKind::Event,
-        "operator" => CompletionKind::Operator,
-        "type-parameter" => CompletionKind::TypeParameter,
-        _ => return None,
-    })
-}
-
-fn completion_kind_to_plugin(kind: CompletionKind) -> &'static str {
-    match kind {
-        CompletionKind::Text => "text",
-        CompletionKind::Method => "method",
-        CompletionKind::Function => "function",
-        CompletionKind::Constructor => "constructor",
-        CompletionKind::Field => "field",
-        CompletionKind::Variable => "variable",
-        CompletionKind::Class => "class",
-        CompletionKind::Interface => "interface",
-        CompletionKind::Module => "module",
-        CompletionKind::Property => "property",
-        CompletionKind::Unit => "unit",
-        CompletionKind::Value => "value",
-        CompletionKind::Enum => "enum",
-        CompletionKind::Keyword => "keyword",
-        CompletionKind::Snippet => "snippet",
-        CompletionKind::Color => "color",
-        CompletionKind::File => "file",
-        CompletionKind::Reference => "reference",
-        CompletionKind::Folder => "folder",
-        CompletionKind::EnumMember => "enum-member",
-        CompletionKind::Constant => "constant",
-        CompletionKind::Struct => "struct",
-        CompletionKind::Event => "event",
-        CompletionKind::Operator => "operator",
-        CompletionKind::TypeParameter => "type-parameter",
-    }
-}
-
-fn plugin_completion(plugin: String, item: ide_plugin::CompletionItem, data: Option<String>) -> CompletionItem {
-    let kind = item.kind.as_deref().and_then(plugin_completion_kind);
-    CompletionItem {
-        label: item.label,
-        label_detail: None,
-        label_description: None,
-        detail: item.detail,
-        kind,
-        documentation: item.documentation.map(|value| Markup { kind: "markdown".into(), value }),
-        sort_text: item.sort_text,
-        filter_text: item.filter_text,
-        preselect: false,
-        deprecated: false,
-        insert_text: item.insert_text,
-        is_snippet: item.snippet,
-        replace_range: item.replace,
-        replace_range_tab: None,
-        additional_edits: item.additional_edits,
-        commit_characters: Vec::new(),
-        command: None,
-        data: data.and_then(|d| serde_json::to_value(PluginCompletionRef { plugin, data: d }).ok()),
-        server: PLUGIN_SERVER,
-        distance: None,
-    }
+    result
 }
 
 /// Inline (ghost text) suggestions at `pos`; `automatic` when triggered by typing.
@@ -390,42 +104,9 @@ pub async fn lsp_inline_completion(
 ) -> IdeResult<Vec<InlineCompletionItem>> {
     let lsp = host.project(window)?.lsp.clone();
     let cancel = host.begin_request(request);
-    let result = lsp.inline_completion(doc, pos, automatic, cancel.clone()).await;
-    // Plugins: cancelled (cooperatively) when the editor cancels the request.
-    let plugin = match plugin_providers(host, window, doc, ProviderKind::InlineCompletion) {
-        Some((plugins, d)) if !matches!(&result, Ok(items) if !items.is_empty()) => {
-            let cancel = cancel.clone();
-            plugin_call(move || {
-                let offered = plugins.offers_inline_completion(&d.language);
-                (offered, plugins.provide_inline_completion(&d, pos, &cancel).map(|(_, s)| s))
-            })
-            .await
-        }
-        _ => None,
-    };
+    let result = lsp.inline_completion(doc, pos, automatic, cancel).await;
     host.end_request(request);
-    inline_items(result, plugin)
-}
-
-/// The plugin's suggestion, else the servers'. When a plugin offers ghost text
-/// for the document, "no server supports inline completion" is not returned:
-/// the editor would stop asking while typing for 30 s, and a plugin that had
-/// nothing this time (cancelled by the next keystroke) may have some next time.
-fn inline_items(
-    servers: IdeResult<Vec<InlineCompletionItem>>,
-    plugin: Option<(bool, Option<ide_plugin::InlineSuggestion>)>,
-) -> IdeResult<Vec<InlineCompletionItem>> {
-    match plugin {
-        Some((_, Some(s))) => Ok(vec![InlineCompletionItem {
-            insert_text: s.insert_text,
-            range: s.replace,
-            filter_text: None,
-            command: None,
-            server: PLUGIN_SERVER,
-        }]),
-        Some((true, None)) => provider_server(servers),
-        _ => servers,
-    }
+    result
 }
 
 #[command(trust = trusted)]
@@ -435,51 +116,6 @@ pub async fn lsp_resolve_completion(
     doc: DocId,
     item: CompletionItem,
 ) -> IdeResult<CompletionItem> {
-    if item.server == PLUGIN_SERVER {
-        let Some(r) = item.data.clone().and_then(|d| serde_json::from_value::<PluginCompletionRef>(d).ok()) else {
-            return Ok(item);
-        };
-        let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Completion) else {
-            return Ok(item);
-        };
-        let item_ref = ide_plugin::PluginCompletionItemRef {
-            item: ide_plugin::CompletionItem {
-                label: item.label.clone(),
-                detail: item.detail.clone(),
-                kind: item.kind.map(completion_kind_to_plugin).map(str::to_owned),
-                insert_text: item.insert_text.clone(),
-                snippet: item.is_snippet,
-                replace: item.replace_range,
-                sort_text: item.sort_text.clone(),
-                filter_text: item.filter_text.clone(),
-                documentation: item.documentation.as_ref().map(|m| m.value.clone()),
-                additional_edits: item.additional_edits.clone(),
-            },
-            data: Some(r.data),
-        };
-        let plugin = r.plugin.clone();
-        let invocation = ide_plugin::Invocation {
-            client: Some(window.to_owned()),
-            workspace_root: host.project(window).ok().map(|p| p.root.clone()),
-            ..Default::default()
-        };
-        let resolved = blocking(move || plugins.resolve_completion_item(&plugin, &d, item_ref, invocation)).await?;
-        // Like LSP `completionItem/resolve`: only the details are filled in; what the item inserts
-        // stays as listed, since the user may already be choosing it.
-        let resolved = plugin_completion(r.plugin, resolved, None);
-        return Ok(CompletionItem {
-            detail: resolved.detail.or(item.detail),
-            documentation: resolved.documentation.or(item.documentation),
-            additional_edits: if resolved.additional_edits.is_empty() {
-                item.additional_edits
-            } else {
-                resolved.additional_edits
-            },
-            // Resolved: nothing left to ask the plugin for.
-            data: None,
-            ..item
-        });
-    }
     host.project(window)?.lsp.resolve_completion(doc, item).await
 }
 
@@ -493,44 +129,15 @@ pub async fn lsp_hover(
 ) -> IdeResult<Option<Hover>> {
     let lsp = host.project(window)?.lsp.clone();
     let (target, cancel) = begin_position_request(host, window, request, doc, pos).await?;
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Hover) else {
-        let result = lsp.hover(target, pos, cancel).await;
-        host.end_request(request);
-        return result;
-    };
-    let (result, hovers) =
-        tokio::join!(lsp.hover(target, pos, cancel), plugin_call(move || plugins.provide_hover(&d, pos)));
+    let result = lsp.hover(target, pos, cancel).await;
     host.end_request(request);
-    let hovers = hovers.unwrap_or_default();
-    if hovers.is_empty() {
-        return result;
-    }
-    let server = match result {
-        Ok(server) => server,
-        Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable) => None,
-        Err(e) => return Err(e),
-    };
-    Ok(crate::plugins::merge_hover(server, hovers))
+    result
 }
 
 #[command(trust = trusted)]
 pub async fn lsp_signature_help(host: &Host, window: &str, doc: DocId, pos: Pos) -> IdeResult<Option<SignatureHelp>> {
     let target = position_document(host, window, doc, pos).await?;
-    let server = host.project(window)?.lsp.signature_help(target, pos).await;
-    if matches!(&server,Ok(Some(h)) if !h.signatures.is_empty()) {
-        return server;
-    }
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::SignatureHelp) else {
-        return server;
-    };
-    let help = plugin_call(move || plugins.language_signature_help(&d, pos)).await.flatten();
-    match help {
-        Some(h) => {
-            let _ = provider_server(server)?;
-            Ok(Some(crate::plugins::language_features::signature_help(h)))
-        }
-        None => server,
-    }
+    host.project(window)?.lsp.signature_help(target, pos).await
 }
 
 /// The XML documentation comment stub for the `///` typed just before `pos` (Roslyn).
@@ -856,24 +463,6 @@ pub async fn lsp_goto(
         return revision_targets(host, window, &uri, pos, exact).await;
     }
     let target = position_document(host, window, doc, pos).await?;
-    // ⌘B on a declaration shows its usages, also when a plugin's index links the name elsewhere
-    // (a MyBatis mapper method to its XML statement): the server's answer comes along for the
-    // editor to tell.
-    if target == doc
-        && kind == GotoKind::Definition
-        && let Some(plugins) = crate::plugins::editor_plugin_host()
-        && !on_declaration_name(host, window, doc, pos).await
-    {
-        let project = host.project(window)?;
-        // A notebook cell is a language-server document only: no plugin navigates in it.
-        if let Ok((path, version)) = project.documents.identity(doc)
-            && let Some(found) = plugins.navigation_at(&project.root, &path, version, pos, Some(window), |p| {
-                project.documents.by_path(p).and_then(|id| project.documents.version(id).ok())
-            })
-        {
-            return Ok(found.targets);
-        }
-    }
     let project = host.project(window)?;
     // The servers hold a revision's text for this working document. A hover
     // answers from that text, its position mapped into it. A click puts the
@@ -896,68 +485,15 @@ pub async fn lsp_goto(
     if let Ok(targets) = &mut result {
         reconcile_targets(&project, targets);
     }
-    if matches!(kind, GotoKind::Implementation | GotoKind::TypeDefinition) {
-        let k =
-            if kind == GotoKind::Implementation { ProviderKind::Implementation } else { ProviderKind::TypeDefinition };
-        let Some((plugins, d)) = plugin_providers(host, window, doc, k) else {
-            return result;
-        };
-        let locations = plugin_call(move || {
-            if kind == GotoKind::Implementation {
-                plugins.language_implementation(&d, pos)
-            } else {
-                plugins.language_type_definition(&d, pos)
-            }
-        })
-        .await
-        .unwrap_or_default();
-        return Ok(merge_language_locations(provider_server(result)?, locations));
-    }
     if kind != GotoKind::Definition {
         return result;
     }
     // A Maven placeholder (`@profileActive@` in `application.yml` or `.properties`) navigates to its pom.
-    let maven = super::maven_placeholder::definition(host, window, doc, pos).await;
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Definition) else {
-        return match maven {
-            None => result,
-            Some(found) => {
-                let in_string = in_string_literal(host, window, doc, pos).await;
-                definition_targets(result, vec![found], in_string)
-            }
-        };
+    let Some(found) = super::maven_placeholder::definition(host, window, doc, pos).await else {
+        return result;
     };
-    let found = plugin_call(move || plugins.provide_definition(&d, pos)).await.unwrap_or_default();
-    let found: Vec<Location> = maven
-        .into_iter()
-        .chain(found.into_iter().map(|l| Location { path: l.path.into(), range: l.range, uri: None }))
-        .collect();
-    let in_string = !found.is_empty() && in_string_literal(host, window, doc, pos).await;
-    definition_targets(result, found, in_string)
-}
-
-/// Whether the syntax tree puts the identifier at `pos` as a declaration's name (`int f()`'s `f`).
-async fn on_declaration_name(host: &Host, window: &str, doc: DocId, pos: Pos) -> bool {
-    let Ok(project) = host.project(window) else { return false };
-    blocking(move || {
-        let snap = project.documents.text_snapshot(doc)?;
-        if snap.large {
-            return Ok(false);
-        }
-        let s = ide_syntax::Snapshot::doc(doc, snap.version, &snap.language, &snap.text);
-        let cancel = ide_core::CancellationToken::new();
-        let Ok(Some(at)) = project.structure.node_at(&s, Range::new(pos, pos), &cancel) else { return Ok(false) };
-        Ok(is_declaration_name(&at))
-    })
-    .await
-    .unwrap_or(false)
-}
-
-fn is_declaration_name(at: &ide_syntax::NodeAt) -> bool {
-    at.node.field.as_deref() == Some("name")
-        && at.ancestors.first().is_some_and(|parent| {
-            ["declaration", "definition", "declarator"].iter().any(|kind| parent.kind.ends_with(kind))
-        })
+    let in_string = in_string_literal(host, window, doc, pos).await;
+    definition_targets(result, vec![found], in_string)
 }
 
 async fn in_string_literal(host: &Host, window: &str, doc: DocId, pos: Pos) -> bool {
@@ -982,41 +518,22 @@ fn string_at(structure: &ide_syntax::StructureService, snap: &ide_syntax::Snapsh
     stringy(&at.node.kind) || (part(&at.node.kind) && at.ancestors.first().is_some_and(|parent| stringy(&parent.kind)))
 }
 
-fn identifier_at(
-    structure: &ide_syntax::StructureService,
-    snap: &ide_syntax::Snapshot,
-    range: Range,
-    cancel: &ide_core::CancellationToken,
-) -> bool {
-    let Ok(Some(at)) = structure.node_at(snap, range, cancel) else { return false };
-    at.node.kind.contains("identifier")
-        || matches!(
-            at.node.kind.as_str(),
-            "name"
-                | "constant"
-                | "label_name"
-                | "variable_name"
-                | "instance_variable"
-                | "class_variable"
-                | "global_variable"
-        )
-}
-
 fn definition_targets(
     server: IdeResult<Vec<Location>>,
-    plugin: Vec<Location>,
+    targets: Vec<Location>,
     in_string: bool,
 ) -> IdeResult<Vec<Location>> {
-    if plugin.is_empty() {
+    if targets.is_empty() {
         return server.map(without_generated_helpers);
     }
     if in_string {
-        return Ok(plugin);
+        return Ok(targets);
     }
-    let same_place = |l: &Location| plugin.iter().any(|p| p.path == l.path && p.range.start.line == l.range.start.line);
+    let same_place =
+        |l: &Location| targets.iter().any(|p| p.path == l.path && p.range.start.line == l.range.start.line);
     let server: Vec<Location> =
         without_generated_helpers(server.unwrap_or_default()).into_iter().filter(|l| !same_place(l)).collect();
-    let mut out = plugin;
+    let mut out = targets;
     out.extend(server);
     Ok(out)
 }
@@ -1031,43 +548,6 @@ fn without_generated_helpers(locations: Vec<Location>) -> Vec<Location> {
         return locations;
     }
     locations.into_iter().filter(|l| !generated(l)).collect()
-}
-
-/// Gutter markers of plugin `line-markers` providers for an open document.
-#[command(trust = trusted)]
-pub async fn plugin_line_markers(host: &Host, window: &str, doc: DocId) -> IdeResult<crate::plugins::LineMarkers> {
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::LineMarkers) else {
-        return Ok(Default::default());
-    };
-    let (markers, late) = plugin_call(move || plugins.provide_line_markers(&d)).await.unwrap_or_default();
-    let markers = markers
-        .into_iter()
-        .map(|(plugin_id, m)| crate::plugins::LineMarkerInfo {
-            plugin_id,
-            line: m.line,
-            icon: m.icon,
-            tooltip: m.tooltip,
-            target: m.target.map(|l| Location { path: l.path.into(), range: l.range, uri: None }),
-        })
-        .collect();
-    Ok(crate::plugins::LineMarkers { markers, late })
-}
-
-/// The languages whose plugin line markers a save of `path` can change: those a plugin declares for
-/// `line-markers` along with the file's language (`"*"` for every language). Does not load plugin
-/// code. By path, not document: closing a tab saves it and then closes its document.
-#[command(trust = trusted)]
-pub async fn plugin_line_marker_languages(
-    host: &Host,
-    window: &str,
-    path: std::path::PathBuf,
-) -> IdeResult<Vec<String>> {
-    let Some(plugins) = editor_providers(ProviderKind::LineMarkers) else {
-        return Ok(Vec::new());
-    };
-    let project = host.project(window)?;
-    let language = blocking(move || Ok(project.documents.language_of(&path, None).language.0)).await?;
-    Ok(plugins.line_marker_languages_with(&language))
 }
 
 /// Where other files import the document's file (Find Usages on a file, a Vue component's
@@ -1282,22 +762,7 @@ pub async fn lsp_implementations(
     doc: DocId,
     positions: Vec<Pos>,
 ) -> IdeResult<Vec<Vec<Location>>> {
-    let result = goto_each(host, window, request, doc, GotoKind::Implementation, &positions).await;
-    if let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Implementation) {
-        let count = positions.len();
-        let found = plugin_call(move || {
-            positions.into_iter().map(|pos| plugins.language_implementation(&d, pos)).collect::<Vec<_>>()
-        })
-        .await
-        .unwrap_or_default();
-        let mut out = provider_server(result)?;
-        out.resize_with(count, Vec::new);
-        for (items, found) in out.iter_mut().zip(found) {
-            *items = merge_language_locations(std::mem::take(items), found);
-        }
-        return Ok(out);
-    }
-    result
+    goto_each(host, window, request, doc, GotoKind::Implementation, &positions).await
 }
 
 /// Go-to `kind` (declaration, definition) of the symbols at `positions`, one list per position:
@@ -1355,10 +820,6 @@ pub async fn lsp_goto_implementation(
         })
         .await;
     host.end_request(request);
-    if let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Implementation) {
-        let found = plugin_call(move || plugins.language_implementation(&d, pos)).await.unwrap_or_default();
-        return Ok(merge_language_locations(provider_server(result)?, found));
-    }
     result
 }
 
@@ -1568,14 +1029,6 @@ pub async fn lsp_references(
     let lsp = project.lsp.clone();
     let (target, cancel) = begin_position_request(host, window, request, doc, pos).await?;
     let result = async {
-        let symbol = if target == doc { indexed_symbol(host, window, doc, pos).await? } else { None };
-        if let Some(symbol) = &symbol {
-            let project = project.clone();
-            let snapshot = symbol.clone();
-            let cancellation = cancel.clone();
-            blocking(move || validate_indexed_symbol(&project, &snapshot, Some(&cancellation))).await?;
-            let _ = on_partial.send(merge_indexed_references(References::default(), symbol, include_declaration));
-        }
         let result = lsp
             .references_streaming(
                 target,
@@ -1585,141 +1038,24 @@ pub async fn lsp_references(
                 libraries,
                 cancel.clone(),
                 Some(&|refs| {
-                    let refs = symbol.as_ref().map_or_else(
-                        || refs.clone(),
-                        |s| merge_indexed_references(refs.clone(), s, include_declaration),
-                    );
-                    let _ = on_partial.send(refs);
+                    let _ = on_partial.send(refs.clone());
                 }),
             )
             .await;
         if cancel.is_cancelled() {
             return Err(ide_core::IdeError::cancelled());
         }
-        match symbol {
-            None => result,
-            Some(symbol) => {
-                let server = match result {
-                    Ok(server) => server,
-                    Err(e) => References { incomplete: indexed_lsp_error(e)?, ..Default::default() },
-                };
-                blocking(move || {
-                    validate_indexed_symbol(&project, &symbol, Some(&cancel))?;
-                    Ok(merge_indexed_references(server, &symbol, include_declaration))
-                })
-                .await
-            }
-        }
+        result
     }
     .await;
     host.end_request(request);
     result
 }
 
-/// Native servers can decline names owned by indexers. A failed native query
-/// keeps the graph usable but must not look like a complete merged result.
-fn indexed_lsp_error(error: ide_core::IdeError) -> IdeResult<Option<ReferencesIncomplete>> {
-    match error.kind {
-        ErrorKind::NotFound | ErrorKind::Unavailable => Ok(None),
-        ErrorKind::Protocol => Ok(Some(ReferencesIncomplete::ServerFailed)),
-        _ => Err(error),
-    }
-}
-
-async fn indexed_symbol(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    pos: Pos,
-) -> IdeResult<Option<crate::plugins::navigation::IndexedSymbol>> {
-    let Some(plugins) = crate::plugins::editor_plugin_host() else { return Ok(None) };
-    let project = host.project(window)?;
-    let client = window.to_owned();
-    blocking(move || {
-        let Ok((path, _)) = project.documents.identity(doc) else { return Ok(None) };
-        let path = ide_plugin::resolve_real(&path);
-        Ok(plugins.indexed_symbol_at(&project.root, &path, pos, Some(&client)))
-    })
-    .await
-}
-
-fn validate_indexed_symbol(
-    project: &crate::Project,
-    symbol: &crate::plugins::navigation::IndexedSymbol,
-    cancel: Option<&ide_core::CancellationToken>,
-) -> IdeResult<()> {
-    for file in &symbol.files {
-        if cancel.is_some_and(|cancel| cancel.is_cancelled()) {
-            return Err(ide_core::IdeError::cancelled());
-        }
-        let stale = || {
-            ide_core::IdeError::new(ErrorKind::OutOfSync, "indexed document changed; wait for indexing and try again")
-        };
-        let path = dunce::simplified(&file.path);
-        if ide_plugin::resolve_in_root(&project.root, &path.to_string_lossy()).ok().as_deref() != Some(path) {
-            return Err(stale());
-        }
-        let text = if let Some(doc) = project.documents.by_path(path) {
-            let snapshot = project.documents.text_snapshot(doc)?;
-            if snapshot.large || file.version.is_some_and(|v| v != snapshot.version) {
-                return Err(stale());
-            }
-            snapshot.text
-        } else {
-            let loaded = project
-                .documents
-                .load_file_bounded(path, crate::plugins::navigation::MAX_DOCUMENT_BYTES)
-                .map_err(|_| stale())?;
-            if loaded.binary || loaded.large {
-                return Err(stale());
-            }
-            loaded.text
-        };
-        if text.len() > crate::plugins::navigation::MAX_DOCUMENT_BYTES
-            || crate::plugins::navigation::snapshot_hash(&text) != file.hash
-        {
-            return Err(stale());
-        }
-        let text = ide_text::Document::new(&text);
-        for range in &file.ranges {
-            if [range.start, range.end].into_iter().any(|pos| text.offset_to_pos(text.pos_to_offset(pos)) != pos) {
-                return Err(ide_core::IdeError::invalid("indexed name is not on a UTF-16 character boundary"));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// `include_declaration` off: the ranges a plugin indexed as definitions are left out, as the
-/// language server leaves out its own declaration.
-fn merge_indexed_references(
-    mut server: References,
-    symbol: &crate::plugins::navigation::IndexedSymbol,
-    include_declaration: bool,
-) -> References {
-    let key =
-        |location: &Location| (dunce::simplified(&location.path).to_path_buf(), location.range, location.uri.clone());
-    let mut seen: std::collections::HashSet<_> = server.locations.iter().map(key).collect();
-    for file in &symbol.files {
-        for range in file.ranges.iter().filter(|r| include_declaration || !file.definitions.contains(r)) {
-            let location = Location::file(file.path.clone(), *range);
-            if seen.insert(key(&location)) {
-                server.locations.push(location);
-            }
-        }
-    }
-    server
-}
-
 #[command(trust = trusted)]
 pub async fn lsp_document_highlights(host: &Host, window: &str, doc: DocId, pos: Pos) -> IdeResult<Vec<Highlight>> {
     let target = position_document(host, window, doc, pos).await?;
-    let server = host.project(window)?.lsp.document_highlights(target, pos).await;
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::DocumentHighlights) else {
-        return server;
-    };
-    let items = plugin_call(move || plugins.language_document_highlights(&d, pos)).await.unwrap_or_default();
-    Ok(merge_language_highlights(provider_server(server)?, items))
+    host.project(window)?.lsp.document_highlights(target, pos).await
 }
 
 #[command(trust = trusted)]
@@ -1751,26 +1087,7 @@ pub async fn lsp_code_actions(
     let range = project.lsp.injected_request_range(target, range);
     let result = project.lsp.code_actions(target, range, only.clone()).await;
     let result = with_ruff_organize_imports(host, window, doc, &only, result, CancellationToken::new()).await;
-    let plugin_actions = match plugin_providers(host, window, doc, ProviderKind::CodeActions) {
-        Some((plugins, d)) => plugin_call(move || plugins.provide_code_actions(&d, range)).await.unwrap_or_default(),
-        None => Vec::new(),
-    };
-    let plugin_actions: Vec<CodeAction> = plugin_actions
-        .into_iter()
-        .map(|(plugin, a)| plugin_code_action_in(&plugin, &plugin_edit_roots(&project), a))
-        .filter(|a| {
-            only.is_empty()
-                || a.kind.as_ref().is_some_and(|k| only.iter().any(|o| k == o || k.starts_with(&format!("{o}."))))
-        })
-        .collect();
-    let actions = if plugin_actions.is_empty() {
-        result?
-    } else {
-        let mut out = provider_server(result)?;
-        out.extend(plugin_actions);
-        out
-    };
-    prepare_actions(project, doc, version, actions).await
+    prepare_actions(project, doc, version, result?).await
 }
 
 const ORGANIZE_IMPORTS: &str = "source.organizeImports";
@@ -1810,8 +1127,11 @@ fn organizes_imports(action: &CodeAction) -> bool {
     action.kind.as_deref().is_some_and(|k| k == ORGANIZE_IMPORTS || k.starts_with("source.organizeImports."))
 }
 
+/// An action the host builds itself rather than one a language server listed.
+const HOST_ACTION: ServerId = ServerId(0);
+
 /// Optimize Imports with Ruff's CLI for a Python file no language server organizes; a missing Ruff
-/// is a disabled action that says so. Like a plugin's, the action carries its edit and is applied as is.
+/// is a disabled action that says so. The action carries its edit and is applied as is.
 async fn ruff_organize_imports(
     host: &Host,
     window: &str,
@@ -1839,125 +1159,12 @@ async fn ruff_organize_imports(
         edit,
         command: None,
         data: None,
-        server: PLUGIN_SERVER,
+        server: HOST_ACTION,
     }))
 }
 
-/// Where a plugin's code action may change or open files: the project root and its content
-/// roots (a group's members, extra Project Structure folders), never git's own files.
-fn plugin_edit_roots(project: &crate::Project) -> Vec<std::path::PathBuf> {
-    std::iter::once(project.root.clone()).chain(project.content_roots()).collect()
-}
-
-#[cfg(test)]
-fn plugin_code_action(plugin: &str, root: &Path, a: ide_plugin::CodeAction) -> CodeAction {
-    plugin_code_action_in(plugin, &[root.to_path_buf()], a)
-}
-
-fn plugin_code_action_in(plugin: &str, roots: &[std::path::PathBuf], a: ide_plugin::CodeAction) -> CodeAction {
-    // With `data` and nothing to apply, the plugin computes the edits when the action is picked.
-    let lazy = a.edits.is_empty() && a.operations.is_empty() && a.data.is_some();
-    let (files, open, disabled_reason) = match plugin_file_edits(roots, &a) {
-        Ok((files, open)) => (files, open, None),
-        Err(reason) => (Vec::new(), None, Some(reason)),
-    };
-    let data = (lazy || open.is_some())
-        .then(|| PluginActionRef {
-            plugin: plugin.to_owned(),
-            data: a.data.filter(|_| lazy),
-            open: open.map(Into::into),
-            file: a.file_action,
-        })
-        .and_then(|r| serde_json::to_value(r).ok());
-    CodeAction {
-        title: a.title,
-        diagnostics: Vec::new(),
-        original_diagnostics: None,
-        kind: a.kind,
-        is_preferred: a.preferred,
-        disabled_reason,
-        edit: (!lazy).then(|| WorkspaceEdit { files, preconditions: Vec::new() }),
-        command: None,
-        data,
-        server: PLUGIN_SERVER,
-    }
-}
-
-/// The action's file operations, then its text edits, as one workspace edit's files, and the
-/// file to open. Every path stays inside `roots` (the project root first) and off git's own
-/// files: one that does not disables the action.
-fn plugin_file_edits(
-    roots: &[std::path::PathBuf],
-    a: &ide_plugin::CodeAction,
-) -> Result<(Vec<ide_core::FileEdit>, Option<std::path::PathBuf>), String> {
-    use ide_core::FileEdit;
-    use ide_plugin::FileOperation;
-    let confined = |path: &Path| ide_plugin::resolve_new_in_roots(roots, &path.to_string_lossy());
-    let writable = |path: &Path| ide_plugin::resolve_writable_in_roots(roots, &path.to_string_lossy());
-    let mut files = Vec::new();
-    let mut created_with_text = Vec::new();
-    for operation in &a.operations {
-        match operation {
-            FileOperation::Create { path, text, overwrite } => {
-                let path = writable(path)?;
-                files.push(FileEdit::Create { path: path.clone().into(), overwrite: *overwrite });
-                if !text.is_empty() {
-                    let start = Range::point(Pos::new(0, 0));
-                    files.push(FileEdit::Edit {
-                        path: path.clone().into(),
-                        edits: vec![TextEdit { range: start, new_text: text.clone() }],
-                        version: None,
-                    });
-                    created_with_text.push(path);
-                }
-            }
-            FileOperation::Rename { from, to } => {
-                files.push(FileEdit::Rename { from: confined(from)?.into(), to: confined(to)?.into() });
-            }
-            FileOperation::Delete { path } => {
-                files.push(FileEdit::Delete { path: confined(path)?.into(), recursive: false });
-            }
-        }
-    }
-    for (path, edits) in &a.edits {
-        let path = writable(path)?;
-        if created_with_text.contains(&path) {
-            return Err("put the text of a created file in its `create`, not in an edit".into());
-        }
-        files.push(FileEdit::Edit { path: path.into(), edits: edits.clone(), version: None });
-    }
-    // Opening a file hands its text to the plugin, so a link is judged by the file it leads to.
-    let open = a.open.as_deref().map(writable).transpose()?;
-    Ok((files, open))
-}
-
-/// A code action resolved by whoever offered it: its language server, or
-/// the plugin its `data` names.
 async fn resolve_action(host: &Host, window: &str, doc: DocId, action: CodeAction) -> IdeResult<CodeAction> {
-    if action.server != PLUGIN_SERVER {
-        return host.project(window)?.lsp.resolve_code_action(doc, action).await;
-    }
-    let Some(r) = action.data.clone().and_then(|d| serde_json::from_value::<PluginActionRef>(d).ok()) else {
-        return Ok(action);
-    };
-    let (plugins, d) = plugin_providers(host, window, doc, ProviderKind::CodeActions)
-        .ok_or_else(|| ide_core::IdeError::unavailable("the plugin that offered this action is gone"))?;
-    let pending = ide_plugin::CodeAction {
-        title: action.title.clone(),
-        kind: action.kind.clone(),
-        preferred: action.is_preferred,
-        edits: Vec::new(),
-        operations: Vec::new(),
-        open: None,
-        data: r.data,
-        file_action: r.file,
-    };
-    let plugin = r.plugin.clone();
-    let invocation = ide_plugin::Invocation { client: Some(window.to_owned()), ..Default::default() };
-    let resolved = blocking(move || plugins.resolve_code_action(&plugin, &d, pending, invocation)).await?;
-    let project = host.project(window)?;
-    let roots = plugin_edit_roots(&project);
-    Ok(plugin_code_action_in(&r.plugin, &roots, ide_plugin::CodeAction { data: None, ..resolved }))
+    host.project(window)?.lsp.resolve_code_action(doc, action).await
 }
 
 /// Cancellable code actions with the kinds the servers advertise (Refactor This, refactoring availability).
@@ -2029,36 +1236,12 @@ pub async fn lsp_apply_code_action(host: &Host, window: &str, doc: DocId, action
         let edit = edit.clone();
         blocking(move || documents.apply_workspace_edit(&edit)).await?;
     }
-    open_plugin_action_target(&action, window);
-    if let Some(command) = &action.command
-        && let Some(result) = run_plugin_server_command(host, window, doc, None, command).await
-    {
-        return result;
-    }
     if let Some(command) = action.command
         && !(action.edit.is_some() && is_client_follow_up(&project, doc, None, &command).await)
     {
         project.lsp.execute_command(doc, command).await?;
     }
     Ok(())
-}
-
-/// The plugin and the file its action asks to show once applied.
-fn plugin_action_open(action: &CodeAction) -> Option<(String, ide_core::IpcPath)> {
-    if action.server != PLUGIN_SERVER {
-        return None;
-    }
-    let r = action.data.clone().and_then(|d| serde_json::from_value::<PluginActionRef>(d).ok())?;
-    Some((r.plugin, r.open?))
-}
-
-/// Opens the file a plugin's action asked to show, now that the action is applied.
-fn open_plugin_action_target(action: &CodeAction, window: &str) {
-    let (Some((plugin, path)), Some(plugins)) = (plugin_action_open(action), crate::plugins::editor_plugin_host())
-    else {
-        return;
-    };
-    plugins.open_file(&plugin, window, path);
 }
 
 /// A command after a code action's edit that no server provides: what other editors'
@@ -2079,38 +1262,7 @@ async fn is_client_follow_up(
 
 #[command(trust = trusted)]
 pub async fn lsp_prepare_rename(host: &Host, window: &str, doc: DocId, pos: Pos) -> IdeResult<Option<Range>> {
-    if let Some(symbol) = indexed_symbol(host, window, doc, pos).await? {
-        let project = host.project(window)?;
-        if let Some(refusal) = indexed_code_identifier(host, window, doc, symbol.range, None).await?
-            && let Err(e) = project.lsp.prepare_rename(doc, pos).await
-            && indexed_lsp_error(e)?.is_none()
-        {
-            return Err(refusal);
-        }
-        return blocking(move || {
-            validate_indexed_symbol(&project, &symbol, None)?;
-            Ok(Some(symbol.range))
-        })
-        .await;
-    }
-    let result = host.project(window)?.lsp.prepare_rename(doc, pos).await;
-    let should_query_plugin = matches!(&result, Ok(None))
-        || matches!(
-            &result,
-            Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable | ErrorKind::Protocol)
-        );
-    if should_query_plugin && let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Rename) {
-        let invocation = ide_plugin::Invocation {
-            client: Some(window.to_owned()),
-            workspace_root: host.project(window).ok().map(|p| p.root.clone()),
-            ..Default::default()
-        };
-        let found = plugin_call(move || plugins.provide_prepare_rename(&d, pos, invocation)).await.unwrap_or_default();
-        if let Some((_, first)) = found.into_iter().next() {
-            return Ok(Some(first.range));
-        }
-    }
-    result
+    host.project(window)?.lsp.prepare_rename(doc, pos).await
 }
 
 /// The Throwable class the caret at `pos` names, for the exception breakpoint intention.
@@ -2426,97 +1578,10 @@ pub async fn lsp_rename(
     let version = blocking(move || documents.version(doc)).await?;
     let cancel = host.begin_request(request);
     let result = async {
-        let symbol = indexed_symbol(host, window, doc, pos).await?;
-        let mut native_owned = false;
-        let result = async {
-            if let Some(symbol) = &symbol {
-                let range = tokio::select! {
-                    _ = cancel.cancelled() => return Err(ide_core::IdeError::cancelled()),
-                    range = project.lsp.prepare_rename(doc, pos) => range?,
-                };
-                if range != Some(symbol.range) {
-                    return Ok(Renamed::default());
-                }
-                native_owned = true;
-            }
-            project.lsp.rename(doc, pos, new_name.clone(), cancel.clone()).await
-        }
-        .await;
+        let mut renamed = project.lsp.rename(doc, pos, new_name.clone(), cancel.clone()).await?;
         if cancel.is_cancelled() {
             return Err(ide_core::IdeError::cancelled());
         }
-        let mut renamed = match result {
-            Ok(renamed) => renamed,
-            Err(e) if symbol.is_some() && !native_owned => {
-                let incomplete = indexed_lsp_error(e)?;
-                if incomplete.is_none()
-                    && let Some(symbol) = &symbol
-                    && let Some(refusal) =
-                        indexed_code_identifier(host, window, doc, symbol.range, Some(cancel.clone())).await?
-                {
-                    return Err(refusal);
-                }
-                Renamed { incomplete, ..Default::default() }
-            }
-            Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable | ErrorKind::Protocol) => {
-                if let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Rename) {
-                    let cancel_ref = cancel.clone();
-                    let name_clone = new_name.clone();
-                    let invocation = ide_plugin::Invocation {
-                        client: Some(window.to_owned()),
-                        workspace_root: Some(project.root.clone()),
-                        ..Default::default()
-                    };
-                    let plugin_answers =
-                        plugin_call(move || plugins.provide_rename(&d, pos, &name_clone, invocation, &cancel_ref))
-                            .await
-                            .unwrap_or_default();
-                    let mut plugin_renamed = Renamed::default();
-                    if merge_plugin_rename(&project, &mut plugin_renamed, plugin_answers)? {
-                        let plugin_docs = project.clone();
-                        let cancel_post = cancel.clone();
-                        return blocking(move || {
-                            if plugin_docs.documents.version(doc)? != version {
-                                return Err(ide_core::IdeError::new(
-                                    ErrorKind::OutOfSync,
-                                    "document changed while computing rename; request it again",
-                                ));
-                            }
-                            plugin_docs.documents.prepare_workspace_edit(&mut plugin_renamed.edit)?;
-                            if cancel_post.is_cancelled() {
-                                return Err(ide_core::IdeError::cancelled());
-                            }
-                            Ok(plugin_renamed)
-                        })
-                        .await;
-                    }
-                }
-                return Err(e);
-            }
-            Err(e) => return Err(e),
-        };
-        if native_owned
-            && !renamed.edit.files.iter().any(|file| match file {
-                ide_core::FileEdit::Edit { edits, .. } => !edits.is_empty(),
-                _ => true,
-            })
-        {
-            return Err(ide_core::IdeError::invalid("Native server declined rename"));
-        }
-        let plugin_answers = if let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::Rename) {
-            let cancel_ref = cancel.clone();
-            let name_clone = new_name.clone();
-            let invocation = ide_plugin::Invocation {
-                client: Some(window.to_owned()),
-                workspace_root: Some(project.root.clone()),
-                ..Default::default()
-            };
-            plugin_call(move || plugins.provide_rename(&d, pos, &name_clone, invocation, &cancel_ref))
-                .await
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        };
         blocking(move || {
             if project.documents.version(doc)? != version {
                 return Err(ide_core::IdeError::new(
@@ -2524,14 +1589,7 @@ pub async fn lsp_rename(
                     "document changed while computing rename; request it again",
                 ));
             }
-            if let Some(symbol) = &symbol {
-                merge_indexed_rename(&mut renamed, symbol, &new_name, &project.documents);
-            }
-            merge_plugin_rename(&project, &mut renamed, plugin_answers)?;
             project.documents.prepare_workspace_edit(&mut renamed.edit)?;
-            if let Some(symbol) = &symbol {
-                validate_indexed_symbol(&project, symbol, Some(&cancel))?;
-            }
             if cancel.is_cancelled() {
                 return Err(ide_core::IdeError::cancelled());
             }
@@ -2542,148 +1600,6 @@ pub async fn lsp_rename(
     .await;
     host.end_request(request);
     result
-}
-
-async fn indexed_code_identifier(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    range: Range,
-    cancel: Option<ide_core::CancellationToken>,
-) -> IdeResult<Option<ide_core::IdeError>> {
-    let project = host.project(window)?;
-    let cancel = cancel.unwrap_or_default();
-    blocking(move || {
-        if cancel.is_cancelled() {
-            return Err(ide_core::IdeError::cancelled());
-        }
-        let snap = project.documents.text_snapshot(doc)?;
-        if snap.large {
-            return Ok(None);
-        }
-        let s = ide_syntax::Snapshot::doc(doc, snap.version, &snap.language, &snap.text);
-        let identifier = identifier_at(&project.structure, &s, range, &cancel);
-        if cancel.is_cancelled() {
-            return Err(ide_core::IdeError::cancelled());
-        }
-        if !identifier {
-            return Ok(None);
-        }
-        let language = project.languages.get(&snap.language).map_or_else(|| snap.language.to_string(), |l| l.name);
-        Ok(Some(ide_core::IdeError::invalid(format!(
-            "The {language} language server can't rename this symbol; renaming only the plugin's indexed names would leave it half renamed"
-        ))))
-    })
-    .await
-}
-
-fn merge_plugin_rename(
-    project: &crate::Project,
-    renamed: &mut Renamed,
-    answers: Vec<(String, crate::plugins::RenameEdits)>,
-) -> IdeResult<bool> {
-    use ide_core::FileEdit;
-    let roots = plugin_edit_roots(project);
-    let had_existing = !renamed.edit.files.is_empty();
-    let mut added = false;
-    for (_plugin, files) in answers {
-        for (raw_path, edits) in files {
-            if edits.is_empty() {
-                continue;
-            }
-            let path = ide_plugin::resolve_writable_in_roots(&roots, &raw_path.to_string_lossy())
-                .map_err(IdeError::invalid)?;
-            let simplified = dunce::simplified(&path).to_path_buf();
-            if let Some(FileEdit::Edit { edits: existing, .. }) = renamed.edit.files.iter_mut().find(|op| {
-                matches!(op, FileEdit::Edit { path: target, .. } if dunce::simplified(target) == simplified.as_path())
-            }) {
-                for edit in edits {
-                    let overlaps = existing.iter().any(|e| {
-                        edit.range.start < e.range.end && e.range.start < edit.range.end || (edit.range == e.range)
-                    });
-                    if !overlaps {
-                        existing.push(edit);
-                        added = true;
-                    }
-                }
-            } else {
-                renamed.edit.files.push(FileEdit::Edit { path: path.into(), edits, version: None });
-                added = true;
-            }
-        }
-    }
-    if added && (had_existing || renamed.edit.files.len() > 1) {
-        renamed.preview = true;
-    }
-    Ok(added)
-}
-
-fn merge_indexed_rename(
-    renamed: &mut Renamed,
-    symbol: &crate::plugins::navigation::IndexedSymbol,
-    new_name: &str,
-    documents: &ide_workspace::Documents,
-) {
-    use ide_core::FileEdit;
-    renamed.preview = true;
-    let server = std::mem::take(&mut renamed.edit.files);
-    let mut additions: Vec<Vec<FileEdit>> = vec![vec![]; server.len() + 1];
-    for file in &symbol.files {
-        let mut path = dunce::simplified(&file.path).to_path_buf();
-        let mut at = server.len();
-        for (index, operation) in server.iter().enumerate() {
-            match operation {
-                FileEdit::Edit { path: target, .. } if dunce::simplified(target) == path.as_path() => {
-                    at = index;
-                    break;
-                }
-                FileEdit::Rename { from, to } => {
-                    if let Ok(suffix) = path.strip_prefix(dunce::simplified(from)) {
-                        path = dunce::simplified(to).join(suffix);
-                    }
-                }
-                _ => {}
-            }
-        }
-        let covered: Vec<_> = server[at..]
-            .iter()
-            .take_while(|operation| matches!(operation, FileEdit::Edit { .. }))
-            .filter_map(|operation| match operation {
-                FileEdit::Edit { path: target, edits, .. } if dunce::simplified(target) == path.as_path() => {
-                    Some(edits)
-                }
-                _ => None,
-            })
-            .flatten()
-            .collect();
-        let edits: Vec<_> = file
-            .ranges
-            .iter()
-            .filter(|range| {
-                !covered.iter().any(|native| {
-                    native.range == **range || (native.range.start < range.end && range.start < native.range.end)
-                })
-            })
-            .map(|range| TextEdit { range: *range, new_text: new_name.to_owned() })
-            .collect();
-        if edits.is_empty() {
-            continue;
-        }
-        additions[at].push(FileEdit::Edit {
-            path: path.into(),
-            version: documents
-                .by_path(&file.path)
-                .and_then(|id| documents.version(id).ok())
-                .and_then(|v| i32::try_from(v).ok()),
-            edits,
-        });
-    }
-    for (index, operation) in server.into_iter().enumerate() {
-        renamed.edit.files.push(operation);
-        renamed.edit.files.append(&mut additions[index]);
-    }
-    renamed.edit.files.append(additions.last_mut().expect("one trailing batch"));
-    renamed.edit.deduplicate();
 }
 
 #[command(trust = trusted)]
@@ -2795,22 +1711,7 @@ pub async fn lsp_snapshot_completion(
 
 #[command(trust = trusted)]
 pub async fn lsp_inlay_hints(host: &Host, window: &str, doc: DocId, range: Range) -> IdeResult<Vec<InlayHint>> {
-    let lsp = host.project(window)?.lsp.clone();
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::InlayHints) else {
-        return lsp.inlay_hints(doc, range).await;
-    };
-    let (result, hints) =
-        tokio::join!(lsp.inlay_hints(doc, range), plugin_call(move || plugins.provide_inlay_hints(&d, range)));
-    let hints = hints.unwrap_or_default();
-    if hints.is_empty() {
-        return result;
-    }
-    let server = match result {
-        Ok(server) => server,
-        Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable) => Vec::new(),
-        Err(e) => return Err(e),
-    };
-    Ok(crate::plugins::merge_inlay_hints(server, hints, range))
+    host.project(window)?.lsp.inlay_hints(doc, range).await
 }
 
 /// Puts the working copy back on `path`'s servers when a revision pane goes away, so the pane's session never outlives it (a file nobody else has open closes with the pane and needs no restore).
@@ -2827,73 +1728,18 @@ pub async fn lsp_semantic_tokens(host: &Host, window: &str, doc: DocId) -> IdeRe
     if is_revision_document(host, window, doc).is_some() {
         return Ok(None);
     }
-    let lsp = host.project(window)?.lsp.clone();
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::SemanticTokens) else {
-        return lsp.semantic_tokens(doc).await;
-    };
-    let (result, tokens) =
-        tokio::join!(lsp.semantic_tokens(doc), plugin_call(move || plugins.provide_semantic_tokens(&d)));
-    let tokens = tokens.unwrap_or_default();
-    if tokens.is_empty() {
-        return result;
-    }
-    let server = match result {
-        Ok(server) => server,
-        Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Unavailable) => None,
-        Err(e) => return Err(e),
-    };
-    Ok(Some(crate::plugins::merge_semantic_tokens(server, tokens)))
+    host.project(window)?.lsp.semantic_tokens(doc).await
 }
 
 #[command(trust = trusted)]
 pub async fn lsp_code_lens(host: &Host, window: &str, doc: DocId) -> IdeResult<Vec<CodeLens>> {
-    let server = host.project(window)?.lsp.code_lens(doc).await;
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::CodeLenses) else {
-        return server;
-    };
-    let items = plugin_call(move || plugins.language_code_lenses(&d)).await.unwrap_or_default();
-    let mut out = provider_server(server)?;
-    out.extend(items.into_iter().map(|(plugin, i)| CodeLens {
-        range: i.range,
-        command: Some(Command {
-            title: i.title,
-            command: format!("openidea.plugin-language:{plugin}:{}", i.command),
-            arguments: vec![serde_json::json!(serde_json::to_string(&i.argument).unwrap_or_default())],
-        }),
-    }));
-    Ok(out)
+    host.project(window)?.lsp.code_lens(doc).await
 }
 
 /// Links in a document (`href`s, Markdown links, `#include`s…) from its language servers.
 #[command(trust = trusted)]
 pub async fn lsp_document_links(host: &Host, window: &str, doc: DocId) -> IdeResult<Vec<DocumentLink>> {
-    let server = host.project(window)?.lsp.document_links(doc).await;
-    let Some((plugins, d)) = plugin_providers(host, window, doc, ProviderKind::DocumentLinks) else {
-        return server;
-    };
-    let root = host.project(window)?.root.clone();
-    let items = plugin_call(move || plugins.language_document_links(&d)).await.unwrap_or_default();
-    let mut out = provider_server(server)?;
-    out.extend(items.into_iter().filter_map(|i| {
-        let url = i.target.starts_with("https://") || i.target.starts_with("http://");
-        if !url && ide_core::is_virtual_uri(&i.target) {
-            return None;
-        }
-        Some(DocumentLink {
-            range: i.range,
-            path: (!url).then(|| {
-                {
-                    let path = std::path::PathBuf::from(&i.target);
-                    if path.is_absolute() { path } else { root.join(path) }
-                }
-                .into()
-            }),
-            url: url.then_some(i.target),
-            fragment: None,
-            tooltip: None,
-        })
-    }));
-    Ok(out)
+    host.project(window)?.lsp.document_links(doc).await
 }
 
 /// Colors in a document from its language servers (Tailwind classes, CSS values…).
@@ -3082,75 +1928,7 @@ pub async fn redo_workspace_edit(host: &Host, window: &str, id: u32) -> IdeResul
 /// follow-up command. Edits the server requests arrive via `workspace/applyEdit`.
 #[command(trust = trusted)]
 pub async fn lsp_execute_command(host: &Host, window: &str, doc: DocId, command: Command) -> IdeResult<()> {
-    if let Some(rest) = command.command.strip_prefix("openidea.plugin-language:") {
-        let (plugin, command_id) =
-            rest.split_once(':').ok_or_else(|| ide_core::IdeError::invalid("Invalid plugin command"))?;
-        let plugins = crate::plugins::editor_plugin_host()
-            .ok_or_else(|| ide_core::IdeError::not_found("Plugin host unavailable"))?;
-        let argument = command
-            .arguments
-            .first()
-            .and_then(|a| a.as_str())
-            .and_then(|s| serde_json::from_str::<Option<String>>(s).ok())
-            .flatten();
-        let project = host.project(window)?;
-        let snap = project.documents.snapshot(doc)?;
-        let invocation = ide_plugin::Invocation {
-            client: Some(window.into()),
-            workspace_root: Some(project.root.clone()),
-            editor: Some(ide_plugin::EditorContext {
-                path: snap.path.0.clone(),
-                language: snap.language.0,
-                selections: vec![],
-                visible_lines: None,
-            }),
-            selected_paths: vec![snap.path.0],
-            ..Default::default()
-        };
-        let (plugin, command_id) = (plugin.to_owned(), command_id.to_owned());
-        return blocking(move || plugins.run_language_command(&plugin, &command_id, argument.as_deref(), invocation))
-            .await;
-    }
-    if let Some(result) = run_plugin_server_command(host, window, doc, None, &command).await {
-        return result;
-    }
     host.project(window)?.lsp.execute_command(doc, command).await
-}
-
-/// Runs `command` through the plugin that claims it (`[[contributes.serverCommands]]`)
-/// when no server of the document executes it itself: a code lens, code action or inlay
-/// hint may carry a command the server leaves to the client. `None` when no plugin does.
-async fn run_plugin_server_command(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    server: Option<ServerId>,
-    command: &Command,
-) -> Option<IdeResult<()>> {
-    let plugins = crate::plugins::editor_plugin_host()?;
-    let project = host.project(window).ok()?;
-    if project.lsp.provides_command(doc, server, &command.command).await {
-        return None;
-    }
-    let (plugin, run) = plugins.server_command(&project.lsp.server_names(doc, server), &command.command)?;
-    let snap = match project.documents.snapshot(doc) {
-        Ok(snap) => snap,
-        Err(e) => return Some(Err(e)),
-    };
-    let invocation = ide_plugin::Invocation {
-        client: Some(window.into()),
-        workspace_root: Some(project.root.clone()),
-        editor: Some(ide_plugin::EditorContext {
-            path: snap.path.0.clone(),
-            language: snap.language.0,
-            selections: vec![],
-            visible_lines: None,
-        }),
-        selected_paths: vec![snap.path.0],
-        ..Default::default()
-    };
-    let arguments = serde_json::Value::Array(command.arguments.clone()).to_string();
-    Some(blocking(move || plugins.run_language_command(&plugin, &run, Some(&arguments), invocation)).await)
 }
 
 #[command(trust = trusted)]
@@ -3188,18 +1966,11 @@ pub async fn lsp_execute_code_action(
             return Err(ide_core::IdeError::cancelled());
         }
         let edited = action.edit.is_some();
-        // A plugin's action may name a file to show once applied; the caller opens it.
-        let open = plugin_action_open(&action).map(|(_, path)| path);
         if let Some(edit) = action.edit {
             let documents = project.documents.clone();
             tokio::task::spawn_blocking(move || documents.apply_workspace_edit(&edit))
                 .await
                 .map_err(|e| ide_core::IdeError::internal(e.to_string()))??;
-        }
-        if let Some(command) = &action.command
-            && let Some(result) = run_plugin_server_command(host, window, doc, Some(action.server), command).await
-        {
-            return result.map(|()| Vec::new());
         }
         match action.command {
             Some(command) if edited && is_client_follow_up(&project, doc, Some(action.server), &command).await => {
@@ -3210,7 +1981,7 @@ pub async fn lsp_execute_code_action(
                 .execute_action_command(doc, action.server, command, answers, cancel)
                 .await
                 .map(|paths| paths.into_iter().map(ide_core::IpcPath::from).collect()),
-            None => Ok(open.into_iter().collect()),
+            None => Ok(Vec::new()),
         }
     }
     .await;
@@ -3218,128 +1989,10 @@ pub async fn lsp_execute_code_action(
     result
 }
 
-/// Commands of this module the remote server answers.
-/// Versioned plugin visuals, refreshed after the editor synchronizes its buffer.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PluginLanguageVisuals {
-    pub version: u64,
-    pub injections: Vec<ide_plugin::language_features::Injection>,
-    pub colors: Vec<(String, ide_plugin::language_features::ColorInfo)>,
-    pub gutter_actions: Vec<(String, ide_plugin::language_features::GutterAction)>,
-    pub hover_actions: Vec<(String, ide_plugin::language_features::HoverAction)>,
-    /// Plugins whose gutter-actions call ran past the edit-path budget and was dropped: they
-    /// gave no answer, so the editor asks again.
-    pub late_gutter_actions: Vec<String>,
-}
-#[command(trust = trusted)]
-pub async fn plugin_language_visuals(host: &Host, window: &str, doc: DocId) -> IdeResult<PluginLanguageVisuals> {
-    let project = host.project(window)?;
-    let snap = project.documents.snapshot(doc)?;
-    let generation = project.lsp.injection_generation();
-    let root = project.root.clone();
-    blocking(move || {
-        let d = ProviderDocument {
-            path: snap.path.0,
-            language: snap.language.0,
-            version: u64::from(snap.version),
-            text: snap.text,
-        };
-        let mut out = PluginLanguageVisuals {
-            version: d.version,
-            injections: vec![],
-            colors: vec![],
-            gutter_actions: vec![],
-            hover_actions: vec![],
-            late_gutter_actions: vec![],
-        };
-        if d.text.len() <= crate::plugins::navigation::MAX_DOCUMENT_BYTES
-            && let Some(plugins) = crate::plugins::editor_plugin_host()
-        {
-            out.injections = plugins.provide_injections(&d);
-            out.colors = plugins.language_colors(&d);
-            (out.gutter_actions, out.late_gutter_actions) = plugins.language_gutter_actions(&d, Some(&root));
-            out.hover_actions = plugins.language_hover_actions(&d, Some(&root));
-        }
-        project.lsp.set_injections_at(
-            doc,
-            d.version as u32,
-            out.injections
-                .iter()
-                .map(|i| ide_lsp::InjectedRange {
-                    range: i.range,
-                    language: ide_core::LanguageId::new(i.language.clone()),
-                })
-                .collect(),
-            generation,
-        );
-        Ok(out)
-    })
-    .await
-}
-/// The gutter actions of plugin language visuals alone: asking again for the plugins that were
-/// too late leaves the document's injections, colors and hover actions as they are.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PluginGutterActions {
-    pub actions: Vec<(String, ide_plugin::language_features::GutterAction)>,
-    /// As [`PluginLanguageVisuals::late_gutter_actions`].
-    pub late: Vec<String>,
-}
-#[command(trust = trusted)]
-pub async fn plugin_gutter_actions(host: &Host, window: &str, doc: DocId) -> IdeResult<PluginGutterActions> {
-    let project = host.project(window)?;
-    let snap = project.documents.snapshot(doc)?;
-    let root = project.root.clone();
-    blocking(move || {
-        let d = ProviderDocument {
-            path: snap.path.0,
-            language: snap.language.0,
-            version: u64::from(snap.version),
-            text: snap.text,
-        };
-        let (actions, late) = match crate::plugins::editor_plugin_host() {
-            Some(plugins) if d.text.len() <= crate::plugins::navigation::MAX_DOCUMENT_BYTES => {
-                plugins.language_gutter_actions(&d, Some(&root))
-            }
-            _ => Default::default(),
-        };
-        Ok(PluginGutterActions { actions, late })
-    })
-    .await
-}
-#[command(trust = trusted)]
-pub async fn plugin_color_presentations(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    plugin: String,
-    color: ide_plugin::language_features::ColorInfo,
-) -> IdeResult<Vec<String>> {
-    let snap = host.project(window)?.documents.snapshot(doc)?;
-    blocking(move || {
-        let d = ProviderDocument {
-            path: snap.path.0,
-            language: snap.language.0,
-            version: u64::from(snap.version),
-            text: snap.text,
-        };
-        if !crate::plugins::language_features::valid_range(&d, color.range) {
-            return Err(ide_core::IdeError::invalid("Invalid color range"));
-        }
-        Ok(crate::plugins::editor_plugin_host()
-            .map(|p| p.language_color_presentations(&plugin, &d, color))
-            .unwrap_or_default())
-    })
-    .await
-}
-#[command(trust = trusted)]
-pub fn plugin_formatters() -> IdeResult<Vec<crate::plugins::language_features::FormatterChoice>> {
-    Ok(crate::plugins::editor_plugin_host().map(|p| p.formatter_choices()).unwrap_or_default())
-}
-
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[tokio::test]
     async fn disk_class_name_comes_from_bytecode() {
         let dir = tempfile::tempdir().unwrap();
@@ -3350,41 +2003,6 @@ mod tests {
         assert_eq!(read_internal_class_name(&path).await.unwrap(), "p/Outer$Inner");
         std::fs::write(&path, b"invalid").unwrap();
         assert_eq!(read_internal_class_name(&path).await.unwrap_err().kind, ErrorKind::NotFound);
-    }
-
-    #[test]
-    fn a_plugin_offering_ghost_text_keeps_the_editor_asking() {
-        use super::*;
-        let none = || Err(ide_core::IdeError::unavailable("No server supports inline completion"));
-        // Nothing this time (cancelled by the next keystroke): an empty answer, not "unavailable".
-        assert!(inline_items(none(), Some((true, None))).unwrap().is_empty());
-        // No plugin for this language: the servers' answer as it is.
-        assert!(inline_items(none(), Some((false, None))).is_err());
-        assert!(inline_items(none(), None).is_err());
-        let s = ide_plugin::InlineSuggestion { insert_text: "a + b".into(), replace: None };
-        assert_eq!(inline_items(none(), Some((true, Some(s)))).unwrap()[0].insert_text, "a + b");
-    }
-
-    #[test]
-    fn a_completion_word_is_its_line_and_what_precedes_it() {
-        use super::*;
-        let word = |text: &str, line: u32, col: u32| {
-            let line_text = text.split('\n').nth(line as usize)?.trim_end_matches('\r');
-            CompletionWord::at_line(line_text, line, col)
-        };
-        let before = |text: &str, line: u32, col: u32| word(text, line, col).map(|w| w.before);
-        assert_eq!(before("Book.findByTitle", 0, 16).as_deref(), Some("Book."));
-        // Typing on in the word, or deleting back into it, is the same word.
-        assert_eq!(word("Book.findByTitleA", 0, 17), word("Book.findBy", 0, 11));
-        assert_eq!(word("Book.findBy", 0, 5), word("Book.findBy", 0, 11));
-        // Another line, or a change before the word, is another one.
-        assert_ne!(word("a\nBook.find", 1, 9), word("Book.find\na", 0, 9));
-        assert_ne!(word("Book.find", 0, 9), word("Look.find", 0, 9));
-        // Columns count UTF-16 units; CRLF line ends don't count.
-        assert_eq!(before("😀 x.ab", 0, 7).as_deref(), Some("😀 x."));
-        assert_eq!(before("x.ab\r\nnext", 0, 4).as_deref(), Some("x."));
-        assert_eq!(word("short", 0, 9), None);
-        assert_eq!(word("short", 3, 0), None);
     }
 
     #[cfg(unix)]
@@ -3496,733 +2114,6 @@ mod tests {
             data: None,
             server: ServerId(7),
         }
-    }
-
-    #[test]
-    fn language_features_merge_without_overwriting_lsp_ranges_or_masking_errors() {
-        use super::*;
-        let range = Range::new(Pos::default(), Pos::new(0, 1));
-        let existing = Location::file("/p/a".into(), range);
-        let merged = merge_language_locations(
-            vec![existing.clone()],
-            vec![
-                ide_plugin::Location { path: "/p/a".into(), range },
-                ide_plugin::Location { path: "/p/b".into(), range },
-            ],
-        );
-        assert_eq!(merged.len(), 2);
-        assert_eq!(merged[0], existing);
-        let merged = merge_language_highlights(
-            vec![Highlight { range, kind: HighlightKind::Read }],
-            vec![ide_plugin::language_features::Highlight { range, kind: "write".into() }],
-        );
-        assert_eq!(merged.len(), 1);
-        assert_eq!(merged[0].kind, HighlightKind::Read);
-        assert!(
-            provider_server::<Vec<Location>>(Err(ide_core::IdeError::unavailable("no server"))).unwrap().is_empty()
-        );
-        assert!(provider_server::<Vec<Location>>(Err(ide_core::IdeError::cancelled())).is_err());
-    }
-
-    use super::*;
-
-    #[test]
-    fn indexed_names_survive_native_refusal_without_hiding_cancellation_or_staleness() {
-        use ide_core::IdeError;
-        for kind in [ErrorKind::NotFound, ErrorKind::Unavailable] {
-            assert_eq!(indexed_lsp_error(IdeError::new(kind, "no native provider")).unwrap(), None);
-        }
-        assert_eq!(
-            indexed_lsp_error(IdeError::new(ErrorKind::Protocol, "not a native identifier")).unwrap(),
-            Some(ReferencesIncomplete::ServerFailed)
-        );
-        for kind in [ErrorKind::Cancelled, ErrorKind::OutOfSync, ErrorKind::InvalidInput] {
-            assert_eq!(indexed_lsp_error(IdeError::new(kind, "must propagate")).unwrap_err().kind, kind);
-        }
-    }
-
-    #[test]
-    fn indexed_results_merge_with_lsp_locations_edits_and_incompleteness() {
-        use crate::plugins::navigation::{IndexedAnchors, IndexedSymbol};
-        use ide_core::{FileEdit, LanguageId};
-        let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
-        let shared = root.join("shared.idx");
-        let native = root.join("native.txt");
-        std::fs::write(&shared, "old old").unwrap();
-        std::fs::write(&native, "old").unwrap();
-        // Exercise legacy verbatim index paths alongside ordinary native URI paths.
-        let shared = std::fs::canonicalize(shared).unwrap();
-        let range = Range::new(Pos::new(0, 0), Pos::new(0, 3));
-        let other = Range::new(Pos::new(0, 4), Pos::new(0, 7));
-        let symbol = IndexedSymbol {
-            range,
-            files: vec![IndexedAnchors {
-                path: shared.clone(),
-                version: None,
-                hash: blake3::hash(b"old old"),
-                ranges: vec![range, other],
-                definitions: vec![range],
-            }],
-        };
-        let server_shared = dunce::simplified(&shared).to_path_buf();
-        let server_native = dunce::simplified(&native).to_path_buf();
-        #[cfg(windows)]
-        assert_ne!(shared, server_shared);
-        let location = Location::file(server_shared.clone(), range);
-        let native_location = Location::file(server_native.clone(), range);
-        let merged = merge_indexed_references(
-            References {
-                locations: vec![location.clone(), native_location.clone()],
-                incomplete: Some(ReferencesIncomplete::Indexing),
-                libraries_skipped: true,
-                ..Default::default()
-            },
-            &symbol,
-            true,
-        );
-        assert_eq!(merged.locations, vec![location, native_location, Location::file(shared.clone(), other)]);
-        // Without the declaration (Find Usages), a range the plugin indexed as a definition is
-        // left out, as the server leaves out its own (#9487).
-        let usages = merge_indexed_references(References::default(), &symbol, false);
-        assert_eq!(usages.locations, vec![Location::file(shared.clone(), other)]);
-        let with_declaration = merge_indexed_references(References::default(), &symbol, true);
-        assert_eq!(with_declaration.locations.len(), 2);
-        assert_eq!(merged.incomplete, Some(ReferencesIncomplete::Indexing));
-        assert!(merged.libraries_skipped);
-        let edit = |path, range| FileEdit::Edit {
-            path,
-            version: None,
-            edits: vec![TextEdit { range, new_text: "new".into() }],
-        };
-        let mut renamed = Renamed {
-            edit: WorkspaceEdit {
-                files: vec![edit(server_shared.clone().into(), range), edit(server_native.into(), range)],
-                ..Default::default()
-            },
-            incomplete: Some(ReferencesIncomplete::FilesSkipped),
-            ..Default::default()
-        };
-        let docs = ide_workspace::Documents::new(
-            std::sync::Arc::new(ide_core::NullSink),
-            Box::new(|_: &Path, _: Option<&str>| LanguageId::plain_text()),
-        );
-        merge_indexed_rename(&mut renamed, &symbol, "new", &docs);
-        assert!(renamed.preview);
-        assert_eq!(renamed.incomplete, Some(ReferencesIncomplete::FilesSkipped));
-        assert_eq!(renamed.edit.files.len(), 2);
-        docs.prepare_workspace_edit(&mut renamed.edit).unwrap();
-        docs.apply_workspace_edit(&renamed.edit).unwrap();
-        assert_eq!(std::fs::read_to_string(&shared).unwrap(), "new new");
-        assert_eq!(std::fs::read_to_string(&native).unwrap(), "new");
-
-        // Native rewrites preserve syntax (for example a shorthand property key).
-        std::fs::write(&shared, "old old").unwrap();
-        let mut rewritten = Renamed {
-            edit: WorkspaceEdit {
-                files: vec![FileEdit::Edit {
-                    path: shared.clone().into(),
-                    version: None,
-                    edits: vec![TextEdit { range, new_text: "old: new".into() }],
-                }],
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        merge_indexed_rename(&mut rewritten, &symbol, "new", &docs);
-        docs.prepare_workspace_edit(&mut rewritten.edit).unwrap();
-        docs.apply_workspace_edit(&rewritten.edit).unwrap();
-        assert_eq!(std::fs::read_to_string(&shared).unwrap(), "old: new new");
-        std::fs::write(&shared, "new new").unwrap();
-
-        // A class rename may move its file before editing the new path. Indexed
-        // anchors still describe the original file and must join that text batch.
-        let moved = root.join("moved.idx");
-        let server_moved = dunce::simplified(&moved).to_path_buf();
-        let mut renamed = Renamed {
-            edit: WorkspaceEdit {
-                files: vec![
-                    FileEdit::Rename { from: server_shared.into(), to: server_moved.clone().into() },
-                    FileEdit::Edit {
-                        path: server_moved.into(),
-                        version: None,
-                        edits: vec![TextEdit { range, new_text: "moved".into() }],
-                    },
-                ],
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        merge_indexed_rename(&mut renamed, &symbol, "moved", &docs);
-        docs.prepare_workspace_edit(&mut renamed.edit).unwrap();
-        docs.apply_workspace_edit(&renamed.edit).unwrap();
-        assert!(!shared.exists());
-        assert_eq!(std::fs::read_to_string(&moved).unwrap(), "moved moved");
-    }
-
-    #[test]
-    fn indexed_edits_yield_to_native_intersections_but_keep_boundary_insertions() {
-        use crate::plugins::navigation::{IndexedAnchors, IndexedSymbol};
-        use ide_core::{FileEdit, LanguageId};
-        let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("shared.idx");
-        std::fs::write(&path, "old old").unwrap();
-        let range = Range::new(Pos::new(0, 0), Pos::new(0, 3));
-        let symbol = IndexedSymbol {
-            range,
-            files: vec![IndexedAnchors {
-                path: path.clone(),
-                version: None,
-                hash: blake3::hash(b"old old"),
-                ranges: vec![range],
-                definitions: vec![],
-            }],
-        };
-        let docs = ide_workspace::Documents::new(
-            std::sync::Arc::new(ide_core::NullSink),
-            Box::new(|_: &Path, _: Option<&str>| LanguageId::plain_text()),
-        );
-        for (start, end, expected) in [
-            (0, 3, "native old"),
-            (0, 4, "nativeold"),
-            (1, 4, "onativeold"),
-            (1, 2, "onatived old"),
-            (1, 1, "onativeld old"),
-            (0, 0, "nativeindexed old"),
-            (3, 3, "indexednative old"),
-            (3, 4, "indexednativeold"),
-            (4, 7, "indexed native"),
-        ] {
-            let native =
-                TextEdit { range: Range::new(Pos::new(0, start), Pos::new(0, end)), new_text: "native".into() };
-            let mut renamed = Renamed {
-                edit: WorkspaceEdit {
-                    files: vec![FileEdit::Edit {
-                        path: path.clone().into(),
-                        version: None,
-                        edits: vec![native.clone()],
-                    }],
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            merge_indexed_rename(&mut renamed, &symbol, "indexed", &docs);
-            let edits: Vec<_> = renamed
-                .edit
-                .files
-                .iter()
-                .flat_map(|file| match file {
-                    FileEdit::Edit { edits, .. } => edits.clone(),
-                    _ => vec![],
-                })
-                .collect();
-            assert!(edits.contains(&native));
-            let mut text = ide_text::Document::new("old old");
-            text.apply_edits(&edits).unwrap();
-            assert_eq!(text.text(), expected, "native range {start}..{end}");
-        }
-    }
-
-    #[test]
-    fn a_plugin_action_with_data_and_no_edits_is_resolved_by_its_plugin() {
-        let action = |edits: Vec<(std::path::PathBuf, Vec<TextEdit>)>, data: Option<&str>| ide_plugin::CodeAction {
-            title: "Fix".into(),
-            kind: None,
-            preferred: false,
-            edits,
-            operations: Vec::new(),
-            open: None,
-            data: data.map(str::to_owned),
-            file_action: false,
-        };
-        let root = Path::new("/p");
-        let lazy = plugin_code_action("acme.x", root, action(Vec::new(), Some("ref")));
-        assert!(lazy.edit.is_none());
-        let r: PluginActionRef = serde_json::from_value(lazy.data.unwrap()).unwrap();
-        assert_eq!((r.plugin.as_str(), r.data.as_deref()), ("acme.x", Some("ref")));
-        // With edits, `data` is the plugin's business: applied as is.
-        let edit = TextEdit { range: Range::default(), new_text: "x".into() };
-        let eager = plugin_code_action("acme.x", root, action(vec![("/a".into(), vec![edit])], Some("ref")));
-        assert!(eager.edit.is_some() && eager.data.is_none());
-    }
-
-    #[test]
-    fn plugin_definitions_own_strings_and_join_the_server_elsewhere() {
-        let at = |path: &str, line: u32| Location {
-            path: path.into(),
-            range: Range::new(Pos::new(line, 0), Pos::new(line, 4)),
-            uri: None,
-        };
-        let paths = |found: IdeResult<Vec<Location>>| {
-            found.unwrap().into_iter().map(|l| l.path.to_string_lossy().into_owned()).collect::<Vec<_>>()
-        };
-        let xml = at("/p/src/main/resources/UserMapper.xml", 3);
-        let java = at("/p/src/main/java/UserMapper.java", 7);
-        let helper = at("/p/_ide_helper.php", 1);
-        let route = at("/p/routes/web.php", 2);
-        let guess = at("/p/app/helpers.php", 9);
-
-        assert_eq!(
-            paths(definition_targets(Ok(vec![java.clone(), helper.clone()]), vec![xml.clone()], false)),
-            ["/p/src/main/resources/UserMapper.xml", "/p/src/main/java/UserMapper.java"]
-        );
-        assert_eq!(
-            paths(definition_targets(Ok(vec![xml.clone(), java.clone()]), vec![xml.clone()], false)),
-            ["/p/src/main/resources/UserMapper.xml", "/p/src/main/java/UserMapper.java"]
-        );
-        assert_eq!(
-            paths(definition_targets(Ok(vec![guess.clone(), helper.clone()]), vec![route.clone()], true)),
-            ["/p/routes/web.php"]
-        );
-        assert_eq!(
-            paths(definition_targets(Err(ide_core::IdeError::unavailable("no server")), vec![route.clone()], false)),
-            ["/p/routes/web.php"]
-        );
-        assert_eq!(paths(definition_targets(Ok(vec![helper, guess]), Vec::new(), false)), ["/p/app/helpers.php"]);
-    }
-
-    #[test]
-    fn declaration_names_are_told_apart_from_uses() {
-        let syntax = std::sync::Arc::new(ide_language::Syntax::new());
-        let structure = ide_syntax::StructureService::new(std::sync::Arc::new(ide_language::SyntaxCache::new(syntax)));
-        let java = ide_core::LanguageId::new("java");
-        let text = "interface ShareMapper {\n    int batchCancel(List<Long> ids);\n}\nclass S { int f(ShareMapper m) { return m.batchCancel(null); } }\n";
-        let snap = ide_syntax::Snapshot::text(&java, text);
-        let cancel = ide_core::CancellationToken::new();
-        let at = |line, col| {
-            let pos = Pos::new(line, col);
-            is_declaration_name(&structure.node_at(&snap, Range::new(pos, pos), &cancel).unwrap().unwrap())
-        };
-        assert!(at(1, 10), "the mapper method's name");
-        assert!(at(0, 12), "the interface's name");
-        assert!(!at(3, 45), "a call of the method");
-        assert!(!at(1, 4), "its return type");
-    }
-
-    #[test]
-    fn positions_inside_string_literals_are_told_apart() {
-        let syntax = std::sync::Arc::new(ide_language::Syntax::new());
-        let structure = ide_syntax::StructureService::new(std::sync::Arc::new(ide_language::SyntaxCache::new(syntax)));
-        let php = ide_core::LanguageId::new("php");
-        let text = "<?php\nreturn to_route('users.show', $user);\necho \"Hi {$name}\";\n";
-        let snap = ide_syntax::Snapshot::text(&php, text);
-        assert!(string_at(&structure, &snap, Pos::new(1, 20)), "inside 'users.show'");
-        assert!(!string_at(&structure, &snap, Pos::new(1, 9)), "on to_route");
-        assert!(!string_at(&structure, &snap, Pos::new(1, 35)), "on $user");
-        assert!(!string_at(&structure, &snap, Pos::new(2, 12)), "on an interpolated variable");
-        let java = ide_core::LanguageId::new("java");
-        let text = "class A {\n    User find(long id) { return mapper.selectById(\"users\"); }\n}\n";
-        let snap = ide_syntax::Snapshot::text(&java, text);
-        assert!(!string_at(&structure, &snap, Pos::new(1, 9)), "on a method name");
-        assert!(string_at(&structure, &snap, Pos::new(1, 53)), "inside \"users\"");
-    }
-
-    #[test]
-    fn indexed_names_on_code_identifiers_are_told_apart_from_strings_and_comments() {
-        let syntax = std::sync::Arc::new(ide_language::Syntax::new());
-        let structure = ide_syntax::StructureService::new(std::sync::Arc::new(ide_language::SyntaxCache::new(syntax)));
-        let cancel = ide_core::CancellationToken::new();
-        let anchor = |text: &str, line: u32, name: &str| {
-            let col = text.lines().nth(line as usize).unwrap().find(name).unwrap() as u32;
-            Range::new(Pos::new(line, col), Pos::new(line, col + name.len() as u32))
-        };
-        for (language, text, name) in [
-            ("java", "class Order {}", "Order"),
-            ("kotlin", "class Order", "Order"),
-            ("typescript", "class Order {}", "Order"),
-            ("python", "class Order:\n    pass", "Order"),
-            ("go", "package app\ntype Order struct {}", "Order"),
-            ("rust", "struct Order {}", "Order"),
-            ("cpp", "class Order {};", "Order"),
-            ("go", "package app\nfunc f() { retry: goto retry }", "retry"),
-            ("ruby", "@order = 1", "@order"),
-            ("ruby", "@@order = 1", "@@order"),
-            ("ruby", "$order = 1", "$order"),
-            ("php", "<?php $order = 1;", "$order"),
-        ] {
-            let language = ide_core::LanguageId::new(language);
-            let snap = ide_syntax::Snapshot::text(&language, text);
-            let line = u32::from(text.starts_with("package"));
-            assert!(identifier_at(&structure, &snap, anchor(text, line, name), &cancel), "{language}: {name}");
-        }
-        for (language, text, name) in [
-            ("java", "class App { String route = \"orders.index\"; }", "orders.index"),
-            ("kotlin", "val route = \"orders.index\"", "orders.index"),
-            ("typescript", "const route = \"orders.index\";", "orders.index"),
-            ("python", "route = \"orders.index\"", "orders.index"),
-            ("go", "package app\nvar route = \"orders.index\"", "orders.index"),
-            ("rust", "const ROUTE: &str = \"orders.index\";", "orders.index"),
-            ("cpp", "const char* route = \"orders.index\";", "orders.index"),
-            ("json", "{\"orders.index\": \"orders.index\"}", "orders.index"),
-            ("yaml", "orders.index: orders.index", "orders.index"),
-            ("xml", "<select id=\"orders.index\" />", "id"),
-        ] {
-            let language = ide_core::LanguageId::new(language);
-            let snap = ide_syntax::Snapshot::text(&language, text);
-            let line = u32::from(text.starts_with("package"));
-            assert!(!identifier_at(&structure, &snap, anchor(text, line, name), &cancel), "{language}: {name}");
-        }
-        let php = ide_core::LanguageId::new("php");
-        let text = "<?php\nuse App\\Models\\Order;\nclass Order {}\n// Order is a model\n\
-                    return route('users.show', Order::query());\n";
-        let snap = ide_syntax::Snapshot::text(&php, text);
-        assert!(identifier_at(&structure, &snap, anchor(text, 1, "Order"), &cancel), "an imported class");
-        assert!(identifier_at(&structure, &snap, anchor(text, 2, "Order"), &cancel), "a class declaration");
-        assert!(identifier_at(&structure, &snap, anchor(text, 4, "Order"), &cancel), "a static call's class");
-        assert!(!identifier_at(&structure, &snap, anchor(text, 4, "users.show"), &cancel), "a route name");
-        assert!(!identifier_at(&structure, &snap, anchor(text, 3, "Order"), &cancel), "a comment");
-        let ruby = ide_core::LanguageId::new("ruby");
-        let text = "class Order\nend\nOrder.where(status: \"paid\")\n";
-        let snap = ide_syntax::Snapshot::text(&ruby, text);
-        assert!(identifier_at(&structure, &snap, anchor(text, 0, "Order"), &cancel), "a Ruby class name");
-        assert!(identifier_at(&structure, &snap, anchor(text, 2, "Order"), &cancel), "a Ruby constant reference");
-        assert!(!identifier_at(&structure, &snap, anchor(text, 2, "paid"), &cancel), "a Ruby string");
-        let xml = ide_core::LanguageId::new("xml");
-        let text = "<mapper>\n  <select id=\"selectById\">select 1</select>\n</mapper>\n";
-        let snap = ide_syntax::Snapshot::text(&xml, text);
-        assert!(!identifier_at(&structure, &snap, anchor(text, 1, "selectById"), &cancel), "a MyBatis statement id");
-        let idx = ide_core::LanguageId::new("idx");
-        let text = "def route\n";
-        let snap = ide_syntax::Snapshot::text(&idx, text);
-        assert!(!identifier_at(&structure, &snap, anchor(text, 0, "route"), &cancel), "a language without a grammar");
-    }
-
-    #[test]
-    fn generated_ide_helpers_give_way_to_real_declarations() {
-        let at = |path: &str| Location { path: path.into(), range: Range::default(), uri: None };
-        let paths =
-            |found: Vec<Location>| found.into_iter().map(|l| l.path.to_string_lossy().into_owned()).collect::<Vec<_>>();
-        let real = at("/app/app/Models/User.php");
-        let helper = at("/app/_ide_helper_models.php");
-        let meta = at("/app/.phpstorm.meta.php");
-        let vendor = at("/app/vendor/_laravel_idea/_ide_helper.php");
-        assert_eq!(
-            paths(without_generated_helpers(vec![helper.clone(), real.clone(), meta.clone(), vendor])),
-            ["/app/app/Models/User.php"]
-        );
-        assert_eq!(
-            paths(without_generated_helpers(vec![helper.clone(), meta.clone()])),
-            ["/app/_ide_helper_models.php", "/app/.phpstorm.meta.php"]
-        );
-        assert!(without_generated_helpers(Vec::new()).is_empty());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn plugins_file_actions_confine_content_writes_and_preserve_link_entries() {
-        use ide_core::FileEdit;
-        use ide_plugin::{CodeAction, FileOperation};
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("proj");
-        std::fs::create_dir(&root).unwrap();
-        let root = dunce::canonicalize(root).unwrap();
-        let outside = tmp.path().join("outside.txt");
-        std::fs::write(&outside, "unchanged").unwrap();
-        std::fs::write(root.join("target.txt"), "inside").unwrap();
-        for (name, target) in [
-            ("outside", outside.clone()),
-            ("dangling", tmp.path().join("missing.txt")),
-            ("inside", root.join("target.txt")),
-        ] {
-            std::os::unix::fs::symlink(target, root.join(name)).unwrap();
-        }
-        let action = |operations, edits| CodeAction {
-            title: "Update files".into(),
-            kind: None,
-            preferred: false,
-            edits,
-            operations,
-            open: Some(root.join("target.txt")),
-            data: None,
-            file_action: true,
-        };
-        for name in ["outside", "dangling"] {
-            let create = FileOperation::Create { path: root.join(name), text: "text".into(), overwrite: true };
-            assert!(plugin_file_edits(std::slice::from_ref(&root), &action(vec![create], Vec::new())).is_err());
-            let edits = vec![(root.join(name), vec![TextEdit { range: Range::default(), new_text: "text".into() }])];
-            assert!(plugin_file_edits(std::slice::from_ref(&root), &action(Vec::new(), edits)).is_err());
-        }
-        let create = FileOperation::Create { path: root.join("inside"), text: "text".into(), overwrite: true };
-        let (files, _) = plugin_file_edits(std::slice::from_ref(&root), &action(vec![create], Vec::new())).unwrap();
-        assert!(matches!(&files[0], FileEdit::Create { path, .. } if **path == root.join("target.txt")));
-        let operations = vec![
-            FileOperation::Rename { from: root.join("outside"), to: root.join("dangling") },
-            FileOperation::Delete { path: root.join("outside") },
-        ];
-        let (files, _) = plugin_file_edits(std::slice::from_ref(&root), &action(operations, Vec::new())).unwrap();
-        assert!(matches!(&files[0], FileEdit::Rename { from, to }
-            if **from == root.join("outside") && **to == root.join("dangling")));
-        assert!(matches!(&files[1], FileEdit::Delete { path, .. } if **path == root.join("outside")));
-        assert_eq!(std::fs::read_to_string(outside).unwrap(), "unchanged");
-    }
-
-    #[test]
-    fn a_plugin_action_maps_its_file_operations_before_its_edits_and_stays_in_the_project() {
-        use ide_core::FileEdit;
-        use ide_plugin::FileOperation;
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("proj");
-        std::fs::create_dir_all(&root).unwrap();
-        let root = dunce::canonicalize(&root).unwrap();
-        let action = |operations: Vec<FileOperation>| ide_plugin::CodeAction {
-            title: "Create view".into(),
-            kind: Some("quickfix".into()),
-            preferred: false,
-            edits: vec![(root.join("a.txt"), vec![TextEdit { range: Range::default(), new_text: "x".into() }])],
-            operations,
-            open: Some(root.join("views/home.html")),
-            data: None,
-            file_action: true,
-        };
-
-        let created = plugin_code_action(
-            "acme.x",
-            &root,
-            action(vec![
-                FileOperation::Create { path: "views/home.html".into(), text: "<h1/>".into(), overwrite: false },
-                FileOperation::Rename { from: root.join("old.txt"), to: root.join("new.txt") },
-                FileOperation::Delete { path: root.join("gone.txt") },
-            ]),
-        );
-        assert_eq!(created.disabled_reason, None);
-        let files = created.edit.unwrap().files;
-        let home = root.join("views/home.html");
-        assert!(matches!(&files[0], FileEdit::Create { path, overwrite: false } if **path == home));
-        assert!(
-            matches!(&files[1], FileEdit::Edit { path, edits, .. } if **path == home && edits[0].new_text == "<h1/>")
-        );
-        assert!(matches!(&files[2], FileEdit::Rename { to, .. } if **to == root.join("new.txt")));
-        assert!(matches!(&files[3], FileEdit::Delete { recursive: false, .. }));
-        assert!(matches!(&files[4], FileEdit::Edit { path, .. } if **path == root.join("a.txt")));
-        let r: PluginActionRef = serde_json::from_value(created.data.unwrap()).unwrap();
-        assert_eq!(r.data, None);
-        assert!(r.file, "resolved by the file-actions export");
-        let opened = r.open.unwrap().to_path_buf();
-        assert!(opened.components().eq(dunce::simplified(&home).components()), "{opened:?}");
-
-        let outside = tmp.path().join("evil.txt");
-        let mut open_outside = action(Vec::new());
-        open_outside.open = Some(outside.clone());
-        assert!(plugin_code_action("acme.x", &root, open_outside).disabled_reason.is_some());
-        let mut edit_outside = action(vec![FileOperation::Delete { path: root.join("gone.txt") }]);
-        edit_outside.edits.push((outside, Vec::new()));
-        assert!(plugin_code_action("acme.x", &root, edit_outside).disabled_reason.is_some());
-        let mut edit_created =
-            action(vec![FileOperation::Create { path: root.join("n.txt"), text: "x".into(), overwrite: false }]);
-        edit_created.edits = vec![(root.join("n.txt"), Vec::new())];
-        assert!(plugin_code_action("acme.x", &root, edit_created).disabled_reason.is_some());
-
-        for outside in [tmp.path().join("evil.txt"), "../evil.txt".into()] {
-            for operation in [
-                FileOperation::Create { path: outside.clone(), text: String::new(), overwrite: false },
-                FileOperation::Rename { from: root.join("old.txt"), to: outside.clone() },
-                FileOperation::Delete { path: outside.clone() },
-            ] {
-                let rejected = plugin_code_action("acme.x", &root, action(vec![operation]));
-                assert!(rejected.disabled_reason.is_some_and(|r| r.contains("outside the project root")));
-                assert!(rejected.edit.unwrap().files.is_empty());
-            }
-        }
-
-        // `data` and nothing to apply: the file-actions export computes it when picked.
-        let mut lazy = action(Vec::new());
-        (lazy.edits, lazy.open, lazy.data) = (Vec::new(), None, Some("ref".into()));
-        let lazy = plugin_code_action("acme.x", &root, lazy);
-        assert!(lazy.edit.is_none());
-        let r: PluginActionRef = serde_json::from_value(lazy.data.unwrap()).unwrap();
-        assert_eq!((r.data.as_deref(), r.file), (Some("ref"), true));
-    }
-
-    /// Advisory #4b: an action carrying only text edits (no file operation, no `open`) must still
-    /// be confined to the project root and kept off git's own files. A plugin needs no grant to
-    /// offer a quick fix, so this is decided here.
-    #[test]
-    fn a_plugin_edits_only_action_stays_in_the_project_and_off_git() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("proj");
-        std::fs::create_dir_all(root.join(".git")).unwrap();
-        std::fs::write(root.join(".git/config"), "[core]\n").unwrap();
-        std::fs::write(root.join("a.txt"), "a").unwrap();
-        let root = dunce::canonicalize(&root).unwrap();
-        let edits_only = |path: std::path::PathBuf| ide_plugin::CodeAction {
-            title: "Add import".into(),
-            kind: Some("quickfix".into()),
-            preferred: false,
-            edits: vec![(path, vec![TextEdit { range: Range::default(), new_text: "x".into() }])],
-            operations: Vec::new(),
-            open: None,
-            data: None,
-            file_action: false,
-        };
-        // In the project root: allowed.
-        assert_eq!(plugin_code_action("acme.x", &root, edits_only(root.join("a.txt"))).disabled_reason, None);
-        // Outside the root: disabled (previously an edits-only action was not confined).
-        let outside = plugin_code_action("acme.x", &root, edits_only(tmp.path().join("evil.txt")));
-        assert!(
-            outside.disabled_reason.as_deref().is_some_and(|r| r.contains("outside the project root")),
-            "{outside:?}"
-        );
-        assert!(outside.edit.unwrap().files.is_empty());
-        // Into .git: disabled.
-        let git = plugin_code_action("acme.x", &root, edits_only(root.join(".git/config")));
-        assert!(git.disabled_reason.as_deref().is_some_and(|r| r.contains("git's own files")), "{git:?}");
-    }
-
-    /// A project window group's files live in its members, outside the container root: a quick
-    /// fix reaches them, and their `.git` stays out of reach.
-    #[test]
-    fn a_plugin_action_reaches_the_content_roots_but_not_their_git() {
-        use ide_plugin::FileOperation::Create;
-        let tmp = tempfile::tempdir().unwrap();
-        for dir in ["group/.openidea", "member/.git", "member/src", "elsewhere"] {
-            std::fs::create_dir_all(tmp.path().join(dir)).unwrap();
-        }
-        let base = dunce::canonicalize(tmp.path()).unwrap();
-        std::fs::write(base.join("member/src/a.txt"), "a").unwrap();
-        std::fs::write(base.join("member/.git/config"), "[core]\n").unwrap();
-        let roots = [base.join("group"), base.join("member")];
-        let action =
-            |edits: Vec<std::path::PathBuf>, operations: Vec<ide_plugin::FileOperation>| ide_plugin::CodeAction {
-                title: "Fix".into(),
-                kind: Some("quickfix".into()),
-                preferred: false,
-                edits: edits
-                    .into_iter()
-                    .map(|path| (path, vec![TextEdit { range: Range::default(), new_text: "x".into() }]))
-                    .collect(),
-                operations,
-                open: None,
-                data: None,
-                file_action: false,
-            };
-        let offer = |a| plugin_code_action_in("acme.x", &roots, a);
-        assert_eq!(offer(action(vec![base.join("member/src/a.txt")], Vec::new())).disabled_reason, None);
-        let created = Create { path: base.join("member/src/b.txt"), text: String::new(), overwrite: false };
-        assert_eq!(offer(action(Vec::new(), vec![created])).disabled_reason, None);
-        for refused in [base.join("member/.git/config"), base.join("elsewhere/c.txt")] {
-            let offered = offer(action(vec![refused.clone()], Vec::new()));
-            assert!(offered.disabled_reason.is_some(), "{refused:?}: {offered:?}");
-            assert!(offered.edit.unwrap().files.is_empty());
-        }
-        let hook = Create { path: base.join("member/.git/hooks/pre-commit"), text: "x".into(), overwrite: false };
-        assert!(offer(action(Vec::new(), vec![hook])).disabled_reason.is_some());
-    }
-
-    /// Advisory #4b: a quick fix's file operations and its `open` are held to the same rule as its
-    /// edits, under every name that reaches git's own files.
-    #[test]
-    fn a_plugin_action_cannot_change_or_open_git_files() {
-        use ide_plugin::FileOperation::{Create, Delete, Rename};
-        let tmp = tempfile::tempdir().unwrap();
-        for dir in ["proj/.git/hooks", "worktree"] {
-            std::fs::create_dir_all(tmp.path().join(dir)).unwrap();
-        }
-        let root = dunce::canonicalize(tmp.path().join("proj")).unwrap();
-        let worktree = dunce::canonicalize(tmp.path().join("worktree")).unwrap();
-        std::fs::write(
-            root.join(".git/config"),
-            "[core]
-",
-        )
-        .unwrap();
-        std::fs::write(root.join("a.txt"), "a").unwrap();
-        std::fs::write(
-            worktree.join(".git"),
-            "gitdir: elsewhere
-",
-        )
-        .unwrap();
-        std::fs::write(tmp.path().join("profile.txt"), "outside").unwrap();
-        let action =
-            |edits: Vec<std::path::PathBuf>, operations: Vec<ide_plugin::FileOperation>| ide_plugin::CodeAction {
-                title: "Add import".into(),
-                kind: Some("quickfix".into()),
-                preferred: false,
-                edits: edits
-                    .into_iter()
-                    .map(|path| (path, vec![TextEdit { range: Range::default(), new_text: "x".into() }]))
-                    .collect(),
-                operations,
-                open: None,
-                data: None,
-                file_action: false,
-            };
-        let refused = |root: &Path, action: ide_plugin::CodeAction, why: &str| {
-            let offered = plugin_code_action("acme.x", root, action);
-            assert!(offered.disabled_reason.as_deref().is_some_and(|r| r.contains(why)), "{offered:?}");
-            assert!(offered.edit.unwrap().files.is_empty());
-        };
-
-        for git in [root.join(".git/config"), root.join(".GIT/config"), ".git/hooks/pre-commit".into()] {
-            refused(&root, action(vec![git], Vec::new()), "git's own files");
-        }
-        for operation in [
-            Create {
-                path: root.join(".git/hooks/pre-commit"),
-                text: "#!/bin/sh
-"
-                .into(),
-                overwrite: false,
-            },
-            Rename { from: root.join("a.txt"), to: root.join(".git/config") },
-            Rename { from: root.join(".git/config"), to: root.join("b.txt") },
-            Delete { path: root.join(".git/config") },
-        ] {
-            refused(&root, action(Vec::new(), vec![operation]), "git's own files");
-        }
-        // Opening a file hands its text to the plugin's providers.
-        let opens =
-            |path: std::path::PathBuf| ide_plugin::CodeAction { open: Some(path), ..action(Vec::new(), Vec::new()) };
-        refused(&root, opens(root.join(".git/config")), "git's own files");
-        // An edit lands in the file a link leads to, and `open` shows that file: both are judged by it.
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(tmp.path().join("profile.txt"), root.join("link.txt")).unwrap();
-            std::os::unix::fs::symlink(root.join(".git/config"), root.join("alias")).unwrap();
-            refused(&root, action(vec![root.join("link.txt")], Vec::new()), "outside the project root");
-            refused(&root, action(vec![root.join("alias")], Vec::new()), "git's own files");
-            refused(&root, opens(root.join("link.txt")), "outside the project root");
-            refused(&root, opens(root.join("alias")), "git's own files");
-        }
-        // A linked worktree's `.git` file, under the short name Windows opens it by as well.
-        if cfg!(windows) && worktree.join("GIT~1").exists() {
-            for operation in [
-                Delete { path: worktree.join("GIT~1") },
-                Create {
-                    path: worktree.join("GIT~1"),
-                    text: "gitdir: other
-"
-                    .into(),
-                    overwrite: true,
-                },
-            ] {
-                refused(&worktree, action(Vec::new(), vec![operation]), "git's own files");
-            }
-            refused(&worktree, action(vec![worktree.join("GIT~1")], Vec::new()), "git's own files");
-            refused(&worktree, opens(worktree.join("GIT~1")), "git's own files");
-        } else {
-            eprintln!("short name not tried: this volume keeps none");
-        }
-    }
-
-    #[test]
-    fn every_completion_kind_the_plugin_api_documents_is_understood() {
-        let wit = include_str!("../../../../wit/providers.wit");
-        let doc: String = wit
-            .lines()
-            .map(|l| l.trim().trim_start_matches("///").trim())
-            .skip_while(|l| !l.starts_with("Icon and sort group:"))
-            .take_while(|l| !l.starts_with("kind:"))
-            .collect::<Vec<_>>()
-            .join(" ");
-        let list = doc.strip_prefix("Icon and sort group:").unwrap().split(". Unknown").next().unwrap();
-        let list = list.replace(" or ", ", ");
-        let kinds: Vec<&str> = list.split(',').map(str::trim).filter(|k| !k.is_empty()).collect();
-        assert_eq!(kinds.len(), 25, "{kinds:?}");
-        for k in kinds {
-            assert!(plugin_completion_kind(k).is_some(), "{k:?}");
-        }
-        assert_eq!(plugin_completion_kind("nonsense"), None);
     }
 }
 
@@ -4366,12 +2257,6 @@ ide_command::domain!(
     lsp_type_hierarchy,
     lsp_virtual_document,
     lsp_workspace_symbols,
-    plugin_color_presentations,
-    plugin_formatters,
-    plugin_language_visuals,
-    plugin_gutter_actions,
-    plugin_line_marker_languages,
-    plugin_line_markers,
     prepare_workspace_edit,
     redo_workspace_edit,
     undo_workspace_edit,

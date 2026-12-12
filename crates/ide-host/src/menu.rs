@@ -166,8 +166,6 @@ pub const DYNAMIC_TOOL_WINDOWS: &str = "toolWindows";
 pub const DYNAMIC_LAYOUTS: &str = "toolWindowLayouts";
 /// View › Appearance › Status Bar Widgets: every titled widget with its check mark.
 pub const DYNAMIC_STATUS_BAR_WIDGETS: &str = "statusBarWidgets";
-/// Tools › entries of plugins (`[[contributes.menus]] menu = "tools"`).
-pub const DYNAMIC_PLUGIN_TOOLS: &str = "pluginTools";
 /// Build › Flutter: the Flutter build actions, filled only in Flutter projects. Shown as a submenu
 /// first in Build (the Flutter plugin's anchor) when it has items, nothing otherwise.
 pub const DYNAMIC_FLUTTER_BUILD: &str = "flutterBuild";
@@ -877,7 +875,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
         ),
         SEP,
         act("vim.toggle", "Vim"),
-        Entry::Dynamic(DYNAMIC_PLUGIN_TOOLS),
     ];
     if !mac {
         tools.extend([

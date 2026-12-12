@@ -396,34 +396,6 @@ export function textEditorWrapperFor(
 }
 
 /**
- * Panels at the right edge of every editor group (a plugin's minimap). Each group mounts one
- * instance and keeps it while it switches tabs (a frame inside would reload if it moved);
- * `tabId` is the group's text editor tab, or null while it shows anything else (the panel is
- * hidden then, still mounted).
- */
-export interface EditorGroupPanelContribution {
-  id: string;
-  /** Pixels. */
-  width: number;
-  component: ComponentType<{ paneId: string; tabId: string | null }>;
-}
-
-export const useEditorGroupPanels = create<{ panels: Map<string, EditorGroupPanelContribution> }>(() => ({
-  panels: new Map(),
-}));
-
-export function registerEditorGroupPanel(p: EditorGroupPanelContribution): () => void {
-  useEditorGroupPanels.setState((s) => ({ panels: new Map(s.panels).set(p.id, p) }));
-  return () =>
-    useEditorGroupPanels.setState((s) => {
-      if (s.panels.get(p.id) !== p) return s;
-      const panels = new Map(s.panels);
-      panels.delete(p.id);
-      return { panels };
-    });
-}
-
-/**
  * Spread on an element that handles files dropped from the OS itself (copy into
  * a folder, attach to a prompt); the window-wide drop (open in the editor)
  * leaves drops over it alone.
@@ -722,16 +694,6 @@ export function registerEditorBanner(banner: EditorBannerContribution): () => vo
     });
 }
 
-// File templates contributed by plugins, consumed by the templates feature.
-export const useContributedFileTemplates = create<{ templates: import("@/platform/fileTemplates").FileTemplate[] }>(
-  () => ({ templates: [] }),
-);
-
-export function addContributedFileTemplate(t: import("@/platform/fileTemplates").FileTemplate): () => void {
-  useContributedFileTemplates.setState((s) => ({ templates: [...s.templates.filter((x) => x.id !== t.id), t] }));
-  return () => useContributedFileTemplates.setState((s) => ({ templates: s.templates.filter((x) => x !== t) }));
-}
-
 /**
  * Flush contributed document indexes before workspace usages or refactoring. A refactoring
  * refuses (throws) while an index is incomplete; usages go ahead and resolve `false`, so the
@@ -749,19 +711,4 @@ export function registerDocumentIndexSync(sync: DocumentIndexSync): () => void {
 export async function synchronizeDocumentIndexes(path: string, purpose: DocumentIndexPurpose): Promise<boolean> {
   const complete = await Promise.all([...documentIndexSync].map((sync) => sync(path, purpose)));
   return complete.every((c) => c !== false);
-}
-
-/** Read-only named snippets supplied by plugins. */
-export interface ContributedSnippet {
-  id: string;
-  pluginName: string;
-  language: string;
-  prefixes: string[];
-  body: string;
-  description: string;
-}
-export const useContributedSnippets = create<{ snippets: ContributedSnippet[] }>(() => ({ snippets: [] }));
-export function addContributedSnippets(snippets: ContributedSnippet[]): () => void {
-  useContributedSnippets.setState((s) => ({ snippets: [...s.snippets, ...snippets] }));
-  return () => useContributedSnippets.setState((s) => ({ snippets: s.snippets.filter((x) => !snippets.includes(x)) }));
 }

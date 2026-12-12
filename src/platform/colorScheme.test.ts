@@ -1,24 +1,17 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ATTRIBUTES,
   CLEAR_COLOR,
   SCHEMES,
-  effectiveScheme,
   inheritChain,
-  isEditorPalette,
-  listSchemes,
   _setSchemeSource,
   overrideDeclarations,
   resolvedAttribute,
-  resolvedSchemeTokens,
   schemeAfterThemeChange,
   schemeCss,
-  schemeKind,
   schemeTokens,
 } from "./colorScheme";
-import { addContributedScheme, contributedScheme, pluginSchemeRef, useContributedSchemes } from "./themes";
-import { exportIcls } from "./icls";
 import { fontWeightVars, validateEditorExtras } from "./editorSettings";
 import type { Settings } from "./ipc";
 import { useProject } from "./project";
@@ -417,21 +410,6 @@ describe("color schemes", () => {
     });
   });
 
-  it("resolves a followed plugin theme's tokens under the user's overrides", () => {
-    // A plugin theme with italic comments: the attribute shows italic, so clearing it saves an override.
-    const theme = { "--syn-comment": "#5c6370", "--syn-comment-style": "italic", "--syn-doc-comment": "#98c379" };
-    expect(resolvedAttribute("dark", "lineComment", {}, false, theme)).toMatchObject({
-      foreground: "#5c6370",
-      italic: true,
-    });
-    expect(resolvedAttribute("dark", "go.lineComment", {}, false, theme)).toMatchObject({ italic: true });
-    expect(resolvedAttribute("dark", "docComment", {}, false, theme).foreground).toBe("#98c379");
-    const tokens = resolvedSchemeTokens("dark", {}, false, { lineComment: { italic: false } }, theme);
-    expect(tokens.get("--syn-comment")).toBe("#5c6370");
-    expect(tokens.get("--syn-comment-style")).toBe("normal");
-    expect(tokens.get("--syn-comment-italic")).toBe("normal");
-  });
-
   it("resolves package references from the editor foreground and emits their overrides", () => {
     for (const theme of ["light", "dark", "dark-hc"] as const) {
       expect(resolvedAttribute(theme, "packageReference").foreground).toBe(schemeTokens(theme).get("--fg-editor"));
@@ -568,40 +546,6 @@ describe("color schemes", () => {
       expect(schemeCss("dark", undefined, root)).toContain("--syn-keyword: #cf8e6d !important");
     } finally {
       delete root.dataset.redGreen;
-    }
-  });
-
-  it("applies an explicit scheme over a plugin theme of the same base", () => {
-    const root = document.documentElement;
-    root.dataset.theme = "dark";
-    root.dataset.pluginTheme = "theme-one/one-dark";
-    try {
-      // "Theme default" keeps the plugin theme's own editor colours.
-      expect(schemeCss("theme-default", undefined, root)).toBe("");
-      expect(schemeCss("dark", undefined, root)).toContain("--syn-keyword: #cf8e6d !important");
-      delete root.dataset.pluginTheme;
-      expect(schemeCss("dark", undefined, root)).toBe("");
-    } finally {
-      delete root.dataset.pluginTheme;
-    }
-  });
-
-  it("re-applies the scheme when a plugin theme of the same base is selected", async () => {
-    const root = document.documentElement;
-    root.dataset.theme = "dark";
-    const previous = useProject.getState().settings;
-    useProject.setState({ settings: { editor: { colorScheme: "dark" } } as unknown as Settings });
-    const dispose = installColorScheme();
-    const sheet = () => document.getElementById("openidea-editor-color-scheme")?.textContent ?? "";
-    try {
-      expect(sheet()).toBe("");
-      root.dataset.pluginTheme = "theme-one/one-dark";
-      await Promise.resolve();
-      expect(sheet()).toContain("--syn-keyword: #cf8e6d !important");
-    } finally {
-      dispose();
-      delete root.dataset.pluginTheme;
-      useProject.setState({ settings: previous });
     }
   });
 
@@ -751,68 +695,5 @@ describe("color schemes", () => {
     expect(resolvedAttribute("dark", "deprecated")).toMatchObject({ effect: "strikeout", effectColor: "#8c8f95" });
     expect(resolvedAttribute("dark", "deprecated").foreground).toBeUndefined();
     expect(resolvedAttribute("dark", "error")).toMatchObject({ effect: "wave", bold: false, italic: false });
-  });
-});
-
-describe("theme plugin schemes", () => {
-  beforeAll(() => _setSchemeSource(readFileSync("src/styles/tokens.css", "utf8")));
-  const ref = pluginSchemeRef("mi.ayu", "ayu-dark");
-  const scheme = {
-    id: ref,
-    label: "Ayu Dark",
-    kind: "dark" as const,
-    origin: "Ayu",
-    tokens: { "--syn-keyword": "#ff8f40", "--bg-island": "#10141c", "--bg-app": "#0d1017" },
-  };
-  afterEach(() => useContributedSchemes.setState({ schemes: [] }));
-
-  it("offers a theme's editor colours, not its interface colours", () => {
-    expect(isEditorPalette({ "--syn-keyword": "#fff" })).toBe(true);
-    expect(isEditorPalette({ "--bg-app": "#fff" })).toBe(false);
-    addContributedScheme(scheme);
-    expect(contributedScheme(ref)?.kind).toBe("dark");
-    expect(listSchemes({})).toContainEqual(expect.objectContaining({ id: ref, name: "Ayu Dark", pluginId: "mi.ayu" }));
-    useContributedSchemes.setState({ schemes: [] });
-    expect(contributedScheme(ref)).toBeUndefined();
-    expect(listSchemes({}).some((s) => s.id === ref)).toBe(false);
-  });
-
-  it("paints the editor under another theme, keeping the interface theme", () => {
-    const root = document.documentElement;
-    root.dataset.theme = "light";
-    addContributedScheme(scheme);
-    try {
-      expect(effectiveScheme(ref, root)).toBe(ref);
-      expect(schemeKind(ref)).toBe("dark");
-      const css = schemeCss(ref, undefined, root);
-      expect(css).toContain("--syn-keyword: #ff8f40 !important");
-      // The theme's island gives the editor background, as when the theme itself is selected.
-      expect(css).toContain("--bg-editor: #10141c !important");
-      expect(css).not.toContain("--bg-app");
-      // Overrides still layer over the scheme's own colours.
-      expect(schemeCss(ref, { [ref]: { keyword: { foreground: "#112233" } } }, root)).toContain(
-        "--syn-keyword: #112233 !important",
-      );
-      expect(resolvedAttribute(ref, "keyword").foreground).toBe("#ff8f40");
-      expect(exportIcls(ref, {})).toContain("ff8f40");
-    } finally {
-      delete root.dataset.theme;
-    }
-  });
-
-  it("falls back to the theme's scheme while the plugin is off", () => {
-    const root = document.documentElement;
-    root.dataset.theme = "light";
-    try {
-      expect(effectiveScheme(ref, root)).toBe("light");
-      expect(schemeKind(ref)).toBeNull();
-      expect(schemeCss(ref, undefined, root)).toBe("");
-      addContributedScheme(scheme);
-      // Like any explicit scheme: kept under the same kind, given up when the theme's kind changes.
-      expect(schemeAfterThemeChange(ref, "dark")).toBeNull();
-      expect(schemeAfterThemeChange(ref, "light")).toBe("theme-default");
-    } finally {
-      delete root.dataset.theme;
-    }
   });
 });

@@ -2,7 +2,6 @@ import type { ComponentType } from "react";
 import { installLocaleSync } from "./features/app/locale";
 import { activateSettingsPages as databasePages } from "./features/database/settingsPages";
 import { activateSettingsPages as githubPages } from "./features/github/settingsPages";
-import { activateSettingsPages as pluginsPages } from "./features/plugins/settingsPages";
 import { activate as projectTrust } from "./features/project-trust";
 import { activateSettingsWindow } from "./features/settings/settingsWindow";
 import { SettingsWindow } from "./features/settings/window/SettingsWindow";
@@ -36,7 +35,6 @@ export function bootSettingsWindow(parent: string): ComponentType {
     ["settings", () => activateSettingsWindow(parent)],
     ["templates", templatesPages],
     ["todo", todoPages],
-    ["plugins", pluginsPages],
     ["tools", toolsPages],
     ["terminal", embeddedTerminal],
     ["vim", vimPages],

@@ -28,7 +28,6 @@ import { workflowSettings } from "@/platform/workflowSettings";
 import {
   maybeEditorService,
   notifications,
-  notifyJavaClassesRedefined,
   onBuildCompleted,
   type BuildCompletedEvent,
 } from "@/workbench/contributions";
@@ -398,14 +397,6 @@ export async function reloadChangedClasses(
         body: "Compilation failed: fix the errors and reload again.",
       });
       return;
-    }
-    for (const { session, classes, error } of outcomes) {
-      notifyJavaClassesRedefined({
-        session: String(session.id),
-        config: session.runConfig?.id ?? null,
-        classes,
-        error,
-      });
     }
     const affected = obsolete.flatMap((id) => useDebug.getState().sessions[id] ?? []);
     const m = hotSwapMessage(

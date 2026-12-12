@@ -1,11 +1,12 @@
-import type { ApplyCommitOptions, ApplyCommitReview, CommitSelection, StagedTextEdit, TextEdit } from "@/bindings";
+import type { ApplyCommitOptions, ApplyCommitReview, StagedTextEdit, TextEdit } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { notifications } from "@/workbench/contributions";
 import { ask } from "@/workbench/messages";
 import { CommitCheckSummary } from "./CommitCheckSummary";
 import { prepareSnapshotModifications, runCommitChecks, syncCommitEdits } from "./commitChecks";
-import { contributedCheckProblems, draftRevision } from "./commitSelection";
+import { draftRevision } from "./commitSelection";
 import { baseName, stripSlash } from "./model";
 import { errorMessage, logConsole, runOp } from "./ops";
 import { refreshNow, useVcs } from "./store";
@@ -106,10 +107,7 @@ export async function checkReviewedApply(
   const result = await runOp(
     "Run Commit Checks",
     async () => {
-      const checked = await runCommitChecks(staged, false, async () => selection, { root, status: staged });
-      if (checked.blocked || !isCurrent()) return checked;
-      const problems = await contributedCheckProblems(selection);
-      return { problems: [...checked.problems, ...problems], blocked: problems.length > 0 };
+      return runCommitChecks(staged, false, async () => selection, { root, status: staged });
     },
     { refresh: false, onError: (_message, error) => error instanceof DOMException && error.name === "AbortError" },
   );

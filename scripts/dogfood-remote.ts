@@ -33,9 +33,6 @@ const WORKSPACE_SYNC_PATHS = [
   "generators",
   "languages",
   "java",
-  "plugins",
-  "sdk",
-  "wit",
   "src",
 ] as const;
 
@@ -836,8 +833,6 @@ function runSshInteractive(sshArgs: readonly string[], remoteScript: string, rem
 export function workspaceTarArgs(): string[] {
   // Never pass bare `--exclude=target`: BSD/GNU tar matches nested source folders like `crates/ide-ssh/src/target`.
   return [
-    "--exclude=plugins/target",
-    "--exclude=sdk/target",
     "--exclude=src-tauri/target",
     "--exclude=.DS_Store",
     "--exclude=*.tsbuildinfo",

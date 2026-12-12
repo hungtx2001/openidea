@@ -289,7 +289,6 @@ export interface EndpointEntry {
   method: string;
   framework?: string;
   handler?: string;
-  pluginId?: string;
   /** Class-level and method-level mapping joined; `{var}` kept. */
   url: string;
   controller: string;

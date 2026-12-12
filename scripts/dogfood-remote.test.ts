@@ -218,7 +218,7 @@ describe("dogfood:remote", () => {
   it("anchors tar Cargo target exclusions so nested source folders like crates/ide-ssh/src/target stay included", () => {
     const args = workspaceTarArgs();
     expect(args).not.toContain("--exclude=target");
-    expect(args).toContain("--exclude=plugins/target");
+    expect(args).toContain("--exclude=src-tauri/target");
     expect(args).toContain("crates");
     expect(args).toContain("generators");
   });

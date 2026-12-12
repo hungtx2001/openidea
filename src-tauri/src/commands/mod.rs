@@ -23,7 +23,6 @@ pub mod lsp;
 pub mod nav;
 pub mod notification;
 pub mod perf;
-pub mod plugin;
 pub mod profiler;
 pub mod ssh;
 pub mod vcs;
@@ -46,7 +45,6 @@ use app::{
     project_workspace_member_set, project_workspace_members, settings_get, settings_removed_theme, settings_set,
 };
 use doc::doc_edit;
-use plugin::plugin_event_kinds;
 use workspace::{workspace_attach, workspace_update};
 
 /// A Tauri channel as the shared implementation's streaming argument.
@@ -67,7 +65,6 @@ macro_rules! adapter {
     (@fn [$($p:tt)*] $name:ident) => { $($p)*::$name };
     (@val $w:ident (inj host)) => { &tauri::Manager::state::<$crate::state::AppState>(&$w).host };
     (@val $w:ident (inj window)) => { $w.label() };
-    (@val $w:ident (inj plugins)) => { &tauri::Manager::state::<$crate::state::AppState>(&$w).plugins };
     (@val $w:ident (arg plain $x:ident)) => { $x };
     (@val $w:ident (arg channel $x:ident)) => { $crate::commands::sender($x) };
     (@command [$($p:tt)*] $name:ident $m:ident) => {
@@ -206,7 +203,6 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop nav;
         desktop notification;
         desktop perf;
-        desktop plugin;
         desktop profiler;
         desktop remote_dev;
         desktop ssh;
@@ -261,16 +257,6 @@ mod tests {
     fn restricted_mode_allows_clipboard_reads() {
         for name in ["clipboard_text", "clipboard_image", "clipboard_file_list"] {
             assert_eq!(super::trust_of(name), Some(super::TrustClass::Always), "{name}");
-        }
-    }
-
-    /// A plugin's settings page shows whether its secrets are stored in a window with no
-    /// project too (the welcome and clone windows). Reading the flag and storing a value
-    /// touch no project, so they are allowed there and still gated once a project is open.
-    #[test]
-    fn plugin_secrets_are_reachable_without_a_project() {
-        for name in ["plugin_secrets", "plugin_set_secret"] {
-            assert_eq!(super::trust_of(name), Some(super::TrustClass::OutsideRestricted), "{name}");
         }
     }
 

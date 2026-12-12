@@ -3,12 +3,11 @@
  * SSH, in a Docker / Compose container or in a WSL distribution. Labels, the debug and executor guards,
  * and the connection remedies of `runStart`.
  */
-import { withRunTarget } from "@/platform/runTargetSelection";
-import { useRunTargets, runTargets as allRunTargets, type RuntimeRunTarget } from "@/platform/pluginRunTargets";
+import { useRunTargets, withRunTarget } from "@/platform/runTargetSelection";
 import { executeAction } from "@/platform/actions";
 import { tx, txTemplate } from "@/platform/i18n";
 import { call, commands, IpcError, type RunConfig } from "@/platform/ipc";
-import { inContainer, type SshConfigValid } from "@/platform/remoteSettings";
+import { inContainer, type RunTargetValid, type SshConfigValid } from "@/platform/remoteSettings";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
@@ -17,15 +16,15 @@ import { promptSecret } from "./dialogs";
 /** The run target `config` runs on; undefined when it runs locally or the target is gone. */
 export function targetOf(
   config: Pick<RunConfig, "target">,
-  targets: readonly RuntimeRunTarget[] = allRunTargets(),
-): RuntimeRunTarget | undefined {
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
+): RunTargetValid | undefined {
   return config.target ? targets.find((t) => t.id === config.target) : undefined;
 }
 
 /** Display name of the target `config` runs on (its id when missing); null when local. */
 export function targetName(
   config: Pick<RunConfig, "target">,
-  targets: readonly RuntimeRunTarget[] = allRunTargets(),
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
 ): string | null {
   if ("command" in config) config = withRunTarget(config as RunConfig);
   if (!config.target) return null;
@@ -36,7 +35,7 @@ export function targetName(
 /** `name @ target` for configurations on a run target, else the name. */
 export function remoteLabel(
   config: Pick<RunConfig, "name" | "target">,
-  targets: readonly RuntimeRunTarget[] = allRunTargets(),
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
 ): string {
   const t = targetName(config, targets);
   return t ? `${config.name} @ ${t}` : config.name;
@@ -61,7 +60,7 @@ export function withTarget(config: RunConfig, target: string): RunConfig {
  */
 export function containerTarget(
   config: RunConfig | null | undefined,
-  targets: readonly RuntimeRunTarget[] = allRunTargets(),
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
 ): string | null {
   if (!config) return null;
   const target = targetOf(withRunTarget(config), targets);
@@ -74,7 +73,10 @@ export function containerTarget(
  * SSH, Docker or Compose target, or a PHP one in a Docker or Compose target: debugged there
  * (`debugOnTarget`).
  */
-export function targetDebuggable(config: RunConfig, targets: readonly RuntimeRunTarget[] = allRunTargets()): boolean {
+export function targetDebuggable(
+  config: RunConfig,
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
+): boolean {
   config = withRunTarget(config);
   const target = targetOf(config, targets);
   if (!target) return false;
@@ -91,7 +93,10 @@ export function targetDebuggable(config: RunConfig, targets: readonly RuntimeRun
  * Debugging on run targets is supported for Python, Node.js and Go on SSH and container targets: tells
  * so (offering Run) and returns true when `config` can't be debugged where it runs.
  */
-export function remoteDebugBlocked(config: RunConfig, targets: readonly RuntimeRunTarget[] = allRunTargets()): boolean {
+export function remoteDebugBlocked(
+  config: RunConfig,
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
+): boolean {
   config = withRunTarget(config);
   if (!config.target || targetDebuggable(config, targets)) return false;
   const target = targetName(config, targets) ?? config.target;
@@ -123,7 +128,7 @@ export function remoteDebugBlocked(config: RunConfig, targets: readonly RuntimeR
  */
 export function containerExecutorBlocked(
   config: RunConfig,
-  targets: readonly RuntimeRunTarget[] = allRunTargets(),
+  targets: readonly RunTargetValid[] = workflowSettings().runTargets,
 ): boolean {
   const target = targetOf(config, targets);
   if (!target || !(inContainer(target) || target.kind === "wsl")) return false;
@@ -164,7 +169,7 @@ export interface RemedyDeps {
   askSecret: (message: string, save: boolean) => Promise<{ secret: string; save: boolean } | null>;
   trustHost: (sshConfig: string) => Promise<unknown>;
   setSecret: (sshConfig: string, secret: string, save: boolean) => Promise<unknown>;
-  targets: () => readonly RuntimeRunTarget[];
+  targets: () => readonly RunTargetValid[];
   sshConfigs: () => readonly SshConfigValid[];
 }
 
@@ -179,7 +184,7 @@ const defaultDeps: RemedyDeps = {
   askSecret: (message, save) => promptSecret(message, save),
   trustHost: (id) => call(commands.sshTrustHost(id)),
   setSecret: (id, secret, save) => commands.sshSetSecret(id, secret, save),
-  targets: () => allRunTargets(),
+  targets: () => workflowSettings().runTargets,
   sshConfigs: () => workflowSettings().ssh.configs,
 };
 

@@ -38,3 +38,24 @@ it("checks and replaces an existing desktop file on the desktop", async () => {
   ]);
   expect(remoteInvoke).not.toHaveBeenCalled();
 });
+
+it("replaces an existing local desktop file instead of failing exclusive create", async () => {
+  const path = "C:\\Users\\me\\diagram.png";
+  let exists = true;
+  invoke.mockImplementation(async (cmd: string) => {
+    if (cmd === "fs_delete") {
+      exists = false;
+      return null;
+    }
+    if (cmd === "fs_create_file_bytes") {
+      if (exists) throw { kind: "alreadyExists", message: "exists" };
+      exists = true;
+    }
+    return null;
+  });
+  useRemote.setState({ session: null });
+  setInvokeRoute(null);
+  await expect(writeDesktopText(path, "é")).resolves.toBeUndefined();
+  expect(invoke.mock.calls.map((args) => args[0])).toEqual(["fs_delete", "fs_create_file_bytes"]);
+  expect(remoteInvoke).not.toHaveBeenCalled();
+});

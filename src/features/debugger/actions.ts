@@ -152,10 +152,6 @@ function withExtra(launch: LaunchConfig, more: Record<string, unknown> | undefin
   return { ...launch, extraJson: JSON.stringify({ ...extra, ...more }) };
 }
 
-function withPluginRun(launch: LaunchConfig, config: RunConfig, program: string): LaunchConfig {
-  return withExtra(launch, { __openideaPluginRun: { config, program } });
-}
-
 function errorText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
@@ -482,26 +478,19 @@ async function startConfig(arg: unknown) {
       return;
     }
   }
-  const pluginConfig =
-    config.kind === "plugin" || config.kind.startsWith("plugin:") || /^(?:workspace:[^:]+:)?plugin:/.test(config.id)
-      ? config
-      : null;
-  if (!pluginConfig && isRemoteConfig(config)) {
+  if (isRemoteConfig(config)) {
     await startRemote(config, root, show);
     return;
   }
-  if (!pluginConfig && isBrowserConfig(config)) {
+  if (isBrowserConfig(config)) {
     await startBrowser(config, root, show);
     return;
   }
-  if (!pluginConfig && isJavaDebuggable(config)) {
+  if (isJavaDebuggable(config)) {
     await startJavaConfig(config, root, origin ?? config, show);
     return;
   }
   const sessionOrigin = origin ?? config;
-  if (pluginConfig) {
-    config = await call(commands.pluginPrepareDebugRun(pluginConfig));
-  }
   const dotnet = config.kind === "dotnet" && config.debugAdapter === "netcoredbg";
   const prepared = dotnet ? await call(commands.runDotnetResolve(config, true)) : config;
   // php-debug starts the PHP chosen in Settings unless the command names one.
@@ -523,7 +512,7 @@ async function startConfig(arg: unknown) {
   await maybeEditorService()
     ?.saveAll()
     .catch(() => undefined);
-  await startSession(pluginConfig ? withPluginRun(launch, pluginConfig, config.command) : launch, {
+  await startSession(launch, {
     // `aspireHost` comes from resolving the project: the session needs it to offer the dashboard.
     runConfig: prepared.params?.aspireHost
       ? { ...sessionOrigin, params: { ...sessionOrigin.params, aspireHost: "true" } }
@@ -599,46 +588,6 @@ export function registerDebugActions(): () => void {
   });
 
   return registerActions([
-    {
-      id: "debug.pluginStart",
-      title: "Debug Plugin Configuration",
-      category: "Debug",
-      hidden: true,
-      when: "projectOpen",
-      run: async ({ arg }) => {
-        const a = arg as { config: RunConfig; onExit: (code: number | null, stopped: boolean) => void };
-        const config = await call(commands.pluginPrepareDebugRun(a.config));
-        const root = useProject.getState().project?.root;
-        if (!root) throw new Error("No project");
-        const templates = config.debugAdapter === "debugpy" ? await templateBreakpoints() : undefined;
-        const launch = launchConfigFor(await withEnvFiles(config, root), root, null, templates);
-        if (!launch) throw new Error("This configuration has no debugger");
-        let id: number | null = null;
-        let stopped = false;
-        const observe = () => {
-          if (id === null) return;
-          const session = useDebug.getState().sessions[id];
-          if (session?.status === "stopping") stopped = true;
-          if (!session || session.status === "terminated") {
-            off();
-            a.onExit(session?.exitCode ?? null, stopped);
-          }
-        };
-        const off = useDebug.subscribe(observe);
-        try {
-          await maybeEditorService()?.saveAll();
-          id = await startSession(withPluginRun(launch, a.config, config.command), { runConfig: a.config });
-          if (id === null) {
-            off();
-            throw new Error("Debug session did not start");
-          }
-          observe();
-        } catch (error) {
-          off();
-          throw error;
-        }
-      },
-    },
     {
       id: "debug.startConfig",
       title: "Debug…",

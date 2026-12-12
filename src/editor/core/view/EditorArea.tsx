@@ -44,7 +44,6 @@ import {
   EditorShownProvider,
   EditorTabIdProvider,
   useContributions,
-  useEditorGroupPanels,
   useFileDecorations,
   useEditorDocumentRevision,
   useEditorTabTints,
@@ -628,27 +627,8 @@ function PaneView({ paneId }: { paneId: string }) {
           )}
           {dropZone && <div className={clsx(styles.dropZone, styles[`drop-${dropZone}`])} aria-hidden="true" />}
         </div>
-        <GroupPanels paneId={paneId} tabId={active && isTextInput(active.input) ? active.id : null} />
       </div>
     </section>
-  );
-}
-
-/**
- * The group's contributed panels (plugin minimaps) at its right edge. Mounted once per group,
- * kept while it switches tabs; hidden while the group shows something other than a text editor.
- */
-function GroupPanels({ paneId, tabId }: { paneId: string; tabId: string | null }) {
-  const panels = useEditorGroupPanels((s) => s.panels);
-  if (!panels.size) return null;
-  return (
-    <div className={styles.groupPanels} hidden={!tabId}>
-      {[...panels.values()].map((p) => (
-        <div key={p.id} className={styles.groupPanel} style={{ width: p.width }}>
-          <p.component paneId={paneId} tabId={tabId} />
-        </div>
-      ))}
-    </div>
   );
 }
 

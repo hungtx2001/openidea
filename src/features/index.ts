@@ -30,7 +30,6 @@ import { activate as todo } from "./todo";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
 import { activate as perf } from "./perf";
-import { activate as plugins } from "./plugins";
 import { activate as tools } from "./tools";
 import { activate as scratch } from "./scratch";
 import { activate as libraries } from "./libraries";
@@ -92,7 +91,6 @@ const features: Array<[string, Activate]> = [
   ["todo", todo],
   ["settings", settings],
   ["perf", perf],
-  ["plugins", plugins],
   ["tools", tools],
   ["scratch", scratch],
   ["libraries", libraries],

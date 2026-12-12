@@ -11,7 +11,6 @@ export {
   newTab,
   newTabRunning,
   nextTabName,
-  pluginSession,
   rememberTerminals,
   syncTerminalProject,
   tabTitle,

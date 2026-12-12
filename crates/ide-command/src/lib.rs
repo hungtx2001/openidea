@@ -24,7 +24,7 @@ use syn::{FnArg, GenericArgument, Ident, ItemFn, Pat, PathArguments, ReturnType,
 /// `#[command(trust = …)]` on a project-host command's implementation in `ide-host`.
 ///
 /// The fn's name is the command's name and its `///` lines are the bindings' docs. Parameters
-/// of type `&Host` or `&Arc<Host>`, `window: &str` and `plugins: &Arc<PluginHost>` are injected;
+/// of type `&Host` or `&Arc<Host>` and `window: &str` are injected;
 /// every other parameter is an argument, owned, whose key is its camelCase name, and
 /// `Channel<T>` streams values back. `async fn` gives an async Tauri adapter, `fn` a sync one.
 /// A result of type `IdeResult<T>` is returned as is; any other result is a success. A JSON-RPC
@@ -212,7 +212,6 @@ fn expand_command(opts: Opts, mut f: ItemFn) -> syn::Result<T2> {
     let mut args = Vec::new(); // the arguments, for the Tauri adapter's signature
     let mut call = Vec::new(); // every parameter in declared order, for the Tauri adapter's call
     let mut rpc_call = Vec::new(); // the same, for the JSON-RPC handler
-    let mut needs_plugins = false;
     for (input, defaulted) in f.sig.inputs.iter().zip(defaulted) {
         let FnArg::Typed(pt) = input else {
             return Err(error(input, "a command is a free fn"));
@@ -236,18 +235,12 @@ fn expand_command(opts: Opts, mut f: ItemFn) -> syn::Result<T2> {
                 rpc_call.push(quote!(&c.window));
                 continue;
             }
-            Some(Injected::Plugins) => {
-                needs_plugins = true;
-                call.push(quote!((inj plugins)));
-                rpc_call.push(quote!(&plugins));
-                continue;
-            }
             None => {}
         }
         if matches!(&*pt.ty, Type::Reference(_)) {
             return Err(error(
                 &pt.ty,
-                "command arguments are owned; the injected references are `&Host`, `window: &str` and `plugins: &Arc<PluginHost>`",
+                "command arguments are owned; the injected references are `&Host` and `window: &str`",
             ));
         }
         let seg = last_segment(&pt.ty);
@@ -291,12 +284,6 @@ fn expand_command(opts: Opts, mut f: ItemFn) -> syn::Result<T2> {
     let await_ = is_async.then(|| quote!(.await));
     let invoke = quote!(super::#name(#(#rpc_call),*) #await_);
     let invoke = if fallible { invoke } else { quote!(Ok(#invoke)) };
-    let plugins = needs_plugins.then(|| {
-        quote! {
-            let plugins = c.host.plugin_host()
-                .ok_or_else(|| crate::IdeError::unavailable("the plugin host has shut down"))?;
-        }
-    });
     let docs: Vec<_> = f.attrs.iter().filter(|a| a.path().is_ident("doc")).collect();
     let module = format_ident!("__cmd_{}", name);
     let tokens = format_ident!("__catalogue_{}", name);
@@ -324,7 +311,6 @@ fn expand_command(opts: Opts, mut f: ItemFn) -> syn::Result<T2> {
             };
             /// The JSON-RPC handler.
             pub async fn rpc(c: crate::rpc::Call) -> crate::IdeResult<impl ::serde::Serialize + use<>> {
-                #plugins
                 #invoke
             }
         }
@@ -762,10 +748,9 @@ impl Parse for Catalogue {
 enum Injected {
     Host,
     Window,
-    Plugins,
 }
 
-/// `&Host` or `&Arc<Host>` under any name, `window: &str`, `plugins: &Arc<PluginHost>`.
+/// `&Host` or `&Arc<Host>` under any name and `window: &str`.
 fn injected(ident: &Ident, ty: &Type) -> Option<Injected> {
     let Type::Reference(r) = ty else { return None };
     if r.mutability.is_some() {
@@ -778,8 +763,6 @@ fn injected(ident: &Ident, ty: &Type) -> Option<Injected> {
         Some(Injected::Host)
     } else if ident == "window" && seg.ident == "str" {
         Some(Injected::Window)
-    } else if ident == "plugins" && arc_of("PluginHost") {
-        Some(Injected::Plugins)
     } else {
         None
     }

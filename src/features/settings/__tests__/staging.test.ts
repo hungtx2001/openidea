@@ -317,30 +317,28 @@ describe("literal map entry staging", () => {
     openSettings();
   });
   it("preserves literal dots, per-page ownership, and merges one write per scope", async () => {
-    stageMapEntry("templates", "global", "plugins", ["example.helper", "prompt.with.dots"], ["one"]);
-    stageMapEntry("llm", "global", "plugins", ["example.helper", "profiles"], [{ name: "Local" }]);
-    stageMapEntry("other", "project", "plugins", ["other.plugin", "enabled"], true);
+    stageMapEntry("templates", "global", "tools", ["example.tool", "prompt.with.dots"], { path: "one" });
+    stageMapEntry("llm", "global", "tools", ["example.tool", "profiles"], { path: "two" });
+    stageMapEntry("other", "project", "tools", ["other.tool", "enabled"], { path: "three" });
     expect(pendingChanges(useSettingsDialog.getState())).toHaveLength(2);
     resetPage("llm");
-    expect(stagedValue(useSettingsDialog.getState(), "global", "plugins")).toEqual({
-      "example.helper": { "prompt.with.dots": ["one"] },
+    expect(stagedValue(useSettingsDialog.getState(), "global", "tools")).toEqual({
+      "example.tool": { "prompt.with.dots": { path: "one" } },
     });
     const backend = fakeBackend();
     expect(await applySettings(backend.deps)).toBe(true);
     expect(backend.set.mock.calls.map((c) => [c[0], c[1], JSON.parse(c[2])])).toEqual([
-      ["global", "plugins", { "example.helper": { "prompt.with.dots": ["one"] } }],
-      ["project", "plugins", { "other.plugin": { enabled: true } }],
+      ["global", "tools", { "example.tool": { "prompt.with.dots": { path: "one" } } }],
+      ["project", "tools", { "other.tool": { enabled: { path: "three" } } }],
     ]);
     expect(useSettingsDialog.getState().staged).toEqual({});
   });
   it("removes only its own override and clears a reverted edit", () => {
-    const base = validateSettings({ plugins: { "example.helper": { "a.b": 1, keep: true } } });
+    const base = validateSettings({ tools: { "example.tool": { path: "/bin/a" } } });
     useSettingsDialog.setState({ base, globalBase: base });
-    stageMapEntry("a", "global", "plugins", ["example.helper", "a.b"], null);
-    expect(stagedValue(useSettingsDialog.getState(), "global", "plugins")).toEqual({
-      "example.helper": { keep: true },
-    });
-    stageMapEntry("a", "global", "plugins", ["example.helper", "a.b"], 1);
+    stageMapEntry("a", "global", "tools", ["example.tool", "path"], null);
+    expect(stagedValue(useSettingsDialog.getState(), "global", "tools")).toEqual({});
+    stageMapEntry("a", "global", "tools", ["example.tool", "path"], "/bin/a");
     expect(useSettingsDialog.getState().staged).toEqual({});
   });
 });

@@ -69,9 +69,6 @@ export interface ProjectNode {
   note?: string;
   /** A node grouping other nodes, without a folder of its own ("External Libraries"). */
   group?: boolean;
-  /** A plugin-created grouping folder and its ID within its native parent. */
-  virtualFolder?: true;
-  virtualFolderId?: string;
   /** A group node: the file whose context-menu groups its menu shows (a solution's `.sln`). */
   menuPath?: string;
   /** Library sources: no new / rename / move / delete. */
@@ -87,8 +84,6 @@ export interface TreeModel {
   byKey: Map<string, ProjectNode>;
   /** Any folder / file path present in the model → key of the node showing it. */
   keyOfPath: Map<string, string>;
-  /** Parent keys whose order is supplied by a project pane provider. */
-  projectedDirectories?: ReadonlySet<string>;
 }
 
 export type Listings = ReadonlyMap<string, readonly FileEntry[]>;
@@ -879,4 +874,15 @@ export function dropListings(listings: Map<string, readonly FileEntry[]>, dirs: 
   if (!dirs.length) return;
   const dropped = insideAnyOf(dirs);
   for (const key of [...listings.keys()]) if (dropped(key)) listings.delete(key);
+}
+
+/** Walks a tree's parents from `key` up to the root. */
+export function ancestorsInTree(model: TreeModel): (key: string) => string[] {
+  const parents = new Map<string, string>();
+  for (const [parent, children] of model.children) for (const child of children) parents.set(child.key, parent);
+  return (key) => {
+    const ancestors: string[] = [];
+    for (let parent = parents.get(key); parent !== undefined; parent = parents.get(parent)) ancestors.push(parent);
+    return ancestors;
+  };
 }

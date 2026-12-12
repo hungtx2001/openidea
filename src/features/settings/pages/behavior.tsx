@@ -44,17 +44,15 @@ import type { PageSpec } from "./spec";
 import { HTTP_PROXY_PAGE } from "./httpProxy";
 import styles from "./Behavior.module.css";
 import { LOCALES, SUPPORTED_LOCALES, tx, txPart, useT, useTx } from "@/platform/i18n";
-import { BUILTIN_THEMES, useContributedIconThemes, useContributedSchemes } from "@/platform/themes";
+import { BUILTIN_THEMES } from "@/platform/themes";
 import {
   currentThemeChoice,
-  originDetail,
   previewTheme,
   schemeSelectOptions,
   themeSelectOptions,
   useThemeChoices,
 } from "@/workbench/theme";
 import { themePreview } from "@/workbench/quickSwitch";
-import { selectPage } from "../model/staging";
 
 const BUILTIN_THEME_LABELS = BUILTIN_THEMES.map((t) => t.label);
 
@@ -107,14 +105,7 @@ function ThemeRow() {
     showPicked(shown);
   };
   return (
-    <Row
-      label="Theme"
-      hint={
-        <button type="button" className={styles.link} onClick={() => selectPage("plugins#themes")}>
-          <T>Get more themes</T>
-        </button>
-      }
-    >
+    <Row label="Theme">
       <Select<ConcreteTheme>
         value={shown}
         options={themeSelectOptions(choices, shown)}
@@ -179,35 +170,11 @@ function ThemeRow() {
 function ColorSchemeRow() {
   const [scheme, setScheme] = useSetting<string>("editor.colorScheme");
   const [customs] = useSetting<unknown>("editor.customSchemes", "global");
-  // Theme plugins contribute schemes too; subscribe so they appear as soon as their plugin loads.
-  const contributed = useContributedSchemes((s) => s.schemes);
-  const options = schemeSelectOptions(customSchemes(customs), scheme, contributed);
+  const options = schemeSelectOptions(customSchemes(customs), scheme);
   return (
     <Indented>
       <Row label="Editor color scheme">
         <Select value={scheme} options={options} onChange={setScheme} aria-label="Editor color scheme" />
-      </Row>
-    </Indented>
-  );
-}
-
-/** Plugins' file icon themes; the row shows once one is installed (or still selected). */
-function FileIconThemeRow() {
-  const [value, setValue] = useSetting<string>("appearance.fileIconTheme");
-  const themes = useContributedIconThemes((s) => s.themes);
-  if (!themes.length && !value) return null;
-  const options: SelectOption[] = [
-    { value: "", label: "Default" },
-    ...[...themes]
-      .sort((a, b) => a.label.localeCompare(b.label))
-      .map((t) => ({ value: t.id, label: t.label, detail: originDetail(t) })),
-  ];
-  if (value && !themes.some((t) => t.id === value))
-    options.push({ value, label: value.slice(value.indexOf("/") + 1), detail: "Plugin not enabled" });
-  return (
-    <Indented>
-      <Row label="File icon theme">
-        <Select value={value ?? ""} options={options} onChange={setValue} aria-label="File icon theme" />
       </Row>
     </Indented>
   );
@@ -979,14 +946,7 @@ export const BEHAVIOR_PAGES: PageSpec[] = [
           {
             kind: "custom",
             label: "Theme",
-            keywords: [
-              "Sync with OS",
-              ...BUILTIN_THEME_LABELS,
-              "preferred theme",
-              "Get more themes",
-              "marketplace",
-              "plugins",
-            ],
+            keywords: ["Sync with OS", ...BUILTIN_THEME_LABELS, "preferred theme"],
             component: ThemeRow,
           },
           {
@@ -994,12 +954,6 @@ export const BEHAVIOR_PAGES: PageSpec[] = [
             label: "Editor color scheme",
             keywords: ["Theme default", "scheme"],
             component: ColorSchemeRow,
-          },
-          {
-            kind: "custom",
-            label: "File icon theme",
-            keywords: ["icons", "file icons", "icon theme"],
-            component: FileIconThemeRow,
           },
           { kind: "custom", label: "Accent color", keywords: ["accent colour", "highlight"], component: AccentRow },
           { kind: "custom", label: "Different tool window background", component: ToolWindowBackgroundRow },

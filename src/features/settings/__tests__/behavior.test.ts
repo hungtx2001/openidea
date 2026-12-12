@@ -35,49 +35,6 @@ describe("appearance & behavior settings", () => {
     expect(validateAppearanceExtras({ theme: "system" }).syncWithOs).toBe(true);
   });
 
-  it("keeps valid file icon theme options and drops or clamps the rest", () => {
-    expect(validateAppearanceExtras({}).fileIconThemeOptions).toEqual({});
-    const options = validateAppearanceExtras({
-      fileIconThemeOptions: {
-        "p/t": {
-          groups: { tests: true, bad: "yes" },
-          choices: { arrows: "plus", bad: 1 },
-          hideFiles: true,
-          hollowFolders: "x",
-          hideUiIcons: true,
-          hidePsiIcons: 1,
-          fileIconsForCode: true,
-          monochrome: "#546E7A",
-          saturation: 50,
-          opacity: 1,
-          iconSize: 20.4,
-          rowHeight: 100,
-          accent: "red",
-        },
-        "not a key": { hideFiles: true },
-        "p/u": 5,
-      },
-    }).fileIconThemeOptions;
-    expect(options).toEqual({
-      "p/t": {
-        groups: { tests: true },
-        choices: { arrows: "plus" },
-        hideFiles: true,
-        hideFolders: false,
-        hollowFolders: false,
-        hideUiIcons: true,
-        hidePsiIcons: false,
-        fileIconsForCode: true,
-        monochrome: "#546E7A",
-        saturation: 20,
-        opacity: 10,
-        iconSize: 20,
-        rowHeight: 48,
-        accent: null,
-      },
-    });
-  });
-
   it("keeps Welcome and saved tabs unless the user turns the new close behaviour on", () => {
     const fresh = validateSettings({});
     expect(fresh.general.closeWithoutWelcome).toBe(false);

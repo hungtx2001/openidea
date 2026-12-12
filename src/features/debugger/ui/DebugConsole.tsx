@@ -18,17 +18,6 @@ import { setConsoleSoftWrap, useWorkflowSettings } from "@/platform/workflowSett
 import { useConsoleFont } from "@/platform/consoleFont";
 import { spanStyle } from "@/ui/ansi";
 import { logLineColor } from "@/ui/logColors";
-import { executeAction } from "@/platform/actions";
-import {
-  compileConsoleLinks,
-  compileConsoleRules,
-  matchConsoleLinks,
-  matchConsoleRules,
-  styleSpans,
-  type ConsoleRuleMatch,
-  type PluginConsoleLinkMatch,
-} from "@/ui/consoleRules";
-import { useConsoleLinks, useConsoleRules } from "@/workbench/contributions";
 import { ConsoleFindBar } from "@/ui/ConsoleFindBar";
 import { DEFAULT_FIND_OPTIONS, findInCutLines, marksByRow, type FindOptions, type FindResult } from "@/ui/consoleFind";
 import {
@@ -48,7 +37,7 @@ import { useExpressionCompletion } from "./ExpressionCompletion";
 import { findOutputLinks } from "@/features/run/links";
 import { debugConsoleUrl, openTarget, openUrl, runDirectory } from "@/features/run/navigate";
 import { containerTarget } from "@/features/run/remote";
-import { mergeSegmentLinks, segmentLine, type SegmentLink, type SegmentMark } from "@/features/run/segments";
+import { segmentLine, type SegmentLink, type SegmentMark } from "@/features/run/segments";
 import styles from "./DebugToolWindow.module.css";
 import { WidestColumns } from "@/platform/consoleColumns";
 
@@ -63,16 +52,12 @@ const DebugLine = memo(
   function DebugLine({
     line,
     marks,
-    rules,
-    pluginLinks,
     cwd,
     module,
     container,
   }: {
     line: ConsoleLine;
     marks?: readonly SegmentMark[];
-    rules?: ConsoleRuleMatch;
-    pluginLinks: readonly PluginConsoleLinkMatch[];
     length: number;
     cwd: string;
     /** The run's owning module, which picks between same-named files of a multi-module build. */
@@ -80,26 +65,20 @@ const DebugLine = memo(
     /** The Docker / Compose run target the run is in: its absolute paths are the container's. */
     container?: string | null;
   }) {
-    const spans = rules ? styleSpans(line.spans, rules) : line.spans;
-    const links = line.category === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
+    const spans = line.spans;
+    const links = line.category === "system" ? [] : findOutputLinks(line.text);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
       e.preventDefault();
       if (window.getSelection()?.toString()) return;
-      if (link.kind === "plugin") {
-        const text = line.text.slice(link.start, link.end);
-        void executeAction(
-          `plugin.${link.pluginId}.${link.command}`,
-          JSON.stringify({ text, line: line.text, argument: link.argument ?? null }),
-        );
-      } else if (link.kind !== "url") void openTarget(link.target, cwd, true, module, container);
+      if (link.kind !== "url") void openTarget(link.target, cwd, true, module, container);
       else if (!debugConsoleUrl(e, link.url)) void openUrl(link.url);
     };
     if (segments.length === 0) return <>{"\u200B"}</>;
     return (
       <>
         {segments.map((seg, i) => {
-          const base = seg.link?.kind === "plugin" && seg.link.style ? { ...seg.style, ...seg.link.style } : seg.style;
+          const base = seg.style;
           const style = seg.mark
             ? {
                 ...spanStyle(base),
@@ -113,7 +92,6 @@ const DebugLine = memo(
               // oxlint-disable-next-line react/no-array-index-key -- segments repeat; position in an immutable line is stable
               key={i}
               href={seg.link.kind === "url" ? seg.link.url : undefined}
-              title={seg.link.kind === "plugin" ? (seg.link.tooltip ?? undefined) : undefined}
               className={styles.link}
               style={style}
               onClick={(e) => activate(e, seg.link!)}
@@ -144,9 +122,7 @@ const DebugLine = memo(
     a.cwd === b.cwd &&
     a.module === b.module &&
     a.container === b.container &&
-    a.marks === b.marks &&
-    a.rules === b.rules &&
-    a.pluginLinks === b.pluginLinks,
+    a.marks === b.marks,
 );
 
 export function DebugServiceConsole({ sessionId }: { sessionId: number }) {
@@ -180,8 +156,6 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
   // Settings › Console › Use soft wraps is shared by every console; the toolbar toggle writes it.
   const softWrap = useWorkflowSettings((s) => s.console.softWrap);
   const logColors = useWorkflowSettings((s) => s.console.logColors);
-  const consoleRules = compileConsoleRules(useConsoleRules((s) => s.providers));
-  const consoleLinks = compileConsoleLinks(useConsoleLinks((s) => s.providers));
   const [widest] = useState(() => new WidestColumns());
   const columns = useMemo(() => widest.measure(lines ?? []), [widest, lines]);
   const programmatic = useRef(false);
@@ -540,23 +514,18 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
             {virtualizer.getVirtualItems().map((item) => {
               const l = lines?.[item.index];
               if (!l) return null;
-              // As in the Run console: a whole-line rule replaces the level colour.
-              const ruled = matchConsoleRules(l.text, l.category, consoleRules);
-              const pluginLinks = matchConsoleLinks(l.text, l.category, consoleLinks);
-              const color = ruled?.line ? ruled.line.fg : logLineColor(l.text, l.category, logColors);
+              const color = logLineColor(l.text, l.category, logColors);
               return (
                 <span
                   key={item.key}
                   data-index={item.index}
                   ref={virtualizer.measureElement}
                   className={clsx(styles.out, styles[`cat-${l.category}`])}
-                  style={{ transform: `translateY(${item.start}px)`, color, background: ruled?.line?.bg }}
+                  style={{ transform: `translateY(${item.start}px)`, color }}
                 >
                   <DebugLine
                     line={l}
                     marks={marksByLine.get(item.index)}
-                    rules={ruled}
-                    pluginLinks={pluginLinks}
                     length={l.text.length}
                     cwd={cwd}
                     module={module}

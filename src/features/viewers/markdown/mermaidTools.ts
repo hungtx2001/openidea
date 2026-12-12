@@ -6,7 +6,7 @@
 import { iconNode } from "@/ui/iconNode";
 import { resolveTokenColor, toRgb } from "@/platform/cssColor";
 import { tx } from "@/platform/i18n";
-import { invokeLocal } from "@/platform/tauriCore";
+import { writeDesktopBase64 } from "@/platform/desktopFiles";
 import { toBase64 } from "@/platform/base64";
 import { openLayer, trapTab } from "@/ui/popupState";
 import { notifications } from "@/workbench/contributions";
@@ -190,7 +190,7 @@ export async function saveDiagram(
         : await diagramPng(svg);
     // The path comes from this machine's save dialog, so write it here even when
     // the project lives on a remote host.
-    await invokeLocal("plugin_web_save_file", { path, base64 });
+    await writeDesktopBase64(path, base64);
     notifications().notify({ level: "info", title: "Diagram saved", body: path, key: "mermaid.diagram" });
   } catch (e) {
     notifications().notify({

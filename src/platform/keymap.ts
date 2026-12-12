@@ -95,11 +95,9 @@ interface KeymapState {
   preset: string;
   /** User overrides: action id → bindings (empty array removes defaults). */
   overrides: Keymap;
-  /** Extensions' default bindings (plugins), below the preset. */
-  extensions: Keymap;
 }
 
-export const useKeymap = create<KeymapState>(() => ({ preset: defaultPreset(), overrides: {}, extensions: {} }));
+export const useKeymap = create<KeymapState>(() => ({ preset: defaultPreset(), overrides: {} }));
 
 const MOUSE_KEY_RE = /^Button(\d+)$/i;
 const WHEEL_KEY_RE = /^Wheel(Up|Down)$/i;
@@ -254,33 +252,27 @@ function platformPreset(preset: string): Keymap {
 }
 
 export function bindingsFor(actionId: string): string[] {
-  const { preset, overrides, extensions } = useKeymap.getState();
-  return overrides[actionId] ?? platformPreset(preset)[actionId] ?? usableExtensionBindings(extensions)[actionId] ?? [];
+  const { preset, overrides } = useKeymap.getState();
+  return overrides[actionId] ?? platformPreset(preset)[actionId] ?? [];
 }
 
 let bindingsCache: {
   preset: string;
   overrides: Keymap;
-  extensions: Keymap;
   os: string;
   pairs: Array<[string, string]>;
   hasWheel: boolean;
 } | null = null;
 
 function cachedBindings() {
-  const { preset, overrides, extensions } = useKeymap.getState();
+  const { preset, overrides } = useKeymap.getState();
   const { os } = usePlatform.getState();
   // The dispatcher asks for these on every keystroke; merging and normalizing
   // the whole keymap each time costs more than handling the key. The store
-  // replaces `overrides` / `extensions` wholesale, so identity tracks changes.
-  if (
-    bindingsCache?.preset === preset &&
-    bindingsCache.os === os &&
-    bindingsCache.overrides === overrides &&
-    bindingsCache.extensions === extensions
-  )
+  // replaces `overrides` wholesale, so identity tracks changes.
+  if (bindingsCache?.preset === preset && bindingsCache.os === os && bindingsCache.overrides === overrides)
     return bindingsCache;
-  const base: Keymap = { ...usableExtensionBindings(extensions), ...platformPreset(preset) };
+  const base: Keymap = { ...platformPreset(preset) };
   // Keep overridden actions after preset/extension entries even when the action id already exists in the preset,
   // so user overrides win over preset bindings on the same keystroke.
   const entries: Array<[string, string[]]> = [
@@ -289,7 +281,7 @@ function cachedBindings() {
   ];
   const pairs = entries.flatMap(([id, keys]) => keys.map((k) => [normalizeBinding(k), id] as [string, string]));
   const hasWheel = pairs.some(([binding, id]) => isWheelBinding(binding) && supportsWheelShortcut(id));
-  bindingsCache = { preset, overrides, extensions, os, pairs, hasWheel };
+  bindingsCache = { preset, overrides, os, pairs, hasWheel };
   return bindingsCache;
 }
 
@@ -301,74 +293,6 @@ export function effectiveBindings(): Array<[string, string]> {
 /** Whether any effective keymap binding listens for mouse/trackpad wheel input. */
 function hasWheelBindings(): boolean {
   return cachedBindings().hasWheel;
-}
-
-let extensionCache: { source: Keymap; preset: string; overrides: Keymap; os: string; usable: Keymap } | null = null;
-
-/**
- * Plugin default bindings that stay: those of actions the preset and the
- * user leave unbound, on keystrokes nothing else uses (the IDE's own
- * shortcuts always win).
- */
-function usableExtensionBindings(extensions: Keymap | undefined = {}): Keymap {
-  const { preset, overrides } = useKeymap.getState();
-  const { os } = usePlatform.getState();
-  if (
-    extensionCache?.source === extensions &&
-    extensionCache.preset === preset &&
-    extensionCache.os === os &&
-    extensionCache.overrides === overrides
-  )
-    return extensionCache.usable;
-  const builtIn: Keymap = { ...platformPreset(preset), ...overrides };
-  const taken = new Set(Object.values(builtIn).flatMap((keys) => keys.map(normalizeBinding)));
-  const usable: Keymap = {};
-  for (const [id, keys] of Object.entries(extensions)) {
-    if (id in builtIn) continue;
-    const free = keys.filter((k) => !taken.has(normalizeBinding(k)));
-    for (const k of free) taken.add(normalizeBinding(k));
-    if (free.length) usable[id] = free;
-  }
-  extensionCache = { source: extensions, preset, overrides, os, usable };
-  return usable;
-}
-
-/**
- * Default bindings contributed by an extension (a plugin's `keymaps`), below
- * the preset and the user's: dropped when the keystroke is already taken.
- * Returns a disposer.
- */
-export function registerExtensionBindings(actionId: string, bindings: string[]): () => void {
-  // A declaration spells keys by their event code (`Backslash`); a keystroke resolves to the
-  // character it types (`\`). Without this, `Ctrl+Backslash` from a plugin never matched the key
-  // pressed and the binding looked like it was being dropped.
-  const valid = bindings.filter(isValidBinding).map(spellAsKeystroke);
-  useKeymap.setState((s) => ({ extensions: { ...(s.extensions ?? {}), [actionId]: valid } }));
-  return () =>
-    useKeymap.setState((s) => {
-      if (s.extensions?.[actionId] !== valid) return s;
-      const { [actionId]: _, ...rest } = s.extensions ?? {};
-      return { extensions: rest };
-    });
-}
-
-/**
- * `Ctrl+Backslash` → `Ctrl+\`: the spelling `keyFromEvent` produces for the same key. A plugin
- * names keys by their event code because that is what is stable across layouts; the keymap
- * compares keystrokes by the character they type. Without this translation the two never meet.
- */
-function spellAsKeystroke(binding: string): string {
-  return binding
-    .split(/(\s+)/)
-    .map((part) => {
-      if (!part || /^\s+$/.test(part) || part.includes("+") === false) return part;
-      const plus = part.lastIndexOf("+");
-      const head = part.slice(0, plus + 1);
-      const key = part.slice(plus + 1);
-      const typed = CODE_NAMES[key as keyof typeof CODE_NAMES];
-      return typed ? head + typed : part;
-    })
-    .join("");
 }
 
 const MOD_ORDER = MODIFIERS;
@@ -820,12 +744,12 @@ export function dispatchMouseShortcut(e: MouseEvent, prepare?: (id: string) => b
 }
 
 /**
- * Actions a shortcut passed on by a plugin's frame may run (`dispatchForwardedKey`) when the plugin
- * does not hold `ide.commands`: saving, closing the editor tab, settings, and those that only move
- * the caret or focus, or show a popup or tool window. The frame's page may send any key at any time,
- * so nothing that runs, changes or sends something is listed: not themes, schemes, zoom or
- * bookmarks, nor opening, merging or closing windows and tabs, nor the terminal (showing it starts
- * a shell). Exact ids, never prefixes; a test checks that each one is still registered.
+ * Actions a shortcut passed on by a sandboxed frame may run (`dispatchForwardedKey`): saving,
+ * closing the editor tab, settings, and those that only move the caret or focus, or show a popup
+ * or tool window. The frame's page may send any key at any time, so nothing that runs, changes or
+ * sends something is listed: not themes, schemes, zoom or bookmarks, nor opening, merging or closing
+ * windows and tabs, nor the terminal (showing it starts a shell). Exact ids, never prefixes; a test
+ * checks that each one is still registered.
  */
 export const FORWARDABLE_ACTIONS: ReadonlySet<string> = new Set([
   "file.save",
@@ -909,21 +833,16 @@ export function limitKeyActions(e: Event, allowed: (id: string) => boolean): voi
 function isForwardableAction(id: string, target: EventTarget | null): boolean {
   if (FORWARDABLE_ACTIONS.has(id)) return true;
   const el = target instanceof Element ? target : null;
-  // A frame rendered inside an already-open tool window may always toggle that enclosing pane,
-  // and a plugin frame may toggle its own contributed `toolwindow.plugin.<pluginId>.*` windows.
+  // A frame rendered inside an already-open tool window may always toggle that enclosing pane.
   const hostToolWindow = el?.closest("[data-toolwindow]")?.getAttribute("data-toolwindow");
-  if (hostToolWindow && hostToolWindow !== "terminal" && id === `toolwindow.${hostToolWindow}`) {
-    return true;
-  }
-  const hostPlugin = el?.getAttribute("data-plugin-webview");
-  return !!hostPlugin && id.startsWith(`toolwindow.plugin.${hostPlugin}.`);
+  return !!hostToolWindow && hostToolWindow !== "terminal" && id === `toolwindow.${hostToolWindow}`;
 }
 
 /**
- * Dispatches on `target` a shortcut that a plugin's sandboxed frame says was pressed in it and left
- * alone, for the keymap. The page can post one at any time, so unless the plugin may run any IDE
- * action (`anyAction`: it holds `ide.commands`), the keymap runs only `FORWARDABLE_ACTIONS` from it,
- * and it neither starts nor finishes a chord and takes no part in a double-modifier gesture.
+ * Dispatches on `target` a shortcut that a sandboxed frame says was pressed in it and left alone,
+ * for the keymap. Its page can post one at any time, so unless `anyAction` is set, the keymap runs
+ * only `FORWARDABLE_ACTIONS` from it, and it neither starts nor finishes a chord and takes no part
+ * in a double-modifier gesture.
  */
 export function dispatchForwardedKey(target: EventTarget, init: KeyboardEventInit, anyAction = false): void {
   const e = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
@@ -1284,15 +1203,10 @@ export interface KeymapDraft {
   overrides: Keymap;
 }
 
-/**
- * The defaults of `id`: the preset's, or for an action the preset leaves out,
- * the shortcut its plugin declares (`keymaps`). Removing or changing one is an
- * override like any other.
- */
+/** The preset's defaults of `id`; removing or changing one is an override like any other. */
 export function presetBindings(preset: string, id: string): string[] {
   const own = platformPreset(preset);
-  const keys = own && id in own ? own[id] : useKeymap.getState().extensions?.[id];
-  return (keys ?? []).map(normalizeBinding);
+  return (own[id] ?? []).map(normalizeBinding);
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

@@ -95,34 +95,4 @@ test("stripe themes inherit base tooltip tokens and keep shortcut text readable"
     }
     await page.keyboard.press("Escape");
   }
-  for (const kind of ["light", "dark"]) {
-    await page.mouse.move(700, 400);
-    await page.evaluate(async (kind) => {
-      const root = document.documentElement;
-      delete root.dataset.colorTheme;
-      root.dataset.theme = kind;
-      root.dataset.pluginTheme = "test/base-tooltip";
-      const path = "/src/features/plugins/themeRuntime.ts";
-      const { pluginThemeCss } = await import(/* @vite-ignore */ path);
-      const style = document.createElement("style");
-      style.id = "test-plugin-theme";
-      style.textContent = pluginThemeCss({
-        kind,
-        tokens: {
-          "--bg-tooltip": "#183452",
-          "--fg-tooltip": "#ffffff",
-          "--border-tooltip": "#abcdef",
-          "--shadow-tooltip": "0 2px 8px #00000040",
-        },
-      });
-      document.body.append(style);
-    }, kind);
-    await button.hover();
-    const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toHaveCSS("background-color", "rgb(24, 52, 82)");
-    await expect(tooltip).toHaveCSS("color", "rgb(255, 255, 255)");
-    await expect(tooltip).toHaveCSS("border-top-color", "rgb(171, 205, 239)");
-    await page.evaluate(() => document.querySelector("#test-plugin-theme")!.remove());
-    await page.keyboard.press("Escape");
-  }
 });

@@ -6,7 +6,6 @@
 import { withMavenRunnerToggles } from "@/platform/buildModel";
 import { withRunTarget } from "@/platform/runTargetSelection";
 import { notifyCwdError, withExpandedCwd } from "./cwdMacros";
-import { chosenDevice, onDevice } from "./devices";
 import { create } from "zustand";
 import { Channel } from "@tauri-apps/api/core";
 import {
@@ -28,7 +27,6 @@ import {
   JavaBuildFailedError,
   parseJavaArgs,
   prepareJavaLaunch,
-  remoteJavaAgentNote,
 } from "@/platform/javaLaunch";
 import { downloadJdkActions } from "@/platform/jdk";
 import { buildToolRecovery } from "@/platform/buildToolRecovery";
@@ -36,13 +34,7 @@ import { useProject } from "@/platform/project";
 import { isRemoteWindow } from "@/platform/remote";
 import { executeAction } from "@/platform/actions";
 import { workflowSettings } from "@/platform/workflowSettings";
-import {
-  maybeEditorService,
-  notifications,
-  stripTransientPluginParams,
-  toolWindowService,
-  useDebugRunSessions,
-} from "@/workbench/contributions";
+import { maybeEditorService, notifications, toolWindowService, useDebugRunSessions } from "@/workbench/contributions";
 import { expireAspireDashboard, watchAspireDashboard } from "@/workbench/aspireDashboard";
 import { applyBuildPolicyToCommand } from "./buildCommand";
 import { ConsoleModel } from "./console";
@@ -57,7 +49,6 @@ import {
   type TestNode,
   type TestOutputParser,
 } from "./testing";
-import { PluginTestOutput } from "./testing/plugin";
 import { GoTestOutput } from "./testing/go";
 import { RecordsOutput } from "./testing/records";
 import { SwiftTestOutput } from "./testing/swift";
@@ -154,7 +145,6 @@ interface SessionRuntime {
   console: ConsoleModel;
   tests: TestResults | null;
   parser: TestOutputParser | null;
-  pluginTests: PluginTestOutput | null;
   /** Machine-readable stdout (`go test -json`, `--teamcity`, the Ruby reporter): fed to the parser, shown decoded. */
   stdout: TestStdout | null;
   /** "Show console when a message is printed to stderr", for stderr decoded from `stdout` (`testStdErr`). */
@@ -764,7 +754,7 @@ export async function saveUserConfigs(user: RunConfig[], removedDetectedIds: str
   );
   await call(
     commands.runSaveConfigs(
-      user.map((c) => ({ ...stripTransientPluginParams(c), detected: false })),
+      user.map((c) => ({ ...c, detected: false })),
       removedDetectedIds,
     ),
   );
@@ -895,15 +885,7 @@ export function applyConsoleSettings() {
 
 function newRuntime(config: RunConfig): SessionRuntime {
   const tests = config.isTest ? new TestResults() : null;
-  const builtIn = config.isTest ? createTestParser(config) : null;
-  const pluginTests =
-    tests && builtIn && config.params?.framework === "plugin"
-      ? new PluginTestOutput(config.id, builtIn, (events) => {
-          tests.apply(events);
-          for (const [id, rt] of runtimes) if (rt.tests === tests) bump(id);
-        })
-      : null;
-  const parser = pluginTests ? null : builtIn;
+  const parser = config.isTest ? createTestParser(config) : null;
   // A watch cycle's end records the test states like a finished run (gutter icons).
   const applyTests = (events: TestEvent[]) => {
     tests!.apply(events);
@@ -935,11 +917,9 @@ function newRuntime(config: RunConfig): SessionRuntime {
     stdout,
     tests,
     parser,
-    pluginTests,
     console: new ConsoleModel({
       maxChars: consoleCharLimit(),
       onLine: (text, kind) => {
-        if (pluginTests && kind !== "system") pluginTests.feed(text);
         if (parser && tests && kind !== "system" && !(kind === "stdout" && stdout)) applyTests(parser.feed(text));
         if (kind !== "system") for (const l of runtime.lineListeners) l(text);
         else for (const l of runtime.systemListeners) l(text);
@@ -1326,14 +1306,6 @@ async function startRunIn(
       if (!check && launch.kind === "tomcat") useRun.setState({ activeSession: sessionId });
       if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
     }
-    // On the device chosen in the title bar: after `prepareLaunch`, which rebuilds the arguments.
-    const device = options.launch || options.noDevice ? undefined : chosenDevice(launch);
-    if (device) {
-      enqueue(sessionId, { kind: "system", text: tx`Preparing ${device.device.name}…\n` });
-      flush(sessionId);
-      launch = await onDevice(launch, "run");
-      if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
-    }
     // Raw output, so the dashboard is found in terminal runs (dotnet watch) too.
     if (launch.params?.aspireHost) {
       const watch = watchAspireDashboard(`aspire:${sessionId}`, config.name);
@@ -1367,10 +1339,6 @@ async function startRunIn(
     }
     if (launch.isTest && frameworkFor(launch) === "xcode") rt.xcodeReports = new XcodeReports();
     if (runtimes.get(sessionId)?.generation !== generation) return getSession(sessionId) ?? null;
-    const agentNote = await remoteJavaAgentNote(started);
-    if (runtimes.get(sessionId)?.generation !== generation || getSession(sessionId)?.stopped)
-      return getSession(sessionId) ?? null;
-    if (agentNote) enqueue(sessionId, { kind: "system", text: agentNote });
     const processStarted = performance.now();
     const request = { id: nextRequestId(), controller: new AbortController() };
     rt.resolveRequest = request;
@@ -1515,9 +1483,8 @@ function finishSession(sessionId: string, code: number | null) {
       flush(sessionId);
       if (rt.stdout) for (const shown of rt.stdout.end()) rt.console.append(shown);
       rt.console.flush();
-      await rt.pluginTests?.end();
       if (runtimes.get(sessionId) !== rt) return;
-      if (rt.tests && (rt.parser || rt.pluginTests)) {
+      if (rt.tests && rt.parser) {
         rt.tests.apply(rt.parser?.end?.() ?? []);
         if (rt.dotnetReports) {
           try {

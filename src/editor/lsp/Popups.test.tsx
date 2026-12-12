@@ -503,7 +503,6 @@ describe("documentation", () => {
     useKeymap.setState({
       preset: "intellij-windows",
       overrides: { "test.documentationFind": ["Ctrl+F"], "test.documentationEscape": ["Escape"] },
-      extensions: {},
     });
     const editorFind = vi.fn();
     const focusEditor = vi.fn();

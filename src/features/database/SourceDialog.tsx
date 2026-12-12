@@ -651,7 +651,7 @@ export function SourceDialog({
   const oracle = s.driver === "oracle";
   const snowflake = s.driver === "snowflake";
   // Same drivers an SSH tunnel carries: a helper such as `kubectl port-forward` forwards a TCP port.
-  const externalAvailable = !sqlite && !snowflake && !jdbc && isTauri() && !remote && !s.pluginOwner;
+  const externalAvailable = !sqlite && !snowflake && !jdbc && isTauri() && !remote;
   const sf: DbSnowflake = { ...blankSnowflake(), ...s.snowflake };
   const urlOnly = !sqlite && !jdbc && !!s.urlOnly;
   const parsedUrl = urlOnly ? parseSourceUrl(s.url ?? "") : null;
@@ -2308,12 +2308,7 @@ export function SourceDialog({
             />
             {/* IDEA's Make Global: stored with the IDE and listed in every project. */}
             <span title={tx("Available in all projects")}>
-              <Checkbox
-                checked={!!s.global}
-                disabled={!!s.pluginOwner}
-                onChange={(global) => set({ global })}
-                label="Global"
-              />
+              <Checkbox checked={!!s.global} onChange={(global) => set({ global })} label="Global" />
             </span>
           </div>
           <span />

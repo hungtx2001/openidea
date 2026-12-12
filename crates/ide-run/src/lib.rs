@@ -5,11 +5,9 @@ mod detect;
 pub mod dotnet;
 pub mod dotnet_tests;
 pub mod envfile;
-mod external;
 pub mod go;
 pub mod gradle_jvm;
 pub mod import;
-pub mod java_agent;
 pub mod java_cmdline;
 pub mod java_hotswap;
 pub mod junit;
@@ -32,7 +30,7 @@ pub use detect::cmake::cache as cmake_cache;
 pub use detect::cmake::presets::{listed as cmake_listed_profiles, load as cmake_presets, profiles as cmake_profiles};
 pub use detect::cmake::toolchain as cmake_toolchain;
 pub use detect::cmake::{build_configs as cmake_build_configs, file_api as cmake_file_api, prepare as prepare_cmake};
-pub use process::{DetachedProcessKills, DirectStop, ProcessManager, StartOptions};
+pub use process::{DetachedProcessKills, ProcessManager, StartOptions};
 
 use ide_core::{IdeResult, RunId};
 use serde::{Deserialize, Serialize};
@@ -219,11 +217,6 @@ pub struct RunExtras {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[specta(optional)]
     pub watch: bool,
-    /// The plugin executor a launch goes through ("Run with <title>"): the plugin's id. Set
-    /// on the launched copy, not saved; the plugin's executor-bound Java agent loads only then.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[specta(optional)]
-    pub executor: Option<String>,
     /// The command line the console shows instead of the one actually run, set while preparing
     /// a launch whose real command is a generated script (an Xcode run); never saved.
     #[serde(skip)]
@@ -255,7 +248,6 @@ impl Default for RunExtras {
             compose_override: None,
             test_runner: None,
             watch: false,
-            executor: None,
             display: None,
         }
     }
@@ -296,8 +288,6 @@ pub struct RunAttach {
     pub config: RunConfig,
     pub buffered: Vec<OutputChunk>,
 }
-
-pub use external::{EXTERNAL_PREFIX, ExternalDetection, is_plugin_owned, set_external_detection};
 
 /// Kinds whose command is a Python interpreter (or a runner of one): they get the project
 /// interpreter, `PYTHONUNBUFFERED` and the interpreter paths on `PYTHONPATH`.

@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LARGE_MARKDOWN } from "@/test/largeMarkdown";
 import { renderMath } from "@/editor/lsp/renderMarkdownMath";
 import {
   createMarkdownRenderer,
@@ -553,7 +552,7 @@ describe("markdown preview re-rendering", () => {
   });
 
   it("renders a large document as a whole, sanitizing only what an edit changed", { timeout: 20_000 }, () => {
-    const asWritten = readFileSync(resolve(import.meta.dirname, "../../../../plugins/README.md"), "utf8");
+    const asWritten = LARGE_MARKDOWN;
     // As written, a bare `<title>` swallows the rest of the file, so it is rendered as a whole.
     for (const [readme, reuses] of [
       [asWritten.replace('"<title> failed', '"`<title>` failed'), true],

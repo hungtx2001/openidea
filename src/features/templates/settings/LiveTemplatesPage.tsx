@@ -150,7 +150,7 @@ export function LiveTemplatesPage() {
                 icon="minus"
                 size="small"
                 title="Remove Template"
-                disabled={!selected || !!selected.pluginOrigin}
+                disabled={!selected}
                 onClick={() => {
                   if (!selected) return;
                   removeTemplate(selected.id);
@@ -198,7 +198,6 @@ export function LiveTemplatesPage() {
                           )}
                         >
                           <Checkbox
-                            disabled={!!t.pluginOrigin}
                             checked={t.enabled !== false}
                             onChange={(v) => {
                               saveTemplate({ ...t, enabled: v });
@@ -234,9 +233,7 @@ export function LiveTemplatesPage() {
         <SplitPanel id="template-details" minSize="144px">
           <div className={clsx(styles.editor, styles.liveEditor)}>
             {selected ? (
-              <fieldset disabled={!!selected.pluginOrigin} className={styles.readonly}>
-                <TemplateEditor key={selected.id} template={selected} onGroupChange={unfold} />
-              </fieldset>
+              <TemplateEditor key={selected.id} template={selected} onGroupChange={unfold} />
             ) : (
               <div className={styles.empty}>
                 <T>Select a template to edit it</T>

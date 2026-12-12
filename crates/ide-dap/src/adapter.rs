@@ -8,7 +8,7 @@
 
 use ide_core::process::executable_names;
 use ide_core::{IdeError, IdeResult};
-use ide_language::{DebuggerConfig, LanguageRegistry, ProgramPin};
+use ide_language::{DebuggerConfig, LanguageRegistry};
 use serde_json::Value;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -47,8 +47,6 @@ pub struct AdapterSpec {
     /// `host:port` of an adapter inside another program (the Godot editor): connected to
     /// when it accepts, else `command` is started.
     pub connect: Option<String>,
-    /// A plugin language's adapter: start exactly this approved program.
-    pub pinned: Option<ProgramPin>,
     /// See [`DebuggerConfig::resolve_lazy_variables`].
     pub resolve_lazy_variables: bool,
     /// Connect to the one lldb-dap server every such session shares ([`crate::lldb_server`]).
@@ -65,7 +63,6 @@ fn builtin(adapter: &str) -> Option<DebuggerConfig> {
         connect: None,
         install_hint: Some(hint.to_owned()),
         resolve_lazy_variables: false,
-        pinned: None,
     };
     Some(match adapter {
         "codelldb" => cfg(
@@ -193,7 +190,6 @@ pub fn resolve(config: &DebuggerConfig, cwd: PathBuf) -> AdapterSpec {
         env: Vec::new(),
         server_host: None,
         connect: config.connect.clone(),
-        pinned: config.pinned.clone(),
         resolve_lazy_variables: config.resolve_lazy_variables,
         shared: false,
     }
@@ -733,19 +729,13 @@ impl AdapterLauncher for ProcessLauncher {
             if is_plugin_bundle(&spec.command) {
                 return Err(not_standalone(&spec));
             }
-            let binary = match spec.pinned.clone() {
-                Some(pin) => tokio::task::spawn_blocking(move || pin.verify().map(Path::to_path_buf))
+            let binary = {
+                let (command, cwd) = (spec.command.clone(), spec.cwd.clone());
+                tokio::task::spawn_blocking(move || resolve_binary(&command, &cwd))
                     .await
-                    .map_err(|e| IdeError::internal(e.to_string()))?
-                    .map_err(|e| IdeError::new(ide_core::error::ErrorKind::PermissionDenied, e))?,
-                None => {
-                    let (command, cwd) = (spec.command.clone(), spec.cwd.clone());
-                    tokio::task::spawn_blocking(move || resolve_binary(&command, &cwd))
-                        .await
-                        .ok()
-                        .flatten()
-                        .ok_or_else(|| missing(&spec))?
-                }
+                    .ok()
+                    .flatten()
+                    .ok_or_else(|| missing(&spec))?
             };
             #[cfg(target_os = "macos")]
             if spec.shared && spec.transport == Transport::Stdio && spec.connect.is_none() && spec.args.is_empty() {
@@ -1156,29 +1146,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn gdb_probe_never_executes_a_changed_pinned_program() {
-        let dir = tempfile::tempdir().unwrap();
-        let fake = dir.path().join(if cfg!(windows) { "gdb.cmd" } else { "gdb" });
-        std::fs::write(&fake, "approved").unwrap();
-        let pin = ProgramPin::approve(&fake).unwrap();
-        #[cfg(windows)]
-        std::fs::write(&fake, "@echo off\r\necho ran>probe-ran\r\necho GNU gdb (GDB) 15.1\r\n").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::write(&fake, "#!/bin/sh\ntouch probe-ran\necho 'GNU gdb (GDB) 15.1'\n").unwrap();
-            std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        let mut spec = resolve(&builtin("gdb").unwrap(), dir.path().to_owned());
-        spec.command = fake.to_string_lossy().into_owned();
-        spec.pinned = Some(pin);
-        let error = ProcessLauncher.launch(spec, None).await.err().expect("changed program is refused");
-        assert_eq!(error.kind, ide_core::error::ErrorKind::PermissionDenied);
-        assert!(!dir.path().join("probe-ran").exists(), "the version probe executed an unapproved program");
-    }
-
-    #[tokio::test]
-    async fn gdb_probe_uses_the_verified_program_and_launch_environment_once() {
+    async fn gdb_probe_uses_the_program_and_launch_environment_once() {
         use tokio::io::AsyncReadExt;
         let dir = tempfile::tempdir().unwrap();
         let fake = dir.path().join(if cfg!(windows) { "gdb.cmd" } else { "gdb" });
@@ -1190,12 +1158,9 @@ mod tests {
             std::fs::write(&fake, "#!/bin/sh\nif [ \"$1\" = --version ]; then\n echo probe >> probes\n echo \"GNU gdb (GDB) $GDB_TEST_VERSION\"\nelse\n echo adapter\nfi\n").unwrap();
             std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let pin = ProgramPin::approve(&fake).unwrap();
         for (version, deferred) in [("12.1", false), ("14.2", false), ("15.1", true), ("16.3", false)] {
             let mut spec = resolve(&builtin("gdb").unwrap(), dir.path().to_owned());
-            // Only the approved path is executable; the symbolic command must never be probed.
-            spec.command = "definitely-not-a-real-binary-openidea".into();
-            spec.pinned = Some(pin.clone());
+            spec.command = fake.to_string_lossy().into_owned();
             spec.env.push(("GDB_TEST_VERSION".into(), version.into()));
             let result = ProcessLauncher.launch(spec, None).await;
             if version == "12.1" {

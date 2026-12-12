@@ -111,9 +111,7 @@
   flex-direction: column;
   background: var(--bg-island);
 }
-.contentPlugins {
-  padding: 16px 20px 12px;
-}
+
 .dropOverlay {
   position: absolute;
   inset: 8px;

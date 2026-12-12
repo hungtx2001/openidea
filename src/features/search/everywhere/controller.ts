@@ -16,12 +16,11 @@ import type {
   SymbolMatch,
   WorkspaceSymbol,
 } from "@/platform/ipc";
-import type { SearchCategory, EndpointEntry, SettingsSearchEntry } from "@/workbench/contributions";
+import type { EndpointEntry, SettingsSearchEntry } from "@/workbench/contributions";
 import { parseLocationQuery } from "../common/query";
 import { matchRoutes } from "./routes";
 import { passesFilter, type ResolvedFilter } from "./filters";
 import {
-  isCustomTab,
   ALL_TAB_LIMIT,
   RECENT_LIMIT,
   TAB_LIMIT,
@@ -70,7 +69,6 @@ export interface SeDeps {
   inFileSet?(set: ProjectFileSet, path: string): boolean;
   /** Endpoints of the project, for request-path matches. */
   routes?(): Promise<EndpointEntry[]>;
-  categories?(): readonly SearchCategory[];
 }
 
 export interface SeRequest {
@@ -104,7 +102,7 @@ export const TEXT_MIN_QUERY = 2;
 export function sectionLimit(tab: SeTab, section: SectionId, extra: number): number {
   if (section === "recent" || section === "recentActions") return RECENT_LIMIT + extra;
   const limit = (tab === "all" ? ALL_TAB_LIMIT : TAB_LIMIT) + extra;
-  return isCustomTab(section) ? Math.min(200, limit) : limit;
+  return limit;
 }
 
 const LITERAL_SECTIONS: ReadonlySet<SectionId> = new Set(["endpoints", "actions", "text"]);
@@ -130,16 +128,6 @@ export class SeController {
     this.signatures.delete("endpoints");
   }
 
-  invalidateCategories() {
-    for (const id of this.sections.keys())
-      if (isCustomTab(id)) {
-        this.cancelSection(id);
-        this.sections.delete(id);
-        this.signatures.delete(id);
-      }
-    this.notify();
-  }
-
   invalidateFiles() {
     for (const id of ["files", "classes", "symbols", "text"] as const) this.signatures.delete(id);
   }
@@ -150,15 +138,12 @@ export class SeController {
     this.req = { query: req.query, tab: req.tab };
     const parsed = parseLocationQuery(req.query, this.deps.root());
     const text = parsed.text.trim();
-    // `File.kt:42` is a location only where a result opens at it; text, actions,
-    // endpoints and plugin categories match the query as typed (`localhost:8080`).
+    // `File.kt:42` is a location only where a result opens at it; text, actions
+    // and endpoints match the query as typed (`localhost:8080`).
     const raw = req.query.trim();
     const directoriesOnly = (req.tab === "all" || req.tab === "files") && raw.endsWith("/") && text.length > 1;
-    const queryOf = (id: SectionId) => (LITERAL_SECTIONS.has(id) || isCustomTab(id) ? raw : text);
-    const wanted =
-      isCustomTab(req.tab) && !this.deps.categories?.().some((c) => c.id === req.tab)
-        ? []
-        : sectionsFor(directoriesOnly ? "files" : req.tab, !(req.tab === "all" ? text : queryOf(req.tab)));
+    const queryOf = (id: SectionId) => (LITERAL_SECTIONS.has(id) ? raw : text);
+    const wanted = sectionsFor(directoriesOnly ? "files" : req.tab, !(req.tab === "all" ? text : queryOf(req.tab)));
     this.started = this.deps.now();
     this.elapsed = null;
 
@@ -183,7 +168,7 @@ export class SeController {
       if (this.signatures.get(id) === sig && this.sections.has(id)) continue;
       this.signatures.set(id, sig);
       this.cancelSection(id);
-      const prev = directoriesOnly || isCustomTab(id) ? undefined : this.sections.get(id);
+      const prev = directoriesOnly ? undefined : this.sections.get(id);
       this.sections.set(id, {
         items: prev?.items ?? [],
         hasMore: prev?.hasMore ?? false,
@@ -271,50 +256,6 @@ export class SeController {
   ) {
     const { text, limit, req } = q;
     try {
-      if (isCustomTab(id)) {
-        const category = this.deps.categories?.().find((c) => c.id === id);
-        if (!category) {
-          this.set(id, gen, [], false, false);
-          return;
-        }
-        const page = await category.search(this.track(id), req.query, limit);
-        const root = this.deps.root();
-        const items: SeItem[] = page.items.slice(0, limit).map((item): SeItem => {
-          const key = `${id}:${item.id}`;
-          if (item.target.kind === "location") {
-            const loc = item.target.value;
-            return {
-              kind: "symbol",
-              key,
-              name: item.title,
-              display: item.title,
-              symbolKind: "function",
-              container: item.description,
-              path: loc.path,
-              rel: root && loc.path.startsWith(`${root}/`) ? loc.path.slice(root.length + 1) : loc.path,
-              line: loc.range.start.line,
-              col: loc.range.start.col,
-              indices: [],
-            };
-          }
-          const target = item.target.value;
-          const action = category.command(target.id);
-          return {
-            kind: "action",
-            key,
-            id: action?.id ?? key,
-            title: item.title,
-            run: action ? (ctx) => action.run({ ctx, arg: target.arg ?? undefined }) : undefined,
-            description: item.description ?? undefined,
-            category: item.description ?? undefined,
-            enabled: !!action && this.deps.isEnabled(action),
-            indices: [],
-            score: 0,
-          };
-        });
-        this.set(id, gen, items, page.hasMore && limit < 200, false);
-        return;
-      }
       switch (id) {
         case "recent": {
           const paths = await this.deps.recentFiles();

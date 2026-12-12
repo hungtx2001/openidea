@@ -2609,7 +2609,6 @@ fn godot_registry(port: u16, command: &str, args: &[&str]) -> Arc<LanguageRegist
             connect: Some(format!("127.0.0.1:{port}")),
             install_hint: Some("Open the project in the Godot editor".into()),
             resolve_lazy_variables: false,
-            pinned: None,
         }),
     };
     Arc::new(LanguageRegistry::from_configs(vec![lang]))
@@ -2867,55 +2866,6 @@ async fn java_stack_frames_without_breakpoints_normalize_windows_paths() {
         assert_eq!(frames[0].path.as_deref(), Some(PathBuf::from(expected).as_path()));
         h.manager.stop(id).await.unwrap();
     }
-}
-
-/// A built-in language definition (GDScript) shipped by a plugin
-/// instead: its debugger starts the program approved for the plugin's
-/// `process:godot` grant, and refuses once that file changed.
-#[cfg(unix)]
-#[tokio::test]
-async fn a_plugin_language_runs_its_debug_adapter_from_the_approved_program() {
-    use ide_language::ProgramPin;
-    use ide_language::plugin_point::{PluginLanguages, parse_definition};
-    use std::os::unix::fs::PermissionsExt;
-
-    let dir = std::env::temp_dir().join(format!("openidea-plugin-dap-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    // Stands in for `godot --headless --editor …`.
-    let program = dir.join("godot");
-    std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let (editor, port) = reserved_port();
-    let mut gdscript = parse_definition(include_str!("../../../languages/gdscript.toml")).unwrap();
-    let debugger = gdscript.debugger.as_mut().unwrap();
-    debugger.args.clear();
-    debugger.connect = Some(format!("127.0.0.1:{port}"));
-
-    // No built-in GDScript: it comes from the plugin.
-    let registry = Arc::new(LanguageRegistry::from_configs(Vec::new()));
-    let store = PluginLanguages::new();
-    registry.attach_plugins(store.clone());
-    let pin = ProgramPin::approve(&program).unwrap();
-    store.set_process_policy(Arc::new(move |plugin, cap| {
-        (plugin == "acme.godot" && cap.to_string() == "process:godot").then(|| pin.clone())
-    }));
-    let _language = store.add("acme.godot".into(), gdscript);
-
-    let log: Log = Arc::default();
-    fake_editor(editor, Duration::from_millis(300), log.clone());
-    let (owner, _events) = recording_owner("main");
-    let manager = DebugManager::new(registry.clone());
-    let id = manager.start(godot_launch(&dir), owner).await.unwrap();
-    assert!(log.lock().iter().any(|m| m["command"] == "launch"));
-    manager.stop(id).await.unwrap();
-
-    // Replaced after approval: refused before anything starts.
-    std::fs::write(&program, "#!/bin/sh\nexec sleep 31\n").unwrap();
-    let (owner, _events) = recording_owner("main");
-    let err = manager.start(godot_launch(&dir), owner).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::PermissionDenied, "{}", err.message);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 import { writeClipboardText } from "@/platform/clipboard";
-import { onSearchCategoriesChanged, onEndpointsChanged } from "@/workbench/contributions";
+import { onEndpointsChanged } from "@/workbench/contributions";
 import { useFilePresentation } from "@/ui/filePresentation";
 import { useRowHeight } from "@/ui/density";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
@@ -55,7 +55,6 @@ import {
   MORE_STEP_TAB,
   sectionTitle,
   searchTabs,
-  isCustomTab,
   buildRows,
   groupJump,
   isSectionRow,
@@ -150,8 +149,7 @@ function SearchEverywhereDialog() {
   const [initialSize] = useState(loadSearchEverywhereSize);
   const tab = useSearchEverywhere((s) => s.tab);
   const hint = hintFor(tab, tx);
-  const [tabs, setTabs] = useState(searchTabs);
-  const custom = isCustomTab(tab);
+  const [tabs] = useState(searchTabs);
   const query = useSearchEverywhere((s) => s.query);
   const includeNonProject = useSearchEverywhere((s) => s.includeNonProject);
   const fileSet = useSearchEverywhere((s) => s.fileSet);
@@ -212,17 +210,6 @@ function SearchEverywhereDialog() {
   const bumpToggles = () => setToggleTick((t) => t + 1);
 
   useEffect(() => () => controller.dispose(), [controller]);
-  useEffect(
-    () =>
-      onSearchCategoriesChanged(() => {
-        controller.invalidateCategories();
-        setTabs(searchTabs());
-      }),
-    [controller],
-  );
-  useEffect(() => {
-    if (custom && !tabs.some((t) => t.id === tab)) selectSearchEverywhereTab("all");
-  }, [custom, tab, tabs]);
   const [endpointVersion, setEndpointVersion] = useState(0);
   const [filesVersion, setFilesVersion] = useState(0);
   useEffect(
@@ -266,16 +253,12 @@ function SearchEverywhereDialog() {
 
   // "/fi" lists scope commands instead of searching.
   const listing = useMemo(() => {
-    const c = custom ? null : parseCommand(query);
+    const c = parseCommand(query);
     return c?.kind === "list" ? c.rows : null;
-  }, [query, custom]);
-  const searchQuery = !custom && parseCommand(debounced)?.kind === "list" ? "" : debounced;
+  }, [query]);
+  const searchQuery = parseCommand(debounced)?.kind === "list" ? "" : debounced;
 
   useEffect(() => {
-    if (custom && query !== debounced) {
-      controller.dispose();
-      return;
-    }
     // A language filter waits for the language list (nothing would be filtered yet).
     if (filter?.excludedLanguages?.length && !filter.languageOf) return;
     controller.run({
@@ -292,7 +275,6 @@ function SearchEverywhereDialog() {
     controller,
     query,
     debounced,
-    custom,
     searchQuery,
     tab,
     includeNonProject,
@@ -310,19 +292,16 @@ function SearchEverywhereDialog() {
 
   useEffect(() => onSearchEverywhereQuery(query), [query]);
 
-  const parsed = useMemo(
-    () => (custom ? { text: searchQuery, line: null, col: null } : parseLocationQuery(searchQuery)),
-    [searchQuery, custom],
-  );
+  const parsed = useMemo(() => parseLocationQuery(searchQuery), [searchQuery]);
   // The All tab interleaves its sources by relevance once there is a query.
   const mix = tab === "all" ? parsed.text : undefined;
   const rows = useMemo(
     () =>
       listing ??
-      (snap && (!custom || (snap.tab === tab && snap.query === query))
-        ? buildRows(snap.sections, { headers: !parsed.text.trim() && !custom, mix })
+      (snap && snap.tab === tab && snap.query === query
+        ? buildRows(snap.sections, { headers: !parsed.text.trim(), mix })
         : []),
-    [listing, snap, parsed.text, mix, custom, tab, query],
+    [listing, snap, parsed.text, mix, tab, query],
   );
   const active = stableIndex(rows, sel.key, sel.lead, sel.moved);
   const activeRow = active >= 0 ? rows[active] : undefined;
@@ -351,7 +330,7 @@ function SearchEverywhereDialog() {
   /** Typed or picked query; "/files foo" switches to Files with "foo". */
   const setQuery = (value: string) => {
     history.current.pos = -1;
-    const c = custom ? null : parseCommand(value);
+    const c = parseCommand(value);
     if (c?.kind === "run") selectSearchEverywhereTab(c.tab, { query: c.rest });
     else useSearchEverywhere.setState({ query: value });
   };
@@ -578,7 +557,6 @@ function SearchEverywhereDialog() {
   const showEmpty = !rows.length && snap && !snap.loading && (!emptyQuery || tab !== "all");
   // Nothing in the project: retry everywhere (IDEA), unless the user picked the scope.
   const nothingInProject =
-    !custom &&
     !!showEmpty &&
     tab !== "actions" &&
     !emptyQuery &&
@@ -612,11 +590,7 @@ function SearchEverywhereDialog() {
           items={rows}
           getKey={(r) => r.key}
           isSection={isSectionRow}
-          renderSection={(r) => (
-            <span className={styles.section}>
-              {r.kind === "section" ? isCustomTab(r.section) ? r.title : <T>{r.title}</T> : ""}
-            </span>
-          )}
+          renderSection={(r) => <span className={styles.section}>{r.kind === "section" ? <T>{r.title}</T> : ""}</span>}
           activeIndex={active}
           onSelect={select}
           isSelected={(r) => !!sel.keys?.has(r.key)}
@@ -647,7 +621,7 @@ function SearchEverywhereDialog() {
           {tx(
             emptyQuery
               ? "Type to search"
-              : custom || includeNonProject || tab === "actions"
+              : includeNonProject || tab === "actions"
                 ? "Nothing found"
                 : "Nothing found in project files",
           )}
@@ -684,7 +658,7 @@ function SearchEverywhereDialog() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setTab(t.id)}
             >
-              {isCustomTab(t.id) ? t.label : <T>{t.label}</T>}
+              <T>{t.label}</T>
             </button>
           ))}
         </div>
@@ -700,21 +674,19 @@ function SearchEverywhereDialog() {
               label={tab === "actions" ? "Include disabled actions" : "Include non-project items"}
             />
           ) : (
-            !custom && (
-              // IDEA's scope chooser of the Classes / Files / Symbols / Text tabs.
-              <Select<SeScope>
-                variant="ghost"
-                className={clsx(styles.include, styles.scope)}
-                value={includeNonProject ? "allPlaces" : fileSet}
-                options={SE_SCOPES}
-                onChange={(v) => {
-                  if (v === "allPlaces") setIncludeNonProject(true);
-                  else setIncludeNonProject(false, { fileSet: v });
-                  inputRef.current?.focus();
-                }}
-                aria-label="Search scope"
-              />
-            )
+            // IDEA's scope chooser of the Classes / Files / Symbols / Text tabs.
+            <Select<SeScope>
+              variant="ghost"
+              className={clsx(styles.include, styles.scope)}
+              value={includeNonProject ? "allPlaces" : fileSet}
+              options={SE_SCOPES}
+              onChange={(v) => {
+                if (v === "allPlaces") setIncludeNonProject(true);
+                else setIncludeNonProject(false, { fileSet: v });
+                inputRef.current?.focus();
+              }}
+              aria-label="Search scope"
+            />
           )}
           {!phone && (
             <IconButton
@@ -901,7 +873,6 @@ function describe(row: SeRow | undefined): string {
     case "command":
       return "";
     case "action": {
-      if (isCustomTab(row.section)) return row.description ?? row.title;
       const a = getAction(row.id);
       const text = a?.description ?? (row.category ? `${row.category} | ${row.title}` : row.title);
       return `${text}  ·  ${translate`${formatBinding("Alt+Enter")} to assign a shortcut`}`;
@@ -991,8 +962,7 @@ function ResultRow({
     case "more":
       return (
         <span className={clsx(styles.name, styles.more)}>
-          … {tx("more")}{" "}
-          {isCustomTab(row.section) ? sectionTitle(row.section) : tx(sectionTitle(row.section)).toLowerCase()}
+          … {tx("more")} {tx(sectionTitle(row.section)).toLowerCase()}
         </span>
       );
     case "file":

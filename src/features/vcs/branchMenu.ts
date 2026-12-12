@@ -2,7 +2,6 @@
 import type { Branch } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { showContextMenu, useContextMenuStore, type MenuItem } from "@/ui";
-import { isGitActionArgument } from "@/workbench/gitActions";
 import { isFavoriteBranch } from "./branches";
 import {
   branchRef,
@@ -26,7 +25,6 @@ import {
   type BranchUpdateTarget,
 } from "./branchOps";
 import { branchRebaseProblem } from "./branchRebase";
-import { gitBranchContextActions } from "./gitPluginActions";
 import type { CommonBranch } from "./repoBranches";
 import { currentRepo, currentRepoRoot, focusRepo, useVcs, vcsKindOf } from "./store";
 import { openWorktree } from "./openWorktree";
@@ -133,7 +131,6 @@ export function branchMenu(
   if (vcsKindOf(repo) !== "git") {
     return b.current ? [favoriteItem] : [{ label: "Switch", run: run(() => checkoutBranch(b)) }, favoriteItem];
   }
-  const extensionItems = gitBranchContextActions(b, repo ? [repo] : [], done);
   const newWorktree = worktreeMenuItem(b, run);
   // Update Selected acts on every selected local branch, each in its own repository.
   const updating = !!useVcs.getState().remoteBusy;
@@ -176,7 +173,6 @@ export function branchMenu(
       { label: "Rename…", run: run(() => renameBranch(b)) },
       favoriteItem,
       history,
-      ...extensionItems,
     ];
   }
   const items: MenuItem[] = [
@@ -239,7 +235,7 @@ export function branchMenu(
       ),
     },
   );
-  return [...items, ...extensionItems];
+  return items;
 }
 
 /** Tag entries of the Branches popup. */
@@ -321,7 +317,6 @@ export function commonBranchMenu(
 ): MenuItem[] {
   // A Git branch: a working copy among the roots takes no part.
   const roots = all.filter((root) => vcsKindOf(root) === "git");
-  const extensionItems = gitBranchContextActions(b, roots, done);
   const run = (fn: () => unknown) => () => {
     done();
     void fn();
@@ -352,7 +347,6 @@ export function commonBranchMenu(
       pushBranchItem(b.name, run, roots),
       { kind: "separator" },
       rename,
-      ...extensionItems,
     ];
   const { heads } = useVcs.getState();
   const selectedHeads = roots.map((root) => heads[root]);
@@ -430,7 +424,7 @@ export function commonBranchMenu(
         run: run(() => deleteBranches(roots.map((repo) => ({ repo, branch: b })))),
       },
     );
-  return [...items, ...extensionItems];
+  return items;
 }
 
 /** `items` acting on repository `root`: it is selected (with its branches loaded) before each entry runs. */
@@ -442,7 +436,6 @@ export function inRepo(root: string, items: MenuItem[]): MenuItem[] {
   return items.map((item): MenuItem => {
     if (item.kind === "separator" || item.kind === "header") return item;
     if (item.kind === "action") {
-      if (isGitActionArgument(item.arg)) return item;
       return {
         label: item.label ?? item.action,
         icon: item.icon ?? undefined,

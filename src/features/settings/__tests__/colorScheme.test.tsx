@@ -6,8 +6,6 @@ import { executeAction } from "@/platform/actions";
 import { CLEAR_COLOR, _setSchemeSource, resolvedAttribute } from "@/platform/colorScheme";
 import { setLocale } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { usePlugins } from "@/features/plugins/store";
-import { addContributedScheme, pluginSchemeRef, useContributedSchemes } from "@/platform/themes";
 import { DEFAULT_SETTINGS } from "../model/schema";
 import { languagePageId } from "../pages/editor/colorSchemeMeta";
 import { openSettings, stage, stagedValue, useSettingsDialog } from "../model/staging";
@@ -308,68 +306,6 @@ describe("scheme attribute state", () => {
     expect(italic).not.toBeChecked();
     expect(preview.style.getPropertyValue("--syn-static-italic")).toBe("normal");
     expect(value("colorOverrides")).toEqual({ dark: { staticSymbol: { italic: false } } });
-  });
-
-  it("shows a followed plugin theme's comment style and saves clearing it (#7453)", () => {
-    _setSchemeSource(readFileSync("src/styles/tokens.css", "utf8"));
-    const theme = {
-      id: "one",
-      name: "Plugin One",
-      kind: "dark" as const,
-      tokens: { "--syn-comment": "#5c6370", "--syn-comment-style": "italic" },
-    };
-    try {
-      act(() => {
-        usePlugins.setState({ activeTheme: { pluginId: "p", theme } });
-        stage("editor.colorScheme", "global", "editor.colorScheme", "theme-default");
-      });
-      expect(screen.getByText("Follows the IDE theme: currently Plugin One.")).toBeInTheDocument();
-      const preview = screen.getByLabelText("Color scheme preview");
-      expect(preview.style.getPropertyValue("--syn-comment-style")).toBe("italic");
-      act(() => fireEvent.click(preview.querySelector('span[style*="--syn-comment-italic"]')!));
-      expect(screen.getByRole("textbox", { name: "Foreground hex" })).toHaveValue("#5c6370");
-      const italic = screen.getByRole("checkbox", { name: "Italic" });
-      expect(italic).toBeChecked();
-      act(() => fireEvent.click(italic));
-      expect(value("colorOverrides")).toEqual({ dark: { lineComment: { italic: false } } });
-      expect(preview.style.getPropertyValue("--syn-comment-style")).toBe("normal");
-
-      // An explicitly chosen scheme replaces the plugin theme's colours, in the editor and here.
-      act(() => stage("editor.colorScheme", "global", "editor.colorScheme", "dark"));
-      expect(preview.style.getPropertyValue("--syn-comment")).not.toBe("#5c6370");
-    } finally {
-      usePlugins.setState({ activeTheme: null });
-      _setSchemeSource("");
-    }
-  });
-
-  it("selects a theme plugin's editor scheme and exports its colours", async () => {
-    _setSchemeSource(readFileSync("src/styles/tokens.css", "utf8"));
-    const id = pluginSchemeRef("mi.ayu", "ayu-dark");
-    try {
-      act(() => {
-        addContributedScheme({
-          id,
-          label: "Ayu Dark",
-          kind: "dark",
-          origin: "Ayu",
-          tokens: { "--syn-keyword": "#ff8f40", "--bg-island": "#10141c" },
-        });
-        stage("editor.colorScheme", "global", "editor.colorScheme", id);
-      });
-      expect(screen.getByRole("textbox", { name: "Foreground hex" })).toHaveValue("#ff8f40");
-      const preview = screen.getByLabelText("Color scheme preview");
-      expect(preview.style.getPropertyValue("--syn-keyword")).toBe("#ff8f40");
-      // A theme ships it: it is not an imported scheme to delete.
-      expect(screen.getByRole("button", { name: "Delete Scheme" })).toBeDisabled();
-      await run("export");
-      const exported = String(mocks.write.mock.calls.at(-1)?.[1] ?? "");
-      // fsCreateFileBytes takes base64 bytes.
-      expect(Buffer.from(exported, "base64").toString("utf8")).toContain("ff8f40");
-    } finally {
-      useContributedSchemes.setState({ schemes: [] });
-      _setSchemeSource("");
-    }
   });
 
   it("shows the red-green colours the editor uses and the setting behind them (#3851)", () => {

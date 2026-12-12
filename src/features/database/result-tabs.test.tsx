@@ -90,7 +90,7 @@ beforeEach(() => {
     details: {},
     running: {},
   });
-  useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+  useKeymap.setState({ preset: "intellij-macos", overrides: {} });
   dispose = registerResultTabActions();
 });
 

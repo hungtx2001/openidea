@@ -79,7 +79,6 @@ fn server_config() -> LanguageServerConfig {
         resync_on_configuration: false,
         ignored_progress_token_prefixes: vec![],
         display_name: None,
-        pinned: None,
     }
 }
 

@@ -1,7 +1,15 @@
+import { useMemo } from "react";
 import type { RunConfig } from "@/bindings";
 import { validateLanguages } from "./languageSettings";
 import { useProject } from "./project";
+import { validateRunTargets, type RunTargetValid } from "./remoteSettings";
 import { workflowSettings } from "./workflowSettings";
+
+/** The project's run targets (Settings › Run Targets). */
+export function useRunTargets(): readonly RunTargetValid[] {
+  const targets = useProject((s) => s.settings?.runTargets);
+  return useMemo(() => validateRunTargets(targets), [targets]);
+}
 
 const PYTHON_KINDS = new Set(["python", "pytest", "unittest", "doctest", "django-test", "flask", "fastapi", "celery"]);
 

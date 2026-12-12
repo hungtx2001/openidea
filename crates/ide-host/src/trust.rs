@@ -308,9 +308,6 @@ impl crate::Host {
                 watch.apply(&self.runtime);
             }
             if !trusted {
-                if let Some(plugins) = self.plugin_host() {
-                    plugins.withdraw_project_run_targets(&project.root);
-                }
                 project.lsp.set_execution_allowed(false);
             }
             // Before anything runs `git` (a `/usr/bin` shim that follows `DEVELOPER_DIR`): set or cleared.

@@ -37,7 +37,7 @@ import {
 import { isThemeChoiceId, type ThemeChoiceId } from "@/platform/themes";
 import { DEFAULT_REMOTE_IDLE_MINUTES, validRemoteIdleMinutes } from "@/platform/remoteIdle";
 
-/** A built-in theme, a plugin's (`plugin:<id>/<theme>`) or the legacy `"system"`. */
+/** A built-in theme or the legacy `"system"`. */
 export type ThemeId = ThemeChoiceId | "system";
 
 /** A user keymap (Keymap › Duplicate…): its own overrides on top of a bundled preset. */
@@ -69,7 +69,6 @@ export function matchesEveryFile(pattern: string): boolean {
 }
 
 export interface ValidSettings extends WorkflowSettings {
-  plugins: Record<string, Record<string, unknown>>;
   scopes: NamedScope[];
   /** Languages & Frameworks › JSON Schema Mappings. */
   jsonSchemas: JsonSchemaMappingValid[];
@@ -187,11 +186,9 @@ const DEFAULT_SETTINGS_SYNC: SettingsSyncValid = {
   templates: true,
   macros: true,
   ui: true,
-  plugins: true,
 };
 
 export const DEFAULT_SETTINGS: ValidSettings = {
-  plugins: {},
   scopes: [],
   jsonSchemas: [],
   fileColors: DEFAULT_FILE_COLORS,
@@ -297,7 +294,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
     customKeymaps[id] = { name: str(k.name, id), parent: str(k.parent, d.keymap), overrides: bindingMap(k.overrides) };
   }
   return {
-    plugins: Object.fromEntries(Object.entries(obj(root.plugins)).map(([id, values]) => [id, obj(values)])),
     scopes: validateScopes(root.scopes),
     jsonSchemas: validateJsonSchemas(root.jsonSchemas),
     fileColors: validateFileColors(root.fileColors),

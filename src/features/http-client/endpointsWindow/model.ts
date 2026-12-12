@@ -36,13 +36,12 @@ export function endpointRow(e: EndpointEntry, index: number, project: ProjectInf
     method: e.method,
     path: e.url,
     target,
-    targetClass: e.controller || e.framework || e.pluginId || "",
+    targetClass: e.controller || e.framework || "",
     file: e.path,
     line: e.line,
     col: e.col,
     module,
-    // The built-in provider is Spring's; plugin and dynamic providers name their framework.
-    framework: e.framework ?? (e.pluginId ? "Plugin" : "Spring"),
+    framework: e.framework ?? "Spring",
     type: "HTTP",
   };
 }

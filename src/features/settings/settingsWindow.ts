@@ -21,7 +21,6 @@ import { enableRemote } from "@/platform/remote";
 import { isPopupOpen } from "@/ui";
 import { NEW_PROJECTS_PAGE, settingsActions } from "./actions";
 import { loadBuiltinPages, preloadBuiltinRegistry, unloadBuiltinPages } from "./dialog/LazySettingsDialog";
-import { trackIconThemePages } from "./iconThemePages";
 import { validateSettings } from "./model/schema";
 import {
   closeSettings,
@@ -193,7 +192,6 @@ export function activateSettingsWindow(parent: string): () => void {
   bootstrap.catch((e) => logError("settings window startup failed", e));
   const disposers = [
     trackRuntimeSettings(),
-    trackIconThemePages(),
     unloadBuiltinPages,
     registerActions(settingsActions((page, newProjects) => relaunchSettings({ page, newProjects: !!newProjects }))),
     // Mouse side buttons and the keymap's back / forward keys navigate the page

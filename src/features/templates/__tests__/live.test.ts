@@ -316,31 +316,6 @@ describe("duplicateTemplate", () => {
       abbrev: "ABBREVIATION",
     });
   });
-
-  it("drops plugin origin so the copy is editable", () => {
-    const source: LiveTemplate = {
-      id: "plugin-snippet:test:file:0",
-      pluginOrigin: "Test plugin",
-      group: "Test plugin",
-      abbrev: "plugin",
-      description: "Plugin template",
-      body: "$VALUE$$END$",
-      contexts: ["typescript"],
-      variables: [{ name: "VALUE", defaultValue: '"value"' }],
-      scope: "any",
-    };
-    const copy = duplicateTemplate(source);
-    expect(copy).not.toHaveProperty("pluginOrigin");
-    expect(copy).toMatchObject({
-      id: expect.stringMatching(/^user\./),
-      group: source.group,
-      abbrev: "ABBREVIATION",
-      body: source.body,
-      contexts: source.contexts,
-      variables: source.variables,
-      scope: source.scope,
-    });
-  });
 });
 
 describe("editor context", () => {

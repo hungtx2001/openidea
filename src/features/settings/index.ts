@@ -49,7 +49,6 @@ import { showAssignShortcut, useAssignShortcut } from "./keymap/assignShortcutSt
 import { settingsSearchEntries } from "./searchIndex";
 import { activatePythonStatus } from "./languages/PythonStatus";
 import { activatePhpStatus } from "./languages/PhpStatus";
-import { trackIconThemePages } from "./iconThemePages";
 
 export { activateSettingsWindow };
 
@@ -77,7 +76,6 @@ const useAssignShortcutOpen = () => useAssignShortcut((s) => s.actionId !== null
 export function activate(): () => void {
   const disposers = [
     trackRuntimeSettings({ probeSystemHotkeys: true }),
-    trackIconThemePages(),
     activatePythonStatus(),
     activatePhpStatus(),
     unloadBuiltinPages,

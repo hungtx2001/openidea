@@ -9,16 +9,7 @@
  */
 import tokensCss from "@/styles/tokens.css?raw";
 import type { CustomColorSchemes, TextAttributesOverride } from "./editorSettings";
-import {
-  BUILTIN_THEMES,
-  contributedScheme,
-  isBuiltinTheme,
-  schemeGroups,
-  themeKind,
-  useContributedSchemes,
-  type BuiltinThemeId,
-  type ContributedScheme,
-} from "./themes";
+import { BUILTIN_THEMES, isBuiltinTheme, themeKind, type BuiltinThemeId } from "./themes";
 
 export type SchemeId = BuiltinThemeId;
 
@@ -806,7 +797,7 @@ function pythonFallbacks(
   declared: Iterable<string>,
 ): Array<[string, string]> {
   const builtin = isBuiltinTheme(id);
-  const base = builtin ? id : (contributedScheme(id)?.kind ?? customs[id]?.parent ?? "light");
+  const base = builtin ? id : (customs[id]?.parent ?? "light");
   const tokens = declaredSchemeTokens(base, source, redGreen && builtin);
   const set = new Set(declared);
   const out: Array<[string, string]> = [];
@@ -829,16 +820,13 @@ export function effectiveScheme(
   root: HTMLElement | null = typeof document !== "undefined" ? document.documentElement : null,
   customs: CustomColorSchemes = {},
 ): string {
-  if (setting && (isBuiltinTheme(setting) || Object.hasOwn(customs, setting) || contributedScheme(setting)))
-    return setting;
+  if (setting && (isBuiltinTheme(setting) || Object.hasOwn(customs, setting))) return setting;
   return themeScheme(root);
 }
 
-/** Light or dark: a built-in scheme's theme kind, a custom scheme's parent, a theme plugin's theme kind (null: unknown). */
+/** Light or dark: a built-in scheme's theme kind or a custom scheme's parent (null: unknown). */
 export function schemeKind(id: string | undefined, customs: CustomColorSchemes = {}): "light" | "dark" | null {
   if (isBuiltinTheme(id)) return themeKind(id);
-  const palette = contributedScheme(id);
-  if (palette) return palette.kind;
   return (id && customSchemes(customs)[id]?.parent) || null;
 }
 
@@ -976,61 +964,28 @@ export function customSchemes(raw: unknown): CustomColorSchemes {
 export interface SchemeListItem {
   id: string;
   name: string;
-  /** A theme plugin's scheme: the contributing plugin, so a picker can group by it. */
-  pluginId?: string;
-  origin?: string;
-  kind?: "light" | "dark";
 }
 
-/**
- * Every selectable scheme: the built-in ones, the imported ones, then the live theme plugins'
- * (grouped by plugin).
- */
-export function listSchemes(
-  customs: CustomColorSchemes = {},
-  contributed: readonly ContributedScheme[] = useContributedSchemes.getState().schemes,
-): SchemeListItem[] {
-  return [
-    ...SCHEMES,
-    ...Object.entries(customSchemes(customs)).map(([id, s]) => ({ id, name: s.name })),
-    ...schemeGroups(contributed).flatMap((group) =>
-      group.schemes.map((s) => ({
-        id: s.id,
-        name: s.label,
-        pluginId: group.pluginId,
-        origin: group.origin,
-        kind: s.kind,
-      })),
-    ),
-  ];
+/** Every selectable scheme: the built-in ones and the imported ones. */
+export function listSchemes(customs: CustomColorSchemes = {}): SchemeListItem[] {
+  return [...SCHEMES, ...Object.entries(customSchemes(customs)).map(([id, s]) => ({ id, name: s.name }))];
 }
 
 /**
  * A scheme's tokens with a custom scheme's attributes and then `overrides` applied; tokens that
  * tokens.css derives from an overridden one follow it unless they are overridden themselves. With
  * `redGreen`, a built-in scheme's red-green variant; a custom scheme keeps its parent's own colours.
- * A theme plugin's scheme brings its theme's editor tokens over the built-in base, and those still
- * show when the theme changes. `themeTokens` are those of a plugin theme the scheme follows.
  */
 export function resolvedSchemeTokens(
   id: string,
   customs: CustomColorSchemes = {},
   redGreen = false,
   overrides?: Record<string, TextAttributesOverride>,
-  themeTokens?: Record<string, string>,
 ): Vars {
   const custom = customSchemes(customs)[id];
-  const builtin = isBuiltinTheme(id);
-  const palette = builtin ? undefined : contributedScheme(id);
-  const base = builtin ? id : (palette?.kind ?? custom?.parent ?? "light");
-  // A plugin theme the scheme follows paints over the built-in one, as its stylesheet does in the editor;
-  // a theme plugin's own scheme does the same with its theme's editor tokens.
-  const fixed: Vars = new Map([
-    ...Object.entries(palette?.tokens ?? themeTokens ?? {}),
-    ...overrideDeclarations(custom?.attributes),
-    ...overrideDeclarations(overrides),
-  ]);
-  return new Map(schemeTokens(base, source, redGreen && builtin, fixed));
+  const base = isBuiltinTheme(id) ? id : (custom?.parent ?? "light");
+  const fixed: Vars = new Map([...overrideDeclarations(custom?.attributes), ...overrideDeclarations(overrides)]);
+  return new Map(schemeTokens(base, source, redGreen && isBuiltinTheme(id), fixed));
 }
 
 const hexIn = (value: string | undefined): string | undefined =>
@@ -1082,7 +1037,6 @@ export function resolvedAttribute(
   attrId: string,
   customs: CustomColorSchemes = {},
   redGreen = false,
-  themeTokens?: Record<string, string>,
   baseOverrides?: Record<string, TextAttributesOverride>,
 ): TextAttributesOverride {
   const attr = ATTRIBUTES.find((a) => a.id === attrId);
@@ -1090,7 +1044,7 @@ export function resolvedAttribute(
   const custom = customSchemes(customs)[id];
   const own = custom?.attributes[attr.id];
   // A language's attribute inherits the user's Language Defaults overrides (`lineComment`, …).
-  const vars = resolvedSchemeTokens(id, customs, redGreen, attr.language ? baseOverrides : undefined, themeTokens);
+  const vars = resolvedSchemeTokens(id, customs, redGreen, attr.language ? baseOverrides : undefined);
   if (attr.language) {
     const scoped = overrideDeclarations(custom?.attributes, attr.language);
     for (const [key, value] of scoped) vars.set(key, value);
@@ -1163,10 +1117,8 @@ export function schemeCss(
   const valid = customSchemes(customs);
   const id = effectiveScheme(setting, root, valid);
   const decls: Array<[string, string]> = [];
-  // A plugin theme brings its own editor colours: an explicit scheme replaces them even on the same base.
   const el = root === undefined ? (typeof document !== "undefined" ? document.documentElement : null) : root;
-  const pluginTheme = !!el?.dataset.pluginTheme && id === setting;
-  if (id !== themeScheme(root) || pluginTheme) {
+  if (id !== themeScheme(root)) {
     const tokens = resolvedSchemeTokens(id, valid, !!el?.hasAttribute("data-red-green"), overrides?.[id]);
     for (const [k, v] of tokens)
       if (SCHEME_VARS.has(k) || k.startsWith("--syn-")) {

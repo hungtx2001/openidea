@@ -382,11 +382,7 @@ export async function applyKindSilently(target: EditorView | DocumentAttachment,
   };
   const matching = (actions: CodeAction[], server?: CodeAction["server"]) =>
     actions.filter(
-      (a) =>
-        a.kind?.startsWith(kind) &&
-        !a.disabledReason &&
-        !isLazyPluginAction(a) &&
-        (server === undefined || a.server === server),
+      (a) => a.kind?.startsWith(kind) && !a.disabledReason && (server === undefined || a.server === server),
     );
   const pick = (actions: CodeAction[]) => actions.find((a) => a.isPreferred) ?? actions[0];
   let actions: CodeAction[];
@@ -416,10 +412,7 @@ export async function applyKindSilently(target: EditorView | DocumentAttachment,
       if (!action) continue;
     }
     const before = text();
-    // A resolved plugin action (server 0) can carry a file to show in its data.
-    // Apply its edit in the background while leaving navigation where it is.
-    const chosen =
-      "context" in target && action.server === 0 && action.edit && !action.command ? { ...action, data: null } : action;
+    const chosen = action;
     try {
       // oxlint-disable-next-line no-await-in-loop -- each server's edit is applied before the next server is queried
       await lspRequest(() => commands.lspApplyCodeAction(doc.doc, chosen));
@@ -463,10 +456,6 @@ function actionItems(
   }));
 }
 
-function isLazyPluginAction(action: CodeAction): boolean {
-  return action.server === 0 && !action.edit && !action.command;
-}
-
 /** The action with its edit (resolved once per popup; servers may compute edits lazily). */
 function resolveOnce(
   doc: number,
@@ -494,10 +483,6 @@ export async function intentionPreview(
 ): Promise<ListPreview | null> {
   const ctx = docOf(view);
   if (!ctx) return null;
-  // Lazy plugin actions can ask the user; resolve only after invocation.
-  if (isLazyPluginAction(action)) {
-    return { kind: "text", text: "Preview isn't available for this action" };
-  }
   const doc = view.state.doc;
   const full = await resolveOnce(ctx.doc, action, cache);
   if (signal.aborted || view.state.doc !== doc) return null;

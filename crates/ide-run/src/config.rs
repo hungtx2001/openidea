@@ -216,7 +216,6 @@ fn convert(configs: Vec<FileConfig>, local: bool) -> Vec<RunConfig> {
                     .map(|p| crate::ComposeOverride { ports: p.ports, run_options: p.run_options }),
                 test_runner: non_empty(c.test_runner),
                 watch: c.watch,
-                executor: None,
                 display: None,
             },
         });

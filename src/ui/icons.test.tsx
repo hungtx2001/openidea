@@ -1,22 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { activateFeatures } from "@/features";
 import { useContributions } from "@/workbench/contributions";
 import {
   Icon,
   ICON_NAMES,
-  addPathIconProvider,
   SymbolBadge,
   fileIconName,
   hasIcon,
   iconMarkup,
   isIconName,
   iconMarkupOrFallback,
-  registerExternalIcons,
-  setFileIconTheme,
-  themedFolderIconName,
 } from "./icons";
 
 describe("tool window icons", () => {
@@ -107,22 +103,6 @@ describe("Icon", () => {
     expect(iconMarkupOrFallback("symbol-macro")).toContain('data-icon="symbol-macro"');
   });
 
-  it("repaints markup outside React when the icon theme changes", () => {
-    const unregister = registerExternalIcons([["ext:t/arrow", '<svg viewBox="0 0 16 16"><path d="M1 1h9z"/></svg>']]);
-    document.body.innerHTML = `<div>${iconMarkupOrFallback("chevron-right", 14)}</div>`;
-    setFileIconTheme({
-      file: () => null,
-      folder: () => null,
-      icon: (n) => (n === "chevron-right" ? "ext:t/arrow" : null),
-    });
-    expect(document.body.innerHTML).toContain("M1 1h9z");
-    expect(document.body.querySelector("[data-icon]")?.getAttribute("data-icon")).toBe("chevron-right");
-    setFileIconTheme(null);
-    expect(document.body.innerHTML).not.toContain("M1 1h9z");
-    unregister();
-    document.body.innerHTML = "";
-  });
-
   it("renders monochrome icons with currentColor and coloured ones with both theme variants", () => {
     const { container } = render(
       <>
@@ -134,34 +114,6 @@ describe("Icon", () => {
     expect(mono!.innerHTML).toContain("currentColor");
     expect(mono!.innerHTML).not.toMatch(/#6C707E/i);
     expect(colour!.querySelectorAll("g")).toHaveLength(2);
-  });
-
-  it("draws a theme's Rerun and Stop icons in the filled button's foreground", () => {
-    const unregister = registerExternalIcons([
-      ["ext:t/rerun", '<svg viewBox="0 0 16 16"><path fill="#91B859" d="M1 1h9z"/></svg>'],
-      ["ext:t/rerun-plain", '<svg viewBox="0 0 16 16"><path fill="#91B859" d="M2 2h9z"/></svg>'],
-    ]);
-    setFileIconTheme({
-      file: () => null,
-      folder: () => null,
-      icon: (n) => (n === "rerun-filled" ? "ext:t/rerun" : n === "rerun" ? "ext:t/rerun-plain" : null),
-    });
-    const { container, unmount } = render(
-      <>
-        <Icon name="rerun-filled" />
-        <Icon name="rerun" />
-      </>,
-    );
-    const [filled, plain] = container.querySelectorAll("svg");
-    expect(filled!.innerHTML).toContain("M1 1h9z");
-    expect(filled!.innerHTML).toContain("currentColor");
-    expect(filled!.innerHTML).not.toMatch(/#91B859/i);
-    expect(plain!.innerHTML).toMatch(/#91B859/i);
-    unmount();
-    setFileIconTheme(null);
-    unregister();
-    // The built-in ones are white already.
-    expect(iconMarkup("stop-filled")).toContain('stroke="white"');
   });
 
   it("preserves the dedicated read/write palettes in both themes", () => {
@@ -419,51 +371,5 @@ describe("image icons", () => {
       expect(container.querySelector("svg")).toBeTruthy();
       unmount();
     }
-  });
-});
-
-describe("themed folder icons", () => {
-  const removers: Array<() => void> = [];
-  afterEach(() => {
-    removers.splice(0).forEach((remove) => remove());
-    setFileIconTheme(null);
-  });
-
-  it("asks the theme for the role icon and returns its name match, or null to keep the role icon", () => {
-    const folder = vi.fn(
-      (name: string, _expanded: boolean, _open?: boolean, _path?: string | null, role?: string | null) =>
-        role === "package" && name === "api" ? "folder-github" : null,
-    );
-    setFileIconTheme({ file: () => null, folder });
-    expect(themedFolderIconName("api", true, true, "/p/api", "package")).toBe("folder-github");
-    expect(folder).toHaveBeenLastCalledWith("api", true, true, "/p/api", "package");
-    expect(themedFolderIconName("api", false, false, "/p/api", "folder-source")).toBeNull();
-    expect(themedFolderIconName("other", false, false, "/p/other", "package")).toBeNull();
-  });
-
-  it("returns null for a role without an icon theme", () => {
-    expect(themedFolderIconName("api", false, false, "/p/api", "package")).toBeNull();
-  });
-
-  it("does not ask plugin path icon providers about folders with a role, but still does for plain ones", () => {
-    const provide = vi.fn((path: string) => (path === "/p/api" ? "folder-resources" : null));
-    removers.push(addPathIconProvider(provide));
-    setFileIconTheme({
-      file: () => null,
-      folder: (_name, _expanded, _open, _path, role) => (role ? "folder-github" : null),
-    });
-    expect(themedFolderIconName("api", false, false, "/p/api")).toBe("folder-resources");
-    expect(provide).toHaveBeenCalledWith("/p/api");
-    provide.mockClear();
-    expect(themedFolderIconName("api", false, false, "/p/api", "package")).toBe("folder-github");
-    expect(provide).not.toHaveBeenCalled();
-  });
-
-  it("keeps the role icon for a folder with a role when only a path provider knows it", () => {
-    removers.push(addPathIconProvider(() => "folder-resources"));
-    expect(themedFolderIconName("api", false, false, "/p/api", "package")).toBeNull();
-    setFileIconTheme({ file: () => null, folder: () => null });
-    expect(themedFolderIconName("api", false, false, "/p/api", "package")).toBeNull();
-    expect(themedFolderIconName("api", false, false, "/p/api")).toBe("folder-resources");
   });
 });

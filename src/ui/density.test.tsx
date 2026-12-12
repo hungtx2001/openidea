@@ -4,12 +4,10 @@ import { List } from "./List";
 import { Tree } from "./Tree";
 import { compactRowHeight, densityRowHeight, setCompactMode, useChromeIconSize, useRowHeight } from "./density";
 import { useFormFactor } from "@/platform/formFactor";
-import { setIconAppearance } from "./iconAppearance";
 
 afterEach(() => {
   useFormFactor.setState({ formFactor: "desktop", touch: false }, true);
   setCompactMode(false);
-  setIconAppearance(null);
 });
 
 describe("compact mode density", () => {
@@ -40,8 +38,6 @@ describe("compact mode density", () => {
     expect(row()?.style.height).toBe("24px");
     act(() => setCompactMode(true));
     expect(row()?.style.height).toBe("22px");
-    act(() => setIconAppearance({ rowHeight: 30 }));
-    expect(row()?.style.height).toBe("30px");
     rerender(tree(40));
     expect(row()?.style.height).toBe("40px");
   });

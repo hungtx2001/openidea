@@ -40,9 +40,8 @@ describe("Endpoints tool window model", () => {
     });
   });
 
-  it("defaults built-in endpoints to Spring and plugin endpoints to Plugin", () => {
+  it("defaults built-in endpoints to Spring", () => {
     expect(endpointRow(entry(), 0, null).framework).toBe("Spring");
-    expect(endpointRow(entry({ pluginId: "demo" }), 0, null).framework).toBe("Plugin");
   });
 
   it("matches every whitespace-separated search word", () => {

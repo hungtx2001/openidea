@@ -119,7 +119,6 @@ fn detect_with_cmake_settings(
     detect_projects(root, &["pubspec.yaml"], detect_flutter, skip_dir, &mut out);
     detect_projects_matching(root, xcode::is_project, xcode::detect, skip_dir, &mut out);
     detect_unreal(root, skip_dir, &mut out);
-    crate::external::detect(root, &mut out);
 
     let mut seen = HashSet::new();
     out.retain(|c| seen.insert(c.id.clone()));

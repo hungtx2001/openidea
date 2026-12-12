@@ -35,7 +35,7 @@ beforeEach(() => {
   assistant = {};
   useSettings({});
   usePlatform.setState({ os: "macos" });
-  useKeymap.setState({ preset: "intellij-macos", overrides: {}, extensions: {} });
+  useKeymap.setState({ preset: "intellij-macos", overrides: {} });
   disposers.push(
     registerActions([
       { id: "file.save", title: "Save All", category: "File", run: () => {} },

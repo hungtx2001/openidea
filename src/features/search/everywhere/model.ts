@@ -4,7 +4,7 @@
  */
 import type { Action } from "@/platform/actions";
 import type { FileMatch, LineMatch, SymbolMatch, TypeFlavor, WorkspaceSymbol } from "@/platform/ipc";
-import { searchCategories, type SearchCategoryId, type SettingsSearchEntry } from "@/workbench/contributions";
+import type { SettingsSearchEntry } from "@/workbench/contributions";
 import { tx } from "@/platform/i18n";
 import { basename, isTypeKind, relDir, symbolDisplayName } from "../common/open";
 import { byScore, matchText } from "../common/rank";
@@ -12,24 +12,14 @@ import { wordMatch } from "@/ui";
 import { materializedLibraryContainer } from "@/platform/libraryOrigin";
 import { isVirtualUri, virtualContainer } from "@/platform/virtualDocs";
 
-export type SeTab = "all" | "classes" | "files" | "symbols" | "endpoints" | "actions" | "text" | SearchCategoryId;
-export const isCustomTab = (tab: string): tab is SearchCategoryId => tab.startsWith("plugin:");
+export type SeTab = "all" | "classes" | "files" | "symbols" | "endpoints" | "actions" | "text";
 export function searchTabs(): ReadonlyArray<{ id: SeTab; label: string }> {
-  return [...TABS, ...searchCategories().map((c) => ({ id: c.id, label: c.title }))];
+  return TABS;
 }
 export function sectionTitle(id: SectionId): string {
-  return isCustomTab(id) ? (searchCategories().find((c) => c.id === id)?.title ?? "") : SECTION_TITLES[id];
+  return SECTION_TITLES[id];
 }
-export type SectionId =
-  | "recent"
-  | "recentActions"
-  | "classes"
-  | "files"
-  | "symbols"
-  | "endpoints"
-  | "actions"
-  | "text"
-  | SearchCategoryId;
+export type SectionId = "recent" | "recentActions" | "classes" | "files" | "symbols" | "endpoints" | "actions" | "text";
 
 export const TABS: ReadonlyArray<{ id: SeTab; label: string }> = [
   { id: "all", label: "All" },
@@ -52,7 +42,7 @@ export const SECTION_ORDER: readonly SectionId[] = [
   "text",
 ];
 
-export const SECTION_TITLES: Record<Exclude<SectionId, SearchCategoryId>, string> = {
+export const SECTION_TITLES: Record<SectionId, string> = {
   recent: "Recent Files",
   recentActions: "Recent Actions",
   classes: "Classes",
@@ -65,7 +55,6 @@ export const SECTION_TITLES: Record<Exclude<SectionId, SearchCategoryId>, string
 
 /** Sections a tab queries, for a non-empty and an empty query. */
 export function sectionsFor(tab: SeTab, emptyQuery: boolean): SectionId[] {
-  if (isCustomTab(tab)) return [tab];
   if (emptyQuery) {
     switch (tab) {
       case "all":
@@ -595,7 +584,7 @@ export function buildRows(
     for (const id of MIXED) if (sections.get(id)?.hasMore) rows.push({ kind: "more", key: `+${id}`, section: id });
     return rows;
   }
-  for (const id of [...SECTION_ORDER, ...[...sections.keys()].filter(isCustomTab)]) {
+  for (const id of SECTION_ORDER) {
     const s = sections.get(id);
     if (!s || !s.items.length) continue;
     if (opts.headers) rows.push({ kind: "section", key: `#${id}`, section: id, title: sectionTitle(id) });
@@ -667,7 +656,7 @@ export function topResultSettled(sections: ReadonlyMap<SectionId, SectionState>,
     const top = mixItems(sections, mix.trim())[0]?.weight ?? -Infinity;
     return MIXED.every((id) => !sections.get(id)?.loading || (id === "text" && top > TEXT_WEIGHT));
   }
-  for (const id of [...SECTION_ORDER, ...[...sections.keys()].filter(isCustomTab)]) {
+  for (const id of SECTION_ORDER) {
     const s = sections.get(id);
     if (!s) continue;
     if (s.loading) return false;

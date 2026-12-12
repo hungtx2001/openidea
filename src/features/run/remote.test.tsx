@@ -43,7 +43,6 @@ import { setContext } from "@/platform/context";
 import { IpcError, type RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { withRunTarget } from "@/platform/runTargetSelection";
-import { usePluginRunTargets } from "@/platform/pluginRunTargets";
 import { DEFAULT_RUN_TARGET, type RunTargetValid } from "@/platform/remoteSettings";
 import {
   provideNotificationService,
@@ -102,7 +101,6 @@ const fail = (message: string, kind = "permissionDenied") => ({ status: "error" 
 const notify = vi.fn();
 
 beforeEach(() => {
-  usePluginRunTargets.setState({ targets: [] });
   resetRuns();
   for (const f of Object.values(ipc)) f.mockClear();
   confirm.mockClear();
@@ -257,38 +255,6 @@ describe("run targets", () => {
     fireEvent.keyDown(popup, { key: "ArrowDown" });
     fireEvent.keyDown(popup, { key: "Enter" });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: "box" }));
-  });
-  it("includes plugin targets labelled with their owner in the target selector", () => {
-    const id = "plugin-target:9:executionwrapper";
-    usePluginRunTargets.setState({
-      targets: [
-        {
-          id,
-          pluginId: "execution",
-          pluginName: "Fixture",
-          prompt: false,
-          target: {
-            id: "wrapper",
-            name: "Execution",
-            program: "wrapper",
-            args: [],
-            workdirArgs: [],
-            containerRoot: null,
-            commands: [],
-          },
-        },
-      ],
-    });
-    const onChange = vi.fn();
-    render(
-      <ConfigForm config={cfg("app")} all={[]} type={undefined} errors={{}} onChange={onChange} modifyRequest={0} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Run on" }));
-    const popup = document.querySelector("[data-autofocus]")!;
-    expect(popup.textContent).toContain("Execution (Fixture)");
-    fireEvent.keyDown(popup, { key: "End" });
-    fireEvent.keyDown(popup, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: id }));
   });
 });
 

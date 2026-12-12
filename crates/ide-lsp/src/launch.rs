@@ -99,13 +99,9 @@ impl Launcher for ProcessLauncher {
             return Err(LaunchError::Missing);
         }
         let search = server_search_path(config, root);
-        let binary = match &config.pinned {
-            // A plugin's server: the approved program, unchanged since.
-            Some(pin) => Some(pin.verify().map_err(LaunchError::Failed)?.to_path_buf()),
-            None => ide_core::tool_path::find_command(&config.command, &search, root)
-                .and_then(|b| resolve_rustup_proxy(&config.command, b, root))
-                .and_then(|b| reject_dead_shim(b, &search, root)),
-        };
+        let binary = ide_core::tool_path::find_command(&config.command, &search, root)
+            .and_then(|b| resolve_rustup_proxy(&config.command, b, root))
+            .and_then(|b| reject_dead_shim(b, &search, root));
         let mut env: Vec<(String, String)> = vec![("PATH".into(), search.to_string_lossy().into_owned())];
         env.extend(config.env.iter().filter(|(k, _)| *k != "PATH").map(|(k, v)| (k.clone(), v.clone())));
         if let Some(addr) = &config.connect {
@@ -130,9 +126,6 @@ impl Launcher for ProcessLauncher {
     fn available(&self, config: &LanguageServerConfig, root: &Path) -> bool {
         if !required_env_set(config, root) {
             return false;
-        }
-        if let Some(pin) = &config.pinned {
-            return pin.path.is_file();
         }
         ide_core::tool_path::find_command(&config.command, &server_search_path(config, root), root).is_some()
     }

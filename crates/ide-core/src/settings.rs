@@ -78,9 +78,6 @@ pub struct Settings {
     pub database: DatabaseSettings,
     /// Settings › Settings Sync (global only, never synced itself).
     pub settings_sync: SettingsSyncSettings,
-    /// Plugin settings (`[contributes.settings]`): plugin id → its values by key.
-    #[specta(type = BTreeMap<String, BTreeMap<String, specta_typescript::Unknown>>)]
-    pub plugins: BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
 }
 
 /// A hand-edited value these settings don't know reads as the default, rather than
@@ -173,8 +170,6 @@ pub struct SettingsSyncSettings {
     pub macros: bool,
     /// Tool window layouts and view options.
     pub ui: bool,
-    /// The list of installed plugins: missing ones are offered, never installed or removed.
-    pub plugins: bool,
 }
 
 impl Default for SettingsSyncSettings {
@@ -193,7 +188,6 @@ impl Default for SettingsSyncSettings {
             templates: true,
             macros: true,
             ui: true,
-            plugins: true,
         }
     }
 }
@@ -441,7 +435,6 @@ impl Default for Settings {
             file_colors: FileColorSettings::default(),
             database: DatabaseSettings::default(),
             settings_sync: SettingsSyncSettings::default(),
-            plugins: BTreeMap::new(),
         }
     }
 }
@@ -666,8 +659,8 @@ pub enum NavigationBarPosition {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppearanceSettings {
-    /// A built-in theme id (`light`, `dark`, `dark-hc`, …), `system` (legacy
-    /// "Sync with OS"), or a plugin's theme: `plugin:<plugin-id>/<theme-id>`.
+    /// A built-in theme id (`light`, `dark`, `dark-hc`, …) or `system` (legacy
+    /// "Sync with OS").
     #[serde(deserialize_with = "theme_id")]
     #[specta(type = String)]
     pub theme: String,
@@ -682,7 +675,7 @@ pub struct AppearanceSettings {
     #[serde(deserialize_with = "theme_id")]
     #[specta(type = String)]
     pub preferred_dark_theme: String,
-    /// A plugin's file icon theme (`<plugin-id>/<theme-id>`); empty = the built-in icons.
+    /// Empty = the built-in file icons.
     pub file_icon_theme: String,
     pub file_icon_theme_options: BTreeMap<String, FileIconThemeOptions>,
     /// IDE zoom in percent (50–300).
@@ -1113,8 +1106,6 @@ impl Default for FileSettings {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct LanguagesSettings {
-    /// Explicit plugin formatter, by language id. Empty entries use the normal formatter policy.
-    pub plugin_formatters: BTreeMap<String, String>,
     pub python: PythonSettings,
     pub node: NodeSettings,
     pub php: PhpSettings,
@@ -1140,7 +1131,6 @@ pub struct LanguagesSettings {
 impl Default for LanguagesSettings {
     fn default() -> Self {
         Self {
-            plugin_formatters: BTreeMap::new(),
             python: PythonSettings::default(),
             node: NodeSettings::default(),
             php: PhpSettings::default(),

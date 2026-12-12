@@ -74,27 +74,6 @@ beforeEach(() => {
 afterEach(() => useProject.setState({ project: null }));
 
 describe("terminal tab memory", () => {
-  it("keeps a plugin terminal opened before the terminal pane first mounts", async () => {
-    useProject.setState({ project: { root: "/lazy-project" } } as never);
-    const { loadTerminalRuntime } = await import("./loader");
-    const runtime = await loadTerminalRuntime();
-    const onExit = vi.fn();
-    await runtime.pluginSession({
-      kind: "terminal",
-      operation: "first-plugin-terminal",
-      title: "Wrapper",
-      program: "/approved/wrapper",
-      cwd: "/lazy-project",
-      onExit,
-    });
-    const tab = state().tabs[0]!;
-    const session = getSession(tab.session);
-    runtime.syncTerminalProject("/lazy-project");
-    expect(getSession(tab.session)).toBe(session);
-    expect(state().tabs).toContainEqual(tab);
-    expect(onExit).not.toHaveBeenCalled();
-  });
-
   it("rejects a stored value that is not this version", () => {
     expect(decode(null)).toBeNull();
     expect(decode({ v: 2, tabs: [], layout: "g" })).toBeNull();

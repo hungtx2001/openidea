@@ -46,7 +46,6 @@ pub struct Project {
     pub languages: Arc<LanguageRegistry>,
     pub settings: Arc<SettingsStore>,
     pub documents: Arc<Documents>,
-    pub(crate) plugin_diagnostics: Arc<crate::plugins::diagnostics::Diagnostics>,
     pub history: Arc<LocalHistory>,
     /// Undo stack of file move / rename refactorings.
     pub moves: FileMoves,
@@ -93,8 +92,6 @@ pub struct Project {
     pub(crate) kotlin_debug_notices: Mutex<HashSet<&'static str>>,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
-    /// The completion only some plugins asked to complete again ([`crate::ops::lsp::lsp_completion`]).
-    pub(crate) completion_session: Mutex<Option<crate::ops::lsp::CompletionSession>>,
     /// Database tool window: data sources and their connections.
     pub db: Arc<ide_db::DbManager>,
     /// HTTP Client responses (IDEA's `.idea/httpRequests`), in the app data dir.
@@ -326,7 +323,6 @@ impl Host {
         mark("index");
         let lsp = LspManager::new(root.clone(), languages.clone(), sink.clone());
         lsp.set_java_build_coordinator(self.java_build_coordinator.clone());
-        crate::plugins::injections::configure_lsp(&lsp);
         lsp.set_execution_allowed(trusted.load(Ordering::Acquire));
         lsp.set_content_roots(language_server_roots(&root, extra_roots.clone()));
         lsp.set_jdtls_import_roots(ide_build::maven_external_roots(
@@ -671,12 +667,10 @@ impl Host {
         let libraries_flight: Arc<LibrariesFlight> = Arc::default();
         let library_watch: Arc<Mutex<Option<ide_sdk::libraries::WatchedLibraryRoot>>> = Arc::default();
         let watcher = {
-            let files_events_active = files_events_active.clone();
             let run_configs_flight = run_configs_flight.clone();
             let vcs_status_flight = vcs_status_flight.clone();
             let libraries_flight = libraries_flight.clone();
             let library_watch = library_watch.clone();
-            let window = window.to_owned();
             let kotlin_bridge = kotlin_bridge.clone();
             let phpstan = phpstan.clone();
             let swiftlint = swiftlint.clone();
@@ -748,10 +742,6 @@ impl Host {
                     }
                     // Atomic saves by external tools surface as `created`.
                     documents.on_disk_changed(&[&changed[..], &ignored].concat());
-                    if let Some(plugins) = crate::plugins::editor_plugin_host() {
-                        plugins.invalidate_endpoints(&root, &[changed.clone(), batch.removed.clone()].concat());
-                        plugins.post_files_changed(&window, &root, &files_events_active, batch);
-                    }
                     // A framework's root marker (`angular.json`) created or deleted: its
                     // templates gain or lose their mode. Markers in `node_modules` only
                     // count here when the folder isn't excluded (it is by default).
@@ -1033,12 +1023,8 @@ impl Host {
             sink.clone(),
         );
         notebooks.set_observer(Arc::new(NotebookLspObserver(lsp.clone())));
-        let plugin_diagnostics =
-            crate::plugins::diagnostics::Diagnostics::new(sink.clone(), self.runtime.clone(), &documents, &root);
-        documents.add_observer(plugin_diagnostics.clone());
         let closed = CancellationToken::new();
         let project = Arc::new(Project {
-            plugin_diagnostics,
             trusted,
             unwatched_sync: closed.child_token(),
             closed,
@@ -1079,7 +1065,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            completion_session: Mutex::default(),
             db,
             http_history,
             http_globals: Arc::default(),
@@ -1256,12 +1241,8 @@ impl Host {
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
             sink.clone(),
         );
-        let plugin_diagnostics =
-            crate::plugins::diagnostics::Diagnostics::new(sink.clone(), self.runtime.clone(), &documents, &dir);
-        documents.add_observer(plugin_diagnostics.clone());
         let closed = CancellationToken::new();
         let project = Arc::new(Project {
-            plugin_diagnostics,
             trusted: Arc::new(AtomicBool::new(false)),
             unwatched_sync: closed.child_token(),
             closed,
@@ -1301,7 +1282,6 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
-            completion_session: Mutex::default(),
             db,
             http_history,
             http_globals: Arc::default(),
@@ -1787,7 +1767,7 @@ impl Project {
     /// Settings › Version Control › Git › Path to Git executable, this project's value (its own
     /// layer over the global one); `None` when it is empty or the project is not trusted.
     /// Every git started for the project runs it: the project's repositories carry it, and work
-    /// that opens repositories of its own (gh, plugins) passes it to
+    /// that opens repositories of its own (gh) passes it to
     /// [`ide_vcs::with_git_executable`].
     pub fn git_executable(&self) -> Option<PathBuf> {
         let git = self.settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());
@@ -2451,19 +2431,6 @@ fn nested_member_globs(root: &Path, members: &BTreeMap<PathBuf, Vec<String>>) ->
         }
     }
     out
-}
-
-/// The member roots of an explicit workspace container (empty for a plain
-/// project): how the editor and the language servers resolve a file's own
-/// project in a project window group. Also the roots the plugin surface may
-/// reach into — see `plugins::api`.
-pub(crate) fn workspace_member_roots(root: &Path) -> Vec<PathBuf> {
-    ide_workspace::workspace::Workspace::load(root)
-        .ok()
-        .flatten()
-        .filter(|w| w.is_container(root))
-        .map(|w| w.projects)
-        .unwrap_or_default()
 }
 
 /// Workspace members in manifest order, or the attached projects outside the project and

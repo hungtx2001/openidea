@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import type { CommitSelection } from "@/bindings";
 import { create } from "zustand";
 
 type GitLogChecksCell = ComponentType<{ root: string; revision: string }>;
@@ -31,35 +30,6 @@ export function registerWorktreeReviewProvider(lookup: WorktreeReviewProvider): 
   return () => {
     if (useWorktreeReviewProvider.getState().lookup === lookup) useWorktreeReviewProvider.setState({ lookup: null });
   };
-}
-
-/** A before-commit check contributed by an extension (a plugin's `commitChecks`). */
-export interface ContributedCommitCheck {
-  /** Stable key (`<plugin id>/<check id>`), stored when the check is turned off. */
-  key: string;
-  title: string;
-}
-
-/** A problem a contributed check reported (or why the check could not run). */
-export interface ContributedCommitProblem {
-  title: string;
-  message: string;
-  path?: string;
-  /** 0-based. */
-  line?: number;
-}
-
-export interface CommitCheckProvider {
-  checks(): ContributedCommitCheck[];
-  /** Runs the checks `keys` on what `selection` commits. */
-  run(selection: CommitSelection, keys: string[]): Promise<ContributedCommitProblem[]>;
-}
-
-export const useCommitCheckProviders = create<{ providers: CommitCheckProvider[] }>(() => ({ providers: [] }));
-
-export function registerCommitCheckProvider(p: CommitCheckProvider): () => void {
-  useCommitCheckProviders.setState((s) => ({ providers: [...s.providers, p] }));
-  return () => useCommitCheckProviders.setState((s) => ({ providers: s.providers.filter((x) => x !== p) }));
 }
 
 // ---------------------------------------------------------------------------

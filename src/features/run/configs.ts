@@ -1,19 +1,7 @@
 import { formatArgs } from "@/platform/commandLine";
 /** Run configuration helpers: grouping, overriding, validation and argument parsing. */
 import type { RunConfig } from "@/platform/ipc";
-import { useRunConfigTypes, type RunConfigTypeContribution } from "@/workbench/contributions";
-
-function matchingType(config: Pick<RunConfig, "kind"> & { id?: string }): RunConfigTypeContribution | undefined {
-  const types = useRunConfigTypes.getState().types;
-  const exact = types.get(config.kind);
-  if (exact) return exact;
-  if (config.kind === "plugin" && config.id?.startsWith("plugin:")) {
-    for (const t of types.values()) {
-      if (t.matches?.(config as RunConfig)) return t;
-    }
-  }
-  return undefined;
-}
+import { useRunConfigTypes } from "@/workbench/contributions";
 
 const KIND_LABELS: Record<string, string> = {
   npm: "npm",
@@ -207,7 +195,7 @@ export function configIcon(config: Pick<RunConfig, "kind" | "isTest"> & { id?: s
     case "dart-command":
       return "file-dart";
     default:
-      return matchingType(config)?.icon ?? "terminal";
+      return useRunConfigTypes.getState().types.get(config.kind)?.icon ?? "terminal";
   }
 }
 
@@ -339,7 +327,7 @@ export function validateConfig(config: RunConfig, all: readonly RunConfig[] = []
     else if (children.some((id) => !all.some((c) => c.id === id)))
       errors.compound = "Some configurations no longer exist";
   } else {
-    const type = matchingType(config);
+    const type = useRunConfigTypes.getState().types.get(config.kind);
     if (!config.command.trim() && !type?.debugOnly && !type?.commandOptional) errors.command = "Command is required";
   }
   for (const t of config.beforeLaunch ?? []) {

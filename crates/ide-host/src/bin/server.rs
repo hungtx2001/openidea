@@ -6,8 +6,6 @@
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
-use ide_host::plugins::remote::{RemotePluginLanguages, SYNC_COMMAND};
-use ide_host::plugins::remote_host::RemotePlugins;
 use ide_host::rpc::{self, Dispatcher};
 use ide_host::web_server::{self, WebServerConfig};
 use ide_host::{Host, HostConfig};
@@ -279,14 +277,10 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
             return 1;
         }
     };
-    // The desktop's plugin languages (`plugin_sync_languages`); programs pinned on this machine.
-    let plugin_languages = RemotePluginLanguages::new(Some(&data_dir));
-    languages.attach_plugins(plugin_languages.store().clone());
     match mode {
         Mode::Stdio => {
             let peer = Arc::new(OnceLock::new());
             let sink_peer = peer.clone();
-            let plugins_data = data_dir.clone();
             let host = Arc::new(
                 Host::new(HostConfig {
                     config_dir,
@@ -302,19 +296,17 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
                 // The client answers no svn prompts here: svn runs non-interactively.
                 .with_subversion(false),
             );
-            let plugins = start_plugins(&plugins_data, &host, peer.clone());
             inherit_trust(&host);
             tracing::info!("openidea-server {} ready", env!("CARGO_PKG_VERSION"));
-            let dispatcher = build_dispatcher(&plugins, plugin_languages);
+            let dispatcher = Dispatcher::standard();
             rpc::serve(host.clone(), dispatcher, peer, tokio::io::stdin(), tokio::io::stdout()).await;
-            shutdown_all(&host, plugins.as_ref()).await;
+            shutdown_all(&host).await;
             0
         }
         #[cfg(unix)]
         Mode::Daemon(socket, build) => {
             let clients = Arc::new(ide_host::clients::Clients::default());
             let sink_clients = clients.clone();
-            let plugins_data = data_dir.clone();
             let phones = ide_host::phones::HostPhones::new(&config_dir, &data_dir);
             let recent = Arc::new(ide_workspace::RecentProjects::load(&config_dir));
             let host = Arc::new(
@@ -332,10 +324,9 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
                 // The client answers no svn prompts here: svn runs non-interactively.
                 .with_subversion(false),
             );
-            let plugins = start_plugins(&plugins_data, &host, clients.clone());
             inherit_trust(&host);
             tracing::info!("openidea-server {} daemon ready at {}", env!("CARGO_PKG_VERSION"), socket.display());
-            let mut dispatcher = build_dispatcher(&plugins, plugin_languages);
+            let mut dispatcher = Dispatcher::standard();
             add_daemon_commands(&mut dispatcher, &phones, &recent);
             let shutdown = ide_core::CancellationToken::new();
             phones.serve(&host, dispatcher.clone(), clients.clone(), shutdown.clone(), ide_host::daemon::idle_policy());
@@ -346,7 +337,7 @@ async fn run(base: PathBuf, mode: Mode) -> i32 {
                 dispatcher,
                 clients,
                 shutdown,
-                shutdown_all(&host, plugins.as_ref()),
+                shutdown_all(&host),
             )
             .await;
             match result {
@@ -417,20 +408,6 @@ fn add_daemon_commands(
     }
 }
 
-fn start_plugins<P: rpc::PeerHandle>(
-    plugins_data: &std::path::Path,
-    host: &Arc<Host>,
-    peer: Arc<P>,
-) -> Option<Arc<RemotePlugins>> {
-    match RemotePlugins::start(plugins_data, host, peer) {
-        Ok(p) => Some(p),
-        Err(e) => {
-            tracing::warn!("plugins are unavailable: {e}");
-            None
-        }
-    }
-}
-
 fn inherit_trust(host: &Host) {
     if let Some(root) = std::env::var_os(ide_host::trust::TRUSTED_ROOT_ENV)
         && let Err(e) = host.trust.inherit(std::path::Path::new(&root))
@@ -439,25 +416,6 @@ fn inherit_trust(host: &Host) {
     }
 }
 
-fn build_dispatcher(plugins: &Option<Arc<RemotePlugins>>, plugin_languages: Arc<RemotePluginLanguages>) -> Dispatcher {
-    let mut dispatcher = Dispatcher::standard();
-    if let Some(plugins) = plugins {
-        plugins.register(&mut dispatcher);
-    }
-    dispatcher.add(SYNC_COMMAND, TrustClass::Trusted, move |c| {
-        let remote = plugin_languages.clone();
-        async move {
-            let report = remote.sync(c.arg("languages")?);
-            c.host.plugin_languages_changed();
-            Ok(report)
-        }
-    });
-    dispatcher
-}
-
-async fn shutdown_all(host: &Host, plugins: Option<&Arc<RemotePlugins>>) {
-    if let Some(plugins) = plugins {
-        plugins.host().shutdown();
-    }
+async fn shutdown_all(host: &Host) {
     host.shutdown().await;
 }

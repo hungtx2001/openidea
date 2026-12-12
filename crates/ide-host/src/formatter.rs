@@ -558,7 +558,6 @@ pub async fn format(
             language: snap.language,
             text: snap.text,
             doc: Some(doc),
-            version: snap.version,
             read_only: snap.read_only,
         },
         Err(e) => match project.lsp.cell_text(doc) {
@@ -567,7 +566,6 @@ pub async fn format(
                 language: cell.language,
                 text: cell.text,
                 doc: Some(doc),
-                version: cell.version,
                 read_only: false,
             },
             None => return Err(e),
@@ -599,7 +597,7 @@ pub async fn format_text(
         return Ok(Vec::new());
     }
     let language = project.documents.language_of(&path, text.lines().next()).language;
-    let source = FormatSource { path: path.into(), language, text, doc: None, version: 0, read_only: false };
+    let source = FormatSource { path: path.into(), language, text, doc: None, read_only: false };
     format_source(host, window, &project, source, None, options).await
 }
 
@@ -672,7 +670,6 @@ pub async fn ruff_fix(host: &Host, window: &str, doc: DocId) -> IdeResult<Vec<Te
         language: snap.language,
         text: snap.text,
         doc: Some(doc),
-        version: snap.version,
         read_only: snap.read_only,
     };
     ruff_fix_source(host, window, &project, &source, true).await
@@ -688,7 +685,7 @@ pub async fn ruff_fix_text(host: &Host, window: &str, path: PathBuf, text: Strin
         return Ok(Vec::new());
     }
     let language = project.documents.language_of(&path, text.lines().next()).language;
-    let source = FormatSource { path: path.into(), language, text, doc: None, version: 0, read_only: false };
+    let source = FormatSource { path: path.into(), language, text, doc: None, read_only: false };
     ruff_fix_source(host, window, &project, &source, false).await
 }
 
@@ -697,7 +694,6 @@ struct FormatSource {
     language: LanguageId,
     text: String,
     doc: Option<DocId>,
-    version: u32,
     read_only: bool,
 }
 
@@ -800,39 +796,6 @@ async fn provider_edits(
 ) -> IdeResult<Option<Vec<TextEdit>>> {
     let doc = snap.doc;
     let language = project.languages.get(&snap.language);
-    if options.tool.is_none()
-        && let Some(id) = settings.languages.plugin_formatters.get(snap.language.as_str()).filter(|s| !s.is_empty())
-    {
-        if options.on_save && !settings.editor.format_on_save {
-            return Ok(None);
-        }
-        if snap.read_only {
-            return Err(IdeError::invalid("The file is read-only"));
-        }
-        let plugins = crate::plugins::editor_plugin_host()
-            .ok_or_else(|| IdeError::not_found("The selected plugin formatter is unavailable"))?;
-        let d = ide_plugin::ProviderDocument {
-            path: snap.path.0,
-            language: snap.language.0,
-            version: u64::from(snap.version),
-            text: snap.text,
-        };
-        let id = id.clone();
-        return tokio::task::spawn_blocking(move || {
-            plugins.language_format(
-                &id,
-                &d,
-                range,
-                ide_plugin::language_features::FormatOptions {
-                    tab_size: options.tab_size,
-                    insert_spaces: options.insert_spaces,
-                },
-            )
-        })
-        .await
-        .map_err(|e| IdeError::internal(e.to_string()))?
-        .map(Some);
-    }
     // A committed PHP-CS-Fixer configuration takes over Reformat Code for `.php` files.
     if options.tool.is_none()
         && snap.path.extension().is_some_and(|e| e == "php")

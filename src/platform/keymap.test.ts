@@ -15,7 +15,6 @@ import {
   parseDoubleModifier,
   PRESETS,
   presetBindings,
-  registerExtensionBindings,
   strokeOf,
   useKeymap,
   withBindings,
@@ -31,19 +30,6 @@ describe("keymap", () => {
     expect(normalizeBinding("meta+K  meta+c")).toBe("Meta+K Meta+C");
   });
 
-  it("reads a plugin's key names the way a keystroke is spelled", () => {
-    // A plugin names keys by event code because that is what survives a layout; the dispatcher
-    // compares the character typed. Without the translation `Ctrl+Backslash` never matched the
-    // press, so the binding looked like it was being dropped as already-taken.
-    const initial = useKeymap.getState();
-    const dispose = registerExtensionBindings("plugin.acme.go", ["Meta+Shift+Backslash"]);
-    expect(bindingsFor("plugin.acme.go")).toEqual(["Meta+Shift+\\"]);
-    expect(effectiveBindings()).toContainEqual(["Shift+Meta+\\", "plugin.acme.go"]);
-    dispose();
-    expect(bindingsFor("plugin.acme.go")).toEqual([]);
-    useKeymap.setState({ overrides: initial.overrides, extensions: initial.extensions });
-  });
-
   it("serves the effective pairs from cache until the keymap changes", () => {
     const initial = useKeymap.getState();
     useKeymap.setState({ overrides: { "t.cached": ["Meta+K"] } });
@@ -54,7 +40,7 @@ describe("keymap", () => {
     const second = effectiveBindings();
     expect(second).not.toBe(first);
     expect(second).toContainEqual(["Meta+L", "t.cached"]);
-    useKeymap.setState({ overrides: initial.overrides, extensions: initial.extensions });
+    useKeymap.setState({ overrides: initial.overrides });
   });
 
   it("uses platform defaults consistently and preserves explicit Linux middle bindings", () => {
@@ -62,7 +48,7 @@ describe("keymap", () => {
     const platform = usePlatform.getState();
     const id = "editor.createRectangularSelectionOnMouseDrag";
     try {
-      useKeymap.setState({ preset: "intellij-windows", overrides: {}, extensions: {} });
+      useKeymap.setState({ preset: "intellij-windows", overrides: {} });
       usePlatform.setState({ os: "windows" });
       const windows = effectiveBindings();
       expect(bindingsFor(id)).toEqual(["Alt+Button1", "Button2"]);
@@ -304,46 +290,6 @@ describe("keymap", () => {
       } finally {
         frame.remove();
         dispose();
-      }
-    });
-
-    it("lets a plugin frame without ide.commands toggle its enclosing or own plugin tool window, but not another plugin's", async () => {
-      const ownWindow = vi.fn();
-      const ownSibling = vi.fn();
-      const otherPluginWindow = vi.fn();
-      const ownCommand = vi.fn();
-      const disposers = [
-        registerAction({ id: "toolwindow.plugin.acme.k8s.explorer", title: "Kubernetes", run: ownWindow }),
-        registerAction({ id: "toolwindow.plugin.acme.k8s.cluster", title: "Cluster", run: ownSibling }),
-        registerAction({ id: "toolwindow.plugin.other.ext.panel", title: "Other", run: otherPluginWindow }),
-        registerAction({ id: "plugin.acme.k8s.sync", title: "Sync", run: ownCommand }),
-      ];
-      useKeymap.setState({
-        overrides: {
-          "toolwindow.plugin.acme.k8s.explorer": ["Meta+4"],
-          "toolwindow.plugin.acme.k8s.cluster": ["Meta+5"],
-          "toolwindow.plugin.other.ext.panel": ["Meta+6"],
-          "plugin.acme.k8s.sync": ["Meta+7"],
-        },
-      });
-      uninstall = installKeyboardDispatcher(window);
-      const pane = document.body.appendChild(document.createElement("section"));
-      pane.setAttribute("data-toolwindow", "plugin.acme.k8s.explorer");
-      const frame = pane.appendChild(document.createElement("iframe"));
-      frame.setAttribute("data-plugin-webview", "acme.k8s");
-      try {
-        dispatchForwardedKey(frame, { key: "4", code: "Digit4", metaKey: true });
-        dispatchForwardedKey(frame, { key: "5", code: "Digit5", metaKey: true });
-        dispatchForwardedKey(frame, { key: "6", code: "Digit6", metaKey: true });
-        dispatchForwardedKey(frame, { key: "7", code: "Digit7", metaKey: true });
-        await Promise.resolve();
-        expect(ownWindow).toHaveBeenCalledOnce();
-        expect(ownSibling).toHaveBeenCalledOnce();
-        expect(otherPluginWindow).not.toHaveBeenCalled();
-        expect(ownCommand).not.toHaveBeenCalled();
-      } finally {
-        pane.remove();
-        for (const dispose of disposers) dispose();
       }
     });
 

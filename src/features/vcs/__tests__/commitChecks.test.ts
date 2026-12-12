@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CommitOptions, CommitSelection, FileStatus, LineHunk } from "@/bindings";
+import type { CommitOptions, FileStatus, LineHunk } from "@/bindings";
+import type { CommitSelection } from "@/platform/commitSelection";
 import { commands } from "@/platform/ipc";
 import { useTodoSettings } from "@/platform/todo";
 import { badFileName, installCommitChecks, runCommitChecks } from "../commitChecks";

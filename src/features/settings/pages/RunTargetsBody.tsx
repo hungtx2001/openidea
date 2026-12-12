@@ -3,7 +3,6 @@
  * containers and WSL distributions run configurations can run on (`RunConfig.target`). Consumed by
  * `ide-run`, `ide-remote` and the run feature.
  */
-import { usePluginRunTargets } from "@/platform/pluginRunTargets";
 import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
 import { call, commands, isTauri, type DockerConnection } from "@/platform/ipc";
@@ -363,16 +362,14 @@ function ContainerFields({ target, update }: { target: RunTargetValid; update: (
 }
 
 export function RunTargetsEditor() {
-  const plugins = usePluginRunTargets((s) => s.targets);
   const [defaultTarget, setDefaultTarget] = useSetting<string>("run.defaultTarget");
   const [raw, setTargets] = useSetting<RunTargetValid[] | undefined>("runTargets");
   const targets = raw ?? [];
-  const allTargets = [...targets, ...plugins.map((t) => ({ id: t.id, name: `${t.target.name} (${t.pluginName})` }))];
   const defaultOptions: SelectOption[] = [
     { value: "", label: "Local machine" },
-    ...allTargets.map((t) => ({ value: t.id, label: t.name })),
+    ...targets.map((t) => ({ value: t.id, label: t.name })),
   ];
-  if (defaultTarget && !allTargets.some((t) => t.id === defaultTarget))
+  if (defaultTarget && !targets.some((t) => t.id === defaultTarget))
     defaultOptions.push({ value: defaultTarget, label: tx`${defaultTarget} (missing)` });
   const sshConfigs = useSshConfigs();
   const distros = useWslDistros();
@@ -437,19 +434,11 @@ export function RunTargetsEditor() {
           />
         </div>
         <div className={styles.toolList} role="listbox" aria-label={tx("Run targets")}>
-          {targets.length === 0 && plugins.length === 0 && (
+          {targets.length === 0 && (
             <div className={clsx(styles.toolRow, styles.empty)}>
               <T>No run targets. Click + to add one.</T>
             </div>
           )}
-          {plugins.map((t) => (
-            <div key={t.id} className={styles.toolRow} role="option" aria-selected={false}>
-              <span className={styles.toolName}>{t.target.name}</span>
-              <span className={styles.toolGroup}>
-                {t.pluginName} · <T>Read-only</T>
-              </span>
-            </div>
-          ))}
           {targets.map((t) => (
             <div
               key={t.id}

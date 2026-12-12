@@ -5,8 +5,7 @@
  */
 import { writeClipboardText } from "@/platform/clipboard";
 import { isJvmApplication, parseJavaArgs } from "@/platform/javaLaunch";
-import { withRunTarget } from "@/platform/runTargetSelection";
-import { useRunTargets } from "@/platform/pluginRunTargets";
+import { useRunTargets, withRunTarget } from "@/platform/runTargetSelection";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { commands, isTauri, type BuildPolicy, type ComposeOverride, type RunConfig } from "@/platform/ipc";
@@ -51,8 +50,6 @@ import {
 } from "./configs";
 import { gradleContainsModule } from "./gradleRun";
 import { EnvDialog } from "./EnvDialog";
-import { PluginArgsInput } from "./PluginArgsInput";
-import { pluginOwnedConfig } from "./pluginArgsCompletion";
 import { useBuildModel } from "@/platform/buildModel";
 import { COMPOUND, formParams, terminalApplies, withParams } from "./types";
 import { frameworkFor } from "./testing";
@@ -651,22 +648,13 @@ export function ConfigForm({
                 />
               </Field>
               <Field label="Arguments">
-                {pluginOwnedConfig(config) ? (
-                  <PluginArgsInput
-                    configId={config.id}
-                    value={argsText ?? formatArgs(config.args)}
-                    placeholder="Space separated; quote with ' or &quot;"
-                    onChange={setArgs}
-                  />
-                ) : (
-                  <Input
-                    mono
-                    aria-label="Arguments"
-                    value={argsText ?? formatArgs(config.args)}
-                    placeholder="Space separated; quote with ' or &quot;"
-                    onChange={(e) => setArgs(e.target.value)}
-                  />
-                )}
+                <Input
+                  mono
+                  aria-label="Arguments"
+                  value={argsText ?? formatArgs(config.args)}
+                  placeholder="Space separated; quote with ' or &quot;"
+                  onChange={(e) => setArgs(e.target.value)}
+                />
               </Field>
             </>
           )}
