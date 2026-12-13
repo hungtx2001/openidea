@@ -27,17 +27,6 @@ export const commands = {
 	appLogLocation: () => typedError<LogLocation, IdeError>(__TAURI_INVOKE("app_log_location")),
 	/**  Quits: closes every window in parallel, each of which runs its own unsaved-changes check. */
 	appQuit: () => __TAURI_INVOKE<void>("app_quit"),
-	/**
-	 *  Release notes of `version` from the update manifest (`latest.json`), read
-	 *  through the configured source: the `notes` text under `"en"` plus any
-	 *  `notes.<lang>` translations keyed by their base language code, so the page
-	 *  can show the UI's language and fall back to English. An install records the
-	 *  notes it saw, so this is only for an update installed outside the app.
-	 *  `Ok(None)` when the manifest covers another version or carries no notes.
-	 *  Reads only the public manifest, like the update check: the page usually opens
-	 *  in a window without a project.
-	 */
-	appReleaseNotes: (version: string, source: UpdateSource) => typedError<{ [key in string]: string } | null, IdeError>(__TAURI_INVOKE("app_release_notes", { version, source })),
 	/**  Quits through every window's unsaved-changes check, then starts again. */
 	appRestart: () => __TAURI_INVOKE<void>("app_restart"),
 	appUpdateAnnouncement: (version: string, automatic: boolean) => typedError<boolean, IdeError>(__TAURI_INVOKE("app_update_announcement", { version, automatic })),
@@ -45,16 +34,6 @@ export const commands = {
 	appUpdateWindowReady: (ready: boolean, systemLocale: string) => typedError<null, IdeError>(__TAURI_INVOKE("app_update_window_ready", { ready, systemLocale })),
 	/**  Applies a (previewed) workspace edit, e.g. after rename confirmation. */
 	applyWorkspaceEdit: (edit: WorkspaceEdit) => typedError<null, IdeError>(__TAURI_INVOKE("apply_workspace_edit", { edit })),
-	/**  ASP.NET Core route sources (controllers, Minimal APIs, Razor Pages) for the request-path index. */
-	aspnetRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("aspnet_route_sources")),
-	/**  `type_name` (at `member`, when given) decompiled to a read-only C# file, or IL with `il`. */
-	assemblyDecompile: (request: RequestId, path: string, typeName: string, member: string | null, il: boolean) => typedError<DecompiledType, IdeError>(__TAURI_INVOKE("assembly_decompile", { request, path, typeName, member, il })),
-	/**  The members `type_name` of the assembly at `path` declares. */
-	assemblyMembers: (request: RequestId, path: string, typeName: string) => typedError<AssemblyMember[], IdeError>(__TAURI_INVOKE("assembly_members", { request, path, typeName })),
-	/**  Whether `path` is a .NET assembly (a native DLL or EXE opens in the hex view instead). */
-	assemblyProbe: (path: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("assembly_probe", { path })),
-	/**  The types of the assembly at `path`. Cancel with `cancel_request(request)`. */
-	assemblyTypes: (request: RequestId, path: string) => typedError<AssemblyType[], IdeError>(__TAURI_INVOKE("assembly_types", { request, path })),
 	/**
 	 *  Build › Recompile: compiles one Java source file with `javac`, streaming the
 	 *  console and messages on `on_event`; cancellable with `cancel_request(request)`.
@@ -91,12 +70,6 @@ export const commands = {
 	 *  are cleared first; the new messages are published as `build` diagnostics.
 	 */
 	buildRun: (kind: BuildKind, file: string | null, cmake: string | null, request: RequestId, clear: string[], onEvent: Channel<BuildEvent>) => typedError<BuildResult, IdeError>(__TAURI_INVOKE("build_run", { kind, file, cmake, request, clear, onEvent })),
-	/**
-	 *  Runs Maven (`help:effective-pom dependency:tree`) or Gradle (`tasks --all`) in the
-	 *  background, reporting progress on `on_progress`; cancellable with `cancel_request(request)`.
-	 *  Returns the refreshed model; a failed build is reported in its `syncError`.
-	 */
-	buildSync: (tool: BuildTool, request: RequestId, offline: boolean, profiles: string[], buildDir: string | null, onProgress: Channel<SyncProgress>) => typedError<BuildModel, IdeError>(__TAURI_INVOKE("build_sync", { tool, request, offline, profiles, buildDir, onProgress })),
 	/**  Read-only, and the welcome window shows it too: no project needed. */
 	cachesLocalDataInfo: () => typedError<LocalDataInfo, IdeError>(__TAURI_INVOKE("caches_local_data_info")),
 	/**  Schedules the invalidation for the next start (`None` cancels a pending one). */
@@ -153,11 +126,6 @@ export const commands = {
 	/**  Writes text locally, without WebView user-activation requirements. */
 	clipboardWriteText: (text: string) => typedError<null, IdeError>(__TAURI_INVOKE("clipboard_write_text", { text })),
 	closeProject: () => __TAURI_INVOKE<void>("close_project"),
-	/**
-	 *  Settings › CMake › Cache variables: the `CMakeCache.txt` of `build_dir` (relative to the
-	 *  project, or absolute), empty while that directory is not configured. Reading runs nothing.
-	 */
-	cmakeCache: (buildDir: string) => typedError<CacheEntry[], IdeError>(__TAURI_INVOKE("cmake_cache", { buildDir })),
 	/**  Reading the profiles runs nothing, so an untrusted project lists them too. */
 	cmakeProfiles: () => typedError<CMakeProfileList_Serialize, IdeError>(__TAURI_INVOKE("cmake_profiles")),
 	/**
@@ -167,9 +135,6 @@ export const commands = {
 	 *  the configure that follows to keep it. Nothing else in the directory is touched.
 	 */
 	cmakeResetCache: (buildDir: string) => typedError<string, IdeError>(__TAURI_INVOKE("cmake_reset_cache", { buildDir })),
-	/**  Cucumber feature files and step definition files, for step navigation. */
-	cucumberSources: () => typedError<StepSource[], IdeError>(__TAURI_INVOKE("cucumber_sources")),
-	dependencyVersions: (doc: DocId, offset: number | null, request: RequestId) => typedError<DependencyVersions[], IdeError>(__TAURI_INVOKE("dependency_versions", { doc, offset, request })),
 	/**
 	 *  Show Diff in External Tool: starts the tool set in the global settings (never a
 	 *  project's, which a cloned repository could carry) on the two sides, on this machine.
@@ -229,8 +194,6 @@ export const commands = {
 	 *  the syntax parser's size limit for heading outlines.
 	 */
 	docOutline: (doc: DocId) => typedError<OutlineItem[], IdeError>(__TAURI_INVOKE("doc_outline", { doc })),
-	/**  Python class facts for the inheritance inspections: tree-sitter, no language server. */
-	docPythonFacts: (doc: DocId) => typedError<PythonFacts, IdeError>(__TAURI_INVOKE("doc_python_facts", { doc })),
 	/**
 	 *  Rearrange Code: the edits that put the document's class members in arrangement order (Python,
 	 *  TypeScript and JavaScript); none when they already are or the language has no arrangement.
@@ -246,7 +209,6 @@ export const commands = {
 	 */
 	docRememberEncoding: (doc: DocId) => typedError<null, IdeError>(__TAURI_INVOKE("doc_remember_encoding", { doc })),
 	docSave: (doc: DocId) => typedError<null, IdeError>(__TAURI_INVOKE("doc_save", { doc })),
-	docSaveAll: () => typedError<null, IdeError>(__TAURI_INVOKE("doc_save_all")),
 	/**
 	 *  Save As for an untitled buffer: writes it to `path` and re-keys the buffer
 	 *  (undo history and version are kept; the language is re-detected).
@@ -264,11 +226,6 @@ export const commands = {
 	docSnapshot: (doc: DocId) => typedError<DocumentInfo, IdeError>(__TAURI_INVOKE("doc_snapshot", { doc })),
 	docSyncFromDisk: () => typedError<null, IdeError>(__TAURI_INVOKE("doc_sync_from_disk")),
 	/**
-	 *  Reload Environment: new child processes get the login shell's current environment;
-	 *  running ones keep theirs.
-	 */
-	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
-	/**
 	 *  True when the plugin's dialogs can't be shown here: Linux with no portal service on the session
 	 *  bus (running or activatable) and no `zenity`. Every window picks files (the welcome
 	 *  window opens projects with it), so no trust check.
@@ -279,17 +236,8 @@ export const commands = {
 	findFiles: (query: string, limit: number) => typedError<FileMatch[], IdeError>(__TAURI_INVOKE("find_files", { query, limit })),
 	findFilesNamed: (name: string) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("find_files_named", { name })),
 	findSymbols: (query: string, filter: SymbolFilter, limit: number) => typedError<SymbolMatch[], IdeError>(__TAURI_INVOKE("find_symbols", { query, filter, limit })),
-	/**  Index symbols named exactly one of `names` inside `within` (an agent task's folder). */
-	findSymbolsNamed: (names: string[], within: IpcPath) => typedError<SymbolMatch[], IdeError>(__TAURI_INVOKE("find_symbols_named", { names, within })),
-	/**
-	 *  Resolves symlinks for a path inside the window's project roots and returns its canonical path.
-	 *  Rejects relative paths, `..` parent traversal, and paths outside those roots before touching
-	 *  the filesystem, and rejects symlink targets that canonicalize outside those roots.
-	 */
-	fsCanonicalize: (path: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("fs_canonicalize", { path })),
 	fsCompareDirectories: (left: string, right: string, mode: DirectoryCompareMode, request: RequestId, onProgress: Channel<DirectoryCompareProgress>) => typedError<DirectoryCompareEntry[], IdeError>(__TAURI_INVOKE("fs_compare_directories", { left, right, mode, request, onProgress })),
 	fsCopy: (from: string, to: string) => typedError<null, IdeError>(__TAURI_INVOKE("fs_copy", { from, to })),
-	fsCopyMerge: (sourceRoot: string, destinationRoot: string, path: string, overwrite: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("fs_copy_merge", { sourceRoot, destinationRoot, path, overwrite })),
 	fsCreateDir: (path: string) => typedError<null, IdeError>(__TAURI_INVOKE("fs_create_dir", { path })),
 	/**
 	 *  Creates an empty file; inside a project, honours the EditorConfig
@@ -348,19 +296,9 @@ export const commands = {
 	 */
 	fsSynchronizeDirectories: (left: string, right: string, operations: DirectorySyncOperation[], request: RequestId, onProgress: Channel<DirectorySyncProgress>) => typedError<DirectorySyncFailure[], IdeError>(__TAURI_INVOKE("fs_synchronize_directories", { left, right, operations, request, onProgress })),
 	fsUndoDelete: (undo: DeletionUndo) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("fs_undo_delete", { undo })),
-	/**  The resolved dependency tree of a Gradle project for one configuration (Dependency Analyzer). */
-	gradleDependencies: (gradlePath: string, configuration: string, offline: boolean, request: RequestId, buildDir: string | null) => typedError<GradleDependency[], IdeError>(__TAURI_INVOKE("gradle_dependencies", { gradlePath, configuration, offline, request, buildDir })),
-	gradleLinkProjects: (paths: string[]) => typedError<BuildModel, IdeError>(__TAURI_INVOKE("gradle_link_projects", { paths })),
-	/**
-	 *  The `.toml` of a version catalog the build imports as `group:artifact:version`, once a
-	 *  build has downloaded it.
-	 */
-	gradlePublishedCatalog: (coordinates: string) => typedError<string | null, IdeError>(__TAURI_INVOKE("gradle_published_catalog", { coordinates })),
-	gradleUnlinkProjects: (paths: string[]) => typedError<BuildModel, IdeError>(__TAURI_INVOKE("gradle_unlink_projects", { paths })),
 	/**  Shows a GTK file chooser attached to `window`. `None` when the user cancels. */
 	gtkPickPaths: (options: GtkPickOptions) => typedError<IpcPath[] | null, IdeError>(__TAURI_INVOKE("gtk_pick_paths", { options })),
 	historyContent: (id: string) => typedError<string, IdeError>(__TAURI_INVOKE("history_content", { id })),
-	historyList: (path: string) => typedError<HistoryEntry_Serialize[], IdeError>(__TAURI_INVOKE("history_list", { path })),
 	/**  Show History on a folder: snapshots of the files under it (deleted ones included) and labels. */
 	historyListDir: (path: string) => typedError<DirectoryHistory_Serialize, IdeError>(__TAURI_INVOKE("history_list_dir", { path })),
 	/**  Local History › Put Label…: a named point in the history of every file. */
@@ -370,21 +308,9 @@ export const commands = {
 	 *  file and its folders); an open editor updates in place.
 	 */
 	historyRestore: (path: string, id: string) => typedError<null, IdeError>(__TAURI_INVOKE("history_restore", { path, id })),
-	/**
-	 *  Ends a child process started by this OpenIDEA host (language server, run, terminal,
-	 *  debug adapter or agent) and its descendants; refuses processes outside this host's tree.
-	 */
-	hostEndProcess: (pid: number) => typedError<boolean, IdeError>(__TAURI_INVOKE("host_end_process", { pid })),
-	/**
-	 *  Snapshot of host-wide resource counters (CPU, memory, network, disk) and, when
-	 *  `include_processes` is true, the process breakdown of OpenIDEA and top host processes.
-	 */
-	hostMetrics: (includeProcesses: boolean) => typedError<HostMetrics, IdeError>(__TAURI_INVOKE("host_metrics", { includeProcesses })),
 	indexFileExtensions: () => typedError<ExtensionCount[], IdeError>(__TAURI_INVOKE("index_file_extensions")),
 	indexSetPaused: (id: TaskId, paused: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("index_set_paused", { id, paused })),
 	indexStatus: () => typedError<IndexStatus_Serialize, IdeError>(__TAURI_INVOKE("index_status")),
-	/**  Incremental build of the jdtls workspace serving `module` (e.g. before HotSwap). */
-	javaBuildWorkspace: (module: string, request: number | null) => typedError<JavaBuildStatus, IdeError>(__TAURI_INVOKE("java_build_workspace", { module, request })),
 	/**
 	 *  The JVM of OpenIDEA's JUnit runner for the module at `module`, given its resolved test classpath:
 	 *  the classpath with the runner and `junit-platform-launcher` of the engine's version (unless the
@@ -393,13 +319,6 @@ export const commands = {
 	 *  for a Maven module, what its Surefire configuration gives the forked test JVM.
 	 */
 	javaJunitRunner: (module: string, classPaths: string[]) => typedError<JunitLaunch, IdeError>(__TAURI_INVOKE("java_junit_runner", { module, classPaths })),
-	/**
-	 *  The compile-time constants of library class `class_name` (`com.acme.Api`, `com.acme.Api$Paths`)
-	 *  as Java source (`package com.acme; public final class Api { public static final String BASE = "/api"; }`), read from
-	 *  the first library jar of the project that has it; `None` when none does. Lets source
-	 *  scans (Spring mapping paths) resolve constants a dependency declares.
-	 */
-	javaLibraryConstants: (className: string) => typedError<string | null, IdeError>(__TAURI_INVOKE("java_library_constants", { className })),
 	/**
 	 *  Cancellable with `cancel_request(request)`.
 	 *  Builds according to `policy`, then resolves the runtime (or test)
@@ -441,38 +360,18 @@ export const commands = {
 	/**  Resolves (if needed), applies the edit, then runs the command of a code action. */
 	lspApplyCodeAction: (doc: DocId, action: CodeAction) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_apply_code_action", { doc, action })),
 	lspCanDownloadSources: (uri: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("lsp_can_download_sources", { uri })),
-	/**  Cancellable code actions with the kinds the servers advertise (Refactor This, refactoring availability). */
-	lspCodeActionQuery: (request: RequestId, doc: DocId, range: Range, only: string[]) => typedError<CodeActionQuery, IdeError>(__TAURI_INVOKE("lsp_code_action_query", { request, doc, range, only })),
 	lspCodeActions: (doc: DocId, range: Range, only: string[]) => typedError<CodeAction[], IdeError>(__TAURI_INVOKE("lsp_code_actions", { doc, range, only })),
-	/**  How the server that reported `color` writes it with new components. */
-	lspColorPresentations: (doc: DocId, color: DocumentColor) => typedError<ColorPresentation[], IdeError>(__TAURI_INVOKE("lsp_color_presentations", { doc, color })),
 	lspCompletion: (request: RequestId, doc: DocId, pos: Pos, trigger: string | null) => typedError<CompletionList_Serialize, IdeError>(__TAURI_INVOKE("lsp_completion", { request, doc, pos, trigger })),
-	/**  Colors in a document from its language servers (Tailwind classes, CSS values…). */
-	lspDocumentColors: (doc: DocId) => typedError<DocumentColor[], IdeError>(__TAURI_INVOKE("lsp_document_colors", { doc })),
 	lspDocumentHighlights: (doc: DocId, pos: Pos) => typedError<Highlight[], IdeError>(__TAURI_INVOKE("lsp_document_highlights", { doc, pos })),
 	/**  Links in a document (`href`s, Markdown links, `#include`s…) from its language servers. */
 	lspDocumentLinks: (doc: DocId) => typedError<DocumentLink[], IdeError>(__TAURI_INVOKE("lsp_document_links", { doc })),
 	lspDocumentServers: (doc: DocId) => typedError<ServerId[], IdeError>(__TAURI_INVOKE("lsp_document_servers", { doc })),
-	/**
-	 *  Sets an argument of the call at `pos`; the edit reaches the document as the server's
-	 *  `workspace/applyEdit`, undoable like any other.
-	 */
-	lspEditArgument: (doc: DocId, pos: Pos, name: string, value: boolean | number | number | null | string | null) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_edit_argument", { doc, pos, name, value })),
-	/**  The Flutter Property Editor's arguments of the call at `pos`. */
-	lspEditableArguments: (doc: DocId, pos: Pos) => typedError<{
-	/**  The widget's (or callee's) name. */
-	name: string | null,
-	documentation: string | null,
-	arguments: EditableArgument[],
-} | null, IdeError>(__TAURI_INVOKE("lsp_editable_arguments", { doc, pos })),
 	lspExecuteCodeAction: (request: RequestId, doc: DocId, action: CodeAction, answers: FormAnswer[]) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("lsp_execute_code_action", { request, doc, action, answers })),
 	/**
 	 *  Runs a server command (`workspace/executeCommand`), e.g. a completion item's
 	 *  follow-up command. Edits the server requests arrive via `workspace/applyEdit`.
 	 */
 	lspExecuteCommand: (doc: DocId, command: Command) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_execute_command", { doc, command })),
-	lspExtractInterface: (request: RequestId, doc: DocId, pos: Pos, members: string[], name: string, destination: string, confirmation: string | null) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_extract_interface", { request, doc, pos, members, name, destination, confirmation })),
-	lspExtractInterfaceInfo: (request: RequestId, doc: DocId, pos: Pos) => typedError<ExtractInterfaceInfo, IdeError>(__TAURI_INVOKE("lsp_extract_interface_info", { request, doc, pos })),
 	/**
 	 *  Where other files import the document's file (Find Usages on a file, a Vue component's
 	 *  usages). Cancel with `cancel_request(request)`.
@@ -512,9 +411,6 @@ export const commands = {
 	 *  `cancel_request(request)`.
 	 */
 	lspImplementations: (request: RequestId, doc: DocId, positions: Pos[]) => typedError<Location[][], IdeError>(__TAURI_INVOKE("lsp_implementations", { request, doc, positions })),
-	lspJavaMove: (request: RequestId, doc: DocId, kind: string, args: string, confirmation: string | null) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_java_move", { request, doc, kind, args, confirmation })),
-	lspJavaMoveDestinations: (request: RequestId, doc: DocId, kind: string, args: string) => typedError<string[], IdeError>(__TAURI_INVOKE("lsp_java_move_destinations", { request, doc, kind, args })),
-	lspJavaSourceTypes: (request: RequestId, doc: DocId, projectName: string | null) => typedError<string[], IdeError>(__TAURI_INVOKE("lsp_java_source_types", { request, doc, projectName })),
 	/**
 	 *  The archive entry behind a library file in java-analyzer's cache, for selecting it under
 	 *  External Libraries. `None` for other files and servers without the request.
@@ -540,11 +436,6 @@ export const commands = {
 	uri?: string | null,
 } | null, IdeError>(__TAURI_INVOKE("lsp_library_sources", { request, uri, pos, sources })),
 	/**
-	 *  Answers a server's `window/showMessageRequest` question (`null`: dismissed). It runs where the
-	 *  language server runs: the question waits in that process.
-	 */
-	lspMessageRequestAnswer: (id: number, choice: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_message_request_answer", { id, choice })),
-	/**
 	 *  The files tsserver suggests for vtsls' Move to File code action `command`. Cancel with
 	 *  `cancel_request(request)`.
 	 */
@@ -555,24 +446,6 @@ export const commands = {
 	start: Pos,
 	end: Pos,
 } | null, IdeError>(__TAURI_INVOKE("lsp_prepare_rename", { doc, pos })),
-	lspPrepareTypeHierarchy: (doc: DocId, pos: Pos) => typedError<{
-	name: string,
-	kind: SymbolKind,
-	detail: string | null,
-	/**  File path, or the URI of a virtual document (see `uri`). */
-	path: IpcPath,
-	/**  Set for non-`file:` items (library classes). */
-	uri?: string | null,
-	range: Range,
-	selectionRange: Range,
-	/**  Call sites, for call hierarchy. */
-	fromRanges: Range[],
-	/**
-	 *  The file of `from_ranges` when it is not the item's own: for an outgoing call, the
-	 *  file of the prepared item that makes it (a path, or the URI of a virtual document).
-	 */
-	fromPath?: IpcPath | null,
-} | null, IdeError>(__TAURI_INVOKE("lsp_prepare_type_hierarchy", { doc, pos })),
 	/**
 	 *  References of the symbol at `pos`. `project_wide` also searches project files
 	 *  outside the language server's analysis scope; bulk scans over many symbols
@@ -596,8 +469,6 @@ export const commands = {
 } | null, IdeError>(__TAURI_INVOKE("lsp_resolve_command", { request, doc, server, command, answers })),
 	lspResolveCompletion: (doc: DocId, item: CompletionItem_Deserialize) => typedError<CompletionItem_Serialize, IdeError>(__TAURI_INVOKE("lsp_resolve_completion", { doc, item })),
 	lspRestart: (server: ServerId) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_restart", { server })),
-	/**  Restarts the language servers named `name` in every open project (after a tool update). */
-	lspRestartNamed: (name: string) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_restart_named", { name })),
 	/**  Puts the working copy back on `path`'s servers when a revision pane goes away, so the pane's session never outlives it (a file nobody else has open closes with the pane and needs no restore). */
 	lspRestoreRevision: (path: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("lsp_restore_revision", { path })),
 	lspSemanticTokens: (doc: DocId) => typedError<{
@@ -612,7 +483,6 @@ export const commands = {
 	activeSignature: number,
 	activeParameter: number,
 } | null, IdeError>(__TAURI_INVOKE("lsp_signature_help", { doc, pos })),
-	lspSnapshotCompletion: (path: string, text: string, pos: Pos, request: RequestId) => typedError<CompletionItem_Serialize[], IdeError>(__TAURI_INVOKE("lsp_snapshot_completion", { path, text, pos, request })),
 	lspSnapshotDiagnostics: (path: string, text: string, request: RequestId) => typedError<Diagnostic[], IdeError>(__TAURI_INVOKE("lsp_snapshot_diagnostics", { path, text, request })),
 	lspSourceActionText: (path: string, text: string, kind: string, request: RequestId) => typedError<TextEdit[], IdeError>(__TAURI_INVOKE("lsp_source_action_text", { path, text, kind, request })),
 	/**
@@ -654,62 +524,6 @@ export const commands = {
 	lspWorkspaceSymbols: (request: RequestId, query: string) => typedError<WorkspaceSymbol[], IdeError>(__TAURI_INVOKE("lsp_workspace_symbols", { request, query })),
 	markRecent: (path: string) => typedError<null, IdeError>(__TAURI_INVOKE("mark_recent", { path })),
 	/**
-	 *  Completion of the `<dependency>` coordinate the caret (`offset`, UTF-16) sits
-	 *  in the value of in the POM `doc`, from the local repository and Maven Central.
-	 */
-	mavenDependencyCompletion: (doc: DocId, offset: number, request: RequestId) => typedError<{
-	/**  UTF-16 offset where the completed text starts: the value's first character. */
-	from: number,
-	/**
-	 *  UTF-16 offset where the replaced value ends: past the caret when the caret
-	 *  sits inside an existing value, which is then replaced whole.
-	 */
-	to: number,
-	/**  Which coordinate element the caret is in. */
-	kind: PomCompletionKind,
-	/**  The suggestions, local repository first. */
-	options: PomCompletionOption[],
-} | null, IdeError>(__TAURI_INVOKE("maven_dependency_completion", { doc, offset, request })),
-	/**  Where the direct dependency `dependency` of the Maven module `pom` is declared. */
-	mavenDependencyDeclaration: (pom: string, dependency: ArtifactKey) => typedError<Location, IdeError>(__TAURI_INVOKE("maven_dependency_declaration", { pom, dependency })),
-	/**
-	 *  Adds an `<exclusion>` of `exclusion` to the declaration of the direct dependency
-	 *  `dependency` of the Maven module `pom`, through the open document when there is one
-	 *  (saved). Returns the declaration; nothing changes when it already excludes it.
-	 */
-	mavenExcludeDependency: (pom: string, dependency: ArtifactKey, exclusion: ArtifactKey) => typedError<Location, IdeError>(__TAURI_INVOKE("maven_exclude_dependency", { pom, dependency, exclusion })),
-	/**
-	 *  The go-to-declaration target at `pos` of a Maven POM: the definition of the
-	 *  `${property}` at the caret, the parent POM, or the dependency / plugin's own POM
-	 *  (a project module first, then the local repository). A dependency without a
-	 *  resolvable artifact POM falls back to its management entry.
-	 */
-	mavenGotoDeclaration: (pom: string, pos: Pos) => typedError<{
-	/**
-	 *  Absolute path of the file with the declaration: the POM itself, or a parent
-	 *  POM of the local repository when the definition is inherited from one.
-	 */
-	path: string,
-	range: Range,
-	/**  What was found. */
-	kind: PomGotoKind,
-	/**  The declaration as named for the user (`example.version`, `com.example:example-lib`). */
-	label: string,
-} | null, IdeError>(__TAURI_INVOKE("maven_goto_declaration", { pom, pos })),
-	/**
-	 *  Settings › Build Tools › Maven: the local repository the field's placeholder shows —
-	 *  the `<localRepository>` of the user settings file (the configured one, else
-	 *  `~/.m2/settings.xml`), then of the Maven home's global `conf/settings.xml`, then
-	 *  `~/.m2/repository`. Reads files only; `home` may name `bin` or the `mvn` executable.
-	 */
-	mavenLocalRepository: (home: string | null, userSettings: string | null) => typedError<string | null, IdeError>(__TAURI_INVOKE("maven_local_repository", { home, userSettings })),
-	/**
-	 *  Gutter targets of the unversioned dependencies and plugins in a Maven POM:
-	 *  the management declarations that actually supply their versions, including
-	 *  parent POMs and imported BOMs. Cancel with `cancel_request(request)`.
-	 */
-	mavenManagedDeclarations: (pom: string, request: RequestId) => typedError<PomManagedDeclaration[], IdeError>(__TAURI_INVOKE("maven_managed_declarations", { pom, request })),
-	/**
 	 *  Sets the menu's labels / accelerators and updates the menu when the visible
 	 *  items changed. Accelerators of actions that are not on the menu must not call
 	 *  `set_menu`, which redraws the macOS menu bar.
@@ -727,8 +541,6 @@ export const commands = {
 	 *  disabled in place (no rebuild).
 	 */
 	menuSetDisabled: (ids: string[]) => __TAURI_INVOKE<void>("menu_set_disabled", { ids }),
-	/**  The file whose folder a path typed in `doc` resolves against. */
-	navDocumentFile: (doc: DocId) => typedError<string | null, IdeError>(__TAURI_INVOKE("nav_document_file", { doc })),
 	/**
 	 *  Index definitions named `name` within the roots `from` may navigate into (its own root
 	 *  plus its configured dependencies).
@@ -745,46 +557,6 @@ export const commands = {
 	 *  cached whole-project graph without fetching the whole project again.
 	 */
 	navInheritanceOf: (paths: string[]) => typedError<ClassInheritance[], IdeError>(__TAURI_INVOKE("nav_inheritance_of", { paths })),
-	/**
-	 *  Rename of the pytest fixture at `pos`: its definition, every place that gets it and the
-	 *  reads of those parameters in their functions; or the parameter or fixture the new name
-	 *  would clash with. Cancellable.
-	 */
-	navPytestFixtureRename: (doc: DocId, pos: Pos, newName: string, request: RequestId) => typedError<PytestFixtureRename, IdeError>(__TAURI_INVOKE("nav_pytest_fixture_rename", { doc, pos, newName, request })),
-	/**
-	 *  The pytest fixture at `pos` (its definition, a place asking for it, or a read of such a
-	 *  parameter in a function body), without searching the project: what Rename renames.
-	 */
-	navPytestFixtureTarget: (doc: DocId, pos: Pos) => typedError<{
-	name: string,
-	/**
-	 *  The name at the position: a definition, a place asking for the fixture, or a read of
-	 *  such a parameter in a function body.
-	 */
-	range: Range,
-	definition: Location,
-	/**  Defined in the project (not by a plugin or pytest): it may be renamed. */
-	inProject: boolean,
-	/**  Named by its function (no `name=`): Python code may refer to the function too. */
-	functionName: boolean,
-} | null, IdeError>(__TAURI_INVOKE("nav_pytest_fixture_target", { doc, pos })),
-	/**
-	 *  Find Usages of the pytest fixture at `pos` (its definition, or a place asking for it): every
-	 *  test and fixture parameter, `usefixtures` and `getfixturevalue` string that gets it.
-	 *  None when `pos` names no fixture. Cancellable.
-	 */
-	navPytestFixtureUsages: (doc: DocId, pos: Pos, request: RequestId) => typedError<{
-	name: string,
-	definition: Location,
-	/**  Every place that gets this fixture: parameters, `usefixtures` and `getfixturevalue` strings. */
-	usages: Location[],
-} | null, IdeError>(__TAURI_INVOKE("nav_pytest_fixture_usages", { doc, pos, request })),
-	/**
-	 *  pytest fixtures at `pos` of a Python document: the definition pytest uses for the fixture
-	 *  named there (a test's parameter, a `usefixtures` / `getfixturevalue` string), and the
-	 *  fixtures visible where a fixture name goes, for completion.
-	 */
-	navPytestFixtures: (doc: DocId, pos: Pos) => typedError<PytestFixtureAt, IdeError>(__TAURI_INVOKE("nav_pytest_fixtures", { doc, pos })),
 	/**
 	 *  Imports that bind `name` from the packages installed in the interpreter of the Python document
 	 *  `doc` (its workspace member's, else the project's): PyCharm's "Import this name" for library
@@ -806,9 +578,6 @@ export const commands = {
 	openProject: (path: string) => typedError<ProjectInfo_Serialize, IdeError>(__TAURI_INVOKE("open_project", { path })),
 	/**  Files and folders that continue `prefix`, a path being typed in `from`. */
 	pathCompletions: (from: IpcPath, prefix: string) => typedError<PathCompletion[], IdeError>(__TAURI_INVOKE("path_completions", { from, prefix })),
-	/**  Laravel and Symfony route sources for the request-path index of Search Everywhere. */
-	phpRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("php_route_sources")),
-	prepareWorkspaceEdit: (edit: WorkspaceEdit) => typedError<WorkspaceEdit, IdeError>(__TAURI_INVOKE("prepare_workspace_edit", { edit })),
 	/**  The project open in this window (a settings window: its parent's), if any. */
 	projectCurrent: () => __TAURI_INVOKE<{
 	trusted: boolean,
@@ -855,40 +624,6 @@ export const commands = {
 	 *  edited (not yet applied); the response status, or why there was none.
 	 */
 	proxyCheckConnection: (proxy: ProxySettings, url: string) => typedError<string, IdeError>(__TAURI_INVOKE("proxy_check_connection", { proxy, url })),
-	/**  A project on pypi.org by its exact name; `None` when PyPI has no such project. */
-	pypiPackage: (name: string, request: RequestId) => typedError<{
-	/**  The name as PyPI spells it. */
-	name: string,
-	summary: string,
-	/**  The newest release that is not a pre-release; empty when every release is yanked. */
-	latest: string,
-	/**  Releases with files to install, most recently uploaded first; yanked ones left out. */
-	versions: string[],
-	/**  The project's long description (usually its README). */
-	description: string,
-	/**  Whether `description` is Markdown; otherwise reStructuredText or plain text. */
-	markdown: boolean,
-	/**  The project's web links (Homepage, Documentation, Source, …); `http(s)` only. */
-	links: PypiLink[],
-} | null, IdeError>(__TAURI_INVOKE("pypi_package", { name, request })),
-	/**
-	 *  PyPI project names containing `query`, best match first, 51 at most (50 are shown). Answers from a cached copy of
-	 *  PyPI's name list, which the first search downloads and a search a day later refreshes.
-	 */
-	pypiSearch: (query: string, request: RequestId) => typedError<string[], IdeError>(__TAURI_INVOKE("pypi_search", { query, request })),
-	/**
-	 *  The requirements of a `requirements*.txt` / `pyproject.toml` the project's interpreter
-	 *  doesn't satisfy; `None` for other files, or with no local interpreter to ask.
-	 */
-	pythonRequirements: (doc: DocId, request: RequestId) => typedError<{
-	/**  The interpreter checked, which installs go to. */
-	python: IpcPath,
-	unsatisfied: UnsatisfiedRequirement[],
-	/**  Lines every install from this manifest starts with (its indexes, constraints, hash mode). */
-	options: string[],
-} | null, IdeError>(__TAURI_INVOKE("python_requirements", { doc, request })),
-	/**  Flask and FastAPI sources for the request-path index of Search Everywhere. */
-	pythonRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("python_route_sources")),
 	/**  Recently opened files, most recent first (⌘E). */
 	recentFiles: () => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("recent_files")),
 	/**
@@ -900,8 +635,6 @@ export const commands = {
 	recentProjectGroups: () => __TAURI_INVOKE<RecentProjectGroup[]>("recent_project_groups"),
 	recentProjects: () => __TAURI_INVOKE<RecentProject[]>("recent_projects"),
 	redoWorkspaceEdit: (id: number) => typedError<null, IdeError>(__TAURI_INVOKE("redo_workspace_edit", { id })),
-	/**  Whether the file move `id` can still be undone. */
-	refactorCanUndoFileMove: (id: number) => typedError<boolean, IdeError>(__TAURI_INVOKE("refactor_can_undo_file_move", { id })),
 	/**
 	 *  `workspace/willRenameFiles` on every interested server (before the move), plus the
 	 *  Python import updates the IDE makes itself. Cancellable.
@@ -955,15 +688,8 @@ export const commands = {
 	ruffFix: (doc: DocId) => typedError<TextEdit[], IdeError>(__TAURI_INVOKE("ruff_fix", { doc })),
 	/**  Apply Ruff's safe lint fixes to a Python text snapshot without writing the file. */
 	ruffFixText: (path: string, text: string) => typedError<TextEdit[], IdeError>(__TAURI_INVOKE("ruff_fix_text", { path, text })),
-	runApplicationBuild: (config: RunConfig_Deserialize, module: string) => typedError<RunConfig_Serialize, IdeError>(__TAURI_INVOKE("run_application_build", { config, module })),
-	runApplicationPublish: (config: RunConfig_Deserialize, classPaths: string[], mainClass: string) => typedError<null, IdeError>(__TAURI_INVOKE("run_application_publish", { config, classPaths, mainClass })),
 	/**  Kept temporary configurations with the current settings applied. */
 	runApplySettings: (configs: RunConfig_Deserialize[]) => typedError<RunConfig_Serialize[], IdeError>(__TAURI_INVOKE("run_apply_settings", { configs })),
-	/**
-	 *  Reattaches to a running process `id` on this host, returning its buffered output
-	 *  and configuration while streaming subsequent chunks to `on_output`.
-	 */
-	runAttach: (id: RunId, onOutput: Channel<OutputChunk>) => typedError<RunAttach_Serialize, IdeError>(__TAURI_INVOKE("run_attach", { id, onOutput })),
 	runCloseStdin: (id: RunId) => typedError<null, IdeError>(__TAURI_INVOKE("run_close_stdin", { id })),
 	/**  Detected configs followed by user-defined ones (user ids win on conflict). */
 	runConfigs: () => typedError<RunConfig_Serialize[], IdeError>(__TAURI_INVOKE("run_configs")),
@@ -1003,13 +729,6 @@ export const commands = {
 	runWithoutDerived: (configs: RunConfig_Deserialize[]) => typedError<RunConfig_Serialize[], IdeError>(__TAURI_INVOKE("run_without_derived", { configs })),
 	/**  The tests of an `xcodebuild test` result bundle, as `xcresulttool` reports them (JSON). */
 	runXcodeTestResults: (bundle: string) => typedError<string, IdeError>(__TAURI_INVOKE("run_xcode_test_results", { bundle })),
-	/**
-	 *  Runs the sbt report task of every sbt build of the window's project (the sbt tool
-	 *  window's Reload), reporting progress on `on_progress`; cancellable with
-	 *  `cancel_request(request)`. The evaluated projects and their roots are cached; they
-	 *  overlay the statically detected folders, and Project Structure marks still win.
-	 */
-	sbtSync: (request: RequestId, onProgress: Channel<SyncProgress>) => typedError<BuildModel, IdeError>(__TAURI_INVOKE("sbt_sync", { request, onProgress })),
 	/**  The project generators File › New Project offers, in list order. */
 	scaffoldCatalog: () => __TAURI_INVOKE<GeneratorInfo[]>("scaffold_catalog"),
 	/**
@@ -1034,27 +753,6 @@ export const commands = {
 	scopeFiles: (pattern: string, limit: number) => typedError<ScopeFiles, IdeError>(__TAURI_INVOKE("scope_files", { pattern, limit })),
 	/**  Installed interpreters / toolchains of `kind`; project-local ones first. */
 	sdkDetect: (kind: SdkKind) => typedError<Sdk[], IdeError>(__TAURI_INVOKE("sdk_detect", { kind })),
-	/**  Writes `sdk.version` to the project's `global.json`, creating the file if needed. */
-	sdkDotnetPin: (version: string) => typedError<null, IdeError>(__TAURI_INVOKE("sdk_dotnet_pin", { version })),
-	/**
-	 *  The .NET SDK `dotnet` resolves in the project, the installed ones and the `global.json` that
-	 *  applies. Runs `dotnet` in the project folder, where `global.json` may name SDK folders inside it.
-	 */
-	sdkDotnetStatus: () => typedError<DotnetStatus, IdeError>(__TAURI_INVOKE("sdk_dotnet_status")),
-	/**  Manage User Secrets: the `secrets.json` of a `UserSecretsId`, created with `{}` when missing. */
-	sdkDotnetUserSecrets: (id: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("sdk_dotnet_user_secrets", { id })),
-	/**
-	 *  `flutter --version --machine` of the Flutter SDK at `path`, or of the `flutter` on the
-	 *  search path when `path` is empty; `None` when there is no Flutter SDK. Also from Settings on
-	 *  the Welcome screen, as the SDK list.
-	 */
-	sdkFlutterAt: (path: string) => typedError<{
-	/**  SDK root (not part of Flutter's answer). */
-	root?: string,
-	frameworkVersion?: string,
-	channel?: string | null,
-	dartSdkVersion?: string | null,
-} | null, IdeError>(__TAURI_INVOKE("sdk_flutter_at", { path })),
 	/**
 	 *  The JDK whose home is `path`, as the SDK list shows it; `None` when it is no JDK home. SDKs
 	 *  are IDE-wide, so Add JDK from Disk works from the Welcome screen as well (#7361).
@@ -1090,30 +788,13 @@ export const commands = {
 } | null, IdeError>(__TAURI_INVOKE("sdk_php_composer_install", { path })),
 	/**  The PHP interpreter chosen in Settings › Languages & Frameworks › PHP; `None`: the `php` on `PATH`. */
 	sdkPhpEffective: () => typedError<string | null, IdeError>(__TAURI_INVOKE("sdk_php_effective")),
-	/**  The PHP language level of the project `path` belongs to: the effective one and Auto's. */
-	sdkPhpLanguageLevel: (path: string) => typedError<PhpLanguageLevels, IdeError>(__TAURI_INVOKE("sdk_php_language_level", { path })),
-	/**
-	 *  The version of the PHP interpreter `php` and of the Xdebug it loads, run in `cwd` (default: the
-	 *  project root). Also from Settings on the Welcome screen.
-	 */
-	sdkPhpXdebug: (php: string, cwd: string | null) => typedError<PhpXdebug, IdeError>(__TAURI_INVOKE("sdk_php_xdebug", { php, cwd })),
 	/**
 	 *  SDK / library source folders shown under "External Libraries" in the Project view,
 	 *  with the Maven / Gradle dependency jars of the build model.
 	 */
 	sdkProjectLibraries: (request: RequestId, onGroups: Channel<LibraryGroup[]>) => typedError<LibraryGroup[], IdeError>(__TAURI_INVOKE("sdk_project_libraries", { request, onGroups })),
-	/**
-	 *  Creates a Python environment and streams its output through `on_output`.
-	 *  With Pipenv, `install_packages` also installs the packages declared in the project's `Pipfile`.
-	 *  With venv / uv, `system_site_packages` lets the environment see the base interpreter's packages.
-	 */
-	sdkPythonCreateVenv: (tool: VenvTool, base: string, location: string, installPackages: boolean, systemSitePackages: boolean, request: RequestId, onOutput: Channel<string>) => typedError<Sdk, IdeError>(__TAURI_INVOKE("sdk_python_create_venv", { tool, base, location, installPackages, systemSitePackages, request, onOutput })),
 	/**  The interpreter the project uses: the configured one, else its virtualenv. */
 	sdkPythonEffective: (near: string | null) => typedError<string | null, IdeError>(__TAURI_INVOKE("sdk_python_effective", { near })),
-	/**  The environments the window's project defines for Hatch, `default` first (hatch must be on PATH). */
-	sdkPythonHatchEnvs: (request: RequestId) => typedError<string[], IdeError>(__TAURI_INVOKE("sdk_python_hatch_envs", { request })),
-	/**  Installs the lines of a requirements file (options and requirements); output streams through `on_output`. */
-	sdkPythonInstallRequirements: (python: string, lines: string[], request: RequestId, onOutput: Channel<string>) => typedError<null, IdeError>(__TAURI_INVOKE("sdk_python_install_requirements", { python, lines, request, onOutput })),
 	/**  An existing Python executable or virtualenv folder as an SDK; `None` if Python cannot run. */
 	sdkPythonInterpreter: (path: string) => typedError<{
 	/**
@@ -1134,23 +815,6 @@ export const commands = {
 	/**  Rust standard library sources, Go default GOPATH. */
 	extra: IpcPath | null,
 } | null, IdeError>(__TAURI_INVOKE("sdk_python_interpreter", { path })),
-	/**  A package index other than PyPI that installing from `python` uses; `None` for PyPI. */
-	sdkPythonPackageIndex: (python: string, request: RequestId) => typedError<string | null, IdeError>(__TAURI_INVOKE("sdk_python_package_index", { python, request })),
-	sdkPythonPackages: (python: string, outdated: boolean, request: RequestId) => typedError<PythonPackage[], IdeError>(__TAURI_INVOKE("sdk_python_packages", { python, outdated, request })),
-	/**
-	 *  Installs (`uninstall = false`, in editable mode with `editable`) or removes a package; output
-	 *  streams through `on_output`.
-	 */
-	sdkPythonPip: (python: string, requirement: string, uninstall: boolean, upgrade: boolean, editable: boolean, request: RequestId, onOutput: Channel<string>) => typedError<null, IdeError>(__TAURI_INVOKE("sdk_python_pip", { python, requirement, uninstall, upgrade, editable, request, onOutput })),
-	/**  The Python interpreters of the recently opened projects, each with its project. */
-	sdkPythonProjectInterpreters: () => typedError<ProjectInterpreter[], IdeError>(__TAURI_INVOKE("sdk_python_project_interpreters")),
-	/**  `sys.path` of the interpreter `python`, for All Interpreters › Show Paths. */
-	sdkPythonSysPath: (python: string, request: RequestId) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("sdk_python_sys_path", { python, request })),
-	/**
-	 *  For each folder added to an interpreter's paths, why it stays off the import path
-	 *  (`None`: it is used). The folders may not be saved yet.
-	 */
-	sdkPythonUserPathProblems: (paths: string[]) => typedError<(UserPathProblem | null)[], IdeError>(__TAURI_INVOKE("sdk_python_user_path_problems", { paths })),
 	/**
 	 *  Find in Files. Results stream through `on_event`; ends with `Done`.
 	 *  Cancel with `cancel_request(request)`.
@@ -1213,8 +877,6 @@ export const commands = {
 	settingsSyncTestConnection: () => typedError<null, IdeError>(__TAURI_INVOKE("settings_sync_test_connection")),
 	/**  When a balloon is shown and OpenIDEA is unfocused, mirror it to the OS. */
 	showSystemNotification: (title: string, body: string) => typedError<null, IdeError>(__TAURI_INVOKE("show_system_notification", { title, body })),
-	/**  Spring Web mapping sources for the request-path index of Search Everywhere. */
-	springRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("spring_route_sources")),
 	/**  `ERROR` / `MISSING` nodes (e.g. a missing `;`) in document order. */
 	syntaxErrors: (doc: DocId, request: number | null) => typedError<SyntaxErrors, IdeError>(__TAURI_INVOKE("syntax_errors", { doc, request })),
 	/**
@@ -1294,27 +956,6 @@ export const commands = {
 	termSpawn: (options: TerminalOptions, onOutput: Channel<string>) => typedError<TerminalInfo, IdeError>(__TAURI_INVOKE("term_spawn", { options, onOutput })),
 	termStoreImage: (id: TerminalId, data: IpcBytes, mime: string) => typedError<string, IdeError>(__TAURI_INVOKE("term_store_image", { id, data, mime })),
 	termWrite: (id: TerminalId, data: string) => typedError<null, IdeError>(__TAURI_INVOKE("term_write", { id, data })),
-	/**
-	 *  Settings › Toolchains: which executable each tool of `toolchain` resolves to, and its version.
-	 *  Only `--version` runs; the settings are IDE-wide, so no project needs to be trusted.
-	 */
-	toolchainCheck: (toolchain: Toolchain) => typedError<{ [key in string]: ToolCheck }, IdeError>(__TAURI_INVOKE("toolchain_check", { toolchain })),
-	/**  Settings › Toolchains: toolchains for the MinGW / MSYS2 and Visual Studio installs found (Windows). */
-	toolchainsDetect: () => typedError<Toolchain[], IdeError>(__TAURI_INVOKE("toolchains_detect")),
-	/**
-	 *  Installs (or reinstalls) a tool into `<app-data>/tools`, streaming output through
-	 *  `on_event`. Cancel with `cancel_request(request)`.
-	 */
-	toolsInstall: (name: string, request: RequestId, onEvent: Channel<InstallEvent>) => typedError<ToolInfo, IdeError>(__TAURI_INVOKE("tools_install", { name, request, onEvent })),
-	/**  Status of every known language server / debug adapter and the languages using it. */
-	toolsList: () => typedError<ToolInfo[], IdeError>(__TAURI_INVOKE("tools_list")),
-	/**  Removes a tool the IDE installed. */
-	toolsUninstall: (name: string) => typedError<ToolInfo, IdeError>(__TAURI_INVOKE("tools_uninstall", { name })),
-	/**
-	 *  Newer versions of the tools the IDE installed (release downloads and npm packages).
-	 *  Cancel with `cancel_request(request)`.
-	 */
-	toolsUpdates: (request: RequestId) => typedError<ToolUpdate[], IdeError>(__TAURI_INVOKE("tools_updates", { request })),
 	undoWorkspaceEdit: (id: number) => typedError<null, IdeError>(__TAURI_INVOKE("undo_workspace_edit", { id })),
 	vcsAcceptConflictSide: (paths: string[], side: ConflictSide) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_accept_conflict_side", { paths, side })),
 	vcsAddToIgnore: (paths: string[], destination: IgnoreDestination) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("vcs_add_to_ignore", { paths, destination })),
@@ -1327,8 +968,6 @@ export const commands = {
 	vcsApplyProjectPatch: (base: string, patch: string, paths: string[] | null) => typedError<ProjectPatchOutcome, IdeError>(__TAURI_INVOKE("vcs_apply_project_patch", { base, patch, paths })),
 	/**  Creates a changelist of the working copy at `repo`; returns its id. */
 	vcsBackendChangelistCreate: (repo: string | null, name: string, comment: string) => typedError<string, IdeError>(__TAURI_INVOKE("vcs_backend_changelist_create", { repo, name, comment })),
-	vcsBackendChangelistDelete: (repo: string | null, id: string) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_backend_changelist_delete", { repo, id })),
-	vcsBackendChangelistEdit: (repo: string | null, id: string, name: string, comment: string) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_backend_changelist_edit", { repo, id, name, comment })),
 	/**  Moves `paths` to changelist `id` of the working copy each belongs to. */
 	vcsBackendChangelistMove: (paths: string[], id: string) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_backend_changelist_move", { paths, id })),
 	/**
@@ -1383,8 +1022,6 @@ export const commands = {
 } | null, IdeError>(__TAURI_INVOKE("vcs_commit_file_change", { repo, commit, path })),
 	vcsCommitFiles: (repo: string | null, commit: string) => typedError<ChangedFile[], IdeError>(__TAURI_INVOKE("vcs_commit_files", { repo, commit })),
 	vcsCommitLargeFiles: (repo: string, paths: string[], options: CommitOptions_Deserialize, limit: number, request: RequestId) => typedError<LargeCommitFile[], IdeError>(__TAURI_INVOKE("vcs_commit_large_files", { repo, paths, options, limit, request })),
-	/**  Chooses the source branch and configured destination for a single Git Log commit. */
-	vcsCommitPushTarget: (repo: string | null, request: RequestId, revision: string) => typedError<CommitPushTarget, IdeError>(__TAURI_INVOKE("vcs_commit_push_target", { repo, request, revision })),
 	vcsCommitSelectionChanges: (repo: string | null, commits: string[], request: RequestId) => typedError<RevisionChange[], IdeError>(__TAURI_INVOKE("vcs_commit_selection_changes", { repo, commits, request })),
 	/**  Combined changes of several commits, `commits` oldest first. */
 	vcsCommitsChanges: (repo: string | null, commits: string[]) => typedError<RevisionChange[], IdeError>(__TAURI_INVOKE("vcs_commits_changes", { repo, commits })),
@@ -1594,7 +1231,6 @@ export const commands = {
 	 *  Indices refer to `vcs_diff_hunks(index_text, worktree_text)`.
 	 */
 	vcsStageHunks: (path: string, hunks: number[]) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_stage_hunks", { path, hunks })),
-	vcsStagePatch: (patch: string) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_stage_patch", { patch })),
 	vcsStageWithoutContent: (paths: string[]) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_stage_without_content", { paths })),
 	vcsStagedText: (path: string) => typedError<{
 	text: string,
@@ -1665,13 +1301,6 @@ export const commands = {
 	windowCycle: (forward: boolean) => __TAURI_INVOKE<void>("window_cycle", { forward }),
 	/**  Releases the interactive prompt turn held by this window. */
 	windowEndPrompt: () => __TAURI_INVOKE<void>("window_end_prompt"),
-	/**
-	 *  Flash (`true`) or stop flashing (`false`) this window's taskbar button, like IDEA when a
-	 *  breakpoint is hit while the window is in the background (macOS bounces the dock icon,
-	 *  Linux sets the urgency hint). A focused window is never flashed: the user is already
-	 *  looking at it, and re-flashing it would steal attention for nothing.
-	 */
-	windowFlashTaskbar: (flash: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("window_flash_taskbar", { flash })),
 	/**  This window kept its project open (unsaved-changes prompt cancelled); stops a batch close. */
 	windowGroupCancelClose: () => __TAURI_INVOKE<void>("window_group_cancel_close"),
 	windowGroupClose: (label: string) => typedError<null, IdeError>(__TAURI_INVOKE("window_group_close", { label })),
@@ -1828,16 +1457,6 @@ export const commands = {
 	 *  ([`exclude_from_git`]), then restarts the project's sourcekit-lsp so it reads it.
 	 */
 	xcodeBspGenerate: (tool: string, container: string) => typedError<null, IdeError>(__TAURI_INVOKE("xcode_bsp_generate", { tool, container })),
-	/**
-	 *  What the project root needs for code insight in its Xcode project; `None` when it has no
-	 *  Xcode project, or already has a BSP config.
-	 */
-	xcodeBspSetup: () => typedError<{
-	/**  The `.xcworkspace` (preferred) or `.xcodeproj` the config is generated for. */
-	container: string,
-	/**  The generator found on `PATH`; `None`: neither is installed. */
-	tool: string | null,
-} | null, IdeError>(__TAURI_INVOKE("xcode_bsp_setup")),
 	/**
 	 *  Moves the configuration's DerivedData folders to the Trash, then restarts sourcekit-lsp: a
 	 *  build server config (xcode-build-server's `build_root`) reads build logs and the index there.
@@ -2114,9 +1733,6 @@ export type ArduinoSettings = {
 	fqbn?: string,
 };
 
-/**  A literal argument value. Ints stay ints: the server rejects `1.0` for an `int` parameter. */
-export type ArgumentValue = boolean | number | number | null | string;
-
 /**  Packaging artifact definition (Project Structure › Artifacts). */
 export type ArtifactConfig = {
 	name?: string,
@@ -2131,33 +1747,8 @@ export type ArtifactConfig = {
 	includeLibraries?: string[],
 };
 
-/**  `groupId:artifactId` of a dependency. */
-export type ArtifactKey = {
-	groupId: string,
-	artifactId: string,
-};
-
 /**  Packaging type of a Project Structure artifact. */
 export type ArtifactKind = "jar" | "war" | "warExploded";
-
-export type AssemblyMember = {
-	/**  The metadata name; constructors are `.ctor` / `.cctor`. */
-	name: string,
-	kind: MemberKind,
-};
-
-/**  A type an assembly defines, or forwards to another assembly. */
-export type AssemblyType = {
-	/**
-	 *  Metadata name: namespace, `` `arity `` for generics, `+` before a nested type's name
-	 *  (`Ns.Box`1+Inner`).
-	 */
-	name: string,
-	/**  `None` for a forwarded type, whose kind only its own assembly knows. */
-	kind: TypeKind | null,
-	/**  The assembly a forwarded type lives in (`System.Private.CoreLib`). */
-	forwardedTo: string | null,
-};
 
 /**
  *  A changelist a version control system keeps itself (`svn changelist`, a Perforce
@@ -2514,8 +2105,6 @@ export type BuildSystem = "maven" | "gradle" | "cargo" | "go" | "typescript" | "
 /**  A Java project without a build tool, compiled from its Project Structure. */
 "javac";
 
-export type BuildTool = "maven" | "gradle";
-
 /**  A slice of a file: `data` is base64; `total` is the file size. */
 export type ByteRange = {
 	offset: number,
@@ -2653,15 +2242,6 @@ export type CMakeSettings_Serialize = {
 	 *  empty or unknown = the first enabled one.
 	 */
 	activeProfile: string,
-};
-
-export type CacheEntry = {
-	name: string,
-	/**  `BOOL`, `STRING`, `PATH`, `FILEPATH`… */
-	kind: string,
-	value: string,
-	help: string,
-	advanced: boolean,
 };
 
 export type ChangeKind = "added" | "modified" | "deleted" | "renamed" | "untracked" | "ignored" | "conflicted";
@@ -2822,17 +2402,6 @@ export type CodeAction = {
 	server: ServerId,
 };
 
-/**
- *  Code actions at a range plus the kinds the servers advertise
- *  (`codeActionProvider.codeActionKinds`), so the UI can tell "not available
- *  here" from "not supported by the server".
- */
-export type CodeActionQuery = {
-	actions: CodeAction[],
-	/**  Union of the advertised kinds; `None` when a server does not list them. */
-	advertisedKinds: string[] | null,
-};
-
 /**  Editor › Code Editing. */
 export type CodeEditingSettings = {
 	/**  Highlight usages of element at caret. */
@@ -2893,15 +2462,6 @@ export type CodeStyleSettings_Serialize = {
 	formatterOnTag: string,
 	/**  The markers are regular expressions. */
 	formatterTagsRegexp: boolean,
-};
-
-/**
- *  One way to write a picked color (`textDocument/colorPresentation`): `edits` replace the
- *  color's range (with `label` unless the server gave its own edit), then any extra edits.
- */
-export type ColorPresentation = {
-	label: string,
-	edits: TextEdit[],
 };
 
 export type Command = {
@@ -2984,11 +2544,6 @@ export type CommitOptions_Serialize = {
 	stage: IpcPath[],
 	/**  Staged files left out of the commit; they stay staged afterwards. */
 	exclude: IpcPath[],
-};
-
-export type CommitPushTarget = {
-	branch: string | null,
-	destination: DefaultPushTarget | null,
 };
 
 /**  Version Control › Commit: commit checks and commit-message inspections. */
@@ -3391,12 +2946,6 @@ export type DateFormatSettings = {
 	pretty?: boolean,
 };
 
-/**  A decompiled file and the line (0-based) of the type or member asked for. */
-export type DecompiledType = {
-	path: IpcPath,
-	line: number,
-};
-
 export type DefaultPushTarget = {
 	selection: PushSelection,
 	setUpstream: boolean,
@@ -3470,17 +3019,6 @@ export type DependencyGroup = {
 
 /**  Dependency scope for a module dependency or project library (IDEA's Modules › Dependencies). */
 export type DependencyScope = "compile" | "test" | "runtime" | "provided";
-
-export type DependencyUpdate = {
-	latest: string,
-	replacement: string,
-};
-
-export type DependencyVersions = {
-	dependency: ManifestDependency,
-	versions: string[],
-	update: DependencyUpdate | null,
-};
 
 export type Diagnostic = {
 	range: Range,
@@ -3693,16 +3231,6 @@ export type DivergedLocal =
 /**  An open document buffer. */
 export type DocId = number;
 
-/**  A color a server found in a document (`textDocument/documentColor`); components are 0–1. */
-export type DocumentColor = {
-	range: Range,
-	red: number | null,
-	green: number | null,
-	blue: number | null,
-	alpha: number | null,
-	server: ServerId,
-};
-
 /**  Encoding and BOM currently applied to an open document. */
 export type DocumentEncoding = {
 	encoding: string,
@@ -3774,16 +3302,6 @@ export type DocumentLink = {
 /**  A `dotnet` command the .NET tool window runs on a solution or project file. */
 export type DotnetCommand = "build" | "clean" | "restore";
 
-export type DotnetStatus = {
-	/**  `dotnet` is on the project's search path. */
-	found: boolean,
-	/**  `dotnet --list-sdks` in the project folder, newest first. */
-	sdks: Sdk[],
-	/**  `dotnet --version` in the project folder; `None` when no installed SDK satisfies it. */
-	effective: string | null,
-	globalJson: GlobalJson | null,
-};
-
 export type DotnetTestDiscovery = {
 	/**  The test assembly; TRX reports name it as the tests' `codeBase`. */
 	targetPath: string,
@@ -3799,36 +3317,6 @@ export type DynamicItem = {
 	label: string,
 	/**  Drawn with a check mark in this state; `None` for a plain item. */
 	checked?: boolean | null,
-};
-
-export type EditableArgument = {
-	name: string,
-	documentation: string | null,
-	/**  How to edit it: `string`, `int`, `double`, `bool` or `enum`. */
-	type: string,
-	/**  The literal value in the code (only while `has_argument`); an expression has `display_value`. */
-	value: ArgumentValue | null,
-	hasArgument?: boolean,
-	defaultValue: ArgumentValue | null,
-	displayValue: string | null,
-	isRequired?: boolean,
-	isNullable?: boolean,
-	isDeprecated?: boolean,
-	isEditable?: boolean,
-	notEditableReason: string | null,
-	/**  An enum's values, as `EnumName.value`. */
-	options: string[] | null,
-};
-
-/**
- *  The arguments the Flutter Property Editor edits: those of the widget (or other) call at a
- *  position, as the Dart server's `dart/textDocument/editableArguments` reports them.
- */
-export type EditableArguments = {
-	/**  The widget's (or callee's) name. */
-	name: string | null,
-	documentation: string | null,
-	arguments: EditableArgument[],
 };
 
 /**
@@ -4213,14 +3701,6 @@ export type EncodingSettings_Serialize = {
 
 export type EntryKind = "file" | "dir" | "symlink";
 
-/**  What Reload Environment changed. */
-export type EnvReloaded = {
-	/**  Names of the variables new child processes now get differently (added, changed or removed). */
-	changed: string[],
-	/**  Whether the login shell was read (it isn't on Windows). */
-	shellRead: boolean,
-};
-
 export type ErrorData = { type: "tool"; tool: string; missing: boolean } | 
 /**  A non-fast-forward push from the current branch to its configured upstream. */
 { type: "pushRejected"; source: string; upstream: string; divergence: PushDivergence | null; 
@@ -4337,16 +3817,6 @@ export type ExternalUpdateReport = {
 	root: string,
 	items: UpdatedItemReport[],
 	toRevision: string | null,
-};
-
-/**
- *  What Extract Interface starts from: the file's class, the members the interface can declare and
- *  the packages it can go to (as JSON, passed back unchanged).
- */
-export type ExtractInterfaceInfo = {
-	className: string,
-	members: InterfaceMember[],
-	packages: string[],
 };
 
 /**  Framework facet attached to a module (Project Structure › Facets). */
@@ -4626,15 +4096,6 @@ export type FlutterSettings = {
 	sdk?: string,
 };
 
-/**  What `flutter --version --machine` reports of an SDK. */
-export type FlutterVersion = {
-	/**  SDK root (not part of Flutter's answer). */
-	root?: string,
-	frameworkVersion?: string,
-	channel?: string | null,
-	dartSdkVersion?: string | null,
-};
-
 export type FoldKind = "region" | "comment" | "imports" | "compact";
 
 export type FoldRange = {
@@ -4868,19 +4329,6 @@ export type GitSigningEdit = {
 	format: string | null,
 };
 
-/**  The `global.json` `dotnet` reads for the project: the nearest one at or above its folder. */
-export type GlobalJson = {
-	path: IpcPath,
-	/**  In the project folder itself, which is the file pinning writes. */
-	inProject: boolean,
-	/**  Why it doesn't parse; depending on the SDK, `dotnet` then ignores it or fails to start. */
-	error: string | null,
-	/**  `sdk.version`. */
-	version: string | null,
-	/**  `sdk.rollForward`. */
-	rollForward: string | null,
-};
-
 export type GoBuildTags = {
 	/**  Empty values inherit the selected toolchain's defaults. */
 	os?: string,
@@ -4914,27 +4362,6 @@ export type GotoKind = "definition" | "declaration" | "typeDefinition" | "implem
 export type GpgSigningKey = {
 	fingerprint: string,
 	userId: string | null,
-};
-
-/**  One line of the report: an occurrence of a dependency where it is requested. */
-export type GradleDependency = {
-	/**  `group`, empty for a project dependency. */
-	group: string,
-	/**  Artifact name, or the project path (`:core`) of a project dependency. */
-	name: string,
-	/**  The version asked for here; `None` when a platform or constraint supplies it. */
-	requested: string | null,
-	/**  The version Gradle selected (`-> 1.2`), when it differs from the request. */
-	selected: string | null,
-	/**  A project of the build (`project :core`, or a module substituted by one). */
-	project: boolean,
-	/**  `(*)`: listed with its dependencies earlier in the tree. */
-	repeated: boolean,
-	/**  `(c)`: a dependency constraint rather than a dependency. */
-	constraint: boolean,
-	/**  `(n)` / `FAILED`: not resolved. */
-	unresolved: boolean,
-	children: GradleDependency[],
 };
 
 export type GradleDistribution = "wrapper" | "local";
@@ -5105,46 +4532,6 @@ export type HistoryKind =
 export type HistoryTip = {
 	branch: string | null,
 	commit: string,
-};
-
-/**  Snapshot of host-wide CPU, memory, network, disk and process usage. */
-export type HostMetrics = {
-	/**  Overall CPU utilization across all logical cores (`0..=100`); `null` on the first sample. */
-	cpuPercent: number | null,
-	/**  Logical CPU cores available to this host or container. */
-	cpuCores: number,
-	/**  Unix 1m, 5m, 15m load averages; `null` on Windows. */
-	loadAverage: [(number | null), (number | null), (number | null)] | null,
-	/**  Host or container memory in use, in bytes. */
-	memoryUsedBytes: number | null,
-	/**  Total physical (or container limit) memory, in bytes. */
-	memoryTotalBytes: number | null,
-	/**  Bytes/s received across non-loopback network interfaces; `null` on the first sample or unsupported OS. */
-	netRxBytesPerSec: number | null,
-	/**  Bytes/s sent across non-loopback network interfaces; `null` on the first sample or unsupported OS. */
-	netTxBytesPerSec: number | null,
-	/**  Bytes/s read from block storage; `null` on the first sample or unsupported OS. */
-	diskReadBytesPerSec: number | null,
-	/**  Bytes/s written to block storage; `null` on the first sample or unsupported OS. */
-	diskWriteBytesPerSec: number | null,
-	/**  Free bytes available to the user on the project volume (or `$HOME` fallback). */
-	diskAvailableBytes: number | null,
-	/**  Total capacity in bytes of the project volume (or `$HOME` fallback). */
-	diskTotalBytes: number | null,
-	/**  Uptime of the backend process in milliseconds. */
-	uptimeMs: number | null,
-	/**  OpenIDEA backend, language servers, runs, terminals, debug adapters and agents (`includeProcesses = true`). */
-	processes: ProcessMemory[],
-	/**  Highest-usage processes on the host outside OpenIDEA's own process tree (`includeProcesses = true`). */
-	externalProcesses: HostProcess[],
-};
-
-/**  One process outside OpenIDEA's own process tree on the host (read-only in the UI). */
-export type HostProcess = {
-	pid: number,
-	name: string,
-	cpuPercent: number | null,
-	memoryBytes: number | null,
 };
 
 export type Hover = {
@@ -5523,17 +4910,6 @@ export type InstalledIdeSettings = {
 	ide: string,
 	/**  What Import Settings reads. */
 	path: IpcPath,
-};
-
-/**  A member Extract Interface can declare in the new interface. */
-export type InterfaceMember = {
-	name: string,
-	/**  The method's return type or the field's type. */
-	typeName: string,
-	/**  The method's parameter types; `None` for a field. */
-	parameters: string[] | null,
-	/**  The server's handle of the member, passed back unchanged. */
-	handleIdentifier: string,
 };
 
 /**  Optional parts of the invalidation; the symbol index is always rebuilt. */
@@ -6318,14 +5694,6 @@ export type MainToolbarSettings = {
 	hidden?: string[],
 };
 
-export type ManifestDependency = {
-	package: string,
-	requirement: string,
-	/**  UTF-16 offsets of the string's contents (quotes excluded). */
-	from: number,
-	to: number,
-};
-
 export type MarkdownCommandDirectory = 
 /**  The project's root folder. */
 "project" | 
@@ -6527,14 +5895,6 @@ export type MavenSettings = {
 
 export type MdxExecutionPolicy = "ask" | "trusted" | "off";
 
-export type MemberKind = "field" | "constructor" | "method" | "property" | "event";
-
-export type MemoryCategory = 
-/**  The backend and its WebView processes. */
-"app" | "languageServer" | 
-/**  Debug adapters, Run processes, terminal shells and other children. */
-"process";
-
 /**  Localised labels and keymap accelerators, pushed by the frontend. */
 export type MenuConfig = {
 	locale: string,
@@ -6648,15 +6008,6 @@ export type MergeVersions = {
 	 */
 	merged: string | null,
 };
-
-/**  What a method body does, for the shapes a check can decide without guessing. */
-export type MethodBody = 
-/**  `pass`, `...`, a docstring, or nothing at all. */
-{ kind: "empty" } | 
-/**  Exactly one `super().name(args)` call, optionally `return`ed. */
-{ kind: "superCall"; returns: boolean; target: string; args: string[] } | 
-/**  Anything else. */
-{ kind: "other" };
 
 /**  Dependency entry of a module (Project Structure › Modules › Dependencies). */
 export type ModuleDependency = {
@@ -6932,37 +6283,6 @@ export type PendingCommitApply = {
 	paths: IpcPath[],
 };
 
-/**  A PHP version and where it comes from. */
-export type PhpLanguageLevel = {
-	/**  `X.Y.Z`. */
-	version: string,
-	source: PhpLevelSource,
-};
-
-/**
- *  The PHP language level of the project `path` belongs to (a workspace member, by path, as
- *  the language server configuration picks it).
- */
-export type PhpLanguageLevels = {
-	/**  The one Intelephense checks against; `None`: its default. */
-	effective: PhpLanguageLevel | null,
-	/**  The one Auto picks, from `composer.json`. */
-	auto: PhpLanguageLevel | null,
-	/**
-	 *  The workspace member `path` belongs to: its own settings choose the level, not the
-	 *  workspace's. `None`: the opened project.
-	 */
-	member: IpcPath | null,
-};
-
-export type PhpLevelSource = 
-/**  `languages.php.languageLevel`. */
-"settings" | 
-/**  `config.platform.php` of `composer.json`. */
-"platform" | 
-/**  The lowest version `require.php` of `composer.json` allows. */
-"require";
-
 export type PhpSettings = {
 	/**  `php` CLI executable; empty = the one on `PATH`. */
 	interpreter?: string,
@@ -6989,87 +6309,6 @@ export type PhpSettings = {
 	phpstanConfig?: string,
 };
 
-/**  A PHP interpreter's version and the Xdebug it loads. */
-export type PhpXdebug = {
-	php: IpcPath,
-	/**  `PHP_VERSION`. */
-	phpVersion: string,
-	/**  The Xdebug version; `None`: not loaded, so PHP ignores the `xdebug.*` options a debug session sets. */
-	xdebug: string | null,
-};
-
-/**
- *  The completion offered at a caret of a POM: the replaced value span (UTF-16
- *  offsets) and the suggestions, local ones first.
- */
-export type PomCompletion = {
-	/**  UTF-16 offset where the completed text starts: the value's first character. */
-	from: number,
-	/**
-	 *  UTF-16 offset where the replaced value ends: past the caret when the caret
-	 *  sits inside an existing value, which is then replaced whole.
-	 */
-	to: number,
-	/**  Which coordinate element the caret is in. */
-	kind: PomCompletionKind,
-	/**  The suggestions, local repository first. */
-	options: PomCompletionOption[],
-};
-
-/**  The coordinate element a POM completion fills. */
-export type PomCompletionKind = 
-/**  The dependency's `<groupId>`. */
-"groupId" | 
-/**  The dependency's `<artifactId>`. */
-"artifactId" | 
-/**  The dependency's `<version>`. */
-"version";
-
-/**
- *  One suggestion: the coordinate as inserted, and an optional note shown in
- *  the lookup (the owning group of an artifactId, its newest installed version).
- */
-export type PomCompletionOption = {
-	/**  The text the completion inserts (`org.example.lib`, `example-lib`, `1.2.0`). */
-	label: string,
-	detail: string | null,
-};
-
-/**  What a go-to-declaration in a POM found, and where. */
-export type PomGoto = {
-	/**
-	 *  Absolute path of the file with the declaration: the POM itself, or a parent
-	 *  POM of the local repository when the definition is inherited from one.
-	 */
-	path: string,
-	range: Range,
-	/**  What was found. */
-	kind: PomGotoKind,
-	/**  The declaration as named for the user (`example.version`, `com.example:example-lib`). */
-	label: string,
-};
-
-/**  The kind of declaration a POM go-to-declaration found. */
-export type PomGotoKind = 
-/**  A `<properties>` entry of the POM or one of its parents. */
-"property" | 
-/**  A `<dependencyManagement>` entry providing the dependency's version. */
-"managedDependency" | 
-/**  A `<pluginManagement>` entry providing the plugin's version. */
-"managedPlugin" | 
-/**  The POM of the artifact itself: a project module's, else the local repository's. */
-"artifactPom";
-
-/**  A dependency or plugin whose version comes from a management declaration. */
-export type PomManagedDeclaration = {
-	/**  0-based line of the `<dependency>` or `<plugin>` declaration. */
-	line: number,
-	/**  The interpolated version the management entry provides, when it has one. */
-	version: string | null,
-	/**  The management entry, possibly in a parent POM or an imported BOM. */
-	target: PomGoto,
-};
-
 /**  A 0-based line / UTF-16 column position. */
 export type Pos = {
 	line: number,
@@ -7093,28 +6332,6 @@ export type PresentationAssistantSettings = {
 	position?: string,
 	/**  Also show the shortcut of the other platform's keymap (macOS ⇄ Windows/Linux). */
 	alternateKeymap?: boolean,
-};
-
-export type ProblemSeverity = "info" | "warning" | "error" | 
-/**  The refactoring can't run at all; there is no edit. */
-"fatal";
-
-/**  Memory of one row of the breakdown. */
-export type ProcessMemory = {
-	category: MemoryCategory,
-	label: string,
-	/**  Project, run kind or similar. */
-	detail: string | null,
-	/**  The row's top process (the language server, run or terminal shell). */
-	pid: number,
-	/**  Number of processes counted in this row. */
-	processes: number,
-	bytes: number | null,
-	/**
-	 *  CPU use since the previous measurement, in percent of one core (Activity
-	 *  Monitor's "% CPU"); `None` on the first measurement of every process.
-	 */
-	cpuPercent: number | null,
 };
 
 export type ProjectDiscovery = {
@@ -7156,12 +6373,6 @@ export type ProjectInfo_Serialize = {
 	workspace?: Workspace_Serialize | null,
 	unity?: UnityProjectInfo | null,
 	unreal?: UnrealProjectInfo | null,
-};
-
-/**  An interpreter another project uses: the project root and the SDK itself. */
-export type ProjectInterpreter = {
-	project: IpcPath,
-	sdk: Sdk,
 };
 
 /**  A project-level library (Project Structure › Libraries). */
@@ -7353,103 +6564,6 @@ export type PushTargetChoices = {
 
 export type PushTargetState = "ready" | "diverged" | "fetchRequired";
 
-export type PypiLink = {
-	label: string,
-	url: string,
-};
-
-export type PypiPackage = {
-	/**  The name as PyPI spells it. */
-	name: string,
-	summary: string,
-	/**  The newest release that is not a pre-release; empty when every release is yanked. */
-	latest: string,
-	/**  Releases with files to install, most recently uploaded first; yanked ones left out. */
-	versions: string[],
-	/**  The project's long description (usually its README). */
-	description: string,
-	/**  Whether `description` is Markdown; otherwise reStructuredText or plain text. */
-	markdown: boolean,
-	/**  The project's web links (Homepage, Documentation, Source, …); `http(s)` only. */
-	links: PypiLink[],
-};
-
-export type PytestFixtureAt = {
-	/**  The fixture name at the position, and the definition pytest uses for it. */
-	reference: PytestFixtureReference | null,
-	/**
-	 *  At a place a fixture name goes (a test's parameters, a `usefixtures` string): the
-	 *  fixtures visible there, nearest first.
-	 */
-	completions: PytestFixtureItem[] | null,
-};
-
-export type PytestFixtureItem = {
-	name: string,
-	/**  The file defining it. */
-	path: IpcPath,
-};
-
-export type PytestFixtureReference = {
-	name: string,
-	range: Range,
-	/**  None when no visible module defines it (`request`, a fixture from a hook). */
-	definition: Location | null,
-};
-
-export type PytestFixtureRename = {
-	edit: WorkspaceEdit,
-	/**
-	 *  A parameter or fixture that already has the new name, which the rename would clash with
-	 *  (the edit is empty then).
-	 */
-	clash: Location | null,
-};
-
-/**
- *  The pytest fixture at a position, found without searching the project (for Rename to
- *  decide what it renames before asking for the new name).
- */
-export type PytestFixtureTarget = {
-	name: string,
-	/**
-	 *  The name at the position: a definition, a place asking for the fixture, or a read of
-	 *  such a parameter in a function body.
-	 */
-	range: Range,
-	definition: Location,
-	/**  Defined in the project (not by a plugin or pytest): it may be renamed. */
-	inProject: boolean,
-	/**  Named by its function (no `name=`): Python code may refer to the function too. */
-	functionName: boolean,
-};
-
-export type PytestFixtureUsages = {
-	name: string,
-	definition: Location,
-	/**  Every place that gets this fixture: parameters, `usefixtures` and `getfixturevalue` strings. */
-	usages: Location[],
-};
-
-/**  A class definition and the methods it declares. */
-export type PythonClassFacts = {
-	name: string,
-	/**  The class name identifier (selection range). */
-	selection: Range,
-	/**  First line of the definition, its decorators included. */
-	definitionLine: number,
-	/**  Base names as written, a qualified name reduced to its last segment. */
-	bases: string[],
-	methods: PythonMethodFacts[],
-};
-
-/**  One Python module's classes, in source order. */
-export type PythonFacts = {
-	classes: PythonClassFacts[],
-	/**  `# noinspection` comments, in source order. */
-	suppressions: PythonSuppression[],
-};
-
 /**  An import that binds a name: `from module import name`, or `import module` without `name`. */
 export type PythonImportCandidate = {
 	module: string,
@@ -7468,47 +6582,6 @@ export type PythonMentionEdits = {
 	edit: WorkspaceEdit,
 	/**  What was merged in, so the preview can show and drop each one. */
 	mentions: PythonMention[],
-};
-
-/**  A method definition the inspections can reason about. */
-export type PythonMethodFacts = {
-	name: string,
-	/**  The method name identifier (selection range). */
-	selection: Range,
-	/**  First line of the definition, its decorators included. */
-	definitionLine: number,
-	/**
-	 *  Parameter names in order; `None` for a form whose forwarding cannot be compared
-	 *  (`*args`, `**kwargs`, keyword-only, positional-only).
-	 */
-	params: string[] | null,
-	/**  Decorated with `abstractmethod` (`abc.abstractmethod` included). */
-	abstractMethod: boolean,
-	/**  Decorated with `override` from `typing` / `typing_extensions`. */
-	overrideDecorated: boolean,
-	body: MethodBody,
-	/**
-	 *  For 'Method may be static': the receiver parameter up to the next parameter (what
-	 *  Make method static deletes), when the method is undecorated and not a dunder, and its
-	 *  body does more than `pass`, `...`, a docstring or one `raise` without ever naming the
-	 *  receiver, `super` or `__class__`.
-	 */
-	unusedReceiver: Range | null,
-};
-
-export type PythonPackage = {
-	name: string,
-	version: string,
-	/**  The newest release the interpreter can install; only [`list_packages`] with `outdated` sets it. */
-	latestVersion?: string | null,
-};
-
-export type PythonRequirements = {
-	/**  The interpreter checked, which installs go to. */
-	python: IpcPath,
-	unsatisfied: UnsatisfiedRequirement[],
-	/**  Lines every install from this manifest starts with (its indexes, constraints, hash mode). */
-	options: string[],
 };
 
 export type PythonSettings = {
@@ -7551,16 +6624,6 @@ export type PythonStubLinks = {
 	links: StubLink[],
 	/**  Every place the counterpart was looked for: a change to one of them may change the answer. */
 	candidates: IpcPath[],
-};
-
-/**
- *  A `# noinspection Id1,Id2` comment (PyCharm's) and the code it covers: the statement
- *  right below it (a whole `def` / `class` with its decorators), or the whole file when it
- *  sits among the file's leading comments, followed by a blank line.
- */
-export type PythonSuppression = {
-	ids: string[],
-	range: Range,
 };
 
 /**  Color Scheme › Language Defaults › Rainbow brackets: which delimiters are coloured. */
@@ -7691,13 +6754,6 @@ export type RecentProjectGroup = {
 	/**  Its projects, in the order they were added. */
 	paths: IpcPath[],
 	expanded?: boolean,
-};
-
-export type RefactoringProblem = {
-	severity: ProblemSeverity,
-	message: string,
-	/**  Where the problem was found, when the server can say. */
-	location?: Location | null,
 };
 
 export type ReferenceAccess = "read" | "write" | "readWrite" | "unknown";
@@ -7876,31 +6932,9 @@ export type RewrittenCommit = {
 
 export type RootKind = "source" | "test" | "resources" | "testResources" | "excluded";
 
-export type RouteSource = {
-	path: IpcPath,
-	text: string,
-};
-
 export type RubySettings = {
 	/**  Project interpreter executable; empty = auto-detect (`.ruby-version`, mise / asdf, else `ruby` on PATH). */
 	interpreter?: string,
-};
-
-/**  Snapshot and live output binding returned when reattaching to a running process. */
-export type RunAttach = RunAttach_Serialize | RunAttach_Deserialize;
-
-/**  Snapshot and live output binding returned when reattaching to a running process. */
-export type RunAttach_Deserialize = {
-	info: RunInfo,
-	config: RunConfig_Deserialize,
-	buffered: OutputChunk[],
-};
-
-/**  Snapshot and live output binding returned when reattaching to a running process. */
-export type RunAttach_Serialize = {
-	info: RunInfo,
-	config: RunConfig_Serialize,
-	buffered: OutputChunk[],
 };
 
 export type RunConfig = RunConfig_Serialize | RunConfig_Deserialize;
@@ -8284,16 +7318,6 @@ export type ServerInfo = {
 	pid: number | null,
 	/**  What the user sees as the server when another program serves in its place. */
 	label?: string | null,
-};
-
-/**
- *  A refactoring checked by the server (Change Signature, Move, Extract Interface): problems to show, the edit when
- *  none is fatal, and the token that confirms going on despite warnings.
- */
-export type ServerRefactored = {
-	problems: RefactoringProblem[],
-	edit: WorkspaceEdit | null,
-	confirmation: string | null,
 };
 
 export type ServerStatus = "starting" | "ready" | "busy" | "crashed" | "stopped" | "missing" | 
@@ -8797,13 +7821,6 @@ export type Stash_Serialize = {
 	untracked?: string | null,
 };
 
-export type StepSource = {
-	path: IpcPath,
-	text: string,
-	/**  A Gherkin `.feature` file; otherwise a script defining steps. */
-	feature: boolean,
-};
-
 /**  Structural ranges around a position (selection, move / complete statement). */
 export type StructuralRanges = {
 	/**  Extend Selection chain, innermost first (shrink = walk it backwards). */
@@ -8873,12 +7890,6 @@ export type SymbolMatch = {
 	score: number,
 	/**  Matched char indices within `name`. */
 	indices: number[],
-};
-
-export type SyncProgress = {
-	message: string,
-	/**  0..1, or `None` when indeterminate. */
-	fraction: number | null,
 };
 
 export type SyntaxError = {
@@ -9087,16 +8098,6 @@ export type TextEdit = {
 };
 
 /**
- *  One tool of a toolchain as Settings › Toolchains shows it: the executable used (chosen, from the
- *  MinGW directory, else found on `PATH`) and its version, or why it cannot be used.
- */
-export type ToolCheck = {
-	path: string | null,
-	version: string | null,
-	problem: string | null,
-};
-
-/**
  *  Tools › Download sources: mirrors the installer tries, in order, when `github.com` is slow
  *  or unreachable.
  * 
@@ -9125,73 +8126,9 @@ export type ToolDownloadSettings = {
 	vueLanguageServerVersion?: string,
 };
 
-/**  UI-facing state of one tool. */
-export type ToolInfo = {
-	/**  Server / adapter name from `languages/*.toml`. */
-	name: string,
-	displayName: string,
-	kind: ToolKind,
-	/**  The executable the IDE launches. */
-	command: string,
-	/**  Names of the languages using this tool. */
-	languages: string[],
-	status: ToolStatus,
-	path: IpcPath | null,
-	version: string | null,
-	/**  How it gets installed, e.g. `npm`, `GitHub release`; `None` when not installable. */
-	installMethod: string | null,
-	canInstall: boolean,
-	/**  Why install is impossible right now (missing npm, no build for this platform, …). */
-	unavailableReason: string | null,
-	canUninstall: boolean,
-	/**  Manual install instructions from the language definition. */
-	installHint: string | null,
-	homepage: string | null,
-	/**  Why the executable chosen in settings cannot be used (status is then `Missing`). */
-	customError: string | null,
-	/**  A language server's arguments from its language definition. */
-	defaultArgs: string[],
-	/**  A language server's `initializationOptions` from its language definition, as JSON text. */
-	defaultInitializationOptions: string | null,
-	/**
-	 *  The interchangeable servers this one belongs to, in preference order: a
-	 *  server and the `fallback` ones after it. Empty when it has none.
-	 */
-	alternatives: string[],
-	/**
-	 *  A language server used for part of what its languages need (`features` in its
-	 *  definition: pylsp-rope's refactorings next to basedpyright). Not offered for install
-	 *  when missing; the Language Servers page lists it.
-	 */
-	companion: boolean,
-};
-
-export type ToolKind = "languageServer" | 
-/**  Loaded into another tool's process, e.g. a jdtls agent. */
-"plugin" | "formatter" | 
-/**  A command the IDE itself runs, e.g. the Dev Containers CLI. */
-"cli";
-
 export type ToolSettings = {
 	/**  Executable to launch instead of the managed / `PATH` one; empty = auto-detect. */
 	path?: string,
-};
-
-export type ToolStatus = 
-/**  Installed by the IDE (managed tools dir or a toolchain component it manages). */
-"installed" | 
-/**  Found on the system `PATH`. */
-"onPath" | 
-/**  The executable chosen in settings. */
-"custom" | "missing";
-
-/**  A newer version of a tool the IDE installed, as its install source offers it now. */
-export type ToolUpdate = {
-	name: string,
-	/**  The installed version. */
-	current: string,
-	/**  The version installing the tool again would get. */
-	latest: string,
 };
 
 /**
@@ -9248,8 +8185,6 @@ export type TsServerLog = "off" | "terse" | "normal" | "requestTime" | "verbose"
 
 /**  What sets a `Class` symbol apart for its icon; the kind stays `Class`, so nothing that treats classes alike changes. */
 export type TypeFlavor = "object" | "annotation" | "abstract";
-
-export type TypeKind = "class" | "interface" | "struct" | "delegate" | "enum";
 
 /**  A file vtsls opens for a document: its project's configuration or the TS Server log. */
 export type TypeScriptFile = "projectConfig" | "serverLog";
@@ -9335,15 +8270,6 @@ export type UnrealProjectInfo = {
 	engine: UnrealEngine | null,
 };
 
-/**  A requirement the project's interpreter does not satisfy. */
-export type UnsatisfiedRequirement = {
-	dependency: ManifestDependency,
-	/**  The installed version that misses the specifier; `None` when not installed. */
-	installed: string | null,
-	/**  The requirements-file line that installs it; `None` when the IDE can't install it faithfully. */
-	install: string | null,
-};
-
 export type UpdateCheck = {
 	enabled: boolean,
 	update: UpdateInfo | null,
@@ -9401,13 +8327,6 @@ export type UpstreamTracking = {
 	remote: string,
 	branch: string,
 };
-
-/**  Why a folder added to an interpreter's paths stays off the import path. */
-export type UserPathProblem = 
-/**  Not an existing folder. */
-"missing" | 
-/**  Not absolute or `~/`, or it holds the separator of `PYTHONPATH`. */
-"invalid";
 
 /**  Version Control › Confirmation. */
 export type VcsConfirmationSettings = {
@@ -9484,25 +8403,6 @@ export type VcsSettings = {
 	/**  Directory Mappings: repository roots added to or excluded from the detected ones. */
 	mappings?: VcsMappings,
 };
-
-/**  The tool that creates a new Python environment in "Add Python Interpreter". */
-export type VenvTool = 
-/**  `base -m venv <location>`. */
-"venv" | 
-/**  `uv venv <location> --python <base>` (uv must be on PATH). */
-"uv" | 
-/**  `poetry env use <base>` in the project, then `poetry env info --path`. */
-"poetry" | 
-/**
- *  `conda create -n <name> -y` for a bare name, else `-p <location>`, with the conda of the
- *  base interpreter's installation, else the one on PATH, `CONDA_EXE` or a default install.
- *  The base may also be a bare version such as `3.12`, which conda downloads.
- */
-"conda" | 
-/**  `pipenv --python <base>` in the project (pipenv must be on PATH). */
-"pipenv" | 
-/**  `hatch env create <env>` in the project (hatch must be on PATH). */
-"hatch";
 
 /**
  *  Read-only contents a language server provides for a non-`file:` URI
@@ -9673,14 +8573,6 @@ export type WorktreeInclude = {
 export type WorktreeSetup = {
 	script: string,
 	request: RequestId,
-};
-
-/**  An Xcode project without a BSP config, at the project root. */
-export type XcodeBspSetup = {
-	/**  The `.xcworkspace` (preferred) or `.xcodeproj` the config is generated for. */
-	container: string,
-	/**  The generator found on `PATH`; `None`: neither is installed. */
-	tool: string | null,
 };
 
 /**  What the changed files need in their Xcode project. */
