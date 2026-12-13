@@ -35,13 +35,13 @@ afterEach(() => {
 });
 
 describe("Rust workload contract", () => {
-  it("owns 41 unique IDs and exactly ten observe-only metrics", () => {
+  it("owns 39 unique IDs and exactly ten observe-only metrics", () => {
     const ids = Object.values(RUST_BENCHMARKS).flat();
-    expect(ids).toHaveLength(41);
-    expect(new Set(ids).size).toBe(41);
+    expect(ids).toHaveLength(39);
+    expect(new Set(ids).size).toBe(39);
     const budgets = JSON.parse(readFileSync(resolve(import.meta.dirname, "../budgets.json"), "utf8")).rust;
     const selected = rustBudgets(selectRustPackages(), budgets);
-    expect(Object.keys(selected)).toHaveLength(31);
+    expect(Object.keys(selected)).toHaveLength(29);
     expect(ids.filter((id) => !(id in budgets))).toEqual([
       "lsp/did_change_incremental_1mb",
       "syntax_2mb/outline_uncached",
@@ -99,7 +99,7 @@ describe("Rust workload contract", () => {
   it("accepts a complete full workload and converts nanoseconds to microseconds", () => {
     const root = fixture();
     complete(root, selectRustPackages());
-    expect(Object.keys(collectRustMetrics(root, selectRustPackages()))).toHaveLength(41);
+    expect(Object.keys(collectRustMetrics(root, selectRustPackages()))).toHaveLength(39);
     expect(collectRustMetrics(root, ["ide-text"])["text/open_1mb"]).toBe(1);
   });
 
@@ -131,8 +131,8 @@ describe("Rust workload contract", () => {
   it("ignores known unselected artifacts, including their malformed estimates", () => {
     const root = fixture();
     complete(root, ["ide-text"]);
-    artifact(root, "heap/index_1m_objects", "bad");
-    const unrelated = artifact(root, "heap/dominators_1m_random");
+    artifact(root, "search_5k/literal", "bad");
+    const unrelated = artifact(root, "search_5k/regex");
     writeFileSync(join(unrelated, "benchmark.json"), "{");
     expect(Object.keys(collectRustMetrics(root, ["ide-text"]))).toHaveLength(TEXT_BENCHMARKS);
   });

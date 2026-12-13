@@ -10,7 +10,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const RELEASES: &str = "https://github.com/l0ng-ai/openidea/releases/download";
-/// The CNB copy of every published release (`cnb-mirror.yml`), the updater's other source.
+/// The CNB copy of every published release, the updater's other source.
 const CNB_RELEASES: &str = "https://cnb.cool/l0ng-ai/openidea/-/releases/download";
 
 /// Where [`fetch`] downloads a server from.

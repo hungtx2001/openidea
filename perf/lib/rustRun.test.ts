@@ -178,7 +178,7 @@ describe("Rust trial lifecycle", () => {
   it("inspects selected scope and original dates without claiming a new execution", async () => {
     const root = fixture();
     const runRoot = recorded(root, "selected", ["ide-text", "ide-search"], Date.now() - 60_000);
-    recorded(root, "unselected-newer", ["ide-heap"], Date.now() - 30_000);
+    recorded(root, "unselected-newer", ["ide-lsp"], Date.now() - 30_000);
     expect(await runRust({ root, packages: ["ide-text"], noRun: true })).toBe(0);
     const current = report(root);
     expect(current.meta.mode).toBe("inspection");
@@ -207,7 +207,7 @@ describe("Rust trial lifecycle", () => {
     const runRoot = recorded(
       root,
       "recorded",
-      kind === "scope" ? ["ide-heap"] : ["ide-text"],
+      kind === "scope" ? ["ide-lsp"] : ["ide-text"],
       Date.now() - 60_000,
       kind === "failed" ? "cargo failed earlier" : undefined,
     );

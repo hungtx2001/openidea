@@ -132,9 +132,6 @@
     "search_5k/literal": 100000,
     "search_5k/regex": 100000,
     "search_5k/dense_limit": 20000,
-    "search_dense_files/24x40k_limit": 20000,
-
-    "heap/index_1m_objects": 400000,
-    "heap/dominators_1m_random": 1000000
+    "search_dense_files/24x40k_limit": 20000
   }
 }
