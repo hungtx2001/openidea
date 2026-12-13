@@ -493,9 +493,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
             act("code.showErrorDescription", "Error Description"),
             act("editor.contextInfo", "Context Info"),
             act("code.showIntentions", "Show Context Actions"),
-            act("code.generate", "Generate…"),
-            act("code.overrideMethods", "Override Methods…"),
-            act("code.implementMethods", "Implement Methods…"),
             SEP,
             act("code.unwrap", "Unwrap/Remove…"),
             SEP,
@@ -557,33 +554,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
             ),
             SEP,
             act("analyze.stackTrace", "Analyze Stack Trace or Thread Dump…"),
-        ],
-    ));
-
-    menus.push(sub(
-        "refactor",
-        "Refactor",
-        vec![
-            act("refactor.thisMenu", "Refactor This…"),
-            SEP,
-            act("refactor.rename", "Rename…"),
-            act("refactor.changeSignature", "Change Signature…"),
-            SEP,
-            act("refactor.extractVariable", "Introduce Variable…"),
-            act("refactor.extractConstant", "Introduce Constant…"),
-            act("refactor.extractField", "Introduce Field…"),
-            act("refactor.extractParameter", "Introduce Parameter…"),
-            act("refactor.extractMethod", "Extract Method…"),
-            act("refactor.extractInterface", "Extract Interface…"),
-            act("refactor.extractTypeAlias", "Extract Type Alias…"),
-            act("refactor.inline", "Inline…"),
-            SEP,
-            act("refactor.pullMembersUp", "Pull Members Up…"),
-            act("refactor.pushMembersDown", "Push Members Down…"),
-            SEP,
-            act("refactor.move", "Move…"),
-            act("project.copyElement", "Copy…"),
-            act("refactor.safeDelete", "Safe Delete…"),
         ],
     ));
 

@@ -179,13 +179,14 @@ function wideHistory(branches: number, rows: number, churn = 0): GraphCommit[] {
 }
 
 describe("hideLongEdges", () => {
-  const layouts = (): [string, ReturnType<typeof computeGraph>["rows"]][] => [
-    ...[true, false].map((withRefs): [string, ReturnType<typeof computeGraph>["rows"]] => [
+  // Built once: three minLength cases share the same histories.
+  const layouts: [string, GraphRow[]][] = [
+    ...[true, false].map((withRefs): [string, GraphRow[]] => [
       `history (refs: ${withRefs})`,
       real(history(2400, withRefs).map(graphCommit)).rows,
     ]),
     ...[5, 40, 120].flatMap((branches) =>
-      [0, 0.05].map((churn): [string, ReturnType<typeof computeGraph>["rows"]] => [
+      [0, 0.05].map((churn): [string, GraphRow[]] => [
         `${branches} branches, churn ${churn}`,
         real(wideHistory(branches, 1500, churn)).rows,
       ]),
@@ -194,7 +195,7 @@ describe("hideLongEdges", () => {
 
   it.each([2, 4, 30])("hides exactly what copying each row per hidden lane hid (minLength %i)", (minLength) => {
     let arrows = 0;
-    for (const [name, rows] of layouts()) {
+    for (const [name, rows] of layouts) {
       const got = hideLongEdges(rows, minLength);
       expect(got, name).toEqual(referenceHideLongEdges(rows, minLength));
       arrows += got.filter((row) => row.down.some((s) => s.arrow === "down")).length;

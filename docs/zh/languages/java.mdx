@@ -18,7 +18,7 @@ OpenIDEA 默认使用 `java-analyzer` 提供 Java 代码智能。Kotlin 使用 J
 
 `java-analyzer` 是原生的 Java 语言服务器，运行时不需要 JVM。它自己导入 Maven 和 Gradle 项目（或 `java-analyzer.toml`），也支撑运行：“应用程序”配置从它获取类路径。设置了项目 JDK 和 Maven 本地仓库时，OpenIDEA 会把它们传给 java-analyzer，否则它自己查找。
 
-`kmp-lsp` 不运行 JVM，提供基于语法的 Java 代码智能，没有 JDT 的编译分析、Lombok 支持和 JDT 的重构。使用 Java “应用程序”运行配置或类路径发现时，可选择 `java-analyzer` 或 jdtls。
+`kmp-lsp` 不运行 JVM，提供基于语法的 Java 代码智能，没有 JDT 的编译分析和 Lombok 支持。使用 Java “应用程序”运行配置或类路径发现时，可选择 `java-analyzer` 或 jdtls。
 
 ### 随 IDE 提供的部分
 
@@ -96,7 +96,7 @@ IDE 自己的 Java 构建（不委托 Maven 时）在带注解处理器的模块
 
 ### Maven 项目中的 Kotlin
 
-在含 Kotlin 源码的 Maven 项目里，每次保存后 OpenIDEA 会在后台用项目自己的 Maven 配置构建 Kotlin 代码，输出到一个私有目录，再把编译好的 Kotlin 类作为库交给 jdtls。这样同一模块或其他模块的 Java 代码就能调用 Kotlin 代码。这次构建的错误会以 `kotlin-bridge` 的名义出现在 **问题** 中；在下一次构建成功之前，继续使用上一次成功的结果。这个桥接只覆盖编译后的 Kotlin API，从 Java 跳转到 Kotlin 源码、分析未保存的 Kotlin 修改以及跨语言重构都不在其中。
+在含 Kotlin 源码的 Maven 项目里，每次保存后 OpenIDEA 会在后台用项目自己的 Maven 配置构建 Kotlin 代码，输出到一个私有目录，再把编译好的 Kotlin 类作为库交给 jdtls。这样同一模块或其他模块的 Java 代码就能调用 Kotlin 代码。这次构建的错误会以 `kotlin-bridge` 的名义出现在 **问题** 中；在下一次构建成功之前，继续使用上一次成功的结果。这个桥接只覆盖编译后的 Kotlin API，从 Java 跳转到 Kotlin 源码和分析未保存的 Kotlin 修改都不在其中。
 
 ## 运行与测试
 
@@ -131,5 +131,5 @@ main 方法、测试类和测试方法旁的边栏图标会创建这些配置；
 - 只用 `kmp-lsp`（没有 jdtls 或 java-analyzer）时，“应用程序”配置和依赖类路径的功能都不可用。
 - Java 测试通过 Maven 或 Gradle 运行，两者都没有的项目没有测试运行器。
 - jdtls 自带的 ECJ 编译器有些地方比 javac 严格。已知例子：把泛型方法调用直接用作 `if`、`while`、`for`、`do` 条件或三元运算符条件——例如 `<T> T getCacheObject(String key)` 方法配合 `if (getCacheObject(key))`——javac 可以编译，ECJ 则报 `Type mismatch: cannot convert from Object to boolean`。先把调用赋值给 `boolean` 变量即可两边都编译通过（见 [#2624](https://github.com/l0ng-ai/openidea/issues/2624)）。
-- Kotlin 桥接只支持 Maven，只把编译后的 Kotlin 类暴露给 Java，不提供从 Java 到 Kotlin 源码的跳转或重构。
+- Kotlin 桥接只支持 Maven，只把编译后的 Kotlin 类暴露给 Java，不提供从 Java 到 Kotlin 源码的跳转。
 - Groovy 需要自行构建 `groovy-language-server`，JSP 只有语法高亮。

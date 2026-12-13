@@ -7,7 +7,7 @@ description: "OpenIDEA 默认 IntelliJ IDEA 快捷键方案中最常用的快捷
 
 macOS 符号：`⌘` Command、`⌥` Option、`⌃` Control、`⇧` Shift、`↵` Return、`⌫` Delete、`⌦` 向前删除、`⎋` Escape、`⇥` Tab。`⇧⇧` 和 `Shift Shift` 表示连按两下 Shift，`⌃⌃` 和 `Ctrl Ctrl` 表示连按两下 Control。列出两个快捷键时，任选其一即可。
 
-有些快捷键的作用取决于焦点所在位置。例如 `⌘N` / `Alt+Insert` 在编辑器中是 **生成…**，在项目工具窗口中是 **新建**；`⌘R` / `Ctrl+F5` 在运行工具窗口中重新运行所选配置。
+有些快捷键的作用取决于焦点所在位置：同一个按键在编辑器和工具窗口中可能含义不同。
 
 ## 搜索
 
@@ -43,8 +43,6 @@ macOS 符号：`⌘` Command、`⌥` Option、`⌃` Control、`⇧` Shift、`↵
 | 显示用法          | `⌥⌘F7`        | `Ctrl+Alt+F7`          |
 | 高亮文件中的用法  | `⇧⌘F7`        | `Ctrl+Shift+F7`        |
 | 文件结构          | `⌘F12`        | `Ctrl+F12`             |
-| 调用层次结构      | `⌃⌥H`         | `Ctrl+Alt+H`           |
-| 类型层次结构      | `⌃H`          | `Ctrl+H`               |
 | 跳转到导航栏      | `⌘↑` / `⌥↖`   | `Alt+Home`             |
 | 选择位置…         | `⌥F1`         | `Alt+F1`               |
 | 下一个高亮错误    | `F2`          | `F2`                   |
@@ -71,9 +69,6 @@ macOS 符号：`⌘` Command、`⌥` Option、`⌃` Control、`⇧` Shift、`↵
 | 快速文档               | `F1` / `⌃J`     | `Ctrl+Q`           |
 | 快速定义               | `⌥Space` / `⌘Y` | `Ctrl+Shift+I`     |
 | 错误描述               | `⌘F1`           | `Ctrl+F1`          |
-| 生成…                  | `⌘N`            | `Alt+Insert`       |
-| 重写方法…              | `⌃O`            | `Ctrl+O`           |
-| 实现方法…              | `⌃I`            | `Ctrl+I`           |
 | 包围方式…              | `⌥⌘T`           | `Ctrl+Alt+T`       |
 | 使用行注释             | `⌘/`            | `Ctrl+/`           |
 | 使用块注释             | `⌥⌘/` / `⌃⇧/`   | `Ctrl+Shift+/`     |
@@ -100,21 +95,11 @@ macOS 符号：`⌘` Command、`⌥` Option、`⌃` Control、`⇧` Shift、`↵
 | 全部折叠               | `⇧⌘-`           | `Ctrl+Shift+-`     |
 | 全部展开               | `⇧⌘=`           | `Ctrl+Shift+=`     |
 
-## 重构
+## 重命名
 
-| 操作      | macOS | Windows / Linux    |
-| --------- | ----- | ------------------ |
-| 重构此项… | `⌃T`  | `Ctrl+Alt+Shift+T` |
-| 重命名…   | `⇧F6` | `Shift+F6`         |
-| 更改签名… | `⌘F6` | `Ctrl+F6`          |
-| 引入变量… | `⌥⌘V` | `Ctrl+Alt+V`       |
-| 引入常量… | `⌥⌘C` | `Ctrl+Alt+C`       |
-| 引入字段… | `⌥⌘F` | `Ctrl+Alt+F`       |
-| 引入参数… | `⌥⌘P` | `Ctrl+Alt+P`       |
-| 提取方法… | `⌥⌘M` | `Ctrl+Alt+M`       |
-| 内联…     | `⌥⌘N` | `Ctrl+Alt+N`       |
-| 移动…     | `F6`  | `F6`               |
-| 安全删除… | `⌘⌦`  | `Alt+Delete`       |
+| 操作    | macOS | Windows / Linux |
+| ------- | ----- | --------------- |
+| 重命名… | `⇧F6` | `Shift+F6`      |
 
 ## 运行与构建
 

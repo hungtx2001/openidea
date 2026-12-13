@@ -1,6 +1,5 @@
 import { tx } from "@/platform/i18n";
-import type { JavaLaunchInfo, RunConfig } from "@/platform/ipc";
-import { formatCompileErrors } from "@/platform/javaLaunch";
+import type { RunConfig } from "@/platform/ipc";
 import { stripAnsi } from "@/ui/ansi";
 import { upsertTask } from "@/workbench/tasks";
 import { startRun, stopSession } from "./store";
@@ -83,10 +82,4 @@ export async function runUpdateBuild(build: RunConfig): Promise<void> {
   } finally {
     upsertTask({ id: taskId, title: build.name, message: null, fraction: 1, done: true });
   }
-}
-
-/** The error for an update whose Java build failed, with the compiler's errors so the user sees what to fix. */
-export function updateBuildError(info: JavaLaunchInfo): Error {
-  const errors = formatCompileErrors(info).trimEnd();
-  return failure(errors ? errors.split("\n") : []);
 }

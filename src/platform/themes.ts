@@ -29,6 +29,3 @@ export interface ThemeChoice {
 export function isThemeChoiceId(value: unknown): value is ThemeChoiceId {
   return isBuiltinTheme(value);
 }
-
-/** The selectable themes, in settings order. */
-export const themeChoices: readonly ThemeChoice[] = BUILTIN_THEMES;

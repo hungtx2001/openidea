@@ -78,7 +78,6 @@ import { stringClipboard } from "./stringClipboard";
 import { filterCopiedText } from "./clipboard";
 import { clipboardHistoryExtension } from "../clipboardHistory";
 import { hangingIndentStyle, hangsWrappedLines, LINE_INSET } from "./lineInset";
-import { codeLensPositions } from "./codeLens";
 import { stickyMove } from "./stickySelection";
 import { wheelZoomStep } from "@/platform/wheelZoom";
 export {
@@ -170,7 +169,7 @@ const WRAPS_INDENTED: Extension = [
   wrapIndent,
   hangsWrappedLines.of(true),
   // An inline-block inherits the line's negative `text-indent` and would draw its text left of
-  // its box (diff word highlights, inlay hints); only the line itself hangs.
+  // its box (diff word highlights); only the line itself hangs.
   EditorView.baseTheme({ ".cm-line *": { textIndent: "0" } }),
 ];
 
@@ -927,12 +926,7 @@ export function prefsExtension(o: PrefsOptions): Extension {
   const g = prefs.general;
   const k = prefs.smartKeys;
   const appearance = effectiveAppearance(prefs, o.showWhitespace, o.appearanceOverride);
-  const out: Extension[] = [
-    codeLensPositions.of({
-      usages: prefs.inlay.codeVisionUsagesPosition,
-      author: prefs.inlay.codeVisionAuthorPosition,
-    }),
-  ];
+  const out: Extension[] = [];
   if (!o.readOnly)
     out.push(markdownImages({ path: o.path, folder: g.markdownImageFolder, pattern: g.markdownImageNamePattern }));
   if (g.scrollPastEnd) out.push(scrollPastEnd());

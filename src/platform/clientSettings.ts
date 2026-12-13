@@ -38,14 +38,12 @@ export const CLIENT_SETTINGS_KEYS = [
   "editor.rainbowBracketColors",
   "editor.softWrap",
   "editor.showWhitespace",
-  "editor.inlayHints",
   "editor.stickyScroll",
   "editor.appearance",
   "editor.breadcrumbs",
   "editor.folding",
   "editor.tabs",
   "editor.codeEditing",
-  "editor.inlay",
   "editor.gutterIconsDisabled",
   "editor.showGutterIcons",
   "editor.general.wheelZoom",
@@ -109,18 +107,4 @@ export const CLIENT_SETTINGS_KEYS = [
 
 export function isClientSetting(key: string): boolean {
   return CLIENT_SETTINGS_KEYS.some((root) => key === root || key.startsWith(`${root}.`));
-}
-
-/** Overlay from local globals, never from the local window's project layer. Missing client keys
- * also replace remote values, so older local settings fall back to client defaults.
- */
-export function overlayClientSettings<T>(remote: T, local: unknown): T {
-  const object = (value: unknown): Record<string, unknown> =>
-    value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const copy = (target: unknown, source: unknown, path: string[]): unknown => {
-    const [head, ...tail] = path;
-    const value = object(source)[head!];
-    return { ...object(target), [head!]: tail.length ? copy(object(target)[head!], value, tail) : value };
-  };
-  return CLIENT_SETTINGS_KEYS.reduce((settings, key) => copy(settings, local, key.split(".")) as T, remote);
 }

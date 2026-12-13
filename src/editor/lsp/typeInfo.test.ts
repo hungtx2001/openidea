@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { extractTypeInfo, typeFromSignature } from "./typeInfo";
-import { IMPLEMENT_TITLE, OVERRIDE_TITLE } from "./actions";
 
 const md = (value: string) => ({ kind: "markdown", value });
 
@@ -29,20 +28,5 @@ describe("expression type info", () => {
     expect(extractTypeInfo({ kind: "plaintext", value: "\nint x\nmore" })).toEqual({ text: "int x", language: null });
     expect(extractTypeInfo(md("   "))).toBeNull();
     expect(extractTypeInfo(null)).toBeNull();
-  });
-});
-
-describe("implement / override titles", () => {
-  it.each([
-    ["Implement missing members", true, false],
-    ["Implement interface 'Runnable'", true, false],
-    ["Add missing trait items", true, false],
-    ["Override/Implement Methods...", true, true],
-    ["Override toString()", false, true],
-    ["Extract method", false, false],
-    ["Add import", false, false],
-  ])("%s", (title, implement, override) => {
-    expect(IMPLEMENT_TITLE.test(title)).toBe(implement);
-    expect(OVERRIDE_TITLE.test(title)).toBe(override);
   });
 });

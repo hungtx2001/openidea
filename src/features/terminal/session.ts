@@ -4,7 +4,6 @@
  * session survives its tool window being hidden or its pane being re-mounted.
  */
 import { writeClipboardText } from "@/platform/clipboard";
-import { noteCopySource } from "@/platform/clipboardSource";
 import type { Terminal, IDisposable, ILink, ILinkHandler, IMarker } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { ImageAddon } from "@xterm/addon-image";
@@ -519,7 +518,6 @@ export class TerminalSession {
         if (!workflowSettings().terminal.osc52Clipboard) return true;
         const text = osc52Text(data);
         if (text !== null) {
-          noteCopySource(text, { kind: "terminal", title: this.snapshot.appTitle ?? this.snapshot.title });
           void writeClipboardText(text).catch(() => undefined);
         }
         return true;
@@ -1150,7 +1148,6 @@ export class TerminalSession {
   copySelection(): boolean {
     const text = this.term.getSelection();
     if (!text) return false;
-    noteCopySource(text, { kind: "terminal", title: this.snapshot.appTitle ?? this.snapshot.title });
     void writeClipboardText(text).catch(() => undefined);
     return true;
   }

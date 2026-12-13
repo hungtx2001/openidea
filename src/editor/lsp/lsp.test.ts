@@ -63,7 +63,7 @@ describe("reportLspError", () => {
 
   it("stays silent for background requests", () => {
     const view = new EditorView({ state: EditorState.create({ doc: "x" }), parent: document.body });
-    reportLspError(view, unavailable("jdtls doesn't support inlay hints"), false);
+    reportLspError(view, unavailable("jdtls doesn't support hover"), false);
     expect(hintText()).toBeNull();
     view.destroy();
   });

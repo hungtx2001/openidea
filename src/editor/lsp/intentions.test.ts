@@ -6,7 +6,7 @@ import type { CodeAction, Diagnostic } from "@/bindings";
 
 const resolved: CodeAction = {
   title: "Introduce local variable",
-  kind: "refactor.extract",
+  kind: "quickassist",
   isPreferred: false,
   disabledReason: null,
   edit: {
@@ -495,7 +495,7 @@ describe("bulbLine", () => {
 describe("lightsBulb", () => {
   const kinds = (k: string | null) => lightsBulb({ ...resolved, kind: k });
   it("lights for fixes and refactorings only", () => {
-    expect([null, "quickfix", "refactor.extract", "quickassist"].map(kinds)).toEqual([true, true, true, true]);
+    expect([null, "quickfix", "refactor", "quickassist"].map(kinds)).toEqual([true, true, false, true]);
     expect(["source.organizeImports", "source.doc", "gopls.doc.features"].map(kinds)).toEqual([false, false, false]);
   });
 });

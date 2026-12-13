@@ -31,25 +31,6 @@ export function installGitEnabledContext(): () => void {
   };
 }
 
-/** Runs `register` while Git integration is on and disposes what it registered while it is off. */
-export function whileGitEnabled(register: () => () => void): () => void {
-  let dispose: (() => void) | null = null;
-  const sync = (on: boolean) => {
-    if (on && !dispose) dispose = register();
-    else if (!on && dispose) {
-      dispose();
-      dispose = null;
-    }
-  };
-  sync(gitEnabled());
-  const off = onWorkflowSettingsChange((w) => w.vcs.git.enabled, sync);
-  return () => {
-    off();
-    dispose?.();
-    dispose = null;
-  };
-}
-
 /**
  * The project has a working copy of another system (Subversion), which Enable Git integration
  * does not turn off: the shared version control UI (Commit, log, annotate) stays for it, and
@@ -76,7 +57,7 @@ export function vcsEnabled(): boolean {
   return gitEnabled() || useOtherVcsRoots.getState().present;
 }
 
-/** [`whileGitEnabled`] for what other systems share with Git: on while [`vcsEnabled`]. */
+/** Registration for what other systems share with Git: on while [`vcsEnabled`]. */
 export function whileVcsEnabled(register: () => () => void): () => void {
   let dispose: (() => void) | null = null;
   const sync = () => {

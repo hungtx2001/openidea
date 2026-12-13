@@ -249,7 +249,7 @@ const SAMPLES: Record<string, CodeSample> = {
         ["\u2192 indent guides \u2192", "indentGuide"],
       ],
       [
-        ["const", "inlay"],
+        ["const", "text"],
         [" name", "text"],
         [" = ", "operator"],
         ["value", "text"],

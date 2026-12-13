@@ -4,7 +4,7 @@
  */
 import { readClipboardPlainText, writeClipboardText } from "@/platform/clipboard";
 import { createElement, Fragment } from "react";
-import { askUsagesDetected, fileUsages, showFileUsages, viewUsages } from "@/editor/refactor";
+import { showFileUsages } from "@/editor/lsp/fileUsages";
 import { executeAction, getAction } from "@/platform/actions";
 import {
   canRevealInFileManager,
@@ -13,7 +13,7 @@ import {
   revealInFileManager,
 } from "@/platform/fileManager";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
-import { ask, confirm, confirmChecked } from "@/workbench/messages";
+import { ask, confirm } from "@/workbench/messages";
 import { osClipboard } from "./clipboard";
 import { lastFileRefactoring, nextFileOperation, runFileRefactoring, undoFileRefactoring } from "./fileRefactor";
 import { openFileRefactorDialog, rememberedOptions } from "./FileRefactorDialogs";
@@ -399,70 +399,6 @@ export function selectionAfterDelete(rows: readonly ProjectNode[], deleted: read
   return null;
 }
 
-/** Safe delete searches at most this many files, for at most this long. */
-const SAFE_DELETE_MAX_FILES = 20;
-const SAFE_DELETE_TIMEOUT_MS = 15_000;
-const SAFE_DELETE_PROGRESS_DELAY_MS = 400;
-const SAFE_DELETE_KEY = "openidea.projectTree.safeDelete";
-
-function safeDeleteEnabled(): boolean {
-  try {
-    return localStorage.getItem(SAFE_DELETE_KEY) !== "false";
-  } catch {
-    return true;
-  }
-}
-
-/**
- * IDEA's safe delete for files: usages of their top-level symbols from other
- * files (where the language server can tell) → "Usages Detected". True to go
- * on deleting; without usage support the plain confirmation stands.
- */
-export async function safeToDelete(files: string[]): Promise<boolean> {
-  if (files.length > SAFE_DELETE_MAX_FILES) return true;
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), SAFE_DELETE_TIMEOUT_MS);
-  // A search that takes a while shows progress the user can skip (delete anyway) or cancel.
-  const progress = new AbortController();
-  const user: { choice: "skip" | "cancel" | null } = { choice: null };
-  const shown = setTimeout(() => {
-    void ask({
-      title: "Delete",
-      body: "Looking for usages…",
-      icon: "info",
-      buttons: [{ id: "skip", label: "Delete Without Search" }],
-      signal: progress.signal,
-    }).then((r) => {
-      if (r.button === "dismissed") return;
-      user.choice = r.button === "skip" ? "skip" : "cancel";
-      abort.abort();
-    });
-  }, SAFE_DELETE_PROGRESS_DELAY_MS);
-  let result;
-  try {
-    result = await fileUsages(files, abort.signal);
-  } catch {
-    if (user.choice) return user.choice === "skip";
-    notifications().notify({
-      level: "warning",
-      title: "Usage search did not finish; nothing was deleted",
-      key: "project.safeDelete",
-    });
-    return false;
-  } finally {
-    clearTimeout(timer);
-    clearTimeout(shown);
-    progress.abort();
-  }
-  if (user.choice) return user.choice === "skip";
-  if (result.status !== "ok" || !result.usages.length) return true;
-  const name = files.length === 1 ? nameOf(files[0]!) : `${files.length} files`;
-  const subject = files.length === 1 ? tx`File '${name}'` : tx`The ${files.length} files`;
-  const answer = await askUsagesDetected(subject, result.usages, files.length > 1);
-  if (answer === "view") viewUsages(name, result.usages);
-  return answer === "delete";
-}
-
 /** Find Usages (⌥F7) on a file: its imports and usages of its top-level symbols from other files. */
 export function findFileUsages(path: string) {
   return showFileUsages(path);
@@ -493,15 +429,9 @@ export async function deleteSelection(nodes: ProjectNode[] = selectedNodes()) {
   const refocus = typeof document !== "undefined" && !!document.activeElement?.closest('[role="tree"], [role="menu"]');
   const top = new Set(paths);
   const folders = nodes.filter((n) => n.dir && top.has(n.path)).length;
-  const files = nodes.filter((n) => !n.dir && top.has(n.path)).map((n) => n.path);
-  // IDEA's Delete dialog: "Safe delete (with usage search)", remembered.
-  const searchable = files.length > 0 && files.length <= SAFE_DELETE_MAX_FILES;
-  const answer = await confirmChecked({
+  const answer = await confirm({
     title: "Delete",
     ok: "Delete",
-    presentation: searchable ? "form" : undefined,
-    checkbox: searchable ? "Safe delete (with usage search)" : undefined,
-    checked: searchable && safeDeleteEnabled(),
     message: createElement(
       Fragment,
       null,
@@ -511,14 +441,6 @@ export async function deleteSelection(nodes: ProjectNode[] = selectedNodes()) {
     ),
   });
   if (!answer) return;
-  if (searchable) {
-    try {
-      localStorage.setItem(SAFE_DELETE_KEY, String(answer.checked));
-    } catch {
-      /* storage unavailable */
-    }
-  }
-  if (searchable && answer.checked && !(await safeToDelete(files))) return;
   const next = selectionAfterDelete(visibleNodes(), paths);
   const fs = projectFs(root);
   const parents = new Set<string>();

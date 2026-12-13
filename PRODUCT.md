@@ -10,7 +10,7 @@ The IDE is a Tauri desktop app for macOS, Windows and Linux. Its UI is a web fro
 
 ## Users
 
-- **Primary: JetBrains users who want something lighter.** They already know the IntelliJ IDEA keymap, tool windows and search-everything habits, and find IDEA heavy and slow. They do everyday multi-language development on the desktop: editing, navigating, refactoring, running and testing, Git and terminal.
+- **Primary: JetBrains users who want something lighter.** They already know the IntelliJ IDEA keymap, tool windows and search-everything habits, and find IDEA heavy and slow. They do everyday multi-language development on the desktop: editing, navigating, renaming, running and testing, Git and terminal.
 - **Secondary: people moving from VS Code or Eclipse.** Their keymaps are built in.
 
 ## Product Purpose

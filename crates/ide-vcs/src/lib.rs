@@ -1090,10 +1090,7 @@ mod write;
 
 pub use backend::{Backend, BackendProvider, ExternalUpdate, UpdateSummary, UpdatedItem};
 pub use cherry_pick_plan::CherryPickOptions;
-pub use cli::{
-    GitCommandObserver, askpass_env, detected_git_executable, filter_overrides_from, git_version, restrict,
-    set_askpass_env, set_default_git_executable, set_git_command_observer,
-};
+pub use cli::{detected_git_executable, filter_overrides_from, git_version, restrict, set_default_git_executable};
 pub use diff::build_partial_patch;
 pub use external_diff::{ExternalDiffSide, launch_external_diff};
 pub use ide_core::error::{PushRefResult, PushRefStatus, PushReport};

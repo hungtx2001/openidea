@@ -7,14 +7,14 @@ The frontend is React 19 with zustand stores and CodeMirror 6 for editors, bundl
 
 ## Layout of `src/`
 
-| Path               | What it holds                                                                                                                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `platform/`        | App-wide infrastructure: `ipc.ts` (`call`, `onIdeEvent`, `nextRequestId`), the action registry, keymaps and the keyboard dispatcher, context keys, i18n, and the project store.                                            |
-| `workbench/`       | The shell: title bar, tool window stripes, editor area, status bar, overlays, notifications, and `contributions.ts` — the extension points and cross-feature services.                                                     |
-| `ui/`              | Design-system primitives (`Button`, `Dialog`, `Menu`, `Popup`, `Tree`, `List`, `Select`, `Tooltip`, `T`…) and `icons.tsx`.                                                                                                 |
-| `editor/`          | `core` (EditorView creation, document sync with the backend, tabs and splits), `api.ts` (the contract other code extends editors through), `lsp` (language-server editor features), `refactor`, `navigation`, `structure`. |
-| `features/<name>/` | One feature each (`search`, `vcs`, `run`, `terminal`, `settings`…), exporting `activate()`.                                                                                                                                |
-| `bindings.ts`      | Generated IPC bindings. Never edit.                                                                                                                                                                                        |
+| Path               | What it holds                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform/`        | App-wide infrastructure: `ipc.ts` (`call`, `onIdeEvent`, `nextRequestId`), the action registry, keymaps and the keyboard dispatcher, context keys, i18n, and the project store.                                |
+| `workbench/`       | The shell: title bar, tool window stripes, editor area, status bar, overlays, notifications, and `contributions.ts` — the extension points and cross-feature services.                                         |
+| `ui/`              | Design-system primitives (`Button`, `Dialog`, `Menu`, `Popup`, `Tree`, `List`, `Select`, `Tooltip`, `T`…) and `icons.tsx`.                                                                                     |
+| `editor/`          | `core` (EditorView creation, document sync with the backend, tabs and splits), `api.ts` (the contract other code extends editors through), `lsp` (language-server editor features), `navigation`, `structure`. |
+| `features/<name>/` | One feature each (`search`, `vcs`, `run`, `terminal`, `settings`…), exporting `activate()`.                                                                                                                    |
+| `bindings.ts`      | Generated IPC bindings. Never edit.                                                                                                                                                                            |
 
 ## Features and `activate()`
 

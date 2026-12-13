@@ -443,19 +443,12 @@ export const commands = {
 	lspApplyCodeAction: (doc: DocId, action: CodeAction) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_apply_code_action", { doc, action })),
 	lspCallHierarchy: (request: RequestId, doc: DocId, pos: Pos, direction: HierarchyDirection) => typedError<CallHierarchy, IdeError>(__TAURI_INVOKE("lsp_call_hierarchy", { request, doc, pos, direction })),
 	lspCanDownloadSources: (uri: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("lsp_can_download_sources", { uri })),
-	lspChangeSignature: (request: RequestId, doc: DocId, pos: Pos, signature: MethodSignature, delegate: boolean, confirmation: string | null) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_change_signature", { request, doc, pos, signature, delegate, confirmation })),
 	/**  Cancellable code actions with the kinds the servers advertise (Refactor This, refactoring availability). */
 	lspCodeActionQuery: (request: RequestId, doc: DocId, range: Range, only: string[]) => typedError<CodeActionQuery, IdeError>(__TAURI_INVOKE("lsp_code_action_query", { request, doc, range, only })),
 	lspCodeActions: (doc: DocId, range: Range, only: string[]) => typedError<CodeAction[], IdeError>(__TAURI_INVOKE("lsp_code_actions", { doc, range, only })),
-	lspCodeLens: (doc: DocId) => typedError<CodeLens[], IdeError>(__TAURI_INVOKE("lsp_code_lens", { doc })),
 	/**  How the server that reported `color` writes it with new components. */
 	lspColorPresentations: (doc: DocId, color: DocumentColor) => typedError<ColorPresentation[], IdeError>(__TAURI_INVOKE("lsp_color_presentations", { doc, color })),
 	lspCompletion: (request: RequestId, doc: DocId, pos: Pos, trigger: string | null) => typedError<CompletionList_Serialize, IdeError>(__TAURI_INVOKE("lsp_completion", { request, doc, pos, trigger })),
-	/**  The XML documentation comment stub for the `///` typed just before `pos` (Roslyn). */
-	lspDocCommentStub: (doc: DocId, pos: Pos, tabSize: number, insertSpaces: boolean) => typedError<{
-	range: Range,
-	new_text: string,
-} | null, IdeError>(__TAURI_INVOKE("lsp_doc_comment_stub", { doc, pos, tabSize, insertSpaces })),
 	/**  Colors in a document from its language servers (Tailwind classes, CSS values…). */
 	lspDocumentColors: (doc: DocId) => typedError<DocumentColor[], IdeError>(__TAURI_INVOKE("lsp_document_colors", { doc })),
 	lspDocumentHighlights: (doc: DocId, pos: Pos) => typedError<Highlight[], IdeError>(__TAURI_INVOKE("lsp_document_highlights", { doc, pos })),
@@ -525,9 +518,6 @@ export const commands = {
 	 *  `cancel_request(request)`.
 	 */
 	lspImplementations: (request: RequestId, doc: DocId, positions: Pos[]) => typedError<Location[][], IdeError>(__TAURI_INVOKE("lsp_implementations", { request, doc, positions })),
-	lspInlayHints: (doc: DocId, range: Range) => typedError<InlayHint[], IdeError>(__TAURI_INVOKE("lsp_inlay_hints", { doc, range })),
-	/**  Inline (ghost text) suggestions at `pos`; `automatic` when triggered by typing. */
-	lspInlineCompletion: (request: RequestId, doc: DocId, pos: Pos, automatic: boolean) => typedError<InlineCompletionItem[], IdeError>(__TAURI_INVOKE("lsp_inline_completion", { request, doc, pos, automatic })),
 	lspJavaMove: (request: RequestId, doc: DocId, kind: string, args: string, confirmation: string | null) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_java_move", { request, doc, kind, args, confirmation })),
 	lspJavaMoveDestinations: (request: RequestId, doc: DocId, kind: string, args: string) => typedError<string[], IdeError>(__TAURI_INVOKE("lsp_java_move_destinations", { request, doc, kind, args })),
 	lspJavaSourceTypes: (request: RequestId, doc: DocId, projectName: string | null) => typedError<string[], IdeError>(__TAURI_INVOKE("lsp_java_source_types", { request, doc, projectName })),
@@ -560,10 +550,6 @@ export const commands = {
 	 *  language server runs: the question waits in that process, a remote project's server included.
 	 */
 	lspMessageRequestAnswer: (id: number, choice: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_message_request_answer", { id, choice })),
-	/**  Checks the chosen move of `kind` and computes its edit (java-analyzer's `move`). */
-	lspMoveEdit: (request: RequestId, doc: DocId, pos: Pos, kind: MoveKind, destination: MoveChoice) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_move_edit", { request, doc, pos, kind, destination })),
-	/**  What can move at `pos` and where it can go (java-analyzer's `moveInfo`). */
-	lspMoveInfo: (request: RequestId, doc: DocId, pos: Pos) => typedError<MoveInfo, IdeError>(__TAURI_INVOKE("lsp_move_info", { request, doc, pos })),
 	/**
 	 *  The files tsserver suggests for vtsls' Move to File code action `command`. Cancel with
 	 *  `cancel_request(request)`.
@@ -632,7 +618,6 @@ export const commands = {
 	activeSignature: number,
 	activeParameter: number,
 } | null, IdeError>(__TAURI_INVOKE("lsp_signature_help", { doc, pos })),
-	lspSignatureInfo: (request: RequestId, doc: DocId, pos: Pos) => typedError<MethodSignature, IdeError>(__TAURI_INVOKE("lsp_signature_info", { request, doc, pos })),
 	lspSnapshotCompletion: (path: string, text: string, pos: Pos, request: RequestId) => typedError<CompletionItem_Serialize[], IdeError>(__TAURI_INVOKE("lsp_snapshot_completion", { path, text, pos, request })),
 	lspSnapshotDiagnostics: (path: string, text: string, request: RequestId) => typedError<Diagnostic[], IdeError>(__TAURI_INVOKE("lsp_snapshot_diagnostics", { path, text, request })),
 	lspSourceActionText: (path: string, text: string, kind: string, request: RequestId) => typedError<TextEdit[], IdeError>(__TAURI_INVOKE("lsp_source_action_text", { path, text, kind, request })),
@@ -2181,13 +2166,6 @@ export type AssemblyType = {
 	forwardedTo: string | null,
 };
 
-/**  Editor › General › Auto Import (LSP code actions). */
-export type AutoImportSettings = {
-	addUnambiguous?: boolean,
-	optimizeOnTheFly?: boolean,
-	importsOnPaste?: ImportsOnPaste,
-};
-
 /**
  *  A changelist a version control system keeps itself (`svn changelist`, a Perforce
  *  pending change), with its files. Id [`changelists::DEFAULT_ID`] is the default list.
@@ -2848,7 +2826,7 @@ export type CodeAction = {
 	diagnostics?: Diagnostic[],
 	/**  Original server diagnostics, including encoding and data, for codeAction/resolve. */
 	originalDiagnostics?: string | null,
-	/**  LSP kind, e.g. `quickfix`, `refactor.extract`, `source.organizeImports`. */
+	/**  LSP kind, e.g. `quickfix`, `refactor.rename`, `source.organizeImports`. */
 	kind: string | null,
 	isPreferred: boolean,
 	disabledReason: string | null,
@@ -2884,11 +2862,6 @@ export type CodeEditingSettings = {
 	showDiagnosticSourceOnHover?: boolean,
 	stickyLinesMax?: number,
 	stickyLinesDisabledLanguages?: string[],
-};
-
-export type CodeLens = {
-	range: Range,
-	command: Command | null,
 };
 
 /**  Editor › Code Style (General tab + per-language overrides). */
@@ -2935,13 +2908,6 @@ export type CodeStyleSettings_Serialize = {
 	/**  The markers are regular expressions. */
 	formatterTagsRegexp: boolean,
 };
-
-/**  Editor › Inlay Hints › Code Vision position (IDEA's "Default position for metrics"). */
-export type CodeVisionPosition = 
-/**  A row of its own above the declaration. */
-"top" | 
-/**  After the end of the declaration's first line. */
-"right";
 
 /**
  *  One way to write a picked color (`textDocument/colorPresentation`): `edits` replace the
@@ -4073,7 +4039,6 @@ export type EditorSettings_Deserialize = {
 	insertSpaces?: boolean,
 	softWrap?: boolean,
 	showWhitespace?: boolean,
-	inlayHints?: boolean,
 	stickyScroll?: boolean,
 	formatOnSave?: boolean,
 	/**  Editor colour scheme id; `theme-default` follows the IDE theme. */
@@ -4116,13 +4081,10 @@ export type EditorSettings_Deserialize = {
 	appearance?: EditorAppearanceSettings,
 	breadcrumbs?: BreadcrumbsSettings,
 	completion?: CompletionSettings,
-	autoImport?: AutoImportSettings,
 	folding?: FoldingSettings,
 	tabs?: EditorTabsSettings,
 	smartKeys?: SmartKeysSettings,
 	codeEditing?: CodeEditingSettings,
-	inlay?: InlayHintsSettings,
-	inlineCompletion?: InlineCompletionSettings,
 	/**  Gutter icon groups turned off (`run`, `breakpoints`, `bookmarks`, `vcs`, `blame`). */
 	gutterIconsDisabled?: string[],
 	showGutterIcons?: boolean,
@@ -4140,7 +4102,6 @@ export type EditorSettings_Serialize = {
 	insertSpaces: boolean,
 	softWrap: boolean,
 	showWhitespace: boolean,
-	inlayHints: boolean,
 	stickyScroll: boolean,
 	formatOnSave: boolean,
 	/**  Editor colour scheme id; `theme-default` follows the IDE theme. */
@@ -4183,13 +4144,10 @@ export type EditorSettings_Serialize = {
 	appearance: EditorAppearanceSettings,
 	breadcrumbs: BreadcrumbsSettings,
 	completion: CompletionSettings,
-	autoImport: AutoImportSettings,
 	folding: FoldingSettings,
 	tabs: EditorTabsSettings,
 	smartKeys: SmartKeysSettings,
 	codeEditing: CodeEditingSettings,
-	inlay: InlayHintsSettings,
-	inlineCompletion: InlineCompletionSettings,
 	/**  Gutter icon groups turned off (`run`, `breakpoints`, `bookmarks`, `vcs`, `blame`). */
 	gutterIconsDisabled: string[],
 	showGutterIcons: boolean,
@@ -5363,7 +5321,7 @@ label?: string | null; status: ServerStatus; message: string | null }) & { actio
 ({ type: "languageServerRemoved"; server: ServerId }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; message?: never; modified?: never; moves?: never; name?: never; path?: never; paths?: never; readOnly?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
  *  A language server asked clients to re-request one kind of data for its
- *  open documents (`workspace/inlayHint/refresh`, …), e.g. after indexing.
+ *  open documents (`workspace/semanticTokens/refresh`, …), e.g. after indexing.
  */
 ({ type: "lspRefresh"; server: ServerId; kind: LspRefreshKind }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; label?: never; language?: never; level?: never; lineEnding?: never; message?: never; modified?: never; moves?: never; name?: never; path?: never; paths?: never; readOnly?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
@@ -5478,7 +5436,7 @@ label?: string | null; status: ServerStatus; message: string | null }) & { actio
 ({ type: "languageServerRemoved"; server: ServerId }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; lineEnding?: never; message?: never; modified?: never; moves?: never; name?: never; path?: never; paths?: never; readOnly?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
  *  A language server asked clients to re-request one kind of data for its
- *  open documents (`workspace/inlayHint/refresh`, …), e.g. after indexing.
+ *  open documents (`workspace/semanticTokens/refresh`, …), e.g. after indexing.
  */
 ({ type: "lspRefresh"; server: ServerId; kind: LspRefreshKind }) & { actions?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; label?: never; language?: never; level?: never; lineEnding?: never; message?: never; modified?: never; moves?: never; name?: never; path?: never; paths?: never; readOnly?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; source?: never; status?: never; symbols?: never; takeFocus?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
@@ -5536,8 +5494,6 @@ export type ImportedRunConfig_Serialize = {
 	ignored: string[],
 };
 
-export type ImportsOnPaste = "ask" | "always" | "never";
-
 export type IncomingRefsReport = {
 	branches: UnfetchedBranch[],
 	errors: IncomingRemoteError[],
@@ -5582,84 +5538,6 @@ export type IndexStatus_Serialize = {
 	indexing: boolean,
 	files: number,
 	symbols: number,
-};
-
-export type InlayHint = {
-	position: Pos,
-	label: string,
-	kind: InlayKind,
-	paddingLeft: boolean,
-	paddingRight: boolean,
-	tooltip: string | null,
-	/**
-	 *  The label's parts when the server split it (empty for a plain label);
-	 *  their values concatenate to `label`.
-	 */
-	parts: InlayLabelPart[],
-	/**  The edits that turn the hint into code (an annotation and any import it needs). */
-	textEdits: TextEdit[],
-};
-
-/**  Editor › Inlay Hints. */
-export type InlayHintsSettings = {
-	types?: boolean,
-	/**  Inferred variable and field types from the JavaScript and TypeScript servers (on, as in WebStorm). */
-	jsTsTypes?: boolean,
-	parameters?: boolean,
-	/**  Hints of other kinds (chaining, closing labels…). */
-	other?: boolean,
-	/**  The Dart server's closing labels (`// Column` after a widget's closing bracket). */
-	closingLabels?: boolean,
-	disabledLanguages?: string[],
-	/**  Code vision as a whole (usages, author and language-server lenses); the switches below apply while it is on. */
-	codeVision?: boolean,
-	/**  Code vision: usages above declarations. */
-	codeVisionUsages?: boolean,
-	/**  Code vision: last author of a declaration (VCS blame) beside its usages. */
-	codeVisionAuthor?: boolean,
-	/**  Code vision: "no usages" on declarations nothing uses (IDEA shows it; clicking searches everywhere). */
-	codeVisionNoUsages?: boolean,
-	/**  Code vision: where the usages go, above the declaration or at the end of its line. */
-	codeVisionUsagesPosition?: CodeVisionPosition,
-	/**  Code vision: where the author goes, above the declaration or at the end of its line. */
-	codeVisionAuthorPosition?: CodeVisionPosition,
-};
-
-export type InlayKind = "type" | "parameter" | "other" | 
-/**  What a closing bracket ends, at the end of its line (the Dart server's closing labels). */
-"closingLabel";
-
-/**  One part of an inlay hint label, e.g. a type name that navigates to its declaration. */
-export type InlayLabelPart = {
-	value: string,
-	tooltip: string | null,
-	/**  Declaration the part stands for (⌘-click navigates there). */
-	location: Location | null,
-};
-
-/**  One `textDocument/inlineCompletion` suggestion (ghost text at the caret). */
-export type InlineCompletionItem = {
-	/**  Text that replaces `range`; snippets arrive as their plain text. */
-	insertText: string,
-	/**  Replaced range; `None` inserts at the caret. */
-	range: Range | null,
-	/**  What the typed text is matched against while the suggestion stays shown (default: `insert_text`). */
-	filterText: string | null,
-	/**  Run after the suggestion is accepted. */
-	command: Command | null,
-	server: ServerId,
-};
-
-/**
- *  Editor › General › Inline Completion: ghost text from language servers that
- *  support `textDocument/inlineCompletion` (LSP 3.18).
- */
-export type InlineCompletionSettings = {
-	enabled?: boolean,
-	/**  Ask only once typing has paused for `pause_ms`, instead of right after each change. */
-	onlyOnPause?: boolean,
-	pauseMs?: number,
-	disabledLanguages?: string[],
 };
 
 /**  IDEA's highlighting levels. */
@@ -5947,10 +5825,6 @@ export type LanguageCodeStyle_Deserialize = {
 	importModuleSpecifier?: string | null,
 	/**  JavaScript / TypeScript › Imports › Import path ending: `auto` | `minimal` | `index` | `js`. */
 	importModuleSpecifierEnding?: string | null,
-	/**  JavaScript / TypeScript › Imports › Do not auto-import from (globs). */
-	autoImportFileExcludePatterns?: string[],
-	/**  JavaScript / TypeScript › Imports › Do not auto-import specifiers matching (regexes). */
-	autoImportSpecifierExcludeRegexes?: string[],
 };
 
 /**  Editor › Code Style › <Language> › Tabs and Indents (unset fields inherit). */
@@ -6000,10 +5874,6 @@ export type LanguageCodeStyle_Serialize = {
 	importModuleSpecifier?: string | null,
 	/**  JavaScript / TypeScript › Imports › Import path ending: `auto` | `minimal` | `index` | `js`. */
 	importModuleSpecifierEnding?: string | null,
-	/**  JavaScript / TypeScript › Imports › Do not auto-import from (globs). */
-	autoImportFileExcludePatterns?: string[],
-	/**  JavaScript / TypeScript › Imports › Do not auto-import specifiers matching (regexes). */
-	autoImportSpecifierExcludeRegexes?: string[],
 };
 
 /**  Language identifier, e.g. `rust`, `typescript`, `kotlin`. Matches LSP `languageId`. */
@@ -6488,7 +6358,7 @@ export type LogQuery = {
 	stopAt?: string | null,
 };
 
-export type LspRefreshKind = "inlayHints" | "semanticTokens" | "codeLens" | 
+export type LspRefreshKind = "semanticTokens" | 
 /**  An import or classpath update may have changed inheritance search results. */
 "inheritance" | 
 /**  The Dart server published a document's Flutter outline. */
@@ -6847,22 +6717,6 @@ export type MethodBody =
 /**  Anything else. */
 { kind: "other" };
 
-/**  The signature of the method at a position, as Change Signature edits it. */
-export type MethodSignature = {
-	/**  The server's handle of the method, passed back unchanged. */
-	methodIdentifier: string,
-	/**  `public`, `protected`, `private`, or empty for package-private. */
-	modifier: string,
-	returnType: string,
-	methodName: string,
-	parameters: SignatureParameter[],
-	exceptions: SignatureException[],
-	/**  A constructor has no return type; the dialog hides that field. */
-	isConstructor?: boolean,
-	/**  jdtls can keep the old signature as a delegating overload; java-analyzer cannot. */
-	delegateSupported?: boolean,
-};
-
 /**  Dependency entry of a module (Project Structure › Modules › Dependencies). */
 export type ModuleDependency = {
 	/**  `"library"` (references a `ProjectLibrary` by name or path) or `"module"` (references another module). */
@@ -6885,48 +6739,6 @@ export type ModuleStructureSettings = {
 	/**  Additional module dependencies. */
 	dependencies?: ModuleDependency[],
 };
-
-/**
- *  A Move destination choice, as the dialog sends it back. `class` and `package` are
- *  client-chosen; `newFile` carries the name the user typed.
- */
-export type MoveChoice = {
-	kind: string,
-	id: string,
-	/**  New file name for `newFile`; empty for `class` and `package`. */
-	name?: string,
-};
-
-/**
- *  One local destination Move can go to (`newFile`, `field` or `parameter`). Classes and
- *  packages are chosen by the client, so the server does not list them.
- */
-export type MoveDestination = {
-	/**  `newFile`, `field` or `parameter`. */
-	kind: string,
-	/**  Server-owned identity, passed back unchanged. */
-	id: string,
-	name: string,
-	qualifiedName?: string,
-	detail?: string,
-	current?: boolean,
-	/**  For field/parameter destinations: the type of the field or parameter. */
-	targetType?: string,
-	isField?: boolean,
-};
-
-/**  The element at a position and where Move can take it. */
-export type MoveInfo = {
-	kind: MoveKind,
-	/**  The element being moved, as the server renders it. */
-	label: string,
-	destinations: MoveDestination[],
-	/**  Only a top-level type can be moved to a package. */
-	topLevel?: boolean,
-};
-
-/**  The kind of element Move (F6) would move, as java-analyzer reports it. */
-export type MoveKind = "type" | "staticMember" | "instanceMethod";
 
 /**
  *  A named set of files: `file:src//*.ts && !file:*.test.ts` (project-relative path patterns
@@ -8816,27 +8628,10 @@ export type Signature = {
 	parameters: ([number, number])[],
 };
 
-/**  A declared exception (`throws`), with the server's handle of its type. */
-export type SignatureException = {
-	type: string,
-	typeHandleIdentifier: string,
-};
-
 export type SignatureHelp = {
 	signatures: Signature[],
 	activeSignature: number,
 	activeParameter: number,
-};
-
-/**
- *  A parameter in Change Signature: its type, name, the value passed at existing calls when it is
- *  added, and its index in the current signature (-1 for an added one).
- */
-export type SignatureParameter = {
-	type: string,
-	name: string,
-	defaultValue: string,
-	originalIndex: number,
 };
 
 export type SkipReason = 

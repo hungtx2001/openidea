@@ -1,104 +1,18 @@
-//! C# inlay hints and parameter info (#7678) with the bundled settings, against the real `dotnet`,
-//! csharp-ls and the Roslyn language server, installed as Settings does (network). Ignored by
-//! default: `cargo test -p ide-host --test roslyn_hints -- --ignored`; skipped without a .NET SDK.
+//! C# parameter info (#7678) with the bundled settings, against the real `dotnet` and the Roslyn
+//! language server, installed as Settings does (network). Ignored by default:
+//! `cargo test -p ide-host --test roslyn_hints -- --ignored`; skipped without a .NET SDK.
 
 use crate::common;
 
-use ide_core::{DocId, Pos, Range};
+use ide_core::{DocId, Pos};
 use ide_host::{Host, HostConfig, ops};
-use ide_lsp::types::{InlayHint, InlayKind, SignatureHelp};
-use ide_workspace::settings::SettingsScope;
+use ide_lsp::types::SignatureHelp;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const WINDOW: &str = "main";
-
-/// Complete code: what the hints are asked for.
-const HINTS: &str = r#"using System;
-using System.Collections.Generic;
-using System.Linq;
-
-public record Point(int X, int Y);
-public static class Ext { public static string Repeat(this string s, int count) => s; }
-public class Grid { public int this[int row, int column] => row; }
-
-public class Demo
-{
-    static int Add(int first, int second) => first + second;
-    static void Log(string format, params object[] args) { }
-    static void Opt(int width, int height = 2, bool visible = true) { }
-    static T Echo<T>(T value) => value;
-    static void Take(Point point) { }
-    static void Enable(bool value) { }
-    static void SetColor(string color) { }
-    static void Pair(int item1, int item2) { }
-    static void Name(string name) { }
-
-    public void Run(string name, int total)
-    {
-        var sum = Add(1, 2);
-        var point = new Point(3, 4);
-        Take(new Point(5, 6));
-        Take(new(5, 6));
-        Opt(width: 1, visible: false);
-        Opt(
-            1,
-            height: 3);
-        Log("a {0}", 1, 2);
-        var r = "x".Repeat(3);
-        var g = Echo<int>(7);
-        var cell = new Grid()[1, 2];
-        var xs = new List<int> { 1 }.Select(n => n + 1);
-        Add(Add(1, total), 3);
-        var text = $"v={Add(total, 2)}";
-        var 名前 = "日本語😀"; Add(名前.Length, 2);
-        Point q = new(1, 2);
-        Enable(true);
-        SetColor("red");
-        Pair(1, 2);
-        Name("x");
-        Name(name);
-        Func<int, int, int> f = (a, b) => a + b;
-        List<int> empty = [];
-        foreach (var item in xs) { }
-    }
-}
-"#;
-
-/// `HINTS` from `Run` on, with Roslyn's hints written in: `‹name:›` before an argument, `«type»`
-/// before a name.
-const ROSLYN: &str = r#"    public void Run(string name, int total)
-    {
-        var «int»sum = Add(‹first:›1, ‹second:›2);
-        var «Point?»point = new Point(‹X:›3, ‹Y:›4);
-        Take(‹point:›new Point(‹X:›5, ‹Y:›6));
-        Take(new(‹X:›5, ‹Y:›6));
-        Opt(width: 1, visible: false);
-        Opt(
-            ‹width:›1,
-            height: 3);
-        Log(‹format:›"a {0}", ‹args:›1, 2);
-        var «string?»r = "x".Repeat(‹count:›3);
-        var «int»g = Echo<int>(‹value:›7);
-        var «int»cell = new Grid()[‹row:›1, ‹column:›2];
-        var «IEnumerable<int>?»xs = new List<int> { 1 }.Select(«int»n => n + 1);
-        Add(Add(‹first:›1, total), ‹second:›3);
-        var «string?»text = $"v={Add(total, ‹second:›2)}";
-        var «string?»名前 = "日本語😀"; Add(名前.Length, ‹second:›2);
-        Point q = new(‹X:›1, ‹Y:›2);
-        Enable(‹value:›true);
-        SetColor("red");
-        Pair(1, 2);
-        Name(‹name:›"x");
-        Name(name);
-        Func<int, int, int> f = («int»a, «int»b) => a + b;
-        List<int> empty = [];
-        foreach (var «int»item in xs) { }
-    }
-}
-"#;
 
 /// Code being typed: where parameter info is asked for.
 const CALLS: &str = r#"public record Point(int X, int Y);
@@ -163,61 +77,6 @@ async fn document(host: &Arc<Host>, root: &Path, file: &str) -> DocId {
     ops::doc::doc_open(host, WINDOW, root.join(file)).await.unwrap().id
 }
 
-/// Asks for the hints of the whole file until `done`, while the server loads the project.
-async fn hints(host: &Host, doc: DocId, done: impl Fn(&[InlayHint]) -> bool) -> Vec<InlayHint> {
-    let range = Range::new(Pos::new(0, 0), Pos::new(HINTS.lines().count() as u32, 0));
-    let start = Instant::now();
-    loop {
-        let found = ops::lsp::lsp_inlay_hints(host, WINDOW, doc, range).await;
-        if let Ok(found) = &found
-            && done(found)
-        {
-            return found.clone();
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(180),
-            "{found:#?}\n{}",
-            render(found.as_deref().unwrap_or_default())
-        );
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-}
-
-/// The byte offset of UTF-16 column `col`.
-fn byte(line: &str, col: u32) -> usize {
-    let mut units = 0;
-    line.char_indices()
-        .find(|(_, c)| {
-            let here = units;
-            units += c.len_utf16() as u32;
-            here >= col
-        })
-        .map_or(line.len(), |(i, _)| i)
-}
-
-/// `HINTS` from `Run` on, with `hints` written in.
-fn render(hints: &[InlayHint]) -> String {
-    let first = HINTS.lines().position(|l| l.contains("void Run")).unwrap();
-    let mut out = String::new();
-    for (number, line) in HINTS.lines().enumerate().skip(first) {
-        let mut line_hints: Vec<_> = hints.iter().filter(|h| h.position.line == number as u32).collect();
-        line_hints.sort_by_key(|h| h.position.col);
-        let mut end = 0;
-        for hint in line_hints {
-            let at = byte(line, hint.position.col);
-            out.push_str(&line[end..at]);
-            end = at;
-            let (open, close) = if matches!(hint.kind, InlayKind::Type) { ('«', '»') } else { ('‹', '›') };
-            out.push(open);
-            out.push_str(hint.label.trim());
-            out.push(close);
-        }
-        out.push_str(&line[end..]);
-        out.push('\n');
-    }
-    out
-}
-
 /// Parameter info with the caret at the `|` of `marked`, a piece of one line of `CALLS`:
 /// the number of overloads, the marked one's label and the parameter it bolds.
 async fn parameter_info(host: &Host, doc: DocId, marked: &str) -> Option<(usize, String, u32, String)> {
@@ -239,8 +98,8 @@ async fn parameter_info(host: &Host, doc: DocId, marked: &str) -> Option<(usize,
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "installs csharp-ls and roslyn-language-server and needs the .NET SDK"]
-async fn csharp_inlay_hints_and_parameter_info() {
+#[ignore = "installs roslyn-language-server and needs the .NET SDK"]
+async fn csharp_parameter_info() {
     if !has_dotnet() {
         return;
     }
@@ -254,48 +113,12 @@ async fn csharp_inlay_hints_and_parameter_info() {
          <Nullable>enable</Nullable></PropertyGroup></Project>\n",
     )
     .unwrap();
-    std::fs::write(root.join("Hints.cs"), HINTS).unwrap();
+    std::fs::write(root.join("Calls.cs"), CALLS).unwrap();
     let restore = Command::new("dotnet").arg("restore").current_dir(&root).output().unwrap();
     assert!(restore.status.success(), "{}", String::from_utf8_lossy(&restore.stdout));
     let tools = base.join("tools");
-    let has = |hints: &[InlayHint], line: &str, label: &str| {
-        let number = HINTS.lines().position(|l| l.trim() == line).expect(line) as u32;
-        hints.iter().any(|h| h.position.line == number && h.label.trim() == label)
-    };
-
-    // csharp-ls, the fallback without Roslyn: its own hints, which the C# settings don't touch.
-    install(&tools, "csharp-ls");
-    let host = open(&root, &base.join("fallback")).await;
-    let doc = document(&host, &root, "Hints.cs").await;
-    hints(&host, doc, |h| has(h, "var sum = Add(1, 2);", "first:") && has(h, "var sum = Add(1, 2);", ": int")).await;
-    host.shutdown().await;
 
     install(&tools, "roslyn-language-server");
-    let host = open(&root, &base.join("roslyn")).await;
-    let doc = document(&host, &root, "Hints.cs").await;
-    let found = hints(&host, doc, |h| render(h) == ROSLYN).await;
-    assert!(found.iter().all(|h| !matches!(h.kind, InlayKind::Other)), "Editor › Inlay Hints switches them by kind");
-
-    // The server's own settings (Settings › Language Servers) win, without a restart.
-    let set = |value: &str| {
-        ops::project::settings_set(
-            &host,
-            WINDOW,
-            SettingsScope::Global,
-            "languageServers.roslyn-language-server.settings".into(),
-            value.into(),
-        )
-        .unwrap();
-    };
-    set(r#"{"csharp|inlay_hints":{"dotnet_enable_inlay_hints_for_parameters":false}}"#);
-    hints(&host, doc, |h| !h.is_empty() && h.iter().all(|h| matches!(h.kind, InlayKind::Type))).await;
-    set(r#"{"csharp|inlay_hints":{"csharp_enable_inlay_hints_for_types":false}}"#);
-    hints(&host, doc, |h| !h.is_empty() && h.iter().all(|h| matches!(h.kind, InlayKind::Parameter))).await;
-
-    // Parameter info, with the bundled settings untouched.
-    std::fs::write(root.join("Calls.cs"), CALLS).unwrap();
-    std::fs::remove_file(root.join("Hints.cs")).unwrap();
-    host.shutdown().await;
     let host = open(&root, &base.join("calls")).await;
     let doc = document(&host, &root, "Calls.cs").await;
     let start = Instant::now();

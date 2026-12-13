@@ -178,7 +178,7 @@ describe("sortCodeActions", () => {
 
   it("puts preferred quick fixes first and disabled actions last", () => {
     const sorted = sortCodeActions([
-      a("extract", "refactor.extract"),
+      a("extract", "refactor"),
       a("disabled fix", "quickfix", false, "nope"),
       a("fix", "quickfix"),
       a("preferred fix", "quickfix.import", true),

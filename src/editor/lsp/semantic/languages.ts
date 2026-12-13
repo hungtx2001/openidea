@@ -82,24 +82,6 @@ export interface LanguageSemantics {
   quickFixes?(view: EditorView, from: number, to: number): ContributedIntention[];
   /** Intentions that need the language server's answer first; `signal` aborts when the caret moved on. */
   asyncIntentions?(view: EditorView, signal: AbortSignal): Promise<ContributedIntention[]>;
-  /** Fallback for the Implement Methods action when the server offers no code action. */
-  implementMethods?(view: EditorView): Promise<boolean>;
-  /** Fallback for the Override Methods action when the server offers no code action. */
-  overrideMethods?(view: EditorView): Promise<boolean>;
-  /** Generate (⌘N) entries when the server offers no code action (or beside its actions, see `generateWithServer`). */
-  generate?(view: EditorView): GenerateEntry[];
-  /** List the `generate` entries before the server's generate actions instead of only when it has none. */
-  generateWithServer?: boolean;
-}
-
-/** A row of the Generate popup contributed by a language. */
-export interface GenerateEntry {
-  id: string;
-  label: string;
-  icon: string;
-  run: () => unknown;
-  /** Shown greyed out with this reason (e.g. no field to write an accessor for). */
-  disabled?: string;
 }
 
 const registry: Record<string, LanguageSemantics> = {};

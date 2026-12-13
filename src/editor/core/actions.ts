@@ -172,7 +172,6 @@ import {
 } from "@/workbench/toolwindows/content";
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setLineSeparators, toggleReadOnly } from "./fileAttributes";
-import { codeVisionShown, toggleCodeVision } from "./codeVision";
 import { breadcrumbsShown, toggleBreadcrumbs } from "./breadcrumbs";
 import { appearanceSwitches, localAppearanceSwitches, toggleAppearance, type AppearanceSwitch } from "./gutterMenu";
 import { HIGHLIGHTING_LEVEL_ITEMS } from "./cm/localAppearance";
@@ -1142,14 +1141,6 @@ export function registerEditorActions(): () => void {
         const slot = activeSlot();
         if (slot) toggleBreadcrumbs(slot.tabId, editorPrefs().breadcrumbs, slot.model.info?.id);
       },
-    },
-    {
-      id: "editor.toggleCodeVision",
-      title: "Code Vision",
-      category: "Editor",
-      keywords: ["code lens", "usages", "code author", "git author", "inlay hints", "show", "hide"],
-      toggled: codeVisionShown,
-      run: () => toggleCodeVision(),
     },
     edit("code.commentLine", "Comment with Line Comment", (v) => commentLine(v)),
     edit("code.commentBlock", "Comment with Block Comment", (v) => commentBlock(v)),

@@ -15,9 +15,7 @@ pub fn client_capabilities() -> Value {
                 "cancel": true,
                 "retryOnContentModified": [
                     "textDocument/diagnostic",
-                    "textDocument/semanticTokens/full",
-                    "textDocument/inlayHint",
-                    "textDocument/codeLens"
+                    "textDocument/semanticTokens/full"
                 ]
             },
             "markdown": { "parser": "marked", "version": "1.1.0" }
@@ -49,8 +47,6 @@ pub fn client_capabilities() -> Value {
             },
             "executeCommand": { "dynamicRegistration": false },
             "semanticTokens": { "refreshSupport": true },
-            "codeLens": { "refreshSupport": true },
-            "inlayHint": { "refreshSupport": true },
             "diagnostics": { "refreshSupport": true },
             "textDocumentContent": { "dynamicRegistration": true }
         },
@@ -112,7 +108,7 @@ pub fn client_capabilities() -> Value {
                 "codeActionLiteralSupport": {
                     "codeActionKind": {
                         "valueSet": [
-                            "", "quickfix", "refactor", "refactor.extract", "refactor.inline",
+                            "", "quickfix", "refactor", "refactor.rename", "refactor.rewrite",
                             "refactor.rewrite", "source", "source.organizeImports", "source.fixAll"
                         ]
                     }
@@ -123,7 +119,6 @@ pub fn client_capabilities() -> Value {
                 "resolveSupport": { "properties": ["edit", "command"] },
                 "honorsChangeAnnotations": false
             },
-            "codeLens": { "dynamicRegistration": false },
             "documentLink": { "dynamicRegistration": false, "tooltipSupport": true },
             "colorProvider": { "dynamicRegistration": false },
             "formatting": { "dynamicRegistration": false },
@@ -162,8 +157,6 @@ pub fn client_capabilities() -> Value {
                 "serverCancelSupport": true,
                 "augmentsSyntaxTokens": true
             },
-            "inlayHint": { "dynamicRegistration": false },
-            "inlineCompletion": { "dynamicRegistration": true },
             "callHierarchy": { "dynamicRegistration": false },
             "typeHierarchy": { "dynamicRegistration": false }
         },
@@ -288,10 +281,7 @@ pub fn capability_key(method: &str) -> Option<&'static str> {
         "textDocument/rename" => "renameProvider",
         "textDocument/formatting" => "documentFormattingProvider",
         "textDocument/rangeFormatting" => "documentRangeFormattingProvider",
-        "textDocument/inlayHint" => "inlayHintProvider",
-        "textDocument/inlineCompletion" => "inlineCompletionProvider",
         "textDocument/semanticTokens" | "textDocument/semanticTokens/full" => "semanticTokensProvider",
-        "textDocument/codeLens" => "codeLensProvider",
         "textDocument/documentLink" => "documentLinkProvider",
         "textDocument/prepareCallHierarchy" => "callHierarchyProvider",
         "textDocument/prepareTypeHierarchy" => "typeHierarchyProvider",
@@ -307,7 +297,6 @@ pub fn capability_key(method: &str) -> Option<&'static str> {
 /// Names for a server's `features` → the capability keys each one keeps.
 pub const FEATURES: &[(&str, &[&str])] = &[
     ("completion", &["completionProvider"]),
-    ("inline-completion", &["inlineCompletionProvider"]),
     ("hover", &["hoverProvider"]),
     ("signature-help", &["signatureHelpProvider"]),
     ("definition", &["definitionProvider"]),
@@ -319,13 +308,11 @@ pub const FEATURES: &[(&str, &[&str])] = &[
     ("document-symbol", &["documentSymbolProvider"]),
     ("workspace-symbol", &["workspaceSymbolProvider"]),
     ("code-action", &["codeActionProvider", "executeCommandProvider"]),
-    ("code-lens", &["codeLensProvider", "executeCommandProvider"]),
     ("rename", &["renameProvider"]),
     (
         "formatting",
         &["documentFormattingProvider", "documentRangeFormattingProvider", "documentOnTypeFormattingProvider"],
     ),
-    ("inlay-hint", &["inlayHintProvider"]),
     ("semantic-tokens", &["semanticTokensProvider"]),
     ("document-link", &["documentLinkProvider"]),
     ("call-hierarchy", &["callHierarchyProvider"]),
@@ -382,7 +369,7 @@ impl Restriction {
     }
 
     /// The kinds the server can still return: those it lists that are kept,
-    /// narrowed to the kept prefixes below them (`refactor` → `refactor.extract`).
+    /// narrowed to the kept prefixes below them (`refactor` → `refactor.rename`).
     fn advertised_kinds(&self, listed: Option<Vec<String>>) -> Vec<String> {
         let Some(listed) = listed else { return self.action_kinds.clone() };
         let mut out = Vec::new();
@@ -402,7 +389,7 @@ impl Restriction {
     }
 }
 
-/// `kind` is `prefix` or below it (`refactor.extract` within `refactor`).
+/// `kind` is `prefix` or below it (`refactor.rename` within `refactor`).
 fn kind_within(kind: &str, prefix: &str) -> bool {
     kind.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
@@ -893,7 +880,7 @@ mod tests {
     #[test]
     fn code_action_kinds_narrow_what_is_asked_and_kept() {
         let r = restriction(&[], &["refactor", "source.fixAll"]);
-        assert!(r.keeps_action(Some("refactor")) && r.keeps_action(Some("refactor.extract.function")));
+        assert!(r.keeps_action(Some("refactor")) && r.keeps_action(Some("refactor.rename.function")));
         assert!(r.keeps_action(Some("source.fixAll.ruff")));
         assert!(!r.keeps_action(Some("refactorx")) && !r.keeps_action(Some("source")) && !r.keeps_action(None));
         assert!(Restriction::default().keeps_action(None));
@@ -905,15 +892,15 @@ mod tests {
         };
         assert_eq!(kinds(json!(true)), Some(vec!["refactor".into(), "source.fixAll".into()]));
         assert_eq!(
-            kinds(json!({ "codeActionKinds": ["quickfix", "refactor.extract", "source"] })),
-            Some(vec!["refactor.extract".into(), "source.fixAll".into()]),
+            kinds(json!({ "codeActionKinds": ["quickfix", "refactor.rename", "source"] })),
+            Some(vec!["refactor.rename".into(), "source.fixAll".into()]),
         );
         assert_eq!(kinds(json!({ "codeActionKinds": ["quickfix"] })), None, "nothing it lists is kept");
 
         let mut c = ServerCaps::parse(json!({}));
         c.restrict(r.clone());
-        c.register("textDocument/codeAction", Some(&json!({ "codeActionKinds": ["quickfix", "refactor.inline"] })));
-        assert_eq!(c.code_action_kinds(), Some(vec!["refactor.inline".into()]));
+        c.register("textDocument/codeAction", Some(&json!({ "codeActionKinds": ["quickfix", "refactor.rewrite"] })));
+        assert_eq!(c.code_action_kinds(), Some(vec!["refactor.rewrite".into()]));
     }
 
     #[test]
@@ -947,10 +934,7 @@ mod tests {
             "textDocument/rename",
             "textDocument/formatting",
             "textDocument/rangeFormatting",
-            "textDocument/inlayHint",
-            "textDocument/inlineCompletion",
             "textDocument/semanticTokens",
-            "textDocument/codeLens",
             "textDocument/documentLink",
             "textDocument/prepareCallHierarchy",
             "textDocument/prepareTypeHierarchy",

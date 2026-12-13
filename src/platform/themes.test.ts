@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { BUILTIN_THEMES, isBuiltinTheme, themeChoices, themeKind } from "./themes";
+import { BUILTIN_THEMES, isBuiltinTheme, themeKind } from "./themes";
 import { _setSchemeSource, effectiveScheme, schemeCss, schemeTokens, themeScheme } from "./colorScheme";
 import {
   applyThemeAttributes,
@@ -77,8 +77,7 @@ describe("built-in palettes", () => {
 
 describe("theme pickers", () => {
   it("offer the built-in themes in settings order", () => {
-    expect(themeChoices.map((t) => t.label)).toEqual(BUILTIN_THEMES.map((t) => t.label));
-    expect(themeSelectOptions(themeChoices)).toEqual(BUILTIN_THEMES.map((t) => ({ value: t.id, label: t.label })));
+    expect(themeSelectOptions(BUILTIN_THEMES)).toEqual(BUILTIN_THEMES.map((t) => ({ value: t.id, label: t.label })));
   });
 
   it("mark the current theme in the quick switch menu", () => {

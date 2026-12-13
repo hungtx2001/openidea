@@ -12,10 +12,7 @@ import {
   pythonSyntaxRanges,
   type PythonSymbolKind,
 } from "./highlight";
-import { implementPythonAbstractMethods, overridePythonMethods, pythonMemberIntentions } from "./members";
-import { pythonGenerateEntries } from "./generate";
 import { pythonCreateFixes } from "./createFromUsage";
-import { pythonTypeHintIntentions } from "./typeHints";
 import { pythonStringIntentions } from "./stringFormat";
 import { pythonDocstringIntentions } from "./docstring";
 import { pythonLibraryImports } from "./libraryImports";
@@ -60,19 +57,10 @@ const pythonSemantics: LanguageSemantics = {
   isLocal: ({ type, kind }) => (kind ? kind === "localVariable" || kind === "parameter" : type === "parameter"),
   intentions: (view) => {
     const { from, to } = view.state.selection.main;
-    return [
-      ...pythonCreateFixes(view, from, to),
-      ...pythonMemberIntentions(view),
-      ...pythonStringIntentions(view),
-      ...pythonDocstringIntentions(view),
-    ];
+    return [...pythonCreateFixes(view, from, to), ...pythonStringIntentions(view), ...pythonDocstringIntentions(view)];
   },
   quickFixes: pythonCreateFixes,
-  asyncIntentions: async (view, signal) =>
-    (await Promise.all([pythonTypeHintIntentions(view, signal), pythonLibraryImports(view, signal)])).flat(),
-  implementMethods: implementPythonAbstractMethods,
-  overrideMethods: overridePythonMethods,
-  generate: pythonGenerateEntries,
+  asyncIntentions: async (view, signal) => pythonLibraryImports(view, signal),
 };
 
 registerLanguageSemantics("python", pythonSemantics);

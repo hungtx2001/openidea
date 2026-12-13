@@ -490,23 +490,6 @@ impl ClientHandler {
         }
     }
 
-    fn publish_closing_labels(&self, mgr: &LspManager, params: Value) {
-        let params: crate::closing_labels::Params = match serde_json::from_value(params) {
-            Ok(p) => p,
-            Err(e) => {
-                tracing::debug!("{}: bad publishClosingLabels: {e}", self.server.name);
-                return;
-            }
-        };
-        let Some(path) = uri_to_path(&params.uri) else { return };
-        if !self.server.is_live(self.generation) {
-            return;
-        }
-        if mgr.set_closing_labels(&path, &self.server, self.generation, self.encoding(), params.labels) {
-            mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind: LspRefreshKind::InlayHints });
-        }
-    }
-
     /// Once per unresolved plugin, whether m2e marked a `pom.xml` or only logged it.
     fn build_plan_failure(&self, mgr: &LspManager, (plugin, body): (String, String)) {
         if mgr.first_message(&self.server.name, &format!("build plan: {plugin}")) {
@@ -794,7 +777,6 @@ impl Handler for ClientHandler {
             }
             "textDocument/publishDiagnostics" => self.publish_diagnostics(&mgr, params),
             "dart/textDocument/publishFlutterOutline" => self.publish_flutter_outline(&mgr, params),
-            "dart/textDocument/publishClosingLabels" => self.publish_closing_labels(&mgr, params),
             crate::spring_beans::CHANGED if self.server.is_live(self.generation) => {
                 mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind: LspRefreshKind::SpringBeanMarkers })
             }
@@ -910,14 +892,9 @@ impl Handler for ClientHandler {
                 Ok(Value::Null)
             }
             "workspace/applyEdit" => self.apply_edit(&mgr, params),
-            "workspace/semanticTokens/refresh" | "workspace/inlayHint/refresh" | "workspace/codeLens/refresh" => {
-                let kind = match method {
-                    "workspace/semanticTokens/refresh" => LspRefreshKind::SemanticTokens,
-                    "workspace/inlayHint/refresh" => LspRefreshKind::InlayHints,
-                    _ => LspRefreshKind::CodeLens,
-                };
+            "workspace/semanticTokens/refresh" => {
                 mgr.forget_document_symbols(None);
-                mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind });
+                mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind: LspRefreshKind::SemanticTokens });
                 Ok(Value::Null)
             }
             "workspace/diagnostic/refresh" => {

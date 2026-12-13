@@ -1613,9 +1613,9 @@ const linkPlugin = ViewPlugin.fromClass(
   {
     eventHandlers: {
       mousemove(e) {
-        // Not through a popup or an inlay hint (which navigates on its own ⌘-click) to the text under it.
+        // Not through a popup (which navigates on its own ⌘-click) to the text under it.
         const over = e.target instanceof Element ? e.target : null;
-        this.last = over?.closest(".cm-tooltip, .cm-lsp-inlay") ? null : { x: e.clientX, y: e.clientY };
+        this.last = over?.closest(".cm-tooltip") ? null : { x: e.clientX, y: e.clientY };
         this.show(isNavigationHoverGesture(e));
       },
       mouseleave() {

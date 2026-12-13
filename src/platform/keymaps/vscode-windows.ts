@@ -64,8 +64,6 @@ export const vscodeWindows: Record<string, string[]> = {
   "editor.copyReference": [],
   "code.pasteAsPlainText": [],
   "code.expressionTypeInfo": [],
-  "code.implementMethods": [],
-  "code.overrideMethods": [],
   "markdown.preview.increaseFontSize": [],
   "markdown.preview.decreaseFontSize": [],
   "image.zoomIn": [],

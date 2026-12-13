@@ -17,12 +17,6 @@ pub(crate) fn serves_position(language: &str, text: &str, offset: usize) -> bool
     language != "typescript" || in_decorator_field(text, offset)
 }
 
-/// Whether the Angular server is asked for the inlay hints of a `language`
-/// document: in TypeScript only with Angular imported.
-pub(crate) fn serves_inlay_hints(language: &str, text: &str) -> bool {
-    language != "typescript" || text.contains("@angular/core")
-}
-
 /// Whether byte `offset` is inside a string of one of [`PROPERTIES`] (`template:
 /// '...'`, `styles: ['...']`) or of an argument of one of [`DECORATORS`]. A
 /// port of the VS Code extension's token scan: false positives are fine, the
@@ -266,8 +260,5 @@ mod tests {
         assert!(serves_position("html", src, src.find("class").unwrap()));
         assert!(!serves_position("typescript", src, src.find("class").unwrap()));
         assert!(serves_position("typescript", src, src.find("</p>").unwrap()));
-        assert!(serves_inlay_hints("typescript", "import { Component } from '@angular/core';"));
-        assert!(!serves_inlay_hints("typescript", "export const a = 1;"));
-        assert!(serves_inlay_hints("html", ""));
     }
 }

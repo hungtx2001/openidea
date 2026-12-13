@@ -3,7 +3,7 @@ title: "PHP"
 description: "Intelephense、PHPantom 与 Phoxite、PHP 解释器与语言级别、Composer、PHPUnit 与 Pest、PHPStan、Blade 与 Twig 模板，以及 Laravel、Symfony 等框架支持。"
 ---
 
-OpenIDEA 开箱即可高亮 PHP 文件（`.php`、`.phtml`、`.phpt` 以及老式的 `.php3`–`.php5`，还有以 `<?php` 或 `php` shebang 开头的文件）、Blade 视图（`.blade.php`）和 Twig 模板（`.twig`）。补全、跳转、重构和诊断由 Intelephense 提供。Composer 脚本、PHPUnit/Pest 测试套件以及 Laravel 的开发服务器会被识别为运行配置。其他语言见[支持矩阵](/zh/languages/index)。
+OpenIDEA 开箱即可高亮 PHP 文件（`.php`、`.phtml`、`.phpt` 以及老式的 `.php3`–`.php5`，还有以 `<?php` 或 `php` shebang 开头的文件）、Blade 视图（`.blade.php`）和 Twig 模板（`.twig`）。补全、跳转、重命名和诊断由 Intelephense 提供。Composer 脚本、PHPUnit/Pest 测试套件以及 Laravel 的开发服务器会被识别为运行配置。其他语言见[支持矩阵](/zh/languages/index)。
 
 ## 语言服务器
 
@@ -33,7 +33,7 @@ Phoxite 在项目中识别出下列平台后，还会读取平台自己的文件
 
 这些文件仍由各自语言的服务器（YAML、XML、TypeScript）处理，Phoxite 的结果与它们的合并；Phoxite 只在已为 PHP 运行的项目中读取这些文件。
 
-DEVSENSE 无需许可证即可用于日常代码智能（补全、悬停、跳转、查找引用、诊断，以及 Laravel 和 Blade 支持）；其重构以及调用/类型层次结构需要 DEVSENSE 许可证。
+DEVSENSE 无需许可证即可用于日常代码智能（补全、悬停、跳转、查找引用、诊断，以及 Laravel 和 Blade 支持）。
 
 Intelephense 会按项目的 PHP 版本检查代码（见下文“语言级别”），并索引你配置的 stub 和包含路径。
 

@@ -1,6 +1,6 @@
 /**
  * Requests the user is waiting for (Go to Declaration, ⌥↵, a refactoring, a quick fix) go before
- * background requests: Code Vision usage counts and the gutter markers cancel what they asked and
+ * background requests: the gutter markers cancel what they asked and
  * wait until the user's request is done, so the server answers it first.
  */
 let running = 0;

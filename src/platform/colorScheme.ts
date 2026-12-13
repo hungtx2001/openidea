@@ -133,7 +133,6 @@ const BASE_ATTRIBUTES: readonly AttributeDef[] = [
     fgOverlay: true,
     bg: "--bg-identifier-under-caret-write",
   },
-  { id: "inlay", name: "Inlay hints", path: ["General", "Code"], fg: "--fg-inlay", bg: "--bg-inlay" },
   {
     id: "folded",
     name: "Folded text",
@@ -623,15 +622,6 @@ const SCHEME_VARS = new Set<string>([
   "--matched-brace-weight",
   "--bg-matched-tag",
 ]);
-
-/**
- * Whether a theme's tokens paint the editor: the variables a colour scheme declares (`--syn-*`
- * and the attribute variables). A theme contributing only interface colours has no scheme to offer.
- */
-export function isEditorPalette(tokens: Record<string, string> | undefined): boolean {
-  if (!tokens) return false;
-  return Object.keys(tokens).some((name) => name.startsWith("--syn-") || SCHEME_VARS.has(name));
-}
 
 type Vars = Map<string, string>;
 

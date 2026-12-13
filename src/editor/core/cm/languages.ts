@@ -70,15 +70,6 @@ export function bracketSyntax(): BracketSyntax {
   return syntaxOf.syntax;
 }
 
-/**
- * The language list changed (a plugin added or removed languages): fetch it
- * again. Open documents follow through their `docLanguage` events.
- */
-export function refreshLanguageInfos(): Promise<unknown> {
-  infosPromise = null;
-  return infosBackend ? loadLanguageInfos(infosBackend) : Promise.resolve();
-}
-
 /** Test hook. */
 export function _resetLanguages() {
   infos = null;

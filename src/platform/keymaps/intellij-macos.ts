@@ -81,12 +81,6 @@ export const intellijMacos: Record<string, string[]> = {
   // Code
   "code.completion": ["Ctrl+Space"],
   "code.smartTypeCompletion": ["Ctrl+Shift+Space"],
-  "editor.inlineCompletion.trigger": ["Alt+\\"],
-  "editor.inlineCompletion.accept": ["Tab"],
-  "editor.inlineCompletion.acceptWord": ["Meta+Right"],
-  "editor.inlineCompletion.dismiss": ["Escape"],
-  "editor.inlineCompletion.next": ["Alt+]"],
-  "editor.inlineCompletion.previous": ["Alt+["],
   "code.parameterInfo": ["Meta+P"],
   "code.quickDocumentation": ["F1", "Ctrl+J"],
   "code.quickDefinition": ["Alt+Space", "Meta+Y"],
@@ -221,24 +215,10 @@ export const intellijMacos: Record<string, string[]> = {
   "editor.toggleColumnSelection": ["Meta+Shift+8"],
 
   // Refactor
-  "refactor.thisMenu": ["Ctrl+T"],
   "refactor.rename": ["Shift+F6"],
-  "refactor.changeSignature": ["Meta+F6"],
-  "refactor.extractVariable": ["Meta+Alt+V"],
-  "refactor.extractMethod": ["Meta+Alt+M"],
-  "refactor.extractConstant": ["Meta+Alt+C"],
-  "refactor.extractField": ["Meta+Alt+F"],
-  "refactor.extractParameter": ["Meta+Alt+P"],
   // Git.CreateNewBranch shares Inline's key in IDEA. Listed first, so Inline wins in a text
   // editor; New Branch runs where Inline is disabled (tool windows) and in the Branches popup.
   "vcs.newBranch": ["Meta+Alt+N"],
-  "refactor.inline": ["Meta+Alt+N"],
-  "refactor.move": ["F6"],
-  "refactor.safeDelete": ["Meta+Delete"],
-  "refactor.extractInterface": [],
-  "refactor.extractTypeAlias": [],
-  "refactor.pullMembersUp": [],
-  "refactor.pushMembersDown": [],
 
   // File / editor tabs
   "file.saveAs": ["Meta+Shift+S"],
@@ -438,8 +418,6 @@ export const intellijMacos: Record<string, string[]> = {
   "code.copyAsPlainText": [],
   "code.copyAsRichText": [],
   "code.expressionTypeInfo": ["Ctrl+Shift+P"],
-  "code.implementMethods": ["Ctrl+I"],
-  "code.overrideMethods": ["Ctrl+O"],
   "markdown.preview.increaseFontSize": ["Meta+="],
   "markdown.preview.decreaseFontSize": ["Meta+-"],
   "image.zoomIn": ["Meta+="],
@@ -460,9 +438,6 @@ export const intellijMacos: Record<string, string[]> = {
   // Terminal (keyWhen: terminalFocus); after VCS Update / Go to Test so it wins there.
   "terminal.new": ["Meta+T"],
   "terminal.runHighlightedCommand": ["Meta+Enter"],
-  // Last: later bindings win, so ⌘N is Generate in editors with Generate actions (keyWhen)
-  // and New elsewhere (the project view, other editors: the New popup for the file).
-  "code.generate": ["Meta+N"],
   // Find in Files popup (findPopupOpen): after the editor's Find Next, Jump to Source and
   // selection keys, so these win while the popup is open.
   "find.popup.nextResult": ["Meta+G"],

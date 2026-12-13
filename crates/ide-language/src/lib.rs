@@ -285,7 +285,7 @@ pub struct LanguageServerConfig {
     #[serde(default)]
     pub features: Vec<String>,
     /// Code action kinds kept from the server, matched like LSP's `only`
-    /// (`refactor` keeps `refactor.extract`); empty keeps every kind.
+    /// (`refactor` keeps `refactor.rename`); empty keeps every kind.
     #[serde(default)]
     pub code_action_kinds: Vec<String>,
     /// Newest Java release the server runs on (kotlin-language-server: 21). A

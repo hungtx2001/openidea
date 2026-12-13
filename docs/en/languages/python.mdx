@@ -9,13 +9,13 @@ OpenIDEA edits Python through a type-checking language server (basedpyright by d
 
 Python files (`.py`, `.pyi`, `.pyw`, `SConstruct`, `SConscript` and files with a `python` shebang) are served by one type checker at a time, plus Ruff:
 
-| Server       | Role                                                                           | Installed with               |
-| ------------ | ------------------------------------------------------------------------------ | ---------------------------- |
-| basedpyright | Default type checker: completion, navigation, hover, diagnostics, refactorings | pip, in a private virtualenv |
-| Pyright      | Used only while basedpyright is not installed                                  | npm                          |
-| ty           | Used only while neither of the above is installed                              | pip, in a private virtualenv |
-| Pyrefly      | Used only while none of the above is installed                                 | pip, in a private virtualenv |
-| Ruff         | Lint, format, organize imports, fix all                                        | pip, in a private virtualenv |
+| Server       | Role                                                                     | Installed with               |
+| ------------ | ------------------------------------------------------------------------ | ---------------------------- |
+| basedpyright | Default type checker: completion, navigation, hover, diagnostics, rename | pip, in a private virtualenv |
+| Pyright      | Used only while basedpyright is not installed                            | npm                          |
+| ty           | Used only while neither of the above is installed                        | pip, in a private virtualenv |
+| Pyrefly      | Used only while none of the above is installed                           | pip, in a private virtualenv |
+| Ruff         | Lint, format, organize imports, fix all                                  | pip, in a private virtualenv |
 
 basedpyright starts in its `standard` type-checking mode instead of its own stricter default. A `[tool.basedpyright]` section in `pyproject.toml` or a `pyrightconfig.json` in the project still wins.
 

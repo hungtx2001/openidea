@@ -1,11 +1,9 @@
 /** Actions of the LSP editor layer (ids from keymaps/intellij-macos.ts). */
 import { gotoSourceDefinition, openProjectConfig, openTsServerLog, TYPESCRIPT_WHEN } from "./typescriptCommands";
-import { generateActionIcon, isGenerateAction } from "./generate";
 import type { EditorView } from "@codemirror/view";
 import { executeAction, registerActions, type Action } from "@/platform/actions";
 import {
   activeEditor,
-  attachDocument,
   editorsFor,
   registerSaveParticipant,
   whenSynced,
@@ -27,9 +25,6 @@ import { gotoHighlightedUsage, gotoTargets, highlightUsages } from "./navigation
 import { gotoDiagnostic, showErrorDescription } from "./diagnostics";
 import { applyKindSilently, applyQuickFix, runKindAction, showIntentions } from "./intentions";
 import { alsoInDiff, docOf, lspRequest, reportLspError } from "./lsp";
-import { languageSemantics } from "./semantic";
-import type { GenerateEntry } from "./semantic/languages";
-import { caretAnchor, openPopup } from "./popupStore";
 import { workflowSettings, type ActionsOnSaveValid } from "@/platform/workflowSettings";
 import { startRename } from "./rename";
 import {
@@ -42,49 +37,13 @@ import {
   type FormatResult,
 } from "./format";
 import { showHint } from "./hint";
-import {
-  refactorThis,
-  runRefactoring,
-  safeDelete,
-  showNothingHere,
-  startHierarchyRefactoring,
-} from "@/editor/refactor";
-import { evaluateWhen } from "@/platform/context";
 import { isolateHistory } from "@codemirror/commands";
 import { textEditsToChanges } from "./positions";
 import { ChangeSet } from "@codemirror/state";
-import { tx } from "@/platform/i18n";
 
 /** Editor actions apply to the active text editor unless a tool window or popup owns the keyboard. */
 /** The editor tab, or a popup run on it (Find Action); not while a preview has focus (its keys are its own). */
 export const EDITOR_WHEN = "textEditorActive && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus";
-
-/**
- * Languages whose servers (or, for Python, the editor itself) offer Generate (constructors,
- * accessors, overrides…). Elsewhere the Generate shortcut (⌘N / Alt+Insert) yields to the New popup, as in IDEA.
- */
-const GENERATE_LANGUAGES = [
-  "java",
-  "kotlin",
-  "scala",
-  "groovy",
-  "rust",
-  "go",
-  "typescript",
-  "typescriptreact",
-  "javascript",
-  "javascriptreact",
-  "c",
-  "cpp",
-  "objective-c",
-  "objective-cpp",
-  "csharp",
-  "swift",
-  "dart",
-  "php",
-  "python",
-];
-export const GENERATE_KEY_WHEN = GENERATE_LANGUAGES.map((id) => `editorLangId == ${id}`).join(" || ");
 
 function withEditor(run: (view: EditorView) => unknown): Action["run"] {
   return () => {
@@ -255,33 +214,6 @@ async function cleanup(target: EditorView | DocumentAttachment, o: CleanupOption
     ? formatAttachedDocument(target, ranges)
     : formatDocument(target, { explicit: false, selectionOnly: false, ranges });
 }
-
-/** Clean up and save one file of a background batch through its shared document. */
-export async function cleanupFile(path: string, o: CleanupOptions): Promise<FormatResult | null> {
-  const doc = await attachDocument(path, { preserveTabHistory: true }).catch(() => null);
-  if (!doc) return null;
-  try {
-    const result = await cleanup(doc, o);
-    // Save actions could reformat the entire file after a changed-text-only reformat.
-    await doc.save({ exact: true });
-    return result;
-  } finally {
-    doc.release();
-  }
-}
-
-const generateItem = (e: GenerateEntry) => ({
-  id: e.id,
-  label: tx(e.label),
-  icon: e.icon,
-  disabled: e.disabled ? tx(e.disabled) : null,
-  run: () => void e.run(),
-});
-
-/** Code action titles of Implement Methods (⌃I) and Override Methods (⌃O). */
-export const IMPLEMENT_TITLE =
-  /\bimplement\b|\b(add|generate) (missing|unimplemented|all missing)\b|missing (members|methods|trait items)/i;
-export const OVERRIDE_TITLE = /\boverride\b/i;
 
 function editorAction(
   id: string,
@@ -533,96 +465,7 @@ export function registerLspActions(): () => void {
       (v) => gotoHighlightedUsage(v, -1) || executeAction("navigate.prevOccurrence"),
       { keyWhen: "editorTextFocus" },
     ),
-    {
-      // Also outside an editor, where nothing applies: IDEA's "Nothing here" popup.
-      id: "refactor.thisMenu",
-      title: "Refactor This…",
-      category: "Refactor",
-      when: "projectOpen",
-      run: ({ ctx }) => {
-        const ed = activeEditor();
-        if (ed && evaluateWhen(EDITOR_WHEN, ctx)) return refactorThis(ed.view, startRename);
-        showNothingHere();
-      },
-    },
     editorAction("refactor.rename", "Rename…", "Refactor", startRename),
-    editorAction("refactor.extractVariable", "Introduce Variable…", "Refactor", (v) =>
-      runRefactoring(v, "extractVariable"),
-    ),
-    editorAction("refactor.extractMethod", "Extract Method…", "Refactor", (v) => runRefactoring(v, "extractMethod")),
-    editorAction("refactor.extractConstant", "Introduce Constant…", "Refactor", (v) =>
-      runRefactoring(v, "extractConstant"),
-    ),
-    editorAction("refactor.extractField", "Introduce Field…", "Refactor", (v) => runRefactoring(v, "extractField")),
-    editorAction("refactor.extractParameter", "Introduce Parameter…", "Refactor", (v) =>
-      runRefactoring(v, "extractParameter"),
-    ),
-    editorAction("refactor.extractInterface", "Extract Interface…", "Refactor", (v) =>
-      runRefactoring(v, "extractInterface"),
-    ),
-    editorAction("refactor.extractTypeAlias", "Extract Type Alias…", "Refactor", (v) =>
-      runRefactoring(v, "extractTypeAlias"),
-    ),
-    editorAction("refactor.move", "Move…", "Refactor", (v) => runRefactoring(v, "move")),
-    editorAction("refactor.changeSignature", "Change Signature…", "Refactor", (v) =>
-      runRefactoring(v, "changeSignature"),
-    ),
-    editorAction("refactor.safeDelete", "Safe Delete…", "Refactor", safeDelete),
-    editorAction(
-      "code.generate",
-      "Generate…",
-      "Code",
-      (v) =>
-        runKindAction(v, "", {
-          predicate: isGenerateAction,
-          none: "Nothing to generate here",
-          label: tx("Generate"),
-          compact: true,
-          actionIcon: generateActionIcon,
-          fallback: async () => {
-            const entries = languageSemantics(docOf(v)?.language)?.generate?.(v) ?? [];
-            if (!entries.length) return false;
-            openPopup({
-              kind: "list",
-              anchor: caretAnchor(v, v.state.selection.main.head),
-              title: tx("Generate"),
-              compact: true,
-              items: entries.map(generateItem),
-            });
-            return true;
-          },
-          extraItems: () => {
-            const semantics = languageSemantics(docOf(v)?.language);
-            return semantics?.generateWithServer ? (semantics.generate?.(v) ?? []).map(generateItem) : [];
-          },
-        }),
-      { keyWhen: GENERATE_KEY_WHEN },
-    ),
-    editorAction("refactor.inline", "Inline…", "Refactor", (v) => runRefactoring(v, "inline")),
-    editorAction("refactor.pullMembersUp", "Pull Members Up…", "Refactor", (v) =>
-      startHierarchyRefactoring(v, "pullUp"),
-    ),
-    editorAction("refactor.pushMembersDown", "Push Members Down…", "Refactor", (v) =>
-      startHierarchyRefactoring(v, "pushDown"),
-    ),
-    // Implement / Override Methods: the server's code actions for them (jdtls "Override/Implement
-    // Methods…", rust-analyzer "Implement missing members", TS "Implement interface"…).
-    editorAction("code.implementMethods", "Implement Methods…", "Code", (v) =>
-      runKindAction(v, "", {
-        title: IMPLEMENT_TITLE,
-        none: "Nothing to implement",
-        label: "Implement Members",
-        fallback: () => languageSemantics(docOf(v)?.language)?.implementMethods?.(v) ?? Promise.resolve(false),
-      }),
-    ),
-    editorAction("code.overrideMethods", "Override Methods…", "Code", (v) =>
-      runKindAction(v, "", {
-        title: OVERRIDE_TITLE,
-        none: "Nothing to override",
-        label: "Override Members",
-        fallback: () => languageSemantics(docOf(v)?.language)?.overrideMethods?.(v) ?? Promise.resolve(false),
-      }),
-    ),
     editorAction("code.expressionTypeInfo", "Expression Type Info", "View", expressionTypeInfo, {
       keywords: ["type of expression", "show type"],
     }),

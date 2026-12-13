@@ -60,9 +60,6 @@ export interface LanguageCodeStyle {
   /** JavaScript / TypeScript › Imports (unset: tsserver's default, `shortest` / `auto`). */
   importModuleSpecifier?: "shortest" | "relative" | "non-relative" | "project-relative";
   importModuleSpecifierEnding?: "auto" | "minimal" | "index" | "js";
-  /** Do not auto-import from these globs / specifiers matching these regular expressions. */
-  autoImportFileExcludePatterns?: string[];
-  autoImportSpecifierExcludeRegexes?: string[];
 }
 
 /** IDEA's SQL word case: To upper / To lower / Do not change. */
@@ -176,7 +173,6 @@ export const EDITOR_EXTRA_DEFAULTS = {
     parameterInfo: true,
     parameterInfoDelay: 1000,
   },
-  autoImport: { addUnambiguous: false, optimizeOnTheFly: false, importsOnPaste: "ask" as "ask" | "always" | "never" },
   folding: {
     showOutline: true,
     showBottomArrows: true,
@@ -239,22 +235,6 @@ export const EDITOR_EXTRA_DEFAULTS = {
     stickyLinesMax: 5,
     stickyLinesDisabledLanguages: [] as string[],
   },
-  inlay: {
-    types: true,
-    jsTsTypes: true,
-    parameters: true,
-    other: true,
-    closingLabels: true,
-    disabledLanguages: [] as string[],
-    codeVision: true,
-    codeVisionUsages: true,
-    codeVisionAuthor: true,
-    codeVisionInheritors: true,
-    codeVisionNoUsages: true,
-    codeVisionUsagesPosition: "top" as "top" | "right",
-    codeVisionAuthorPosition: "top" as "top" | "right",
-  },
-  inlineCompletion: { enabled: true, onlyOnPause: false, pauseMs: 500, disabledLanguages: [] as string[] },
   gutterIconsDisabled: [] as string[],
   showGutterIcons: true,
   codeStyle: {
@@ -373,12 +353,9 @@ export function validateEditorExtras(raw: unknown): EditorExtras {
     out.maxCodeInsightFileSizeMb = EDITOR_EXTRA_DEFAULTS.maxCodeInsightFileSizeMb;
   }
   if (!["active", "all"].includes(out.general.wheelZoomScope)) out.general.wheelZoomScope = "active";
-  if (!["ask", "always", "never"].includes(out.autoImport.importsOnPaste)) out.autoImport.importsOnPaste = "ask";
   if (!["above", "caret", "trim"].includes(out.smartKeys.linePasteMode)) out.smartKeys.linePasteMode = "above";
   if (!["hover", "always"].includes(out.folding.outlineVisibility)) out.folding.outlineVisibility = "hover";
   if (!DOCSTRING_FORMATS.includes(out.docstringFormat)) out.docstringFormat = "rest";
-  for (const k of ["codeVisionUsagesPosition", "codeVisionAuthorPosition"] as const)
-    if (!["top", "right"].includes(out.inlay[k])) out.inlay[k] = "top";
   out.encodings.mappings = Object.fromEntries(
     Object.entries(out.encodings.mappings).filter(([, label]) => typeof label === "string"),
   );
@@ -402,8 +379,6 @@ export function powerSaveExtras(p: EditorExtras): EditorExtras {
     ...p,
     completion: { ...p.completion, autoPopup: false, parameterInfo: false, showDocumentation: false },
     codeEditing: { ...p.codeEditing, quickDocOnHover: false, highlightUsages: false },
-    inlay: { ...p.inlay, codeVisionUsages: false, codeVisionInheritors: false },
-    inlineCompletion: { ...p.inlineCompletion, enabled: false },
   };
 }
 

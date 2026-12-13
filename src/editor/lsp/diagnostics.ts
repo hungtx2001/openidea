@@ -4,7 +4,7 @@
  * path through `@codemirror/lint` (wavy underlines, no gutter, no lint
  * tooltip — `hover.ts` renders diagnostics together with documentation).
  */
-import type { EditorState, Text } from "@codemirror/state";
+import type { Text } from "@codemirror/state";
 import { ChangeSet, EditorSelection, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { forEachDiagnostic, linter, setDiagnostics, type Diagnostic as LintDiagnostic } from "@codemirror/lint";
@@ -219,11 +219,6 @@ const marksField = StateField.define<readonly ProblemMark[]>({
 });
 
 const NO_MARKS: readonly ProblemMark[] = [];
-
-/** The problems the marker bar shows for `state`'s document, in document order; positions follow edits. */
-export function markerBarProblems(state: EditorState): readonly ProblemMark[] {
-  return state.field(marksField, false) ?? NO_MARKS;
-}
 
 const diagnosticsSync = ViewPlugin.fromClass(
   class {

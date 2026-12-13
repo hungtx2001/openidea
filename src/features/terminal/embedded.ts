@@ -5,7 +5,6 @@
  * a terminal feeds its process).
  */
 import { writeClipboardText } from "@/platform/clipboard";
-import { noteCopySource } from "@/platform/clipboardSource";
 import { installTerminalDrop } from "./drop";
 import { installDomRowCache } from "./domRowCache";
 import { installTerminalPaste, pasteIntoTerminal } from "./paste";
@@ -75,7 +74,6 @@ export function createEmbeddedTerminal(host: HTMLElement, opts: EmbeddedTerminal
     } else if (action.kind === "copy") {
       if (e.type === "keydown") {
         const text = term.getSelection();
-        noteCopySource(text, { kind: "terminal", title: "Terminal" });
         void writeClipboardText(text).catch(() => undefined);
       }
     } else if (action.kind === "paste") {

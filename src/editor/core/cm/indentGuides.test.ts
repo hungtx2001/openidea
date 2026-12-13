@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { indentUnit } from "@codemirror/language";
-import { codeLenses } from "@/editor/api";
 import type { EditorSettings } from "@/bindings";
-import { codeLensExtension } from "./codeLens";
 import {
   braceGuide,
   bracketGuideDepths,
@@ -46,8 +44,6 @@ function mount(doc: string, extensions: Extension[] = [], guides: Extension = in
 const line = (v: EditorView, n: number) => v.contentDOM.querySelectorAll<HTMLElement>(".cm-line")[n]!;
 const images = (el: HTMLElement) => el.style.getPropertyValue("--openidea-guide-images");
 const positions = (el: HTMLElement) => el.style.getPropertyValue("--openidea-guide-positions");
-/** Runs the measure phase, where code lens rows take their line's guides. */
-const flush = (v: EditorView) => (v as unknown as { measure(): void }).measure();
 const lineStyles = (v: EditorView) =>
   [...v.contentDOM.querySelectorAll<HTMLElement>(".cm-line")].map((l) => `${l.className}|${l.getAttribute("style")}`);
 
@@ -77,24 +73,6 @@ describe("indent guides", () => {
     expect(line(v, 4).style.getPropertyValue("--openidea-guide-positions")).toBe(
       "calc(0.5px + 4 * var(--openidea-space, 1ch)) 0, calc(0.5px + 8 * var(--openidea-space, 1ch)) 0",
     );
-  });
-
-  it("continues the guides of an annotated line through its code lens row", () => {
-    const doc = "mod a {\n    impl B {\n        fn c() {}\n    }\n}";
-    const v = mount(doc, [
-      codeLensExtension,
-      codeLenses.of([
-        { pos: doc.indexOf("fn c"), title: "2 usages" },
-        { pos: doc.indexOf("impl"), title: "1 usage" },
-      ]),
-    ]);
-    flush(v);
-    const [implLens, fnLens] = [...v.contentDOM.querySelectorAll<HTMLElement>(".cm-openidea-lens")];
-    expect(v.contentDOM.classList.contains("cm-openidea-guidesOn")).toBe(true);
-    expect(fnLens!.style.getPropertyValue("--openidea-guide-positions")).toBe(
-      "calc(0.5px + 4 * var(--openidea-space, 1ch)) 0",
-    );
-    expect(implLens!.style.getPropertyValue("--openidea-guide-positions")).toBe("");
   });
 });
 
@@ -232,47 +210,19 @@ describe("rainbow indent guides", () => {
     expect(view.contentDOM.querySelector(".cm-openidea-guides")).toBeNull();
   });
 
-  it("colours the guides of code lens rows and follows the setting there", () => {
-    const doc = "mod a {\n    impl B {\n        mod c {\n            fn d() {}\n        }\n    }\n}";
-    const guides = new Compartment();
-    view = new EditorView({
-      state: EditorState.create({
-        doc,
-        extensions: [
-          indentUnit.of("    "),
-          guides.of(rainbowIndentGuides),
-          codeLensExtension,
-          codeLenses.of([{ pos: doc.indexOf("fn d"), title: "1 usage" }]),
-        ],
-      }),
-      parent: document.body,
-    });
-    const lens = () => view!.contentDOM.querySelector<HTMLElement>(".cm-openidea-lens")!;
-    flush(view);
-    expect(images(lens())).toBe("var(--openidea-guide-1), var(--openidea-guide-2)");
-    expect(positions(lens())).toBe(
-      "calc(0.5px + 4 * var(--openidea-space, 1ch)) 0, calc(0.5px + 8 * var(--openidea-space, 1ch)) 0",
-    );
-    view.dispatch({ effects: guides.reconfigure(indentGuides) });
-    flush(view);
-    expect(images(lens())).toBe("var(--openidea-guide), var(--openidea-guide)");
-    view.dispatch({ effects: guides.reconfigure([]) });
-    expect(images(lens())).toBe("");
-  });
-
   it("is installed by the setting, and only while indent guides are shown", () => {
     const render = (indentGuides: boolean, rainbowIndentGuides: boolean) => {
       const settings = { appearance: { indentGuides, rainbowIndentGuides } } as unknown as EditorSettings;
       const v = mount(SOURCE, [heavyExtension(SOURCE.length, settings)], []);
-      const out = { on: v.contentDOM.classList.contains("cm-openidea-guidesOn"), images: images(line(v, 3)) };
+      const out = images(line(v, 3));
       v.destroy();
       view = undefined;
       return out;
     };
-    expect(render(true, false)).toEqual({ on: true, images: "var(--openidea-guide), var(--openidea-guide)" });
-    expect(render(true, true)).toEqual({ on: true, images: "var(--openidea-guide-1), var(--openidea-guide-2)" });
-    expect(render(false, true)).toEqual({ on: false, images: "" });
-    expect(render(false, false)).toEqual({ on: false, images: "" });
+    expect(render(true, false)).toBe("var(--openidea-guide), var(--openidea-guide)");
+    expect(render(true, true)).toBe("var(--openidea-guide-1), var(--openidea-guide-2)");
+    expect(render(false, true)).toBe("");
+    expect(render(false, false)).toBe("");
   });
 });
 
@@ -347,26 +297,6 @@ describe("fill indent levels", () => {
     expect(images(line(v, 3))).toBe([fills([5]), "var(--openidea-guide-fill-brace)", fills([2])].join(", "));
   });
 
-  it("continues the fill through a code lens row", () => {
-    const doc = "mod a {\n    impl B {\n        mod c {\n            fn d() {}\n        }\n    }\n}";
-    view = new EditorView({
-      state: EditorState.create({
-        doc,
-        extensions: [
-          indentUnit.of("    "),
-          rainbowIndentGuidesFill,
-          codeLensExtension,
-          codeLenses.of([{ pos: doc.indexOf("fn d"), title: "1 usage" }]),
-        ],
-      }),
-      parent: document.body,
-    });
-    flush(view);
-    const lens = view.contentDOM.querySelector<HTMLElement>(".cm-openidea-lens")!;
-    expect(images(lens)).toBe(images(line(view, 3)));
-    expect(sizes(lens)).toBe("calc(4 * var(--openidea-space, 1ch)) 100%");
-  });
-
   it("switches between stripes and 1px guides in place", () => {
     const guides = new Compartment();
     view = new EditorView({
@@ -393,13 +323,13 @@ describe("fill indent levels", () => {
         appearance: { indentGuides: true, rainbowIndentGuides: true, rainbowIndentGuidesFill: fillSetting },
       } as unknown as EditorSettings;
       const v = mount(SOURCE, [heavyExtension(SOURCE.length, settings)], []);
-      const out = { on: v.contentDOM.classList.contains("cm-openidea-guidesOn"), stripes: images(line(v, 3)) };
+      const out = images(line(v, 3));
       v.destroy();
       view = undefined;
       return out;
     };
-    expect(render(true)).toEqual({ on: true, stripes: fills([5, 1, 2]) });
-    expect(render(false)).toEqual({ on: true, stripes: "var(--openidea-guide-1), var(--openidea-guide-2)" });
+    expect(render(true)).toBe(fills([5, 1, 2]));
+    expect(render(false)).toBe("var(--openidea-guide-1), var(--openidea-guide-2)");
   });
 });
 
@@ -498,20 +428,5 @@ describe("rainbow guides of bracket blocks", () => {
     for (let first = 2; first <= state.doc.lines; first++) expect(depths(first)).toEqual(whole.slice(first - 1));
     // Line 4 (`push();`): level 1 belongs to `for` (depth 1), level 2 to `if` (depth 2).
     expect(whole[3]).toEqual([1, 2]);
-  });
-
-  it("continues the bracket colours of a line through its code lens row", () => {
-    const doc = "mod a {\n    impl B {\n        mod c {\n            fn d() {}\n        }\n    }\n}";
-    const lens = codeLenses.compute(["doc"], (s) => [{ pos: s.doc.toString().indexOf("fn d"), title: "1 usage" }]);
-    const v = mount(doc, [rainbowBrackets(), codeLensExtension, lens], rainbowIndentGuides);
-    const row = () => v.contentDOM.querySelector<HTMLElement>(".cm-openidea-lens")!;
-    flush(v);
-    expect(images(row())).toBe([bracket(2), bracket(3)].join(", "));
-    expect(images(row())).toBe(images(line(v, 3)));
-    // An edit that changes the nesting reaches the row too.
-    v.dispatch({ changes: { from: 0, insert: "x {\n" } });
-    flush(v);
-    expect(images(line(v, 4))).toBe([bracket(3), bracket(1)].join(", "));
-    expect(images(row())).toBe(images(line(v, 4)));
   });
 });

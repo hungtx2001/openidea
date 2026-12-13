@@ -49,7 +49,6 @@ const shared = [
   ["code.foldAll", "project.collapseAll", "run.collapseAllTests"],
   ["project.expandAll", "run.expandAllTests"],
   ["refactor.rename", "project.rename", "vcs.changelist.edit", "vcs.log.editMessage", "vcs.shelf.rename"],
-  ["refactor.move", "project.move"],
   ["editor.closeTab", "toolwindow.closeContent"],
   ["run.rerun", "find.rerun", "usages.rerun"],
   ["vcs.log.refresh"],

@@ -463,7 +463,7 @@ export class EditorSlot {
     const y = r.center === false ? "nearest" : "center";
     this.view.dispatch({
       selection: EditorSelection.single(anchor, head),
-      // The line stays there while inlays, code vision and rendered docs arrive (`revealAnchor`).
+      // The line stays there while rendered docs arrive (`revealAnchor`).
       effects: onScreen
         ? []
         : [EditorView.scrollIntoView(EditorSelection.range(anchor, head), { y }), keepRevealed.of({ pos: head, y })],

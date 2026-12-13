@@ -7,14 +7,14 @@ description: "React 工作台的组织方式：带 activate() 的功能模块、
 
 ## `src/` 目录
 
-| 路径               | 内容                                                                                                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `platform/`        | 应用级基础设施：`ipc.ts`（`call`、`onIdeEvent`、`nextRequestId`）、action 注册表、keymap 与键盘分发、上下文键、i18n 和项目 store。                                                |
-| `workbench/`       | 外壳：标题栏、工具窗口条、编辑区、状态栏、浮层、通知，以及 `contributions.ts`——扩展点和跨功能服务。                                                                               |
-| `ui/`              | 设计系统基础组件（`Button`、`Dialog`、`Menu`、`Popup`、`Tree`、`List`、`Select`、`Tooltip`、`T` 等）和 `icons.tsx`。                                                              |
-| `editor/`          | `core`（创建 EditorView、与后端同步文档、标签页和分屏）、`api.ts`（其他代码扩展编辑器时遵循的契约）、`lsp`（基于语言服务器的编辑器功能）、`refactor`、`navigation`、`structure`。 |
-| `features/<name>/` | 每个目录一个功能（`search`、`vcs`、`run`、`terminal`、`settings` 等），导出 `activate()`。                                                                                        |
-| `bindings.ts`      | 生成的 IPC 绑定，禁止手改。                                                                                                                                                       |
+| 路径               | 内容                                                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform/`        | 应用级基础设施：`ipc.ts`（`call`、`onIdeEvent`、`nextRequestId`）、action 注册表、keymap 与键盘分发、上下文键、i18n 和项目 store。                                    |
+| `workbench/`       | 外壳：标题栏、工具窗口条、编辑区、状态栏、浮层、通知，以及 `contributions.ts`——扩展点和跨功能服务。                                                                   |
+| `ui/`              | 设计系统基础组件（`Button`、`Dialog`、`Menu`、`Popup`、`Tree`、`List`、`Select`、`Tooltip`、`T` 等）和 `icons.tsx`。                                                  |
+| `editor/`          | `core`（创建 EditorView、与后端同步文档、标签页和分屏）、`api.ts`（其他代码扩展编辑器时遵循的契约）、`lsp`（基于语言服务器的编辑器功能）、`navigation`、`structure`。 |
+| `features/<name>/` | 每个目录一个功能（`search`、`vcs`、`run`、`terminal`、`settings` 等），导出 `activate()`。                                                                            |
+| `bindings.ts`      | 生成的 IPC 绑定，禁止手改。                                                                                                                                           |
 
 ## 功能与 `activate()`
 

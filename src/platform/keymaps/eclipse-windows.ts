@@ -12,7 +12,6 @@ export const eclipseWindows: Record<string, string[]> = {
   // $Undo / $Redo stay unbound as in the parent keymap: the focused editor or view handles them.
   "code.autoIndentLines": ["Ctrl+I"],
   "navigate.back": ["Alt+Left", "Button4"],
-  "refactor.changeSignature": ["Shift+Alt+C"],
   "vcs.commit": [],
   // Eclipse gives ⌃⇧Space to Parameter Info / Quick Documentation.
   "code.smartTypeCompletion": [],
@@ -53,7 +52,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "code.expandToLevel3": [],
   "code.expandToLevel4": [],
   "code.expandToLevel5": [],
-  "refactor.extractMethod": ["Shift+Alt+M"],
   "navigate.fileStructure": ["Ctrl+F3", "Ctrl+O"],
   // Ctrl+F5 steps into, Ctrl+Y redoes: no data editor defaults on them.
   "find.inFile": [],
@@ -83,14 +81,10 @@ export const eclipseWindows: Record<string, string[]> = {
   "navigate.superMethod": [],
   "navigate.typeDeclaration": [],
   "find.highlightUsages": ["Shift+Alt+O", "Shift+Ctrl+F7"],
-  "code.implementMethods": ["Shift+Alt+P"],
-  "refactor.inline": ["Shift+Alt+I"],
-  "refactor.extractVariable": ["Shift+Alt+L", "Ctrl+Alt+V"],
   "navigate.lastEditLocation": ["Ctrl+Q"],
   "toolwindow.jumpToLast": [],
   "navigate.nextMethod": ["Shift+Ctrl+Down"],
   "navigate.previousMethod": ["Shift+Ctrl+Up"],
-  "refactor.move": ["Shift+Alt+V"],
   "project.move": ["Shift+Alt+V"],
   "code.moveStatementDown": ["Alt+Down"],
   "code.moveStatementUp": ["Alt+Up"],
@@ -104,7 +98,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "editor.nextTab": ["Ctrl+F6", "Ctrl+Alt+Left", "Ctrl+PageDown"],
   "code.optimizeImports": ["Ctrl+Alt+O", "Shift+Ctrl+O"],
   "project.optimizeImports": ["Ctrl+Alt+O", "Shift+Ctrl+O"],
-  "code.overrideMethods": [],
   "code.parameterInfo": [],
   "code.expressionTypeInfo": [],
   "navigate.prevOccurrence": [],

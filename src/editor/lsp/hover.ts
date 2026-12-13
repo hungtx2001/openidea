@@ -321,18 +321,10 @@ function offerQuickFix(view: EditorView, before: HTMLElement, from: number, to: 
 /**
  * Whether the plain hover (problems + quick documentation) stays out: while
  * ⌘/Ctrl is held the ⌘-hover link and its brief info (`navigation.ts`) own the
- * pointer, as in IDEA. Inlay hints and folded code have their own tooltips.
+ * pointer, as in IDEA. Folded code has its own tooltip.
  */
 export function hoverYields(): boolean {
-  return navigationModifierHeld() || !!pointerTarget()?.closest?.(".cm-lsp-inlay, .cm-foldPlaceholder");
-}
-
-/** The editor's standard hover card: selectable content in a themed popup. */
-export function hoverCard(children: HTMLElement[]): HTMLElement {
-  const dom = document.createElement("div");
-  dom.className = `cm-lsp-hover ${selectableText}`;
-  for (const child of children) dom.appendChild(child);
-  return dom;
+  return navigationModifierHeld() || !!pointerTarget()?.closest?.(".cm-foldPlaceholder");
 }
 
 /** Problems always; quick documentation per Settings › Editor › Code Editing. */

@@ -846,7 +846,7 @@ describe("Open Settings in a separate window (#3797)", () => {
   // Action, its argument, the page it shows, Settings for New Projects.
   const actions: Array<[string, string | undefined, string | null, boolean]> = [
     ["file.settings", undefined, null, false],
-    ["file.settings", "editor.inlayHints", "editor.inlayHints", false],
+    ["file.settings", "editor.general.appearance", "editor.general.appearance", false],
     ["settings.keymap", undefined, "keymap", false],
     ["settings.appearance", undefined, "appearance", false],
     ["file.newProjectsSettings", undefined, "languages.java", true],

@@ -605,8 +605,8 @@ export function backendFoldingChanged(update: ViewUpdate): boolean {
 
 /**
  * The folded chip is an in-flow widget drawn at the fold start, which for header-line folds is
- * the same position as the zero-width anchors of the line-end annotations (`codeLens.ts`, inline
- * blame, plugin messages). Their absolutely positioned boxes park a fixed offset past those
+ * the same position as the zero-width anchors of the line-end annotations (inline blame, plugin
+ * messages). Their absolutely positioned boxes park a fixed offset past those
  * anchors, so a chip drawn after them paints under (over) the hint. Each consumer measures the
  * chip and steps past it, but only when the chip follows its anchor in the DOM — a chip earlier
  * in the line (mid-line import folds) already sits before the anchor and cannot overlap.

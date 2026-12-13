@@ -25,11 +25,9 @@ describe("IDEA keymap parity", () => {
     ["code.quickDocumentation", ["F1", "Ctrl+J"], ["Ctrl+Q"]],
     // Git.Branches: the macOS keymaps remove ⇧⌘` (it cycles windows there).
     ["vcs.branches", [], ["Ctrl+Shift+`"]],
-    // Git.CreateNewBranch shares Inline's shortcut.
     ["vcs.newBranch", ["Meta+Alt+N"], ["Ctrl+Alt+N"]],
     // ChangesView.AddUnversioned; on Windows the diff viewer's Apply Right Side wins while a diff is focused.
     ["vcs.addToVcs", ["Meta+Alt+A"], ["Ctrl+Alt+A"]],
-    ["refactor.inline", ["Meta+Alt+N"], ["Ctrl+Alt+N"]],
     ["code.quickDefinition", ["Alt+Space", "Meta+Y"], ["Ctrl+Shift+I"]],
     ["editor.copyPathReference", ["Meta+Shift+C"], ["Ctrl+Shift+C"]],
     ["project.open", ["F4", "Meta+Down"], ["F4"]],
@@ -210,8 +208,6 @@ describe("IDEA keymap parity", () => {
     order(km, "find.inFile", "vcs.log.goToRef");
     order(km, "find.next", "vcs.log.focusTextFilter");
     order(km, "editor.scrollToCenter", "vcs.log.focusTextFilter");
-    // Inline (text editor only) wins over New Branch.
-    order(km, "vcs.newBranch", "refactor.inline");
     order(km, "vcs.addToVcs", "diff.applyRightSide");
     order(km, "code.reformat", "vcs.reformatCommitMessage");
   });

@@ -92,23 +92,6 @@ async fn completion_answer(
     result
 }
 
-/// Inline (ghost text) suggestions at `pos`; `automatic` when triggered by typing.
-#[command(trust = trusted)]
-pub async fn lsp_inline_completion(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    automatic: bool,
-) -> IdeResult<Vec<InlineCompletionItem>> {
-    let lsp = host.project(window)?.lsp.clone();
-    let cancel = host.begin_request(request);
-    let result = lsp.inline_completion(doc, pos, automatic, cancel).await;
-    host.end_request(request);
-    result
-}
-
 #[command(trust = trusted)]
 pub async fn lsp_resolve_completion(
     host: &Host,
@@ -138,19 +121,6 @@ pub async fn lsp_hover(
 pub async fn lsp_signature_help(host: &Host, window: &str, doc: DocId, pos: Pos) -> IdeResult<Option<SignatureHelp>> {
     let target = position_document(host, window, doc, pos).await?;
     host.project(window)?.lsp.signature_help(target, pos).await
-}
-
-/// The XML documentation comment stub for the `///` typed just before `pos` (Roslyn).
-#[command(trust = trusted)]
-pub async fn lsp_doc_comment_stub(
-    host: &Host,
-    window: &str,
-    doc: DocId,
-    pos: Pos,
-    tab_size: u32,
-    insert_spaces: bool,
-) -> IdeResult<Option<TextEdit>> {
-    host.project(window)?.lsp.doc_comment_stub(doc, pos, tab_size, insert_spaces).await
 }
 
 /// The Flutter Property Editor's arguments of the call at `pos`.
@@ -1317,110 +1287,6 @@ pub async fn lsp_hierarchy_refactor(
     .await
 }
 
-/// What can move at `pos` and where it can go (java-analyzer's `moveInfo`).
-#[command(trust = trusted)]
-pub async fn lsp_move_info(host: &Host, window: &str, request: RequestId, doc: DocId, pos: Pos) -> IdeResult<MoveInfo> {
-    let project = host.project(window)?;
-    let cancel = host.begin_request(request);
-    let result = project.lsp.java_move_info(doc, pos, cancel).await;
-    host.end_request(request);
-    result
-}
-
-/// Checks the chosen move of `kind` and computes its edit (java-analyzer's `move`).
-#[command(trust = trusted)]
-pub async fn lsp_move_edit(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    kind: MoveKind,
-    destination: MoveChoice,
-) -> IdeResult<ServerRefactored> {
-    let project = host.project(window)?;
-    let documents = project.documents.clone();
-    let version = blocking(move || documents.version(doc)).await?;
-    let cancel = host.begin_request(request);
-    let result = project.lsp.java_move_refactor(doc, pos, kind, destination, cancel).await;
-    host.end_request(request);
-    let mut refactored = result?;
-    blocking(move || {
-        if project.documents.version(doc)? != version {
-            return Err(ide_core::IdeError::new(
-                ide_core::error::ErrorKind::OutOfSync,
-                "document changed while computing the refactoring; request it again",
-            ));
-        }
-        if let Some(edit) = &mut refactored.edit {
-            project.documents.prepare_workspace_edit(edit)?;
-        }
-        Ok(refactored)
-    })
-    .await
-}
-
-#[command(trust = trusted)]
-pub async fn lsp_signature_info(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-) -> IdeResult<MethodSignature> {
-    // The signature of the method at `pos`, for Change Signature.
-    let project = host.project(window)?;
-    let python = project.documents.language(doc)?.as_str() == "python";
-    let cancel = host.begin_request(request);
-    let result = if python {
-        crate::python_signature::signature_info(host, window, doc, pos, cancel).await
-    } else {
-        project.lsp.change_signature_info(doc, pos, cancel).await
-    };
-    host.end_request(request);
-    result
-}
-
-#[allow(clippy::too_many_arguments)]
-#[command(trust = trusted)]
-pub async fn lsp_change_signature(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    signature: MethodSignature,
-    delegate: bool,
-    confirmation: Option<String>,
-) -> IdeResult<ServerRefactored> {
-    // Checks changing the method at `pos` to `signature` and computes the edit without applying it.
-    let project = host.project(window)?;
-    let documents = project.documents.clone();
-    let version = blocking(move || documents.version(doc)).await?;
-    let python = project.documents.language(doc)?.as_str() == "python";
-    let cancel = host.begin_request(request);
-    let result = if python {
-        crate::python_signature::change_signature(host, window, doc, pos, signature, confirmation, cancel).await
-    } else {
-        project.lsp.change_signature(doc, pos, signature, delegate, confirmation, cancel).await
-    };
-    host.end_request(request);
-    let mut changed = result?;
-    blocking(move || {
-        if project.documents.version(doc)? != version {
-            return Err(ide_core::IdeError::new(
-                ide_core::error::ErrorKind::OutOfSync,
-                "document changed while computing the refactoring; request it again",
-            ));
-        }
-        if let Some(edit) = &mut changed.edit {
-            project.documents.prepare_workspace_edit(edit)?;
-        }
-        Ok(changed)
-    })
-    .await
-}
-
 fn json_argument(args: &str) -> IdeResult<serde_json::Value> {
     serde_json::from_str(args).map_err(|e| IdeError::invalid(format!("invalid refactoring arguments: {e}")))
 }
@@ -1440,15 +1306,9 @@ pub async fn lsp_java_move_destinations(
 ) -> IdeResult<Vec<String>> {
     // Where a Java Move code action of `kind` can go; `args` (JSON) carries the code action's own
     // arguments back unchanged, and each destination comes back as JSON.
-    // For Python (`python_move`), the movable names of the module.
     let args = json_argument(&args)?;
     let project = host.project(window)?;
     let cancel = host.begin_request(request);
-    if project.documents.language(doc)?.as_str() == "python" {
-        let found = crate::python_move::symbols(host, window, doc, args, cancel).await;
-        host.end_request(request);
-        return found.map(json_strings);
-    }
     let result = project.lsp.java_move_destinations(doc, kind, args, cancel).await;
     host.end_request(request);
     result.map(json_strings)
@@ -1485,11 +1345,7 @@ pub async fn lsp_java_move(
     let args = json_argument(&args)?;
     let project = host.project(window)?;
     let cancel = host.begin_request(request);
-    let result = if project.documents.language(doc)?.as_str() == "python" {
-        crate::python_move::move_symbols(host, window, doc, args, confirmation, cancel).await
-    } else {
-        project.lsp.java_move(doc, kind, args, confirmation, cancel).await
-    };
+    let result = project.lsp.java_move(doc, kind, args, confirmation, cancel).await;
     host.end_request(request);
     let mut moved = result?;
     blocking(move || {
@@ -1693,11 +1549,6 @@ pub async fn lsp_snapshot_completion(
     result
 }
 
-#[command(trust = trusted)]
-pub async fn lsp_inlay_hints(host: &Host, window: &str, doc: DocId, range: Range) -> IdeResult<Vec<InlayHint>> {
-    host.project(window)?.lsp.inlay_hints(doc, range).await
-}
-
 /// Puts the working copy back on `path`'s servers when a revision pane goes away, so the pane's session never outlives it (a file nobody else has open closes with the pane and needs no restore).
 #[command(trust = trusted)]
 pub fn lsp_restore_revision(host: &Host, window: &str, path: String) -> IdeResult<bool> {
@@ -1713,11 +1564,6 @@ pub async fn lsp_semantic_tokens(host: &Host, window: &str, doc: DocId) -> IdeRe
         return Ok(None);
     }
     host.project(window)?.lsp.semantic_tokens(doc).await
-}
-
-#[command(trust = trusted)]
-pub async fn lsp_code_lens(host: &Host, window: &str, doc: DocId) -> IdeResult<Vec<CodeLens>> {
-    host.project(window)?.lsp.code_lens(doc).await
 }
 
 /// Links in a document (`href`s, Markdown links, `#include`s…) from its language servers.
@@ -2170,16 +2016,13 @@ ide_command::domain!(
     lsp_apply_code_action,
     lsp_call_hierarchy,
     lsp_can_download_sources,
-    lsp_change_signature,
     lsp_code_action_query,
     lsp_code_actions,
-    lsp_code_lens,
     lsp_color_presentations,
     lsp_completion,
     lsp_document_colors,
     lsp_document_highlights,
     lsp_edit_argument,
-    lsp_doc_comment_stub,
     lsp_editable_arguments,
     lsp_document_links,
     lsp_execute_code_action,
@@ -2198,8 +2041,6 @@ ide_command::domain!(
     lsp_gotos,
     lsp_hierarchy_members,
     lsp_hierarchy_refactor,
-    lsp_move_info,
-    lsp_move_edit,
     lsp_hover,
     lsp_implementation_locations,
     lsp_file_references,
@@ -2211,8 +2052,6 @@ ide_command::domain!(
     lsp_open_typescript_file,
     lsp_move_to_file_targets,
     lsp_implementations,
-    lsp_inlay_hints,
-    lsp_inline_completion,
     lsp_java_move,
     lsp_java_move_destinations,
     lsp_java_source_types,
@@ -2235,7 +2074,6 @@ ide_command::domain!(
     lsp_servers,
     lsp_document_servers,
     lsp_signature_help,
-    lsp_signature_info,
     lsp_type_hierarchy,
     lsp_virtual_document,
     lsp_workspace_symbols,

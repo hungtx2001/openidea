@@ -53,7 +53,6 @@ export const DARCULA_ATTRIBUTES: Readonly<Record<string, TextAttributesOverride>
   error: { effectColor: "#bc3f3c", effect: "wave" },
   folded: { foreground: "#8c8c8c", background: "#3a3a3a" },
   identifierUnderCaret: { background: "#344134" },
-  inlay: { foreground: "#787878", background: "#3b3b3b" },
   matchedBrace: { background: "#3b514d" },
   unused: { foreground: "#72737a" },
   searchResult: { background: "#155221" },

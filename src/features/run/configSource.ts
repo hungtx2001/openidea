@@ -5,8 +5,6 @@
 import { call, commands, type RunConfig } from "@/platform/ipc";
 import { isJvmApplication, parseJavaArgs } from "@/platform/javaLaunch";
 import { useProject } from "@/platform/project";
-import { tx } from "@/platform/i18n";
-import { editorService, notifications } from "@/workbench/contributions";
 import { joinPath } from "./links";
 import { formParams, typeFor } from "./types";
 
@@ -171,17 +169,4 @@ export async function configSource(config: RunConfig): Promise<ConfigSource | nu
     default:
       return null;
   }
-}
-
-export async function jumpToConfigSource(config: RunConfig): Promise<void> {
-  const source = await configSource(config);
-  if (!source) {
-    notifications().notify({
-      group: "run",
-      level: "info",
-      title: tx`Cannot find the source of ${config.name}`,
-    });
-    return;
-  }
-  await editorService().openFile(source.path, { selection: { line: source.line, col: 0 }, focus: true });
 }

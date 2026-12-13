@@ -8,7 +8,7 @@ import { editorPrefs } from "@/platform/editorSettings";
 import { PRESET_TITLES, useKeymap } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { showContextMenu, useContextMenuStore, type MenuItem } from "@/ui";
-import { themeChoices, type ThemeChoiceId } from "@/platform/themes";
+import { BUILTIN_THEMES, type ThemeChoiceId } from "@/platform/themes";
 import { currentThemeChoice, previewTheme, setTheme } from "./theme";
 
 async function setGlobal(key: string, value: unknown, what: string) {
@@ -62,7 +62,7 @@ export function themePreview(): ThemePreview {
 
 /** The built-in themes (as IDEA's Theme list). */
 export function themeItems(themeId: string = currentThemeChoice(), preview?: ThemePreview): MenuItem[] {
-  return themeChoices.map<MenuItem>((c) => ({
+  return BUILTIN_THEMES.map<MenuItem>((c) => ({
     id: `theme.${c.id}`,
     label: c.label,
     checked: c.id === themeId,

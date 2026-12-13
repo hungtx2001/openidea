@@ -123,7 +123,7 @@ describe("Python library imports", () => {
     expect(withoutSuperseded(found, [ignore, action('Import "OrderedDict" from "collections"')])).toEqual([]);
     // Another name's import, a refactoring or a disabled action does not count.
     expect(withoutSuperseded(found, [action('Import "Counter" from "collections"')])).toHaveLength(1);
-    expect(withoutSuperseded(found, [action("Import OrderedDict", "refactor.extract")])).toHaveLength(1);
+    expect(withoutSuperseded(found, [action("Import OrderedDict", "quickassist")])).toHaveLength(1);
     expect(withoutSuperseded(found, [{ ...action("Import OrderedDict"), disabledReason: "no" }])).toHaveLength(1);
   });
 });

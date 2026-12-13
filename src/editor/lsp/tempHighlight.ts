@@ -52,10 +52,6 @@ export function clearTemporaryHighlight(view: EditorView): void {
   if (current?.length) view.dispatch({ effects: setTemporary.of([]) });
 }
 
-export function temporaryHighlights(view: EditorView): readonly HighlightRange[] {
-  return view.state.field(temporaryField, false) ?? [];
-}
-
 export function temporaryHighlightExtension(): Extension {
   return [temporaryField];
 }

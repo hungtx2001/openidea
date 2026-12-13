@@ -3,7 +3,7 @@ title: "JavaScript 与 TypeScript"
 description: "JavaScript、TypeScript、Vue、Svelte、Astro 和 Angular 的语言服务器、Node.js 识别、npm 脚本、测试与框架支持。"
 ---
 
-OpenIDEA 打开 JavaScript（`.js`、`.mjs`、`.cjs`、`.jsx`）和 TypeScript（`.ts`、`.mts`、`.cts`、`.tsx`）文件即可获得语法高亮和代码结构，无需任何配置；补全、跳转、重构和诊断由 TypeScript 语言服务器提供。Vue、Svelte、Astro 和 Angular 项目还会额外启动各自框架的语言服务器。所有语言的支持情况见[支持矩阵](/zh/languages/index)。
+OpenIDEA 打开 JavaScript（`.js`、`.mjs`、`.cjs`、`.jsx`）和 TypeScript（`.ts`、`.mts`、`.cts`、`.tsx`）文件即可获得语法高亮和代码结构，无需任何配置；补全、跳转、重命名和诊断由 TypeScript 语言服务器提供。Vue、Svelte、Astro 和 Angular 项目还会额外启动各自框架的语言服务器。所有语言的支持情况见[支持矩阵](/zh/languages/index)。
 
 ## 语言服务器
 
@@ -25,8 +25,6 @@ TypeScript 服务器以 `tsconfig.json`、`jsconfig.json` 或 `package.json` 所
 `vite.config.*`（`resolve.alias`）、`rollup.config.*`（`@rollup/plugin-alias` 的 `entries`）和 `esbuild.config.*`（`alias`）中的路径别名会加入 tsserver 的 `paths`；monorepo 里每个包（`apps/web` 等）只用它自己目录下配置的别名，`@/components/Button` 这类 import 可以解析、跳转和补全。配置文件不会被执行，只静态读取：支持对象和 `[{ find, replacement }]` 两种写法，目标可以是字符串、`path.resolve(__dirname, …)` 或 `fileURLToPath(new URL(…, import.meta.url))`；用其他方式计算的别名会被跳过。`tsconfig.json` / `jsconfig.json` 中的 `paths` 优先。别名在语言服务器启动时读取。
 
 有两处行为与服务器默认值不同：重命名符号时不会生成 `import { a as b }` 这样的别名；移动文件时服务器不会自行改写 import，而是由 IDE 先给出需要更新的 import，以预览形式展示，并可撤销。
-
-嵌入提示会显示字面量实参的参数名、推断出的变量类型和枚举成员的值；可以在 **设置 › 编辑器 › 嵌入提示** 中按类型关闭。
 
 ### 整个项目的类型错误
 
@@ -86,7 +84,7 @@ Vue、Astro 和 Angular 服务器也会使用这里选择的版本。TypeScript 
 
 ### 代码样式
 
-**设置 › 编辑器 › 代码样式 › JavaScript** 和 **TypeScript** 有 **空格**（逗号后、运算符两侧、花括号内等）和 **标点**（分号：保持原样、使用或不使用；引号：与文件一致、单引号或双引号）两个标签页。它们和其他代码样式设置一起按项目保存，并发送给 TypeScript 服务器：服务器将其用于 **重新格式化代码**，以及它添加的代码，包括快速修复、自动导入、重构和 **优化导入**。JSX 文件跟随 JavaScript，TSX 文件跟随 TypeScript。启用 EditorConfig 支持时，项目 `.editorconfig` 中设置的 `quote_type` 或 IntelliJ 属性 `ij_typescript_use_semicolon_after_statement`、`ij_typescript_use_double_quotes`、`ij_typescript_space_after_comma`、`ij_typescript_spaces_within_object_literal_braces` 等（JavaScript 用 `ij_javascript_*`）优先。tsserver 没有尾随逗号选项，尾随逗号保持原样。
+**设置 › 编辑器 › 代码样式 › JavaScript** 和 **TypeScript** 有 **空格**（逗号后、运算符两侧、花括号内等）和 **标点**（分号：保持原样、使用或不使用；引号：与文件一致、单引号或双引号）两个标签页。它们和其他代码样式设置一起按项目保存，并发送给 TypeScript 服务器：服务器将其用于 **重新格式化代码**，以及它添加的代码，包括快速修复和 **优化导入**。JSX 文件跟随 JavaScript，TSX 文件跟随 TypeScript。启用 EditorConfig 支持时，项目 `.editorconfig` 中设置的 `quote_type` 或 IntelliJ 属性 `ij_typescript_use_semicolon_after_statement`、`ij_typescript_use_double_quotes`、`ij_typescript_space_after_comma`、`ij_typescript_spaces_within_object_literal_braces` 等（JavaScript 用 `ij_javascript_*`）优先。tsserver 没有尾随逗号选项，尾随逗号保持原样。
 
 **导入** 标签页决定 TypeScript 服务器添加导入（自动导入、快速修复、移动文件）时的写法：**导入路径**（最短、相对路径、通过 `paths` / `baseUrl` 的非相对路径，或项目内使用相对路径）、**导入路径结尾**（自动、`./components`、`./components/index` 或 `./components/index.js`）、**不从以下位置自动导入**（glob，例如用 `**/index.ts` 排除 barrel 文件）和 **不自动导入匹配以下表达式的路径**（匹配导入路径的正则表达式，例如 `^node:`）。和其他标签页一样，它们按项目保存，JavaScript 和 TypeScript 分开设置，修改后无需重启服务器即可生效。
 
@@ -121,7 +119,7 @@ Cypress 运行时使用 Cypress 内置的 `teamcity` 报告器（配置里指定
 
 ## 框架支持
 
-- **React**：JSX 和 TSX 有各自的高亮模式，并获得完整的 TypeScript 服务器支持。输入 `>` 会自动闭合标签，修改开始或结束标签名会同步修改另一端，补全属性名或在属性名后输入 `=` 会按属性类型插入 `""`（字符串）或 `{}`（其他类型）。在元素的子内容中或 `return` / `=>` 之后，`⇥` / `Tab` 会展开 Emmet 缩写：`.card` 会变成 `<div className="card"></div>`。
+- **React**：JSX 和 TSX 有各自的高亮模式，并获得完整的 TypeScript 服务器支持。输入 `>` 会自动闭合标签，修改开始或结束标签名会同步修改另一端。在元素的子内容中或 `return` / `=>` 之后，`⇥` / `Tab` 会展开 Emmet 缩写：`.card` 会变成 `<div className="card"></div>`。
 - **Vue**：`.vue` 文件按块高亮，由 Vue Language Server 以 hybrid 模式提供支持。没有 `tsconfig.json` 的 Vue CLI 项目会读取 webpack 的 `resolve.alias`（如 `@/`），让 import 能正确解析。Prettier 可格式化 `.vue` 文件，模板中可用 Emmet。
 - **Svelte**：使用 Svelte Language Server；高亮沿用 HTML 模式（script 按 TypeScript、style 按 CSS），标记部分可用 Emmet。
 - **Astro**：使用 Astro Language Server，有专门的高亮模式。它需要 Node.js，找不到时请在 **设置 › 语言和框架 › JavaScript 运行时** 中选择。

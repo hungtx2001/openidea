@@ -345,7 +345,7 @@ describe("project view context menu", () => {
       "File Color",
     ]);
     expect(sub(items, "Mark File as")).toEqual(["Excluded"]);
-    expect(sub(items, "Refactor")).toEqual(["Rename…", "Move File…", "Copy File…", "-", "Safe Delete…"]);
+    expect(sub(items, "Refactor")).toEqual(["Rename…", "Move File…", "Copy File…"]);
     expect(sub(items, "File Color")).toEqual([
       "Blue",
       "Green",

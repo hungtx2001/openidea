@@ -148,17 +148,6 @@ export class AnsiStream {
   }
 }
 
-/** Appends `spans` to `into`, merging a span into the previous one of the same style. */
-export function appendSpans(into: Span[], spans: readonly Span[]): Span[] {
-  const out = into.slice();
-  for (const span of spans) {
-    const prev = out[out.length - 1];
-    if (prev && sameStyle(prev, span)) out[out.length - 1] = { ...prev, text: prev.text + span.text };
-    else out.push(span);
-  }
-  return out;
-}
-
 /** `text` without its escape sequences: for places that show process output as plain text. */
 export function stripAnsi(text: string): string {
   // `clean` keeps a cut-off sequence at the end for the next chunk; there is none, so it is dropped.

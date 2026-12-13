@@ -3,15 +3,12 @@ import { EditorView } from "@codemirror/view";
 import { executeAction } from "@/platform/actions";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { registerLspActions } from "./actions";
-import { registerInlineCompletionActions } from "./inlineCompletion";
 import { editorController, useEditorStatus, useTabs } from "@/editor/core/controller";
 import { initialTabsState } from "@/editor/core/model/tabs";
 
-const { formatDocument, showIntentions, refactorThis, requestInline, showHint } = vi.hoisted(() => ({
+const { formatDocument, showIntentions, showHint } = vi.hoisted(() => ({
   formatDocument: vi.fn(),
   showIntentions: vi.fn(),
-  refactorThis: vi.fn(),
-  requestInline: vi.fn(),
   showHint: vi.fn(),
 }));
 vi.mock("./format", async (original) => ({
@@ -22,14 +19,6 @@ vi.mock("./intentions", async (original) => ({
   ...(await original<typeof import("./intentions")>()),
   showIntentions,
 }));
-vi.mock("@/editor/refactor", async (original) => ({
-  ...(await original<typeof import("@/editor/refactor")>()),
-  refactorThis,
-}));
-vi.mock("./inlineCompletion", async (original) => ({
-  ...(await original<typeof import("./inlineCompletion")>()),
-  requestInline,
-}));
 vi.mock("./hint", async (original) => ({
   ...(await original<typeof import("./hint")>()),
   showHint,
@@ -39,11 +28,7 @@ const ctrl = editorController();
 let dispose: () => void;
 beforeAll(() => {
   const lsp = registerLspActions();
-  const inline = registerInlineCompletionActions();
-  dispose = () => {
-    inline();
-    lsp();
-  };
+  dispose = () => lsp();
   ctrl.start();
 });
 afterAll(() => {

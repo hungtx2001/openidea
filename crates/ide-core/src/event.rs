@@ -166,7 +166,7 @@ pub enum IdeEvent {
         server: ServerId,
     },
     /// A language server asked clients to re-request one kind of data for its
-    /// open documents (`workspace/inlayHint/refresh`, …), e.g. after indexing.
+    /// open documents (`workspace/semanticTokens/refresh`, …), e.g. after indexing.
     LspRefresh {
         server: ServerId,
         kind: LspRefreshKind,
@@ -260,9 +260,7 @@ pub enum ServerStatus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum LspRefreshKind {
-    InlayHints,
     SemanticTokens,
-    CodeLens,
     /// An import or classpath update may have changed inheritance search results.
     Inheritance,
     /// The Dart server published a document's Flutter outline.

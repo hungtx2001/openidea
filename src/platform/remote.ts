@@ -19,11 +19,6 @@ export function isRemoteWindow(): boolean {
   return false;
 }
 
-/** Whether `path` is the project folder of this window's remote session (never). */
-export function isRemoteRoot(_path: string): boolean {
-  return false;
-}
-
 /** The OS this window's commands run on. */
 export function hostOs(): string {
   return usePlatform.getState().os;

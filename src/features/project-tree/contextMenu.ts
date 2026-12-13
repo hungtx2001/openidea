@@ -4,7 +4,7 @@ import { getAction } from "@/platform/actions";
 import type { PathKind } from "@/platform/copyPath";
 import { getContext } from "@/platform/context";
 import { canOpenWithSystemApp, canRevealInFileManager, fileManagerName } from "@/platform/fileManager";
-import { formatBinding, hostBinding, isMacHost, shortcutLabel } from "@/platform/keymap";
+import { formatBinding, hostBinding, shortcutLabel } from "@/platform/keymap";
 import { projectFolder, relativePath, useProject } from "@/platform/project";
 import { useBuildPresentation } from "@/platform/projectPresentation";
 import { currentDetectedRoots, currentRoots } from "@/platform/projectRoots";
@@ -326,13 +326,6 @@ export function contextMenuItems(
         label: nonRoot.length === 1 ? (nonRoot[0]!.dir ? "Copy Directory…" : "Copy File…") : "Copy…",
         shortcut: keyLabel("project.copyElement"),
         run: () => openCopyDialog(nonRoot),
-      },
-      nonRoot.length > 0 && { kind: "separator" },
-      nonRoot.length > 0 && {
-        id: "safeDelete",
-        label: "Safe Delete…",
-        shortcut: formatBinding(isMacHost() ? "Meta+Backspace" : "Delete"),
-        run: () => void deleteSelection(nodes),
       },
     ]),
     {

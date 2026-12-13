@@ -787,43 +787,6 @@ export async function revealRange(
   });
 }
 
-// --- code lenses -----------------------------------------------------------------
-
-/**
- * A code lens: a small clickable hint line rendered above a declaration, like
- * IDEA's "3 usages" / "Run test" inlays. Several providers may contribute
- * lenses for the same line; editor/core renders them in one row ordered by
- * `order`. Positions are document offsets of the state the facet value was
- * computed for (any offset on the target line).
- *
- *   const lenses = StateField.define<CodeLens[]>({ … map through changes … });
- *   registerEditorContribution({ id: "run.lens", extensions: () => [
- *     lenses, codeLenses.from(lenses) ] });
- */
-export interface CodeLens {
-  pos: number;
-  title: string;
-  tooltip?: string;
-  /** Icon name from `ui/icons`. */
-  icon?: string;
-  /** Click handler; lenses without one render as plain text. */
-  run?: (view: EditorView, event: MouseEvent) => void;
-  /** Lower first within a line. Default 100. */
-  order?: number;
-  /** The Code Vision setting that places it ("usages", "author"); a lens without one goes above the line. */
-  kind?: string;
-  /**
-   * Holds the row for a lens still on its way, drawn invisibly at its height (IDEA's Code Vision
-   * placeholders), so the code below does not move down when the lens arrives. A line with any
-   * other lens above it draws that one instead.
-   */
-  placeholder?: boolean;
-}
-
-export const codeLenses = Facet.define<readonly CodeLens[], readonly CodeLens[]>({
-  combine: (values) => (values.length === 1 ? values[0]! : values.flat()),
-});
-
 // --- open editors -------------------------------------------------------------------
 
 let openPathsProvider: (() => string[]) | null = null;

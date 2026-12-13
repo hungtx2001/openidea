@@ -6,7 +6,7 @@ import { useState } from "react";
 import { create } from "zustand";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { loadSettings } from "@/platform/project";
-import { Checkbox, Dialog, Input } from "@/ui";
+import { Dialog, Input } from "@/ui";
 import { confirmChecked } from "@/workbench/messages";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
@@ -16,16 +16,7 @@ interface Pending {
   resolve: (value: string | null) => void;
 }
 
-interface PendingSecret {
-  message: string;
-  save: boolean;
-  resolve: (value: { secret: string; save: boolean } | null) => void;
-}
-
-const useRunDialog = create<{ pending: Pending | null; secret: PendingSecret | null }>(() => ({
-  pending: null,
-  secret: null,
-}));
+const useRunDialog = create<{ pending: Pending | null }>(() => ({ pending: null }));
 
 /**
  * IDEA's "Process 'x' Is Running" dialog, shown when Run starts a configuration
@@ -59,52 +50,8 @@ export function promptValue(title: string): Promise<string | null> {
   return new Promise((resolve) => useRunDialog.setState({ pending: { title, resolve } }));
 }
 
-/** Asks for the SSH password or key passphrase of a run target (`message`: the backend's error); null when cancelled. */
-export function promptSecret(message: string, save: boolean): Promise<{ secret: string; save: boolean } | null> {
-  return new Promise((resolve) => useRunDialog.setState({ secret: { message, save, resolve } }));
-}
-
 function close() {
   useRunDialog.setState({ pending: null });
-}
-
-function SecretDialog({ message, save: initialSave, resolve }: PendingSecret) {
-  const [secret, setSecret] = useState("");
-  const [save, setSave] = useState(initialSave);
-  const done = (v: { secret: string; save: boolean } | null) => {
-    useRunDialog.setState({ secret: null });
-    resolve(v);
-  };
-  return (
-    <Dialog
-      open
-      title="SSH Authentication"
-      onClose={() => done(null)}
-      width={420}
-      footerStart={<Checkbox checked={save} onChange={setSave} label="Save" />}
-      buttons={[
-        { label: "Connect", role: "default", disabled: !secret, onClick: () => done({ secret, save }) },
-        { label: "Cancel", role: "cancel" },
-      ]}
-    >
-      <div className={styles.dialogBody}>
-        <span>{message}</span>
-        <Input
-          autoFocus
-          type="password"
-          aria-label="Password or passphrase"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && secret) {
-              e.preventDefault();
-              done({ secret, save });
-            }
-          }}
-        />
-      </div>
-    </Dialog>
-  );
 }
 
 function PromptDialog({ title, resolve }: { title: string; resolve: (v: string | null) => void }) {
@@ -133,11 +80,5 @@ function PromptDialog({ title, resolve }: { title: string; resolve: (v: string |
 
 export function RunDialogsOverlay() {
   const pending = useRunDialog((s) => s.pending);
-  const secret = useRunDialog((s) => s.secret);
-  return (
-    <>
-      {pending && <PromptDialog title={pending.title} resolve={pending.resolve} />}
-      {secret && <SecretDialog {...secret} />}
-    </>
-  );
+  return pending ? <PromptDialog title={pending.title} resolve={pending.resolve} /> : null;
 }

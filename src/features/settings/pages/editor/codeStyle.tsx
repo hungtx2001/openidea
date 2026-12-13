@@ -13,7 +13,7 @@ import { commands, isTauri, type LanguageInfo_Serialize as LanguageInfo } from "
 import { choosePath } from "@/platform/choosePath";
 import { ENCODING_CHOICES, lineCommentDefaults, type LanguageCodeStyle } from "@/platform/editorSettings";
 import { NATIVE_TO_ASCII_ACTION } from "../../nativeToAscii";
-import { FormGroup, GlobListEditor, NumberInput, Row, Select, Toggle } from "../../components/Form";
+import { FormGroup, NumberInput, Row, Select, Toggle } from "../../components/Form";
 import { useSetting } from "../../components/context";
 import type { PageSpec } from "../spec";
 import {
@@ -403,30 +403,6 @@ function LanguageStyle({ lang }: { lang: LanguageInfo }) {
                 options={IMPORT_ENDINGS}
                 onChange={(importModuleSpecifierEnding) => set({ importModuleSpecifierEnding })}
                 aria-label="Import path ending"
-              />
-            </Row>
-            <Row label="Do not auto-import from" stacked hint="Files matching these globs, e.g. **/index.ts.">
-              <GlobListEditor
-                value={own.autoImportFileExcludePatterns ?? []}
-                onChange={(autoImportFileExcludePatterns) => set({ autoImportFileExcludePatterns })}
-                placeholder="**/index.ts"
-                aria-label="Do not auto-import from"
-                fullWidth
-              />
-            </Row>
-            <Row
-              label="Do not auto-import specifiers matching"
-              stacked
-              hint="Regular expressions for the import path, e.g. ^node: or /index$."
-            >
-              <GlobListEditor
-                value={own.autoImportSpecifierExcludeRegexes ?? []}
-                onChange={(autoImportSpecifierExcludeRegexes) => set({ autoImportSpecifierExcludeRegexes })}
-                placeholder="/index$"
-                emptyText="No expressions"
-                itemLabel="Expression"
-                aria-label="Do not auto-import specifiers matching"
-                fullWidth
               />
             </Row>
           </FormGroup>

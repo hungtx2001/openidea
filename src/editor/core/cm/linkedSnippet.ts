@@ -206,11 +206,6 @@ export function hasLinkedSnippetField(state: EditorState, direction: 1 | -1): bo
   return !!value && (direction === 1 ? value.active < value.last : value.active > 0);
 }
 
-export const nextLiveSnippetField: Command = (view) => {
-  const value = view.state.field(fields, false);
-  return !!value && !value.completion && selectField(view, value, value.active + 1);
-};
-
 const linkedSnippetExtension = [
   fields,
   mirrorEdits,
@@ -254,12 +249,6 @@ function codeMirrorSnippet(tr: Transaction): { active: number; ranges: SnippetRa
     .find((value) => {
       return value && typeof value.active === "number" && Array.isArray(value.ranges);
     });
-}
-
-export function snippetFieldMoved(tr: Transaction): number | undefined {
-  const linked = tr.effects.find((effect) => effect.is(setSnippet));
-  if (linked) return linked.value?.completion ? undefined : linked.value?.active;
-  return codeMirrorSnippet(tr)?.active;
 }
 
 /** Render with CodeMirror to keep its snippet syntax and indentation. */

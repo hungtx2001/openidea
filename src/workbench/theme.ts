@@ -5,8 +5,8 @@ import { create } from "zustand";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import {
+  BUILTIN_THEMES,
   isThemeChoiceId,
-  themeChoices,
   themeKind,
   type BuiltinThemeId,
   type ThemeChoice,
@@ -186,7 +186,7 @@ export function currentTheme(): "dark" | "light" {
 
 /** Themes offered by the theme pickers and quick switch menus. */
 export function useThemeChoices(): readonly ThemeChoice[] {
-  return themeChoices;
+  return BUILTIN_THEMES;
 }
 
 /** The concrete built-in theme in effect (`dark-hc` kept distinct). */

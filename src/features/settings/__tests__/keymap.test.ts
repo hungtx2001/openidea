@@ -166,7 +166,7 @@ describe("conflicts", () => {
   ];
   const draft: KeymapDraft = {
     preset: "intellij-macos",
-    overrides: { "chord.one": ["Meta+K Meta+C"], mine: [] },
+    overrides: { "chord.one": ["Meta+K Meta+C"], mine: [], "code.generate": ["Meta+N"] },
   };
 
   it("reports same-binding conflicts in overlapping contexts only", () => {

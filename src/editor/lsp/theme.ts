@@ -597,31 +597,6 @@ export const lspTheme = EditorView.theme({
   ".cm-lsp-bulb .cm-lsp-bulb-fix-icon, .cm-lsp-bulb-fix .cm-openidea-icon:first-child": { display: "none" },
   ".cm-lsp-bulb-fix .cm-lsp-bulb-fix-icon": { display: "inline-flex" },
 
-  // --- inlay hints (rounded grey chips) -------------------------------------
-  ".cm-lsp-inlay": {
-    color: "var(--fg-inlay, var(--syn-inline-value))",
-    backgroundColor: "var(--bg-inlay, color-mix(in srgb, var(--fg-subtle) 12%, transparent))",
-    borderRadius: "var(--radius-small)",
-    padding: "1px var(--space-1-5)",
-    fontSize: "max(1px, calc(1em - 1px))",
-    fontFamily: "var(--font-ui)",
-    lineHeight: "1",
-    verticalAlign: "baseline",
-    whiteSpace: "pre",
-    WebkitUserSelect: "none",
-    userSelect: "none",
-  },
-  // A part naming a declaration (⌘-click navigates there).
-  ".cm-lsp-navigation-modifier .cm-lsp-inlay-part:hover": {
-    textDecoration: "underline",
-    textUnderlineOffset: "2px",
-    cursor: "pointer",
-  },
-  // Inline completion: the suggestion as gray text at the caret.
-  ".cm-inline-ghost": { color: "var(--fg-subtle)", whiteSpace: "pre" },
-  ".cm-lsp-inlay-pl": { marginLeft: "4px" },
-  ".cm-lsp-inlay-pr": { marginRight: "4px" },
-
   ".cm-sem-python-method-call": semanticStyle("python-method-call", "function-call"),
   ".cm-sem-python-annotation": semanticStyle("python-annotation", "type"),
   ".cm-sem-python-parentheses": semanticStyle("python-parentheses", "punct"),

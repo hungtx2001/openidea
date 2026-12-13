@@ -130,9 +130,9 @@ class BlameWidget extends WidgetType {
   }
 
   /**
-   * Line-end annotations stack left to right: a folded chip drawn after this anchor, the
-   * code-vision hint, every plugin's line-end message, then this label. All of them are
-   * zero-width anchors with an absolutely positioned inner box (see codeLens.ts,
+   * Line-end annotations stack left to right: a folded chip drawn after this anchor, every
+   * plugin's line-end message, then this label. All of them are zero-width anchors with an
+   * absolutely positioned inner box (see folding.ts,
    * decorations.module.css), so none takes part in the line's flow and a soft wrap can never
    * fold one onto a new visual row. Each message steps past its predecessors itself, so this one
    * steps past the whole chain, as IDEA lays its line-end inlays out. They can also appear (or
@@ -163,10 +163,10 @@ class BlameWidget extends WidgetType {
 
   toDOM() {
     // A zero-width anchor with the label in an absolutely positioned inner box, the way the
-    // code-vision hint (codeLens.ts) and plugin line-end messages (decorations.module.css) are
+    // plugin line-end messages (decorations.module.css) are
     // drawn: the label takes no part in the line's flow, so a soft wrap can neither fold it onto
     // a new visual row nor stretch the line's height. It runs past the editor edge and is
-    // clipped by the scroller instead, as IDEA paints line-end inlays.
+    // clipped by the scroller instead.
     const el = document.createElement("span");
     el.className = this.blank ? "cm-vcs-inline-blame cm-vcs-inline-blame-blank" : "cm-vcs-inline-blame";
     el.contentEditable = "false";

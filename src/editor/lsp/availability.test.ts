@@ -125,10 +125,10 @@ describe("featureBackoff", () => {
   });
 
   it("keeps features independent: one feature backing off does not stop another", () => {
-    const inlay = featureBackoff();
+    const hints = featureBackoff();
     const completion = featureBackoff();
-    inlay.mark(1);
-    expect(inlay.active(1)).toBe(true);
+    hints.mark(1);
+    expect(hints.active(1)).toBe(true);
     expect(completion.active(1)).toBe(false);
   });
 

@@ -22,7 +22,7 @@ const PAGE: PageSpec = {
       options: [
         {
           kind: "toggle",
-          key: "editor.inlayHints",
+          key: "editor.stickyScroll",
           label: "Parent",
           children: [
             { kind: "number", key: "editor.fontSize", label: "Size", min: 6, max: 72 },
@@ -54,7 +54,7 @@ const TEST_PAGE_CONTEXT = { pageId: PAGE.id, scope: "global" } as const;
 
 function renderPage(parent: boolean) {
   const settings = structuredClone(DEFAULT_SETTINGS);
-  settings.editor.inlayHints = parent;
+  settings.editor.stickyScroll = parent;
   settings.editor.insertSpaces = true;
   useProject.setState({ settings, project: null });
   openSettings(PAGE.id);

@@ -183,24 +183,6 @@ impl Default for CompletionSettings {
     }
 }
 
-/// Editor › General › Auto Import (LSP code actions).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct AutoImportSettings {
-    pub add_unambiguous: bool,
-    pub optimize_on_the_fly: bool,
-    pub imports_on_paste: ImportsOnPaste,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ImportsOnPaste {
-    #[default]
-    Ask,
-    Always,
-    Never,
-}
-
 /// Editor › General › Code Folding.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
@@ -404,81 +386,6 @@ impl Default for CodeEditingSettings {
     }
 }
 
-/// Editor › Inlay Hints.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct InlayHintsSettings {
-    pub types: bool,
-    /// Inferred variable and field types from the JavaScript and TypeScript servers (on, as in WebStorm).
-    pub js_ts_types: bool,
-    pub parameters: bool,
-    /// Hints of other kinds (chaining, closing labels…).
-    pub other: bool,
-    /// The Dart server's closing labels (`// Column` after a widget's closing bracket).
-    pub closing_labels: bool,
-    pub disabled_languages: Vec<String>,
-    /// Code vision as a whole (usages, author and language-server lenses); the switches below apply while it is on.
-    pub code_vision: bool,
-    /// Code vision: usages above declarations.
-    pub code_vision_usages: bool,
-    /// Code vision: last author of a declaration (VCS blame) beside its usages.
-    pub code_vision_author: bool,
-    /// Code vision: "no usages" on declarations nothing uses (IDEA shows it; clicking searches everywhere).
-    pub code_vision_no_usages: bool,
-    /// Code vision: where the usages go, above the declaration or at the end of its line.
-    pub code_vision_usages_position: CodeVisionPosition,
-    /// Code vision: where the author goes, above the declaration or at the end of its line.
-    pub code_vision_author_position: CodeVisionPosition,
-}
-
-/// Editor › Inlay Hints › Code Vision position (IDEA's "Default position for metrics").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum CodeVisionPosition {
-    /// A row of its own above the declaration.
-    #[default]
-    Top,
-    /// After the end of the declaration's first line.
-    Right,
-}
-
-impl Default for InlayHintsSettings {
-    fn default() -> Self {
-        Self {
-            types: true,
-            js_ts_types: true,
-            parameters: true,
-            other: true,
-            closing_labels: true,
-            disabled_languages: Vec::new(),
-            code_vision: true,
-            code_vision_usages: true,
-            code_vision_author: true,
-            code_vision_no_usages: true,
-            code_vision_usages_position: CodeVisionPosition::Top,
-            code_vision_author_position: CodeVisionPosition::Top,
-        }
-    }
-}
-
-/// Editor › General › Inline Completion: ghost text from language servers that
-/// support `textDocument/inlineCompletion` (LSP 3.18).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct InlineCompletionSettings {
-    pub enabled: bool,
-    /// Ask only once typing has paused for `pause_ms`, instead of right after each change.
-    pub only_on_pause: bool,
-    pub pause_ms: u32,
-    pub disabled_languages: Vec<String>,
-}
-
-impl Default for InlineCompletionSettings {
-    fn default() -> Self {
-        Self { enabled: true, only_on_pause: false, pause_ms: 500, disabled_languages: Vec::new() }
-    }
-}
-
 /// Editor › Color Scheme override of one text attribute.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
@@ -563,12 +470,6 @@ pub struct LanguageCodeStyle {
     /// JavaScript / TypeScript › Imports › Import path ending: `auto` | `minimal` | `index` | `js`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub import_module_specifier_ending: Option<String>,
-    /// JavaScript / TypeScript › Imports › Do not auto-import from (globs).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub auto_import_file_exclude_patterns: Vec<String>,
-    /// JavaScript / TypeScript › Imports › Do not auto-import specifiers matching (regexes).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub auto_import_specifier_exclude_regexes: Vec<String>,
 }
 
 /// Editor › Code Style (General tab + per-language overrides).
@@ -680,27 +581,6 @@ mod encoding_mappings_tests {
 }
 
 #[cfg(test)]
-mod auto_import_tests {
-    use super::{AutoImportSettings, ImportsOnPaste};
-
-    #[test]
-    fn imports_on_paste_defaults_to_ask_for_existing_settings() {
-        let settings: AutoImportSettings = serde_json::from_str(r#"{"addUnambiguous":true}"#).unwrap();
-        assert!(settings.add_unambiguous);
-        assert_eq!(settings.imports_on_paste, ImportsOnPaste::Ask);
-    }
-
-    #[test]
-    fn imports_on_paste_modes_round_trip() {
-        for mode in ["ask", "always", "never"] {
-            let json = serde_json::json!({ "importsOnPaste": mode });
-            let settings: AutoImportSettings = serde_json::from_value(json).unwrap();
-            assert_eq!(serde_json::to_value(settings).unwrap()["importsOnPaste"], mode);
-        }
-    }
-}
-
-#[cfg(test)]
 mod folding_tests {
     use super::{FoldingOutlineVisibility, FoldingSettings};
 
@@ -719,19 +599,6 @@ mod folding_tests {
             let settings: FoldingSettings = serde_json::from_value(json).unwrap();
             assert_eq!(serde_json::to_value(settings).unwrap()["outlineVisibility"], mode);
         }
-    }
-}
-
-#[cfg(test)]
-mod inlay_hints_tests {
-    use super::InlayHintsSettings;
-
-    #[test]
-    fn existing_settings_enable_js_ts_type_hints_by_default() {
-        let settings: InlayHintsSettings = serde_json::from_str(r#"{"parameters":false}"#).unwrap();
-        assert!(settings.types);
-        assert!(settings.js_ts_types);
-        assert!(!settings.parameters);
     }
 }
 

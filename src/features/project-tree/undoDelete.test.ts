@@ -6,12 +6,6 @@ vi.mock("@/workbench/messages", () => ({
   ask: async () => ({ button: "cancel", checked: false }),
 }));
 
-vi.mock("@/editor/refactor", () => ({
-  fileUsages: async () => ({ status: "ok", usages: [] }),
-  askUsagesDetected: async () => "cancel",
-  viewUsages: () => {},
-}));
-
 const { MemoryFs, setProjectFsForTests } = await import("./fs");
 const { currentModel, initProjectTree, loadDir } = await import("./store");
 const { deleteSelection, undoLastFileOperation } = await import("./operations");

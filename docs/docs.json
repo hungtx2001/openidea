@@ -51,7 +51,7 @@
               },
               {
                 "group": "Editing",
-                "pages": ["en/guide/editor", "en/guide/code-intelligence", "en/guide/refactoring", "en/guide/search"]
+                "pages": ["en/guide/editor", "en/guide/code-intelligence", "en/guide/search"]
               },
               {
                 "group": "Run and test",
@@ -187,7 +187,7 @@
               },
               {
                 "group": "编辑",
-                "pages": ["zh/guide/editor", "zh/guide/code-intelligence", "zh/guide/refactoring", "zh/guide/search"]
+                "pages": ["zh/guide/editor", "zh/guide/code-intelligence", "zh/guide/search"]
               },
               {
                 "group": "运行与测试",

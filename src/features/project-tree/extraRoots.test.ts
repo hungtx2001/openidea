@@ -9,12 +9,6 @@ vi.mock("@/workbench/messages", () => ({
   confirmChecked: async () => ({ checked: false }),
   ask: async () => ({ button: "cancel", checked: false }),
 }));
-vi.mock("@/editor/refactor", () => ({
-  fileUsages: async () => ({ status: "ok", usages: [] }),
-  askUsagesDetected: async () => "cancel",
-  viewUsages: () => {},
-}));
-
 const { MemoryFs, setProjectFsForTests } = await import("./fs");
 const { DEFAULT_TREE_OPTIONS, buildModel, isLibKey, pathOfKey, visibleInfo, withExtraRoots } = await import("./model");
 const { menuGroupContext } = await import("./contextMenu");

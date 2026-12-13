@@ -819,10 +819,10 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        let common = ["file", "edit", "view", "navigate", "code", "refactor", "build", "run", "git", "window", "help"];
+        let common = ["file", "edit", "view", "navigate", "code", "build", "run", "git", "window", "help"];
         assert_eq!(top(Os::Mac), [&["app"][..], &common[..]].concat());
         let mut windows = common.to_vec();
-        windows.insert(9, "tools");
+        windows.insert(8, "tools");
         assert_eq!(top(Os::Windows), windows);
     }
 
@@ -1299,7 +1299,7 @@ mod tests {
     fn disabled_actions_disable_their_items_only() {
         let disabled: HashSet<String> = ["refactor.rename".to_owned(), "layout.restore".to_owned()].into();
         assert!(!item_enabled("refactor.rename", &disabled));
-        assert!(item_enabled("refactor.inline", &disabled));
+        assert!(item_enabled("code.reformat", &disabled));
         assert!(!item_enabled("dyn:layout.restore|Review", &disabled));
         assert!(item_enabled("dyn:toolwindow.git", &disabled));
         assert!(item_enabled("recent:/p/refactor.rename", &disabled));

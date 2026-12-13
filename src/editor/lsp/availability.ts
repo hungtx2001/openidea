@@ -1,9 +1,9 @@
 /**
  * Per-document, per-feature back-off after `unavailable` errors, so background
- * features (completion while typing, lightbulb, inlay hints…) don't hammer the
- * backend for files without a language server, or for a feature the server
+ * features (completion while typing, lightbulb, gutter markers…) don't hammer
+ * the backend for files without a language server, or for a feature the server
  * doesn't offer. Each feature owns its back-off: a server lacking one
- * capability (Godot has no inlay hints, say) must not switch off the others.
+ * capability (Godot has no gutter markers, say) must not switch off the others.
  * All of them are cleared when any server becomes ready.
  */
 import { isTauri, onIdeEvent } from "@/platform/ipc";
@@ -48,7 +48,7 @@ export function clearBackoffs() {
 
 /**
  * Calls `fn` when data of `kind` fetched earlier may be stale: the server asked
- * for a refresh (`workspace/inlayHint/refresh`…, e.g. after indexing) or it
+ * for a refresh (`workspace/semanticTokens/refresh`…, e.g. after indexing) or it
  * has just (re)started, so requests made while it was down came back empty.
  */
 export function onLspRefresh(kind: LspRefreshKind, fn: () => void): () => void {
@@ -80,8 +80,6 @@ type Settle = (server: number, spellStart: number, loading: boolean) => void;
 
 /** Servers starting (`-Infinity`) or busy since when. */
 const spells = new Map<number, number>();
-/** Each server's name (`clangd`, `jdtls`…), as its events report it. */
-const serverNames = new Map<number, string>();
 /** When servers became ready after starting, until their next spell ends. */
 const readyAfterStart = new Map<number, number>();
 const settles = new Set<Settle>();
@@ -95,7 +93,6 @@ function trackSpells() {
   if (tracking || !isTauri()) return;
   tracking = true;
   onIdeEvent("languageServer", (e) => {
-    serverNames.set(e.server, e.name);
     if (e.status === "starting") {
       spells.set(e.server, -Infinity);
       readyAfterStart.delete(e.server);
@@ -115,23 +112,6 @@ function trackSpells() {
       readyAfterStart.delete(e.server);
     }
   });
-}
-
-/**
- * Whether any language server is mid-spell (starting or busy): answers given
- * meanwhile may be partial, so background features keep what they show until
- * it settles instead of replacing it with an empty or incomplete answer.
- */
-export function anyServerBusy(): boolean {
-  trackSpells();
-  return spells.size > 0;
-}
-
-/** Whether one of the servers named `names` is mid-spell (starting or busy), like {@link anyServerBusy} for them only. */
-export function serverBusy(names: readonly string[]): boolean {
-  trackSpells();
-  for (const server of spells.keys()) if (names.includes(serverNames.get(server) ?? "")) return true;
-  return false;
 }
 
 /**

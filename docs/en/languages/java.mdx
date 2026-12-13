@@ -18,7 +18,7 @@ A fallback starts only while the server listed before it is not installed. To pi
 
 `java-analyzer` is a native Java language server that needs no JVM to run. It imports Maven and Gradle projects itself (or a `java-analyzer.toml`), and also serves Run: Application configurations take their classpath from it. OpenIDEA passes it the project JDK and the Maven local repository when they are set; otherwise it finds them itself.
 
-`kmp-lsp` gives syntax-based Java code insight without running a JVM. It has no JDT compiler analysis, no Lombok support and none of the JDT refactorings. For Application run configurations and classpath discovery, use `java-analyzer` or jdtls.
+`kmp-lsp` gives syntax-based Java code insight without running a JVM. It has no JDT compiler analysis and no Lombok support. For Application run configurations and classpath discovery, use `java-analyzer` or jdtls.
 
 ### What ships with the IDE
 
@@ -96,7 +96,7 @@ The IDE's own Java build (without Maven delegation) is incremental even in modul
 
 ### Kotlin in Maven projects
 
-In a Maven project with Kotlin sources, OpenIDEA builds the Kotlin code in the background after you save. It uses the project's own Maven configuration and writes to a private output folder. The compiled Kotlin classes are then added to jdtls as libraries, so Java code can call Kotlin code from the same or another module. Errors from this build appear in **Problems** under `kotlin-bridge`. The last good build stays in use until the next build succeeds. The bridge covers compiled Kotlin APIs only. Navigating from Java into Kotlin sources, analysis of unsaved Kotlin edits and cross-language refactoring are not part of it.
+In a Maven project with Kotlin sources, OpenIDEA builds the Kotlin code in the background after you save. It uses the project's own Maven configuration and writes to a private output folder. The compiled Kotlin classes are then added to jdtls as libraries, so Java code can call Kotlin code from the same or another module. Errors from this build appear in **Problems** under `kotlin-bridge`. The last good build stays in use until the next build succeeds. The bridge covers compiled Kotlin APIs only. Navigating from Java into Kotlin sources and analysis of unsaved Kotlin edits are not part of it.
 
 ## Run and test
 
@@ -133,5 +133,5 @@ See [Run configurations](/en/guide/run) and [Testing](/en/guide/testing).
 - With `kmp-lsp` only (no jdtls or java-analyzer), Application configurations and classpath-based features are not available.
 - Java tests run through Maven or Gradle. A project without either build tool has no test runner.
 - The jdtls compiler (ECJ) is stricter than javac in some places. Known case: a generic method call used directly as an `if`, `while`, `for` or `do` condition or a ternary condition — for example `if (getCacheObject(key))` with a `<T> T getCacheObject(String key)` method — compiles with javac but ECJ reports `Type mismatch: cannot convert from Object to boolean`. Assigning the call to a `boolean` variable first compiles on both (see [#2624](https://github.com/l0ng-ai/openidea/issues/2624)).
-- The Kotlin bridge is Maven only and exposes compiled Kotlin classes to Java. It does not give Java-to-Kotlin source navigation or refactoring.
+- The Kotlin bridge is Maven only and exposes compiled Kotlin classes to Java. It does not give Java-to-Kotlin source navigation.
 - Groovy needs a `groovy-language-server` you build yourself, and JSP has syntax highlighting only.

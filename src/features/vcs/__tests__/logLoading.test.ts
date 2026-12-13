@@ -494,7 +494,8 @@ describe("commit navigation", () => {
     expect(useGitLog.getState().selected).toBe(commitKey({ ...target, repo: "/repo" }));
   });
 
-  it("finds an old parent beyond thirty pages with one graph snapshot per check", async () => {
+  // Walks 31 full pages in one call; the assertions stay, but a loaded CI machine can exceed the default.
+  it("finds an old parent beyond thirty pages with one graph snapshot per check", { timeout: 20_000 }, async () => {
     const tip = { ...c("tip", ["parent"]), repo: "/repo" };
     const history = [
       tip,

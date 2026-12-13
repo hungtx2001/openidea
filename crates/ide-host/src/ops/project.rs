@@ -488,8 +488,6 @@ pub fn set_settings(
     let code_style = key == "editor"
         || key == "editor.codeStyle"
         || key.starts_with("editor.codeStyle.")
-        || key == "editor.inlay"
-        || key.starts_with("editor.inlay.")
         || key == "inspections"
         || key.starts_with("inspections.")
         || key == "files"

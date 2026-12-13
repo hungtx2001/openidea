@@ -514,101 +514,6 @@ pub fn lsp_completion_item(text: &DocText, enc: Encoding, item: &CompletionItem)
     }
 }
 
-// ---------------------------------------------------------------- inline completion
-
-/// `InlineCompletionList | InlineCompletionItem[] | null` → items (malformed ones skipped).
-pub fn inline_completion_items(conv: &Conv, path: &Path, v: Value, server: ServerId) -> Vec<InlineCompletionItem> {
-    let items = match v {
-        Value::Array(a) => a,
-        Value::Object(mut o) => match o.remove("items") {
-            Some(Value::Array(a)) => a,
-            _ => Vec::new(),
-        },
-        _ => Vec::new(),
-    };
-    items
-        .into_iter()
-        .filter_map(|it| {
-            let insert_text = match it.get("insertText")? {
-                Value::String(s) => s.clone(),
-                Value::Object(o) if o.get("kind").and_then(Value::as_str) == Some("snippet") => {
-                    snippet_text(o.get("value")?.as_str()?)
-                }
-                _ => return None,
-            };
-            let range = it
-                .get("range")
-                .and_then(|r| serde_json::from_value::<lsp::Range>(r.clone()).ok())
-                .map(|r| conv.range(path, r));
-            let filter_text = it.get("filterText").and_then(Value::as_str).map(str::to_owned);
-            let cmd = it.get("command").and_then(|c| serde_json::from_value::<lsp::Command>(c.clone()).ok());
-            Some(InlineCompletionItem { insert_text, range, filter_text, command: cmd.map(command), server })
-        })
-        .filter(|i| !i.insert_text.is_empty())
-        .collect()
-}
-
-/// The text a snippet inserts with every placeholder at its default:
-/// `foo(${1:a}, $2)$0` → `foo(a, )`; a choice takes its first option.
-pub fn snippet_text(snippet: &str) -> String {
-    fn parse(chars: &[char], i: &mut usize, out: &mut String, nested: bool) {
-        while let Some(&ch) = chars.get(*i) {
-            let next = chars.get(*i + 1).copied();
-            match ch {
-                '\\' if next.is_some() => {
-                    out.extend(next);
-                    *i += 2;
-                }
-                '}' if nested => {
-                    *i += 1;
-                    return;
-                }
-                '$' if next.is_some_and(|c| c.is_ascii_digit()) => {
-                    *i += 1;
-                    while chars.get(*i).is_some_and(char::is_ascii_digit) {
-                        *i += 1;
-                    }
-                }
-                '$' if next == Some('{') => {
-                    *i += 2;
-                    while chars.get(*i).is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_') {
-                        *i += 1;
-                    }
-                    match chars.get(*i) {
-                        Some(':') => {
-                            *i += 1;
-                            parse(chars, i, out, true);
-                        }
-                        Some('|') => {
-                            *i += 1;
-                            let mut first = true;
-                            while let Some(&c) = chars.get(*i).filter(|c| **c != '|') {
-                                first &= c != ',';
-                                if first {
-                                    out.push(c);
-                                }
-                                *i += 1;
-                            }
-                            *i = (*i + 2).min(chars.len());
-                        }
-                        // `${1}`, or a variable without a default.
-                        Some('}') => *i += 1,
-                        _ => {}
-                    }
-                }
-                _ => {
-                    out.push(ch);
-                    *i += 1;
-                }
-            }
-        }
-    }
-    let chars: Vec<char> = snippet.chars().collect();
-    let mut out = String::new();
-    parse(&chars, &mut 0, &mut out, false);
-    out
-}
-
 // ---------------------------------------------------------------- commands & actions
 
 pub fn command(c: lsp::Command) -> Command {
@@ -1047,48 +952,6 @@ pub fn signature_help(conv_enc: Encoding, h: lsp::SignatureHelp) -> Option<Signa
 
 // ---------------------------------------------------------------- decorations
 
-pub fn inlay_hint(conv: &Conv, path: &Path, h: lsp::InlayHint) -> InlayHint {
-    let tooltip_text = |t: lsp::InlayHintTooltip| match t {
-        lsp::InlayHintTooltip::String(s) => s,
-        lsp::InlayHintTooltip::MarkupContent(m) => m.value,
-    };
-    let (label, parts) = match h.label {
-        lsp::InlayHintLabel::String(s) => (s, Vec::new()),
-        lsp::InlayHintLabel::LabelParts(parts) => {
-            let label = parts.iter().map(|p| p.value.as_str()).collect();
-            let parts = parts
-                .into_iter()
-                .map(|p| InlayLabelPart {
-                    value: p.value,
-                    tooltip: p.tooltip.map(|t| match t {
-                        lsp::InlayHintLabelPartTooltip::String(s) => s,
-                        lsp::InlayHintLabelPartTooltip::MarkupContent(m) => m.value,
-                    }),
-                    location: p.location.as_ref().and_then(|l| conv.location(l)),
-                })
-                .collect();
-            (label, parts)
-        }
-    };
-    let kind = match h.kind {
-        Some(lsp::InlayHintKind::TYPE) => InlayKind::Type,
-        Some(lsp::InlayHintKind::PARAMETER) => InlayKind::Parameter,
-        _ => InlayKind::Other,
-    };
-    let tooltip = h.tooltip.map(tooltip_text);
-    let text_edits = conv.text_edits(path, h.text_edits.unwrap_or_default());
-    InlayHint {
-        position: conv.pos(path, h.position),
-        label,
-        kind,
-        padding_left: h.padding_left.unwrap_or(false),
-        padding_right: h.padding_right.unwrap_or(false),
-        tooltip,
-        parts,
-        text_edits,
-    }
-}
-
 /// Decodes relative semantic token data into absolute UTF-16 quintuples, sorted by position.
 /// Deltas are read as signed because some servers (JDT LS) emit tokens out of order; tokens that
 /// land before the document start are dropped and exact duplicates removed.
@@ -1117,10 +980,6 @@ pub fn decode_semantic_tokens(data: &[i64], enc: Encoding, text: Option<&DocText
     out.sort_by_key(|t| (t[0], t[1]));
     out.dedup();
     out.into_flattened()
-}
-
-pub fn code_lens(conv: &Conv, path: &Path, l: lsp::CodeLens) -> CodeLens {
-    CodeLens { range: conv.range(path, l.range), command: l.command.map(command) }
 }
 
 pub fn document_link(conv: &Conv, path: &Path, l: lsp::DocumentLink) -> Option<DocumentLink> {
@@ -1350,25 +1209,6 @@ mod tests {
                 file("/a.ts", vec![edit(1, 14, "entries"), edit(3, 2, "items: entries"), edit(9, 4, "entries")]),
                 file("/a.html", vec![edit(0, 7, "entries")]),
             ]
-        );
-    }
-
-    #[test]
-    fn snippet_text_takes_placeholder_defaults() {
-        assert_eq!(snippet_text("foo(${1:a}, $2)$0"), "foo(a, )");
-        assert_eq!(snippet_text("${1:outer ${2:inner}} \\$x ${3|one,two|}${TM_FILENAME}"), "outer inner $x one");
-        assert_eq!(snippet_text("plain"), "plain");
-    }
-
-    #[test]
-    fn inline_completion_shapes() {
-        let conv = Conv::utf16();
-        let path = Path::new("/a.rs");
-        let list = inline_completion_items(&conv, path, json!([{ "insertText": "x" }]), ServerId(1));
-        assert_eq!(list.len(), 1);
-        assert!(inline_completion_items(&conv, path, Value::Null, ServerId(1)).is_empty());
-        assert!(
-            inline_completion_items(&conv, path, json!({ "items": [{ "label": "no text" }] }), ServerId(1)).is_empty()
         );
     }
 
@@ -1806,63 +1646,6 @@ mod tests {
         lock.lock().unwrap().1 = true;
         condvar.notify_all();
         assert_eq!(slow.join().unwrap(), p(0, 1));
-    }
-
-    #[test]
-    fn inlay_label_parts_join() {
-        let conv = Conv::utf16();
-        let h: lsp::InlayHint = serde_json::from_value(json!({
-            "position": {"line": 0, "character": 3}, "label": [{"value": ": "}, {"value": "Vec<u8>"}], "kind": 1,
-            "paddingLeft": true
-        }))
-        .unwrap();
-        let h = inlay_hint(&conv, Path::new("/a"), h);
-        assert_eq!(h.label, ": Vec<u8>");
-        assert_eq!(h.kind, InlayKind::Type);
-        assert!(h.padding_left && !h.padding_right);
-        assert_eq!(h.parts.len(), 2);
-        assert!(h.parts.iter().all(|p| p.location.is_none()));
-        assert!(h.text_edits.is_empty());
-    }
-
-    #[test]
-    fn inlay_text_edits_carry_over() {
-        let conv = Conv::utf16();
-        let h: lsp::InlayHint = serde_json::from_value(json!({
-            "position": {"line": 2, "character": 5}, "label": ": Any", "kind": 1,
-            "textEdits": [
-                {"range": {"start": {"line": 2, "character": 5}, "end": {"line": 2, "character": 5}}, "newText": ": Any"},
-                {"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}, "newText": "from typing import Any\n"}
-            ]
-        }))
-        .unwrap();
-        let h = inlay_hint(&conv, Path::new("/a"), h);
-        let edits: Vec<_> = h.text_edits.iter().map(|e| (e.range.start, e.new_text.as_str())).collect();
-        assert_eq!(edits, [(p(2, 5), ": Any"), (p(0, 0), "from typing import Any\n")]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn inlay_label_parts_keep_locations() {
-        let conv = Conv::utf16();
-        let h: lsp::InlayHint = serde_json::from_value(json!({
-            "position": {"line": 0, "character": 3},
-            "label": [
-                {"value": ": "},
-                {"value": "Foo", "tooltip": "struct Foo",
-                 "location": {"uri": "file:///p/foo.rs", "range": {"start": {"line": 4, "character": 7}, "end": {"line": 4, "character": 10}}}}
-            ]
-        }))
-        .unwrap();
-        let h = inlay_hint(&conv, Path::new("/a"), h);
-        assert_eq!(h.label, ": Foo");
-        let part = &h.parts[1];
-        assert_eq!(part.value, "Foo");
-        assert_eq!(part.tooltip.as_deref(), Some("struct Foo"));
-        let loc = part.location.as_ref().unwrap();
-        assert_eq!(loc.path, PathBuf::from("/p/foo.rs"));
-        assert_eq!(loc.range.start, p(4, 7));
-        assert_eq!(h.kind, InlayKind::Other);
     }
 
     #[test]

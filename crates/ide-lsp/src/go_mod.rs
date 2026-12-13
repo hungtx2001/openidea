@@ -1,8 +1,6 @@
-//! go.mod as GoLand shows it: available upgrades, vulnerabilities and deprecated modules are
-//! reported as soon as the file is opened. gopls reports upgrades only from its "Check for
-//! upgrades" code lens, so that runs once per go.mod and session; its results (and the
-//! vulnerabilities from the `vulncheck` setting) come back as gopls diagnostics with quick fixes.
-//! gopls never reports a deprecated module, so `go list -m -u` does, on open and on save.
+//! go.mod as GoLand shows it: vulnerabilities and deprecated modules are reported as soon as the
+//! file is opened. gopls' diagnostics carry the `vulncheck` setting's findings; gopls never
+//! reports a deprecated module, so `go list -m -u` does, on open and on save.
 
 use crate::LspManager;
 use crate::server::Server;
@@ -17,10 +15,6 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
 
-pub(crate) const CHECK_UPGRADES: &str = "gopls.check_upgrades";
-/// gopls answers code lenses once it has loaded the module.
-const ATTEMPTS: u32 = 10;
-const RETRY: Duration = Duration::from_secs(2);
 /// Producer of the deprecation diagnostics (one full set per go.mod).
 const DEPRECATIONS: &str = "go-mod-deprecations";
 // This optional background check must not wait indefinitely on a proxy or toolchain download.
@@ -66,33 +60,12 @@ fn is_go_mod(path: &Path) -> bool {
 }
 
 impl LspManager {
-    pub(crate) async fn check_go_mod(&self, doc: DocId, path: &Path, server: Arc<Server>) {
+    /// When a go.mod is opened: its deprecated modules, which gopls never reports.
+    pub(crate) async fn go_mod_opened(&self, doc: DocId, path: &Path, server: Arc<Server>) {
         if server.name != "gopls" || !is_go_mod(path) {
             return;
         }
         self.report_deprecated_modules(doc, &server).await;
-        if !self.go_mod_checked.lock().insert(path.to_owned()) {
-            return;
-        }
-        for attempt in 0..ATTEMPTS {
-            if attempt > 0 {
-                tokio::time::sleep(RETRY).await;
-            }
-            if !self.docs.lock().contains_key(&doc) {
-                break;
-            }
-            let Ok(lenses) = self.code_lens(doc).await else { continue };
-            let Some(command) = lenses.into_iter().filter_map(|l| l.command).find(|c| c.command == CHECK_UPGRADES)
-            else {
-                continue;
-            };
-            if let Err(e) = self.execute_command(doc, command).await {
-                tracing::debug!("gopls: {CHECK_UPGRADES} for {}: {}", path.display(), e.message);
-            }
-            return;
-        }
-        // Not checked after all (closed, or gopls never offered the lens): a later open retries.
-        self.go_mod_checked.lock().remove(path);
     }
 
     /// After a save of a go.mod: its requirements may have changed.

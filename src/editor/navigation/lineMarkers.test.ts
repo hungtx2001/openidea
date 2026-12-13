@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { iconAreaExtension } from "@/editor/core/cm/iconArea";
-import { inheritorCandidates } from "@/editor/lsp/implementationLens";
 import { lspDoc } from "@/editor/lsp/lsp";
 import type { DeclarationTarget } from "@/editor/lsp/syntaxFallback";
 import {
@@ -615,7 +614,6 @@ describe("library sources", () => {
         { line: 1, col: 11 },
       ],
     ]);
-    expect(inheritorCandidates(candidates).map((c) => c.name)).toEqual(["Shape"]);
     expect(cachedMarkers(candidates, ALL, cache).map((m) => [m.kind, m.line, m.targets.length])).toEqual([
       ["implemented", 0, 2],
       ["implemented", 1, 2],

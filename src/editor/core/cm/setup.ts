@@ -44,7 +44,6 @@ import { rainbowBrackets } from "./rainbowBrackets";
 import { scopeContext } from "./scopeContext";
 import { stickyMaxLines, stickyScroll } from "./stickyScroll";
 import { findExtension } from "./find";
-import { codeLensExtension } from "./codeLens";
 import { iconAreaExtension } from "./iconArea";
 import { renderedDocsExtension } from "./renderedDocs";
 import {
@@ -455,7 +454,6 @@ export function baseExtensions(o: SetupOptions): Extension {
     findExtension(),
     overviewLane,
     cornerInset,
-    codeLensExtension,
     iconAreaExtension,
     renderedDocsExtension,
     EditorView.contentAttributes.of({

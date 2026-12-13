@@ -5,14 +5,9 @@
  * projects and solutions `dotnet restore`, `go.mod` `go mod download`, `Podfile` `pod install`.
  * Those features leave the item out of their own menu groups.
  */
-import { executeAction, getAction, registerActions } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
-import { call, commands, type RunConfig } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
-import { hostOs } from "@/platform/remote";
-import { maybeEditorService, notifications, registerMenuGroup, type MenuGroupContext } from "@/workbench/contributions";
+import type { RunConfig } from "@/platform/ipc";
+import { notifications, type MenuGroupContext } from "@/workbench/contributions";
 import type { MenuItem } from "@/ui";
-import { startRun } from "./store";
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
@@ -92,60 +87,6 @@ export function pythonInstallConfig(
   return table("project") ? pip("-e", ".") : null;
 }
 
-/** The manifest the action installs: `arg`, else the nearest one above the active file, else the project's. */
-async function pythonManifest(arg: unknown, root: string): Promise<string | null> {
-  const path = typeof arg === "string" ? arg : (maybeEditorService()?.activePath() ?? "");
-  if (installAction(path, root) === "python.installDependencies") return path;
-  for (let dir = path.startsWith(`${root}/`) ? dirOf(path) : root; ; dir = dirOf(dir)) {
-    // oxlint-disable-next-line no-await-in-loop -- the nearest folder with a manifest wins
-    const names = new Set((await call(commands.fsReadDir(dir)).catch(() => [])).map((e) => e.name));
-    const found = ["pyproject.toml", "Pipfile", "requirements.txt"].find((n) => names.has(n));
-    if (found) return `${dir}/${found}`;
-    if (dir.length <= root.length) return null;
-  }
-}
-
-/** The interpreter Python runs use for `near`, the system one when none is configured or found. */
-async function pythonTarget(near: string): Promise<PythonTarget> {
-  const python = await call(commands.sdkPythonEffective(near)).catch(() => null);
-  if (!python) return { python: hostOs() === "windows" ? "python" : "python3", pip: true };
-  const bin = python.slice(0, Math.max(python.lastIndexOf("/"), python.lastIndexOf("\\")));
-  const kinds = await Promise.all(
-    ["pip", "pip3", "pip.exe"].map((n) => call(commands.fsEntryKind(`${bin}/${n}`)).catch(() => null)),
-  );
-  return { python, pip: kinds.includes("file") };
-}
-
-async function installPython(arg: unknown) {
-  const root = useProject.getState().project?.root;
-  const path = root ? await pythonManifest(arg, root) : null;
-  if (!path) return;
-  const [entries, pyproject, target] = await Promise.all([
-    call(commands.fsReadDir(dirOf(path))).catch(() => []),
-    call(commands.fsReadText(`${dirOf(path)}/pyproject.toml`)).catch(() => null),
-    pythonTarget(path),
-  ]);
-  const config = pythonInstallConfig(path, new Set(entries.map((e) => e.name)), pyproject, target);
-  if (!config) {
-    const file = baseName(path);
-    notifications().notify({
-      group: "run",
-      level: "info",
-      title: "Nothing to install",
-      body: tx`'${file}' declares no project or dependency tool.`,
-    });
-    return;
-  }
-  // Puts the configured interpreter's virtual environment in place.
-  const [applied] = await call(commands.runApplySettings([config]));
-  await startRun(applied ?? config, undefined, undefined, {
-    onExit: () => {
-      if (useProject.getState().project?.root === root && getAction("libraries.reload"))
-        void executeAction("libraries.reload");
-    },
-  });
-}
-
 /** An install that cannot start (Restricted Mode, a missing tool) says so instead of failing silently. */
 export function notifyInstallFailure(e: unknown) {
   notifications().notify({
@@ -154,26 +95,4 @@ export function notifyInstallFailure(e: unknown) {
     title: "Cannot install dependencies",
     body: e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e),
   });
-}
-
-export function registerInstallDependencies(): () => void {
-  const disposers = [
-    registerActions([
-      {
-        id: "python.installDependencies",
-        title: "Install Python Dependencies",
-        icon: "project-python",
-        category: "Run",
-        keywords: ["pip install", "uv sync", "poetry install", "requirements"],
-        when: "projectOpen",
-        run: ({ arg }) => installPython(arg).catch(notifyInstallFailure),
-      },
-    ]),
-    registerMenuGroup({
-      id: "run.installDependencies",
-      menus: ["projectView", "editor", "editorTab"],
-      items: (_menu, ctx) => installDependenciesMenu(ctx, useProject.getState().project?.root),
-    }),
-  ];
-  return () => disposers.forEach((d) => d());
 }

@@ -63,7 +63,6 @@ const ATTRIBUTE_NAMES: Record<string, string> = {
   WEAK_WARNING_ATTRIBUTES: "weakWarning",
   NOT_USED_ELEMENT_ATTRIBUTES: "unused",
   FOLDED_TEXT_ATTRIBUTES: "folded",
-  INLAY_DEFAULT: "inlay",
   PY_SELF_PARAMETER: "pySelf",
   PY_KEYWORD_ARGUMENT: "pyKeywordArg",
   PY_DOC_STRING: "pyDocstring",

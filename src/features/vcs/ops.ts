@@ -216,12 +216,6 @@ const REMOTE_TITLE: Record<RemoteOp["op"], [string, string]> = {
 };
 
 let activeRemote: { taskId: string; cancel: () => void } | null = null;
-/** Error message of the last failed remote operation (null after a success / cancel). */
-let lastRemoteError: string | null = null;
-
-export function lastRemoteFailure(): string | null {
-  return lastRemoteError;
-}
 
 export function cancelRemote() {
   if (!activeRemote) return;
@@ -559,7 +553,6 @@ export async function runRemoteRound<Op extends RemoteOp>(
             return targets.length > 1 && repo ? `${repoName(repo)}: ${message}` : message;
           })
           .join("\n");
-      lastRemoteError = describeFailures(failures);
       const reported = options.handled?.(failures);
       if (!reported && isUpdate(first)) await refreshNow();
       if (useProject.getState().project !== project) throw new IpcError({ kind: "cancelled", message: "cancelled" });
@@ -613,11 +606,9 @@ export async function runRemoteRound<Op extends RemoteOp>(
       return failures;
     }
     if (restoreError !== null) {
-      lastRemoteError = restoreError;
       notifications().expire?.("vcs.remote");
       return null;
     }
-    lastRemoteError = null;
     if (detached === targets.length) notify({ level: "info", key: "vcs.remote", title: "Nothing to update" });
     else if (isUpdate(first)) {
       await notifyUpdated(updated, "vcs.remote", workingCopyFiles);
@@ -650,7 +641,6 @@ export async function runRemoteRound<Op extends RemoteOp>(
   } catch (e) {
     const cancelled = isCancelled(e);
     const message = errorMessage(e);
-    lastRemoteError = cancelled ? null : message;
     logConsole(cancelled ? "info" : "err", cancelled ? `${doneTitle} cancelled` : message);
     // The user asked for it: the progress balloon just goes away.
     if (cancelled) notifications().expire?.("vcs.remote");
@@ -736,11 +726,9 @@ export async function runBranchUpdates(
     }
     if (cancelled || useProject.getState().project !== project)
       throw new IpcError({ kind: "cancelled", message: "cancelled" });
-    lastRemoteError = null;
     return results;
   } catch (e) {
     const cancelled = isCancelled(e);
-    lastRemoteError = cancelled ? null : errorMessage(e);
     logConsole(cancelled ? "info" : "err", cancelled ? "Update cancelled" : errorMessage(e));
     if (cancelled) notifications().expire?.(key);
     else notify({ level: "error", key, title: "Update failed", body: errorMessage(e) });

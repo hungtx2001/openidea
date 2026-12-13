@@ -88,7 +88,6 @@ export interface ValidSettings extends WorkflowSettings {
     insertSpaces: boolean;
     softWrap: boolean;
     showWhitespace: boolean;
-    inlayHints: boolean;
     stickyScroll: boolean;
     formatOnSave: boolean;
     /** `theme-default` follows the IDE theme. */
@@ -174,7 +173,6 @@ export const DEFAULT_SETTINGS: ValidSettings = {
     insertSpaces: true,
     softWrap: true,
     showWhitespace: false,
-    inlayHints: true,
     stickyScroll: true,
     formatOnSave: false,
     colorScheme: "theme-default",
@@ -279,7 +277,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
       insertSpaces: bool(e.insertSpaces, d.editor.insertSpaces),
       softWrap: bool(e.softWrap, d.editor.softWrap),
       showWhitespace: bool(e.showWhitespace, d.editor.showWhitespace),
-      inlayHints: bool(e.inlayHints, d.editor.inlayHints),
       stickyScroll: bool(e.stickyScroll, d.editor.stickyScroll),
       formatOnSave: bool(e.formatOnSave, d.editor.formatOnSave),
       colorScheme: str(e.colorScheme, d.editor.colorScheme),

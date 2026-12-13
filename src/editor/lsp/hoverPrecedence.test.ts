@@ -135,12 +135,4 @@ describe.each([
     key("keydown", mod, { [flag]: true });
     expect(hasHoverTooltips(view.state)).toBe(true);
   });
-
-  it("no documentation popup over an inlay hint (it has its own tooltip)", async () => {
-    view = editor();
-    const inlay = view.contentDOM.appendChild(document.createElement("span"));
-    inlay.className = "cm-lsp-inlay";
-    inlay.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-    expect(await hoverSource(view, 2)).toBeNull();
-  });
 });

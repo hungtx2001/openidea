@@ -143,26 +143,6 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
     },
     { kind: "separator" },
     { kind: "action", action: "refactor.rename", label: "Rename…" },
-    {
-      label: "Refactor",
-      submenu: [
-        { kind: "action", action: "refactor.thisMenu", label: "Refactor This…" },
-        { kind: "separator" },
-        { kind: "action", action: "refactor.move" },
-        { kind: "action", action: "refactor.changeSignature" },
-        { kind: "action", action: "refactor.extractVariable" },
-        { kind: "action", action: "refactor.extractConstant" },
-        { kind: "action", action: "refactor.extractMethod" },
-        { kind: "action", action: "refactor.extractInterface" },
-        { kind: "action", action: "refactor.extractTypeAlias" },
-        { kind: "action", action: "refactor.inline" },
-        { kind: "action", action: "refactor.pullMembersUp" },
-        { kind: "action", action: "refactor.pushMembersDown" },
-        { kind: "separator" },
-        { kind: "action", action: "refactor.safeDelete" },
-      ],
-    },
-    { kind: "action", action: "code.generate", label: "Generate…" },
     { kind: "separator" },
     // Contributed groups (Run / Debug '…', More Run/Debug).
     ...menuGroupItems("editor", {

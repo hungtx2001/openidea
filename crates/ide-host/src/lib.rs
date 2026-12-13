@@ -17,8 +17,6 @@ pub mod ops;
 mod phpstan;
 mod project;
 mod proxy;
-mod python_move;
-mod python_signature;
 mod requests;
 pub mod rpc;
 pub mod secrets;

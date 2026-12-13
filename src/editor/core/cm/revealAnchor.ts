@@ -1,9 +1,8 @@
 /**
  * Keeps a revealed line where the reveal put it while the editor's layout settles: IntelliJ
- * applies its inlay hints, code vision ("N usages") and rendered docs inside
- * `EditorScrollingPositionKeeper`, which keeps the caret line's place on screen. A file opened
- * at a line (Jump to Source, Go to Declaration) gets those block widgets after the first
- * scroll, and without this they push the line down the viewport.
+ * applies rendered docs inside `EditorScrollingPositionKeeper`, which keeps the caret line's
+ * place on screen. A file opened at a line (Jump to Source, Go to Declaration) gets those block
+ * widgets after the first scroll, and without this they push the line down the viewport.
  *
  * The line keeps its distance from the top of the viewport as measured after the reveal's scroll,
  * so the editor getting shorter (the bottom breadcrumbs arriving) does not move it either.

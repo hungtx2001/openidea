@@ -1,7 +1,7 @@
 /**
  * Code actions: the lightbulb on the caret line (debounced lookup), the ⌥↵
  * intentions popup (quick fixes first, preferred in bold), Optimize Imports and
- * Generate. Refactor This and the Refactor menu live in `@/editor/refactor`.
+ * Actions on Save.
  */
 import { beginHistoryGroup, endHistoryGroup } from "./historyGroup";
 import { StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
@@ -53,6 +53,9 @@ import { tx, txPart } from "@/platform/i18n";
 const codeActionBackoff = featureBackoff();
 
 const isQuickFix = (a: CodeAction) => !!a.kind && (a.kind === "quickfix" || a.kind.startsWith("quickfix."));
+
+/** Refactorings are not offered: basic rename is the editor's own action, not a server code action. */
+const isRefactorAction = (a: CodeAction) => !!a.kind && (a.kind === "refactor" || a.kind.startsWith("refactor."));
 
 /** The red bulb is reserved for errors; other inspections use the ordinary bulb. */
 export function quickFixIcon(view: EditorView): "bulb" | "bulb-fix" {
@@ -170,7 +173,7 @@ async function fetchIntentions(view: EditorView): Promise<CodeAction[]> {
   };
 
   const [main, more] = await Promise.all([fetchActions(view, []), errors.length ? lineFixes() : Promise.resolve([])]);
-  const actions = main.filter((a) => !a.disabledReason);
+  const actions = main.filter((a) => !a.disabledReason && !isRefactorAction(a));
   if (view.state.doc !== state.doc) return actions;
   const titles = new Set(actions.map((a) => a.title));
   const extra = more.filter((a) => isQuickFix(a) && !a.disabledReason && !titles.has(a.title));
@@ -713,13 +716,13 @@ function noActionReason(view: EditorView, none: string): string {
 // Lightbulb
 
 /**
- * Fixes and refactorings light the bulb; source actions (organize imports,
- * generate…) and server extras (gopls "Browse documentation") are offered on
- * almost every line and only appear in the ⌥↵ list.
+ * Fixes light the bulb; source actions (organize imports, generate…) and server
+ * extras (gopls "Browse documentation") are offered on almost every line and
+ * only appear in the ⌥↵ list.
  */
 export function lightsBulb(a: CodeAction): boolean {
   const kind = a.kind ?? "";
-  return !kind || kind === "quickassist" || /^(quickfix|refactor)(\.|$)/.test(kind);
+  return !kind || kind === "quickassist" || /^quickfix(\.|$)/.test(kind);
 }
 
 interface Bulb {

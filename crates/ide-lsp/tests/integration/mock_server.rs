@@ -244,9 +244,7 @@ fn incremental_caps() -> Value {
         "documentFormattingProvider": true,
         "executeCommandProvider": { "commands": ["mock.run"] },
         "semanticTokensProvider": { "legend": { "tokenTypes": ["function", "variable"], "tokenModifiers": ["declaration"] }, "full": true },
-        "codeLensProvider": { "resolveProvider": true },
-        "callHierarchyProvider": true,
-        "inlayHintProvider": true
+        "callHierarchyProvider": true
     })
 }
 
@@ -1656,51 +1654,12 @@ async fn completion_mapping_merge_and_resolve() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn inline_completion_only_from_servers_that_advertise_it() {
-    let h = harness(&[
-        ("plain", incremental_caps()),
-        ("ghost", json!({ "textDocumentSync": 2, "inlineCompletionProvider": {} })),
-        ("late", json!({ "textDocumentSync": 2 })),
-    ]);
-    let (doc, _) = h.open("a.mk", "let x = fo");
-    for name in ["plain", "ghost", "late"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (plain, ghost) = (h.launcher.state("plain"), h.launcher.state("ghost"));
-    let init = &plain.requested("initialize")[0];
-    assert_eq!(init["capabilities"]["textDocument"]["inlineCompletion"], json!({ "dynamicRegistration": true }));
-    ghost.respond(
-        "textDocument/inlineCompletion",
-        json!({ "items": [
-            { "insertText": "foo(1)", "range": {"start":{"line":0,"character":8},"end":{"line":0,"character":10}},
-              "command": { "title": "accepted", "command": "ghost.accepted", "arguments": [7] } },
-            { "insertText": { "kind": "snippet", "value": "foo(${1:a}, $2)$0" }, "filterText": "fo" },
-            { "insertText": "" }
-        ] }),
-    );
-    let items = h.mgr.inline_completion(doc, Pos::new(0, 10), true, Default::default()).await.unwrap();
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0].insert_text, "foo(1)");
-    assert_eq!(items[0].range, Some(rng(0, 8, 0, 10)));
-    assert_eq!(items[0].command.as_ref().unwrap().command, "ghost.accepted");
-    assert_eq!(items[1].insert_text, "foo(a, )");
-    assert_eq!(items[1].filter_text.as_deref(), Some("fo"));
-    let req = &ghost.requested("textDocument/inlineCompletion")[0];
-    assert_eq!(req["context"], json!({ "triggerKind": 2 }));
-    assert_eq!(req["position"], json!({ "line": 0, "character": 10 }));
-    assert!(plain.requested("textDocument/inlineCompletion").is_empty());
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn unsupported_feature_names_the_running_servers_that_lack_it() {
     let h = harness(&[("plain", incremental_caps()), ("other", json!({ "textDocumentSync": 2 }))]);
     let (doc, _) = h.open("a.mk", "let x = fo");
     for name in ["plain", "other"] {
         h.wait_status(name, ServerStatus::Ready).await;
     }
-    let e = h.mgr.inline_completion(doc, Pos::new(0, 10), false, Default::default()).await.unwrap_err();
-    assert_eq!(e.kind, ide_core::error::ErrorKind::Unavailable);
-    assert_eq!(e.message, "plain, other doesn't support inline completion");
     let e =
         h.mgr.type_hierarchy(doc, Pos::new(0, 4), HierarchyDirection::Incoming, Default::default()).await.unwrap_err();
     assert_eq!(e.message, "plain, other doesn't support type hierarchy");
@@ -1842,63 +1801,6 @@ async fn property_editor_has_nothing_without_a_dart_server() {
     h.wait_status("mock", ServerStatus::Ready).await;
     assert!(h.mgr.editable_arguments(doc, Pos::new(0, 2)).await.unwrap().is_none());
     assert!(h.launcher.state("mock").requested("dart/textDocument/editableArguments").is_empty());
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn tsserver_parameter_hints_keep_literals_and_callbacks_at_utf16_positions() {
-    let h = harness_configured("typescript", "ts", &[("mock", incremental_caps())], |cfg| {
-        cfg.tsserver_project = true;
-    });
-    let (doc, _) = h.open("a.ts", r#"run("😀", function () {}, 2, count);"#);
-    h.wait_status("mock", ServerStatus::Ready).await;
-    h.launcher.state("mock").respond(
-        "textDocument/inlayHint",
-        json!([
-            {"position": {"line": 0, "character": 4}, "kind": 2, "label": "label:"},
-            {"position": {"line": 0, "character": 10}, "kind": 2, "label": "task:"},
-            {"position": {"line": 0, "character": 26}, "kind": 2, "label": "count:"},
-            {"position": {"line": 0, "character": 29}, "kind": 2, "label": "value:"},
-        ]),
-    );
-    let hints = h.mgr.inlay_hints(doc, rng(0, 0, 0, 36)).await.unwrap();
-    assert_eq!(
-        hints.iter().map(|hint| (hint.position.col, hint.label.as_str())).collect::<Vec<_>>(),
-        [(4, "label:"), (10, "task:"), (26, "count:")]
-    );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn closing_labels_join_the_inlay_hints_until_the_next_edit() {
-    let h = harness(&[("mock", incremental_caps())]);
-    let (doc, path) = h.open("a.mk", "Center(\n  child: Text('x'))\n");
-    h.wait_status("mock", ServerStatus::Ready).await;
-    let s = h.launcher.state("mock");
-    s.respond("textDocument/inlayHint", json!([]));
-    let refreshes = || {
-        h.events
-            .lock()
-            .iter()
-            .filter(|e| matches!(e, IdeEvent::LspRefresh { kind: LspRefreshKind::InlayHints, .. }))
-            .count()
-    };
-    let at = |l0: u32, c0: u32, c1: u32| json!({"start":{"line":l0,"character":c0},"end":{"line":1,"character":c1}});
-    let labels = json!({ "uri": uri_of(&path), "labels": [
-        { "range": at(1, 9, 18), "label": "Text" },
-        { "range": at(0, 0, 19), "label": "Center" },
-    ]});
-    s.peer().notify("dart/textDocument/publishClosingLabels", labels).unwrap();
-    eventually(|| refreshes() == 1).await;
-    let whole = Range::new(Pos::new(0, 0), Pos::new(2, 0));
-    let hints = h.mgr.inlay_hints(doc, whole).await.unwrap();
-    assert_eq!(hints.len(), 1);
-    assert_eq!(hints[0].label, "// Text // Center");
-    assert_eq!(hints[0].position, Pos::new(1, 19));
-    assert_eq!(hints[0].kind, InlayKind::ClosingLabel);
-    assert!(h.mgr.inlay_hints(doc, Range::new(Pos::new(0, 0), Pos::new(0, 7))).await.unwrap().is_empty());
-
-    // Edited text: the labels wait for the next analysis.
-    h.mgr.did_change(doc, 2, &[change(rng(0, 0, 0, 0), " ")], &|| unreachable!());
-    assert!(h.mgr.inlay_hints(doc, whole).await.unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -3018,32 +2920,19 @@ async fn a_failed_initialize_is_reported_with_its_reason_and_gives_up() {
     assert_eq!(s.launches.load(Ordering::SeqCst), 4, "initial start + 3 restarts");
 }
 
-/// The client tells servers it retries semantic tokens, inlay hints and code lens that they
-/// withdrew with `ContentModified` (`staleRequestSupport`), so it must.
+/// The client tells servers it retries semantic tokens that they withdrew with
+/// `ContentModified` (`staleRequestSupport`), so it must.
 #[tokio::test(flavor = "multi_thread")]
-async fn withdrawn_editor_decoration_requests_are_asked_again() {
+async fn withdrawn_semantic_token_requests_are_asked_again() {
     let h = harness(&[("mock", incremental_caps())]);
     let (doc, _) = h.open("a.mk", "let x = 1");
     h.wait_status("mock", ServerStatus::Ready).await;
     let s = h.launcher.state("mock");
-    let range = json!({"start":{"line":0,"character":0},"end":{"line":0,"character":1}});
-    let cases = [
-        ("textDocument/semanticTokens/full", json!({ "data": [0, 0, 1, 0, 0] })),
-        ("textDocument/inlayHint", json!([{ "position": {"line":0,"character":0}, "label": "x" }])),
-        ("textDocument/codeLens", json!([{ "range": range, "command": { "title": "t", "command": "c" } }])),
-    ];
+    let cases = [("textDocument/semanticTokens/full", json!({ "data": [0, 0, 1, 0, 0] }))];
     for (method, answer) in cases {
         s.errors.lock().insert(method.into(), (-32801, "content modified".into()));
         let mgr = h.mgr.clone();
-        let request = tokio::spawn(async move {
-            match method {
-                "textDocument/semanticTokens/full" => mgr.semantic_tokens(doc).await.map(|r| r.is_some()),
-                "textDocument/inlayHint" => {
-                    mgr.inlay_hints(doc, Range::new(Pos::new(0, 0), Pos::new(0, 9))).await.map(|v| v.len() == 1)
-                }
-                _ => mgr.code_lens(doc).await.map(|v| v.len() == 1),
-            }
-        });
+        let request = tokio::spawn(async move { mgr.semantic_tokens(doc).await.map(|r| r.is_some()) });
         eventually(|| !s.requested(method).is_empty()).await;
         s.errors.lock().remove(method);
         s.respond(method, answer);
@@ -4951,24 +4840,6 @@ async fn navigation_rename_format_and_decorations() {
     assert_eq!(tokens.data, vec![0, 3, 3, 0, 1, 1, 0, 3, 0, 0]);
     assert_eq!(tokens.token_types, vec!["function", "variable"]);
 
-    s.respond("textDocument/codeLens", json!([{ "range": r(0,0,0,2), "data": 1 }, { "range": r(1,0,1,2), "command": { "title": "Run", "command": "mock.run" } }]));
-    s.respond(
-        "codeLens/resolve",
-        json!({ "range": r(0,0,0,2), "command": { "title": "1 reference", "command": "mock.refs" } }),
-    );
-    let lenses = h.mgr.code_lens(doc).await.unwrap();
-    assert_eq!(lenses.len(), 2);
-    assert_eq!(lenses[0].command.as_ref().unwrap().title, "1 reference");
-    assert_eq!(s.requested("codeLens/resolve").len(), 1);
-
-    s.respond(
-        "textDocument/inlayHint",
-        json!([{ "position": {"line":1,"character":5}, "label": [{"value": "x:"}], "kind": 2, "paddingRight": true }]),
-    );
-    let hints = h.mgr.inlay_hints(doc, rng(0, 0, 2, 0)).await.unwrap();
-    assert_eq!(hints[0].label, "x:");
-    assert_eq!(hints[0].kind, InlayKind::Parameter);
-
     // Nothing to prepare at the position: NotFound, so the UI can retry at the enclosing declaration.
     s.respond("textDocument/prepareCallHierarchy", json!(null));
     let err =
@@ -5115,14 +4986,6 @@ async fn angular_server_is_asked_about_typescript_only_in_component_templates() 
         (asked("textDocument/completion"), asked("textDocument/hover"), asked("textDocument/definition")),
         (1, 1, 1)
     );
-
-    // Inlay hints only where Angular is imported.
-    let lines = rng(0, 0, 2, 0);
-    h.mgr.inlay_hints(doc, lines).await.unwrap();
-    assert_eq!(asked("textDocument/inlayHint"), 0);
-    let (doc, _) = h.open("b.ts", "import { Component } from '@angular/core';\n");
-    h.mgr.inlay_hints(doc, lines).await.unwrap();
-    assert_eq!(asked("textDocument/inlayHint"), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -5248,14 +5111,14 @@ async fn cancellation_is_propagated() {
 #[tokio::test(flavor = "multi_thread")]
 async fn code_action_query_reports_advertised_kinds_and_cancels() {
     let mut caps = incremental_caps();
-    caps["codeActionProvider"] = json!({ "codeActionKinds": ["quickfix", "refactor.extract", "refactor.inline"] });
+    caps["codeActionProvider"] = json!({ "codeActionKinds": ["quickfix", "refactor.rename", "refactor.rewrite"] });
     let h = harness(&[("mock", caps)]);
     let (doc, _) = h.open("a.mk", "let x = 1;\n");
     h.wait_status("mock", ServerStatus::Ready).await;
     let s = h.launcher.state("mock");
     s.respond(
         "textDocument/codeAction",
-        json!([{ "title": "Extract into variable", "kind": "refactor.extract.variable" }]),
+        json!([{ "title": "Extract into variable", "kind": "refactor.rename.function" }]),
     );
 
     let q = h
@@ -5264,8 +5127,8 @@ async fn code_action_query_reports_advertised_kinds_and_cancels() {
         .await
         .unwrap();
     assert_eq!(q.actions.len(), 1);
-    assert_eq!(q.actions[0].kind.as_deref(), Some("refactor.extract.variable"));
-    assert_eq!(q.advertised_kinds, Some(vec!["quickfix".into(), "refactor.extract".into(), "refactor.inline".into()]));
+    assert_eq!(q.actions[0].kind.as_deref(), Some("refactor.rename.function"));
+    assert_eq!(q.advertised_kinds, Some(vec!["quickfix".into(), "refactor.rename".into(), "refactor.rewrite".into()]));
     assert_eq!(s.requested("textDocument/codeAction")[0]["context"]["only"], json!(["refactor"]));
 
     let token = ide_core::CancellationToken::new();
@@ -5316,7 +5179,7 @@ async fn features_limit_what_a_server_is_used_for() {
         "textDocument/codeAction",
         json!([
             { "title": "Organize imports", "kind": "source.organizeImports" },
-            { "title": "Extract variable", "kind": "refactor.extract.variable" },
+            { "title": "Extract variable", "kind": "refactor.rename.function" },
             { "title": "Run", "command": "mock.run" }
         ]),
     );
@@ -8829,14 +8692,6 @@ fn import_progress(s: &MockState, value: Value) {
     s.peer().notify("$/progress", json!({ "token": "import", "value": value })).unwrap();
 }
 
-fn import_finished(s: &MockState, folders: &[(&Path, &str)]) {
-    let folders: Vec<Value> = folders
-        .iter()
-        .map(|(dir, status)| json!({ "folderUri": format!("{}/", uri_of(dir)), "tool": "gradle", "status": status }))
-        .collect();
-    s.peer().notify("intellij/workspaceImportState", json!({ "phase": "FINISHED", "folders": folders })).unwrap();
-}
-
 async fn import_log(h: &Harness, s: &MockState, line: &str) {
     static SYNC: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let sync = format!("sync {}", SYNC.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
@@ -10403,160 +10258,6 @@ async fn java_attach_sources_replaces_stub_and_replays_after_restart() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn change_signature_uses_java_analyzer_when_advertised() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["positionEncoding"] = json!("utf-8");
-    ja_caps["experimental"] = json!({
-        "java-analyzer/changeSignatureInfo": true,
-        "java-analyzer/changeSignature": true,
-    });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps), ("jdtls", incremental_caps())], |_| {});
-    // "/* 😀 */ " is 9 UTF-16 units (😀 = 2) and 11 UTF-8 bytes (😀 = 4).
-    let (doc, path) = h
-        .open("Shape.java", "package app;\n/* 😀 */ public class Shape {\n    public void scale(String label) {}\n}\n");
-    for name in ["java-analyzer", "jdtls"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (ja, jdtls) = (h.launcher.state("java-analyzer"), h.launcher.state("jdtls"));
-    eventually(|| !ja.notified("textDocument/didOpen").is_empty()).await;
-
-    // Caret on `scale` (the line is ASCII, so the UTF-16 and UTF-8 columns agree).
-    let caret = Pos::new(2, 24);
-    ja.respond(
-        "java-analyzer/changeSignatureInfo",
-        json!({
-            "isConstructor": false,
-            "modifier": "public",
-            "returnType": "void",
-            "methodName": "scale",
-            "parameters": [{ "name": "label", "type": "String" }],
-            "exceptions": [],
-        }),
-    );
-    let info = h.mgr.change_signature_info(doc, caret, Default::default()).await.unwrap();
-    assert_eq!(info.method_name, "scale");
-    assert_eq!(info.parameters[0].type_name, "String");
-    assert_eq!(info.parameters[0].original_index, 0);
-    assert!(!info.delegate_supported);
-    assert_eq!(
-        ja.requested("java-analyzer/changeSignatureInfo")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 2, "character": 24 },
-        })
-    );
-    assert!(jdtls.requested("java/getChangeSignatureInfo").is_empty());
-
-    // The stateless Edit keeps the warning together with the edit; no confirmation token.
-    ja.respond(
-        "java-analyzer/changeSignature",
-        json!({
-            "edit": {
-                "changes": {
-                    uri_of(&path): [{
-                        "range": { "start": { "line": 2, "character": 30 }, "end": { "line": 2, "character": 30 } },
-                        "newText": ", boolean round",
-                    }],
-                },
-            },
-            "problems": [{ "severity": "warning", "message": "Calls with method references may need review" }],
-        }),
-    );
-    let signature = MethodSignature {
-        method_identifier: String::new(),
-        modifier: "public".to_owned(),
-        return_type: "void".to_owned(),
-        method_name: "scale".to_owned(),
-        parameters: vec![
-            SignatureParameter {
-                type_name: "String".to_owned(),
-                name: "label".to_owned(),
-                default_value: String::new(),
-                original_index: 0,
-            },
-            SignatureParameter {
-                type_name: "boolean".to_owned(),
-                name: "round".to_owned(),
-                default_value: "false".to_owned(),
-                original_index: -1,
-            },
-        ],
-        exceptions: Vec::new(),
-        is_constructor: false,
-        delegate_supported: false,
-    };
-    let res = h.mgr.change_signature(doc, caret, signature, true, None, Default::default()).await.unwrap();
-    assert_eq!(res.problems[0].severity, ProblemSeverity::Warning);
-    assert!(res.edit.is_some());
-    assert!(res.confirmation.is_none());
-    assert_eq!(
-        ja.requested("java-analyzer/changeSignature")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 2, "character": 24 },
-            "isConstructor": false,
-            "modifier": "public",
-            "returnType": "void",
-            "methodName": "scale",
-            "parameters": [
-                { "name": "label", "type": "String" },
-                { "name": "round", "type": "boolean", "defaultValue": "false" },
-            ],
-            "exceptions": [],
-        })
-    );
-    assert!(jdtls.requested("java/getRefactorEdit").is_empty());
-
-    let cancel = CancellationToken::new();
-    cancel.cancel();
-    let err = h.mgr.change_signature_info(doc, caret, cancel).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
-    assert!(jdtls.requested("java/getChangeSignatureInfo").is_empty());
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn change_signature_without_the_dialog_on_java_analyzer_names_the_in_place_flow() {
-    let h = harness_configured("java", "java", &[("java-analyzer", incremental_caps())], |_| {});
-    let (doc, _) = h.open("Shape.java", "package app;\nclass Shape {\n    void scale(String label) {}\n}\n");
-    h.wait_status("java-analyzer", ServerStatus::Ready).await;
-    let err = h.mgr.change_signature_info(doc, Pos::new(2, 10), Default::default()).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::Unavailable);
-    assert!(err.message.starts_with("java-analyzer doesn't support the Change Signature dialog"), "{}", err.message);
-    assert!(err.message.contains("Update usages"), "{}", err.message);
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn change_signature_falls_back_to_jdtls_without_both_capabilities() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["experimental"] = json!({ "java-analyzer/changeSignatureInfo": true });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps), ("jdtls", incremental_caps())], |_| {});
-    let (doc, _) = h.open("Shape.java", "package app;\nclass Shape {\n    void scale(String label) {}\n}\n");
-    for name in ["java-analyzer", "jdtls"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (ja, jdtls) = (h.launcher.state("java-analyzer"), h.launcher.state("jdtls"));
-    jdtls.respond(
-        "java/getChangeSignatureInfo",
-        json!({
-            "methodIdentifier": "=p/src<app{Shape.java[Shape~scale~QString;",
-            "modifier": "",
-            "returnType": "void",
-            "methodName": "scale",
-            "parameters": [{ "type": "String", "name": "label", "defaultValue": "null", "originalIndex": 0 }],
-            "exceptions": [],
-        }),
-    );
-    let info = h.mgr.change_signature_info(doc, Pos::new(2, 10), Default::default()).await.unwrap();
-    assert_eq!(info.method_name, "scale");
-    assert!(info.delegate_supported);
-    assert!(ja.requested("java-analyzer/changeSignatureInfo").is_empty());
-    assert_eq!(jdtls.requested("java/getChangeSignatureInfo").len(), 1);
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn hierarchy_uses_java_analyzer_when_advertised() {
     let mut ja_caps = incremental_caps();
     ja_caps["positionEncoding"] = json!("utf-8");
@@ -10755,149 +10456,6 @@ async fn initialize_sends_active_locale_and_restarts_on_locale_change() {
     eventually(|| state.requested("initialize").len() == 3).await;
     h.wait_status("java-analyzer", ServerStatus::Ready).await;
     assert_eq!(state.requested("initialize")[2]["locale"], "zh-TW");
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn move_uses_java_analyzer_when_advertised() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["positionEncoding"] = json!("utf-8");
-    ja_caps["experimental"] = json!({
-        "java-analyzer/moveInfo": true,
-        "java-analyzer/move": true,
-    });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps), ("jdtls", incremental_caps())], |_| {});
-    let (doc, path) = h.open("Dog.java", "package app;\npublic class Dog {\n}\n");
-    for name in ["java-analyzer", "jdtls"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (ja, jdtls) = (h.launcher.state("java-analyzer"), h.launcher.state("jdtls"));
-    eventually(|| !ja.notified("textDocument/didOpen").is_empty()).await;
-    let caret = Pos::new(1, 13);
-    let at = |l0: u32, c0: u32, l1: u32, c1: u32| json!({"start":{"line":l0,"character":c0},"end":{"line":l1,"character":c1}});
-
-    ja.respond(
-        "java-analyzer/moveInfo",
-        json!({
-            "kind": "type",
-            "label": "app.Dog",
-            "topLevel": true,
-            "destinations": [{ "kind": "newFile", "id": "newFile", "name": "NewDog" }],
-        }),
-    );
-    let info = h.mgr.java_move_info(doc, caret, Default::default()).await.unwrap();
-    assert_eq!(info.kind, MoveKind::Type);
-    assert_eq!(info.label, "app.Dog");
-    assert!(info.top_level);
-    assert_eq!(info.destinations[0].name, "NewDog");
-    assert_eq!(
-        ja.requested("java-analyzer/moveInfo")[0],
-        json!({ "textDocument": { "uri": uri_of(&path) }, "position": { "line": 1, "character": 13 } })
-    );
-    assert!(jdtls.requested("java/getMoveDestinations").is_empty());
-
-    ja.respond(
-        "java-analyzer/move",
-        json!({
-            "edit": { "changes": {
-                uri_of(&path): [{ "range": at(1, 0, 1, 0), "newText": "" }],
-            } },
-            "problems": [{
-                "severity": "warning", "message": "Review this call",
-                "location": { "uri": uri_of(&path), "range": at(1, 13, 1, 16) },
-            }],
-        }),
-    );
-    let res = h
-        .mgr
-        .java_move_refactor(
-            doc,
-            caret,
-            MoveKind::Type,
-            MoveChoice { kind: "newFile".to_owned(), id: "newFile".to_owned(), name: "NewDog".to_owned() },
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(res.problems[0].severity, ProblemSeverity::Warning);
-    let location = res.problems[0].location.as_ref().expect("the problem location is converted");
-    assert_eq!(location.path, path);
-    assert_eq!(location.range, rng(1, 13, 1, 16));
-    assert!(res.edit.is_some());
-    assert!(res.confirmation.is_none());
-    assert_eq!(
-        ja.requested("java-analyzer/move")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 1, "character": 13 },
-            "kind": "type",
-            "destination": { "kind": "newFile", "id": "newFile", "name": "NewDog" },
-        })
-    );
-    assert!(jdtls.requested("java/move").is_empty());
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn move_sends_the_element_kind_and_a_client_chosen_class() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["positionEncoding"] = json!("utf-8");
-    ja_caps["experimental"] = json!({
-        "java-analyzer/moveInfo": true,
-        "java-analyzer/move": true,
-    });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps)], |_| {});
-    let (doc, path) = h.open("Dog.java", "package app;\nclass Dog {\n    static void bark() {}\n}\n");
-    h.wait_status("java-analyzer", ServerStatus::Ready).await;
-    let ja = h.launcher.state("java-analyzer");
-    eventually(|| !ja.notified("textDocument/didOpen").is_empty()).await;
-    let caret = Pos::new(2, 15);
-    let at = |l0: u32, c0: u32, l1: u32, c1: u32| json!({"start":{"line":l0,"character":c0},"end":{"line":l1,"character":c1}});
-
-    // A static member has no local destinations: the class comes from workspace/symbol.
-    ja.respond(
-        "java-analyzer/moveInfo",
-        json!({ "kind": "staticMember", "label": "app.Dog.bark()", "destinations": [] }),
-    );
-    let info = h.mgr.java_move_info(doc, caret, Default::default()).await.unwrap();
-    assert_eq!(info.kind, MoveKind::StaticMember);
-    assert!(info.destinations.is_empty());
-    assert!(!info.top_level);
-
-    ja.respond(
-        "java-analyzer/move",
-        json!({ "edit": { "changes": { uri_of(&path): [{ "range": at(2, 0, 2, 0), "newText": "" }] } } }),
-    );
-    h.mgr
-        .java_move_refactor(
-            doc,
-            caret,
-            MoveKind::StaticMember,
-            MoveChoice { kind: "class".to_owned(), id: "app.Cat".to_owned(), name: String::new() },
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        ja.requested("java-analyzer/move")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 2, "character": 15 },
-            "kind": "staticMember",
-            "destination": { "kind": "class", "id": "app.Cat", "name": "" },
-        })
-    );
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn move_without_the_pair_on_java_analyzer_says_so() {
-    let h = harness_configured("java", "java", &[("java-analyzer", incremental_caps())], |_| {});
-    let (doc, _) = h.open("Dog.java", "package app;\nclass Dog {\n    int bark() { return 1; }\n}\n");
-    h.wait_status("java-analyzer", ServerStatus::Ready).await;
-    let err = h.mgr.java_move_info(doc, Pos::new(2, 9), Default::default()).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::Unavailable);
-    assert!(err.message.starts_with("java-analyzer doesn't support Move"), "{}", err.message);
     h.mgr.shutdown_all().await;
 }
 

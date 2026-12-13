@@ -14,12 +14,11 @@ pub(crate) fn sketch_root(project: &Path, file: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) fn configure_client_capabilities(capabilities: &mut Value) {
-    // Arduino's proxy cannot decode the boolean full form, panics on inlayHint (#225),
-    // and cannot handle clangd's semanticTokens refresh request (#125).
+    // Arduino's proxy cannot decode the boolean full form and cannot handle clangd's
+    // semanticTokens refresh request (#125).
     for section in ["textDocument", "workspace"] {
         if let Some(section) = capabilities[section].as_object_mut() {
             section.remove("semanticTokens");
-            section.remove("inlayHint");
         }
     }
     // ALS uses go.bug.st/lsp (LSP 3.14) which requires a `range` field on `lsp.TextEdit`.
@@ -176,7 +175,6 @@ mod tests {
         let mut client = serde_json::json!({
             "textDocument": {
                 "semanticTokens": { "dynamicRegistration": false },
-                "inlayHint": { "dynamicRegistration": false },
                 "completion": {
                     "completionItem": {
                         "snippetSupport": true,
@@ -185,17 +183,14 @@ mod tests {
                 }
             },
             "workspace": {
-                "semanticTokens": { "refreshSupport": true },
-                "inlayHint": { "refreshSupport": true }
+                "semanticTokens": { "refreshSupport": true }
             }
         });
         configure_client_capabilities(&mut client);
         assert!(client["textDocument"].get("semanticTokens").is_none());
-        assert!(client["textDocument"].get("inlayHint").is_none());
         assert!(client["textDocument"]["completion"]["completionItem"].get("insertReplaceSupport").is_none());
         assert_eq!(client["textDocument"]["completion"]["completionItem"]["snippetSupport"], true);
         assert!(client["workspace"].get("semanticTokens").is_none());
-        assert!(client["workspace"].get("inlayHint").is_none());
 
         let mut server = serde_json::json!({
             "documentSymbolProvider": {},

@@ -1,9 +1,8 @@
 /**
  * Editor › General and its sub-pages, after IntelliJ IDEA / PyCharm 2025:
- * Auto Import, Appearance, Breadcrumbs, Code Completion, Code Folding, Editor
- * Tabs, Gutter Icons, Rich-Text Copy, Smart Keys, Sticky Lines; plus Code
- * Editing and Inlay Hints. Every option is read by `editor/core` or
- * `editor/lsp` through `platform/editorSettings`.
+ * Appearance, Breadcrumbs, Code Completion, Code Folding, Editor Tabs, Gutter
+ * Icons, Rich-Text Copy, Smart Keys, Sticky Lines; plus Code Editing. Every
+ * option is read by `editor/core` or `editor/lsp` through `platform/editorSettings`.
  */
 import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
@@ -14,7 +13,6 @@ import { Row, SearchLabel, Select } from "../../components/Form";
 import { useLabelMatch, useSearchQuery, useSetting } from "../../components/context";
 import { labelMatches } from "../../model/pages";
 import { editorPage } from "./kit";
-import { InlayHintsPanel, inlayHintLabels } from "./InlayHintsPanel";
 import styles from "./Editor.module.css";
 import { tx } from "@/platform/i18n";
 
@@ -88,18 +86,6 @@ function StickyLanguages() {
       label="Show sticky lines for:"
       disabled={!show}
     />
-  );
-}
-
-function InlayLanguages() {
-  const [on] = useSetting<boolean>(`${P}.inlayHints`);
-  return <LanguageChecks k={`${P}.inlay.disabledLanguages`} label="Show inlay hints for:" disabled={!on} />;
-}
-
-function InlineCompletionLanguages() {
-  const [on] = useSetting<boolean>(`${P}.inlineCompletion.enabled`);
-  return (
-    <LanguageChecks k={`${P}.inlineCompletion.disabledLanguages`} label="Show inline completion for:" disabled={!on} />
   );
 }
 
@@ -252,41 +238,6 @@ const GENERAL = editorPage({
           key: `${P}.formatOnSave`,
           label: "Reformat code on save",
           hint: "Runs the language server's formatter before an explicit save (Actions on Save).",
-        },
-      ],
-    },
-  ],
-});
-
-const AUTO_IMPORT = editorPage({
-  id: "editor.general.autoImport",
-  title: "Auto Import",
-  order: 0,
-  keywords: ["import", "organize imports", "unambiguous", "paste"],
-  sections: [
-    {
-      items: [
-        {
-          t: "select",
-          key: `${P}.autoImport.importsOnPaste`,
-          label: "Insert imports on paste",
-          options: [
-            { value: "always", label: "Always" },
-            { value: "ask", label: "Ask" },
-            { value: "never", label: "Never" },
-          ],
-        },
-        {
-          t: "check",
-          key: `${P}.autoImport.addUnambiguous`,
-          label: "Add unambiguous imports on the fly",
-          hint: "Applies the import quick fix of an unresolved reference when the language server offers exactly one.",
-        },
-        {
-          t: "check",
-          key: `${P}.autoImport.optimizeOnTheFly`,
-          label: "Optimize imports on the fly",
-          hint: "Runs Optimize Imports when the file has no errors, unless it would change the caret line.",
         },
       ],
     },
@@ -952,40 +903,6 @@ const SMART_KEYS = editorPage({
   ],
 });
 
-const INLINE_COMPLETION = editorPage({
-  id: "editor.general.inlineCompletion",
-  title: "Inline Completion",
-  order: 7,
-  keywords: ["ghost text", "inline suggestions", "full line completion", "copilot"],
-  sections: [
-    {
-      items: [
-        {
-          t: "note",
-          text: "Gray suggestions at the caret from language servers that support inline completion. Tab accepts a suggestion, Escape dismisses it.",
-        },
-        {
-          t: "check",
-          key: `${P}.inlineCompletion.enabled`,
-          label: "Enable inline completion",
-          children: [
-            {
-              t: "check",
-              key: `${P}.inlineCompletion.onlyOnPause`,
-              label: "Show only when typing pauses for",
-              inline: ms(`${P}.inlineCompletion.pauseMs`, 3000),
-            },
-          ],
-        },
-      ],
-    },
-    {
-      title: "Languages",
-      items: [{ t: "custom", label: "Show inline completion for:", component: InlineCompletionLanguages }],
-    },
-  ],
-});
-
 const STICKY = editorPage({
   id: "editor.general.stickyLines",
   title: "Sticky Lines",
@@ -1061,99 +978,16 @@ const CODE_EDITING = editorPage({
   ],
 });
 
-const CODE_VISION_POSITIONS = [
-  { value: "top", label: "Top" },
-  { value: "right", label: "Right" },
-];
-
-const INLAY_HINTS = editorPage({
-  id: "editor.inlayHints",
-  title: "Inlay Hints",
-  order: 33,
-  keywords: [
-    "hints",
-    "code vision",
-    "code lens",
-    "usages",
-    "inheritors",
-    "implementations",
-    "code author",
-    "parameter hints",
-    "type hints",
-  ],
-  sections: [
-    {
-      items: [
-        { t: "check", key: "editor.inlayHints", label: "Show inlay hints" },
-        {
-          t: "custom",
-          label: "Inlay hint preview",
-          keywords: inlayHintLabels,
-          component: InlayHintsPanel,
-        },
-      ],
-    },
-    {
-      title: "Code Vision",
-      items: [
-        {
-          t: "check",
-          key: `${P}.inlay.codeVision`,
-          label: "Show Code Vision",
-          children: [
-            {
-              t: "check",
-              key: `${P}.inlay.codeVisionUsages`,
-              label: "Usages",
-              children: [
-                {
-                  t: "select",
-                  key: `${P}.inlay.codeVisionUsagesPosition`,
-                  label: "Position",
-                  options: CODE_VISION_POSITIONS,
-                },
-                { t: "check", key: `${P}.inlay.codeVisionNoUsages`, label: "Show “no usages”" },
-              ],
-            },
-            {
-              t: "check",
-              key: `${P}.inlay.codeVisionInheritors`,
-              label: "Inheritors",
-            },
-            {
-              t: "check",
-              key: `${P}.inlay.codeVisionAuthor`,
-              label: "Code author",
-              children: [
-                {
-                  t: "select",
-                  key: `${P}.inlay.codeVisionAuthorPosition`,
-                  label: "Position",
-                  options: CODE_VISION_POSITIONS,
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-    { title: "Languages", items: [{ t: "custom", label: "Show inlay hints for:", component: InlayLanguages }] },
-  ],
-});
-
 export const GENERAL_PAGES = [
   GENERAL,
-  AUTO_IMPORT,
   APPEARANCE,
   BREADCRUMBS,
   COMPLETION,
   FOLDING,
   TABS,
   GUTTER,
-  INLINE_COMPLETION,
   RICH_COPY,
   SMART_KEYS,
   STICKY,
   CODE_EDITING,
-  INLAY_HINTS,
 ];

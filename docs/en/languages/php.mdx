@@ -3,7 +3,7 @@ title: "PHP"
 description: "Intelephense, PHPantom and Phoxite, PHP interpreters and language level, Composer, PHPUnit and Pest, PHPStan, Blade and Twig templates, and Laravel, Symfony and other framework support."
 ---
 
-OpenIDEA highlights PHP files (`.php`, `.phtml`, `.phpt` and older `.php3`–`.php5`, plus files starting with `<?php` or a `php` shebang), Blade views (`.blade.php`) and Twig templates (`.twig`) out of the box. Completion, navigation, refactoring and diagnostics come from Intelephense. Composer scripts, PHPUnit/Pest suites and Laravel's development server are detected as run configurations. See the [support matrix](/en/languages/index) for other languages.
+OpenIDEA highlights PHP files (`.php`, `.phtml`, `.phpt` and older `.php3`–`.php5`, plus files starting with `<?php` or a `php` shebang), Blade views (`.blade.php`) and Twig templates (`.twig`) out of the box. Completion, navigation, rename and diagnostics come from Intelephense. Composer scripts, PHPUnit/Pest suites and Laravel's development server are detected as run configurations. See the [support matrix](/en/languages/index) for other languages.
 
 ## Language servers
 
@@ -33,7 +33,7 @@ Phoxite, once it finds one of these platforms in the project, also reads the pla
 
 Those files keep their own language servers (the YAML, XML and TypeScript ones); Phoxite adds its answers to theirs, in the project where it already runs for PHP.
 
-DEVSENSE is usable without a licence for everyday code insight (completion, hover, go to definition, references, diagnostics, Laravel and Blade support); its refactorings and call/type hierarchy need a DEVSENSE licence.
+DEVSENSE is usable without a licence for everyday code insight (completion, hover, go to definition, references, diagnostics, Laravel and Blade support).
 
 Intelephense checks code against the project's PHP version (see [Language level](#language-level)) and indexes the stubs and include paths you configure.
 

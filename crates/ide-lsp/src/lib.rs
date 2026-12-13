@@ -11,7 +11,6 @@ mod arduino;
 mod blade;
 mod caps;
 mod clang_tidy;
-mod closing_labels;
 mod compose;
 mod convert;
 mod doc_selectors;
@@ -46,7 +45,6 @@ mod switch_source_header;
 mod tcp;
 mod text;
 mod ts_file_moves;
-mod ts_parameter_hints;
 mod tsserver_bridge;
 pub mod types;
 mod uri;
@@ -193,10 +191,8 @@ struct DocState {
     changed: std::time::Instant,
     flutter_outline: Option<FlutterOutline>,
     /// The `textDocument/documentSymbol` request in flight for the current text, joined by every
-    /// caller: the outline, Code Vision, gutter markers and Next Method each ask after an edit.
+    /// caller: the outline, gutter markers and Next Method each ask after an edit.
     symbols: Option<SymbolsRequest>,
-    /// The Dart server's closing labels for the current text; dropped on the next change.
-    closing_labels: Option<ClosingLabels>,
 }
 
 /// Builds full-text `didChange` notifications for every server that has `d`
@@ -227,12 +223,6 @@ fn send_full_texts(notifications: Vec<(Arc<Server>, Running, Value)>) {
             tracing::debug!("{}: didChange (revision): {e}", server.name);
         }
     }
-}
-
-struct ClosingLabels {
-    server: ide_core::ServerId,
-    generation: u64,
-    hints: Vec<InlayHint>,
 }
 
 type SymbolsAnswer = IdeResult<Option<Vec<OutlineItem>>>;
@@ -445,8 +435,6 @@ pub struct LspManager {
     generated_sources: Mutex<HashMap<PathBuf, HashMap<PathBuf, std::time::SystemTime>>>,
     /// `window/showMessage` texts already surfaced; servers repeat them on every restart/reconfigure.
     shown_messages: Mutex<HashSet<(String, String)>>,
-    /// go.mod files whose upgrades gopls has been asked to check this session.
-    go_mod_checked: Mutex<HashSet<PathBuf>>,
     go_mod_queries: Mutex<go_mod::Queries>,
     /// Virtual (non-`file:`) URIs a server returned, by the server that owns them.
     virtual_origins: Mutex<HashMap<String, ide_core::ServerId>>,
@@ -587,8 +575,8 @@ impl<T> Outcome<T> {
 /// How often a rename the server withdrew (`ContentModified`) is asked, and the pause between.
 const RENAME_ATTEMPTS: u32 = 5;
 const RENAME_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(300);
-/// How often a semantic tokens, inlay hints or code lens request the server withdrew
-/// (`ContentModified`) is asked again, and the pause between.
+/// How often a semantic tokens request the server withdrew (`ContentModified`) is
+/// asked again, and the pause between.
 const STALE_RETRIES: u32 = 2;
 const STALE_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
 
@@ -777,7 +765,6 @@ impl LspManager {
             configuration_cache: Arc::new(Mutex::new(Default::default())),
             generated_sources: Mutex::new(HashMap::new()),
             shown_messages: Mutex::new(HashSet::new()),
-            go_mod_checked: Mutex::new(HashSet::new()),
             go_mod_queries: Mutex::new(go_mod::Queries::default()),
             virtual_origins: Mutex::new(HashMap::new()),
             virtual_docs: Mutex::new(HashMap::new()),
@@ -1807,7 +1794,6 @@ impl LspManager {
             changed: std::time::Instant::now(),
             flutter_outline: None,
             symbols: None,
-            closing_labels: None,
         };
         // A diff pane may have this file swapped while an editor tab opens it:
         // put the working copy back first, so both documents agree again, then
@@ -1843,7 +1829,7 @@ impl LspManager {
                 && let Some(me) = self.me.upgrade()
             {
                 let (path, server) = (canonical_path.clone(), s.clone());
-                self.runtime.spawn(async move { me.check_go_mod(doc, &path, server).await });
+                self.runtime.spawn(async move { me.go_mod_opened(doc, &path, server).await });
             }
             if s.running().is_some()
                 && let Some(me) = self.me.upgrade()
@@ -1875,7 +1861,6 @@ impl LspManager {
         // revision.
         d.version = self.send_version(&d.path, version as i32);
         d.changed = std::time::Instant::now();
-        d.closing_labels = None;
         d.symbols = None;
 
         // Servers that have this document open on their current instance.
@@ -2278,40 +2263,6 @@ impl LspManager {
             }
         }
         out.finish(CompletionList { is_incomplete: false, items: Vec::new() })
-    }
-
-    /// LSP 3.18 `textDocument/inlineCompletion` from every server advertising
-    /// `inlineCompletionProvider` (`automatic`: triggered by typing, not explicitly).
-    pub async fn inline_completion(
-        &self,
-        doc: DocId,
-        pos: Pos,
-        automatic: bool,
-        cancel: CancellationToken,
-    ) -> IdeResult<Vec<InlineCompletionItem>> {
-        let (snap, targets) = self.doc_targets(doc, "inline completion", |c| c.has("inlineCompletionProvider")).await?;
-        let requests = targets.iter().map(|t| {
-            let mut params = snap.pos_params(t, pos);
-            params["context"] = json!({ "triggerKind": if automatic { 2 } else { 1 } });
-            let cancel = &cancel;
-            async move {
-                let r =
-                    self.call::<_, Value>(t, "textDocument/inlineCompletion", params, Some(cancel), COMPLETION_TIMEOUT);
-                (t, r.await)
-            }
-        });
-        let mut out = Outcome::new();
-        for (t, result) in join_all(requests).await {
-            match result {
-                Ok(v) => {
-                    let conv = self.conv(t.enc());
-                    let items = convert::inline_completion_items(&conv, &snap.path, v, t.server.id);
-                    out.value.get_or_insert_with(Vec::new).extend(items);
-                }
-                Err(e) => out.fail(e),
-            }
-        }
-        out.finish(Vec::new())
     }
 
     pub async fn resolve_completion(&self, doc: DocId, mut item: CompletionItem) -> IdeResult<CompletionItem> {
@@ -3405,37 +3356,6 @@ impl LspManager {
         changed
     }
 
-    /// Records published closing labels; whether what the open documents of `path` show changed.
-    fn set_closing_labels(
-        &self,
-        path: &Path,
-        server: &Server,
-        generation: u64,
-        enc: Encoding,
-        labels: Vec<closing_labels::Label>,
-    ) -> bool {
-        let mut changed = false;
-        for d in self.docs.lock().values_mut().filter(|d| d.path == path) {
-            // Not `self.conv`: it would lock `docs` again for a UTF-8 server's text.
-            let text = d.text.clone();
-            let conv = Conv::new(enc, move |_: &Path| Some(text.clone()));
-            let hints = closing_labels::hints(&conv, path, &d.text, labels.clone());
-            changed |= !hints.is_empty() || d.closing_labels.as_ref().is_some_and(|c| !c.hints.is_empty());
-            d.closing_labels = Some(ClosingLabels { server: server.id, generation, hints });
-        }
-        changed
-    }
-
-    fn closing_label_hints(&self, doc: DocId, range: Range) -> Vec<InlayHint> {
-        let docs = self.docs.lock();
-        let Some(d) = docs.get(&doc) else { return Vec::new() };
-        let Some(c) = d.closing_labels.as_ref() else { return Vec::new() };
-        if !d.servers.iter().any(|a| a.server.id == c.server && a.server.is_live(c.generation)) {
-            return Vec::new();
-        }
-        c.hints.iter().filter(|h| range.start <= h.position && h.position <= range.end).cloned().collect()
-    }
-
     pub async fn workspace_symbols(&self, query: &str, cancel: CancellationToken) -> IdeResult<Vec<WorkspaceSymbol>> {
         let servers: Vec<Arc<Server>> = self.servers.lock().clone();
         let targets = self.ready_targets(&servers, |c| c.has("workspaceSymbolProvider")).await;
@@ -4485,54 +4405,6 @@ impl LspManager {
         Ok(self.conv(t.enc()).text_edits(&snap.path, edits.unwrap_or_default()))
     }
 
-    pub async fn inlay_hints(&self, doc: DocId, range: Range) -> IdeResult<Vec<InlayHint>> {
-        let (snap, targets) = self.doc_targets(doc, "inlay hints", |c| c.has("inlayHintProvider")).await?;
-        let angular = angular::serves_inlay_hints(snap.language.as_str(), snap.text.as_str());
-        let requests = targets.iter().filter(|t| angular || t.server.name != angular::SERVER).map(|t| {
-            let params = json!({ "textDocument": snap.ident(), "range": snap.range(t, range) });
-            async move {
-                (
-                    t,
-                    self.call_retrying::<_, Option<Vec<lsp::InlayHint>>>(
-                        t,
-                        "textDocument/inlayHint",
-                        params,
-                        DEFAULT_TIMEOUT,
-                    )
-                    .await,
-                )
-            }
-        });
-        let mut out = Outcome::new();
-        for (t, r) in join_all(requests).await {
-            match r {
-                Ok(hints) => {
-                    let conv = self.conv(t.enc());
-                    let tsserver = t.server.config.tsserver_project;
-                    let text = snap.text.as_str();
-                    let acc = out.value.get_or_insert_with(Vec::new);
-                    acc.extend(
-                        hints
-                            .unwrap_or_default()
-                            .into_iter()
-                            .map(|h| convert::inlay_hint(&conv, &snap.path, h))
-                            // The TypeScript servers send all parameter names: keep WebStorm's.
-                            .filter(|h| {
-                                !tsserver
-                                    || h.kind != InlayKind::Parameter
-                                    || ts_parameter_hints::shown_at(&text[snap.text.byte_offset(h.position)..])
-                            }),
-                    );
-                }
-                Err(e) => out.fail(e),
-            }
-        }
-        let mut v = out.finish(Vec::new())?;
-        v.extend(self.closing_label_hints(doc, range));
-        v.sort_by_key(|h| h.position);
-        Ok(v)
-    }
-
     pub async fn semantic_tokens(&self, doc: DocId) -> IdeResult<Option<SemanticTokens>> {
         let snap = self.snapshot(doc)?;
         let targets = self
@@ -4554,45 +4426,6 @@ impl LspManager {
             token_types: legend.0,
             token_modifiers: legend.1,
         }))
-    }
-
-    pub async fn code_lens(&self, doc: DocId) -> IdeResult<Vec<CodeLens>> {
-        let (snap, targets) = self.doc_targets(doc, "code lens", |c| c.has("codeLensProvider")).await?;
-        let requests = targets.iter().map(|t| {
-            let params = json!({ "textDocument": snap.ident() });
-            async move {
-                let lenses = self
-                    .call_retrying::<_, Option<Vec<lsp::CodeLens>>>(t, "textDocument/codeLens", params, DEFAULT_TIMEOUT)
-                    .await?;
-                let lenses = lenses.unwrap_or_default();
-                if !t.caps().has_sub("codeLensProvider", "resolveProvider") {
-                    return Ok::<_, IdeError>((t, lenses));
-                }
-                let resolved = join_all(lenses.into_iter().map(|l| async move {
-                    if l.command.is_some() {
-                        return l;
-                    }
-                    let original = l.clone();
-                    self.call::<_, lsp::CodeLens>(t, "codeLens/resolve", l, None, DEFAULT_TIMEOUT)
-                        .await
-                        .unwrap_or(original)
-                }))
-                .await;
-                Ok((t, resolved))
-            }
-        });
-        let mut out = Outcome::new();
-        for r in join_all(requests).await {
-            match r {
-                Ok((t, lenses)) => {
-                    let conv = self.conv(t.enc());
-                    let acc = out.value.get_or_insert_with(Vec::new);
-                    acc.extend(lenses.into_iter().map(|l| convert::code_lens(&conv, &snap.path, l)));
-                }
-                Err(e) => out.fail(e),
-            }
-        }
-        out.finish(Vec::new())
     }
 
     /// The document's links; ones without a target are resolved when the server can.
@@ -5821,7 +5654,6 @@ mod send_check {
         let doc = DocId(1);
         assert_send(m.completion(doc, Pos::default(), None, CancellationToken::new()));
         assert_send(m.hover(doc, Pos::default(), CancellationToken::new()));
-        assert_send(m.code_lens(doc));
         assert_send(m.workspace_symbols("", CancellationToken::new()));
         assert_send(m.call_hierarchy(doc, Pos::default(), HierarchyDirection::Incoming, CancellationToken::new()));
         assert_send(m.restart(ide_core::ServerId(1)));

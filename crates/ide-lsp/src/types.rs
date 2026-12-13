@@ -191,21 +191,6 @@ pub struct CommandForm {
     pub form_answers: Vec<FormAnswer>,
 }
 
-/// One `textDocument/inlineCompletion` suggestion (ghost text at the caret).
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct InlineCompletionItem {
-    /// Text that replaces `range`; snippets arrive as their plain text.
-    pub insert_text: String,
-    /// Replaced range; `None` inserts at the caret.
-    pub range: Option<Range>,
-    /// What the typed text is matched against while the suggestion stays shown (default: `insert_text`).
-    pub filter_text: Option<String>,
-    /// Run after the suggestion is accepted.
-    pub command: Option<Command>,
-    pub server: ServerId,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CodeAction {
@@ -218,7 +203,7 @@ pub struct CodeAction {
     #[serde(default)]
     #[specta(optional)]
     pub original_diagnostics: Option<String>,
-    /// LSP kind, e.g. `quickfix`, `refactor.extract`, `source.organizeImports`.
+    /// LSP kind, e.g. `quickfix`, `refactor.rename`, `source.organizeImports`.
     pub kind: Option<String>,
     pub is_preferred: bool,
     pub disabled_reason: Option<String>,
@@ -254,42 +239,6 @@ pub struct FormatOptions {
     pub tool: Option<ExternalFormatter>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum InlayKind {
-    Type,
-    Parameter,
-    Other,
-    /// What a closing bracket ends, at the end of its line (the Dart server's closing labels).
-    ClosingLabel,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct InlayHint {
-    pub position: ide_core::Pos,
-    pub label: String,
-    pub kind: InlayKind,
-    pub padding_left: bool,
-    pub padding_right: bool,
-    pub tooltip: Option<String>,
-    /// The label's parts when the server split it (empty for a plain label);
-    /// their values concatenate to `label`.
-    pub parts: Vec<InlayLabelPart>,
-    /// The edits that turn the hint into code (an annotation and any import it needs).
-    pub text_edits: Vec<TextEdit>,
-}
-
-/// One part of an inlay hint label, e.g. a type name that navigates to its declaration.
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct InlayLabelPart {
-    pub value: String,
-    pub tooltip: Option<String>,
-    /// Declaration the part stands for (⌘-click navigates there).
-    pub location: Option<Location>,
-}
-
 /// Decoded semantic tokens (absolute positions) with the server legend applied.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -298,13 +247,6 @@ pub struct SemanticTokens {
     pub data: Vec<u32>,
     pub token_types: Vec<String>,
     pub token_modifiers: Vec<String>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CodeLens {
-    pub range: Range,
-    pub command: Option<Command>,
 }
 
 /// A link in a document (`textDocument/documentLink`): an HTML `href`, a
@@ -559,110 +501,6 @@ pub struct RefactoringProblem {
 pub struct HierarchyRefactored {
     pub problems: Vec<RefactoringProblem>,
     pub edit: Option<WorkspaceEdit>,
-}
-
-/// The kind of element Move (F6) would move, as java-analyzer reports it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum MoveKind {
-    Type,
-    StaticMember,
-    InstanceMethod,
-}
-
-/// One local destination Move can go to (`newFile`, `field` or `parameter`). Classes and
-/// packages are chosen by the client, so the server does not list them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveDestination {
-    /// `newFile`, `field` or `parameter`.
-    pub kind: String,
-    /// Server-owned identity, passed back unchanged.
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub qualified_name: String,
-    #[serde(default)]
-    pub detail: String,
-    #[serde(default)]
-    pub current: bool,
-    /// For field/parameter destinations: the type of the field or parameter.
-    #[serde(default)]
-    pub target_type: String,
-    #[serde(default)]
-    pub is_field: bool,
-}
-
-/// The element at a position and where Move can take it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveInfo {
-    pub kind: MoveKind,
-    /// The element being moved, as the server renders it.
-    pub label: String,
-    pub destinations: Vec<MoveDestination>,
-    /// Only a top-level type can be moved to a package.
-    #[serde(default)]
-    #[specta(optional)]
-    pub top_level: bool,
-}
-
-/// A Move destination choice, as the dialog sends it back. `class` and `package` are
-/// client-chosen; `newFile` carries the name the user typed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveChoice {
-    pub kind: String,
-    pub id: String,
-    /// New file name for `newFile`; empty for `class` and `package`.
-    #[serde(default)]
-    #[specta(optional)]
-    pub name: String,
-}
-
-/// A parameter in Change Signature: its type, name, the value passed at existing calls when it is
-/// added, and its index in the current signature (-1 for an added one).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SignatureParameter {
-    #[serde(rename = "type")]
-    pub type_name: String,
-    pub name: String,
-    pub default_value: String,
-    pub original_index: i32,
-}
-
-/// A declared exception (`throws`), with the server's handle of its type.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SignatureException {
-    #[serde(rename = "type")]
-    pub type_name: String,
-    pub type_handle_identifier: String,
-}
-
-/// The signature of the method at a position, as Change Signature edits it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MethodSignature {
-    /// The server's handle of the method, passed back unchanged.
-    pub method_identifier: String,
-    /// `public`, `protected`, `private`, or empty for package-private.
-    pub modifier: String,
-    pub return_type: String,
-    pub method_name: String,
-    pub parameters: Vec<SignatureParameter>,
-    pub exceptions: Vec<SignatureException>,
-    /// A constructor has no return type; the dialog hides that field.
-    #[serde(default)]
-    pub is_constructor: bool,
-    /// jdtls can keep the old signature as a delegating overload; java-analyzer cannot.
-    #[serde(default = "default_true")]
-    pub delegate_supported: bool,
-}
-
-fn default_true() -> bool {
-    true
 }
 
 /// A member Extract Interface can declare in the new interface.

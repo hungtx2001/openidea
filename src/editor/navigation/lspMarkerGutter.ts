@@ -191,7 +191,7 @@ export function lspMarkerGutter<M>(ctx: EditorDocContext, options: MarkerGutterO
       }
       const gen = ++this.generation;
       this.cancelRequest();
-      // Checked on every pass, as Code Vision does: excluding or including a folder changes it.
+      // Checked on every pass: excluding or including a folder changes it.
       if (isLibrarySource(ctx) || !gutterIconsOn(view.state, undefined, editorPrefs())) {
         this.show([]);
         return;

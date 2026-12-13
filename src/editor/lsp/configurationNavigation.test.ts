@@ -190,7 +190,7 @@ describe("configuration navigation result reuse", () => {
     { type: "fsChanged", created: [], modified: [], removed: ["/p/Config.java"] },
     { type: "docPatched", doc: 2, baseVersion: 1, version: 2, changes: [] },
     { type: "languageServer", server: 1, name: "jdtls", status: "starting", message: null },
-    { type: "lspRefresh", server: 1, kind: "codeLens" },
+    { type: "lspRefresh", server: 1, kind: "semanticTokens" },
     { type: "excludedDirsChanged", dirs: ["/p/target"] },
   ] as const)("invalidates on $type", async (event) => {
     const view = editor();
@@ -247,7 +247,7 @@ describe("configuration navigation result reuse", () => {
         emitLocalIdeEvent({ type: "languageServer", server: 1, name: "jdtls", status: "busy", message: null });
         vi.setSystemTime(Date.now() + 1600);
         emitLocalIdeEvent({ type: "languageServer", server: 1, name: "jdtls", status: "ready", message: null });
-      } else if (event === "refresh") emitLocalIdeEvent({ type: "lspRefresh", server: 1, kind: "codeLens" });
+      } else if (event === "refresh") emitLocalIdeEvent({ type: "lspRefresh", server: 1, kind: "semanticTokens" });
       // The build writing its output right after an edit.
       else if (event === "fsChanged")
         emitLocalIdeEvent({

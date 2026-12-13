@@ -82,12 +82,6 @@ export const intellijWindows: Record<string, string[]> = {
   // Code
   "code.completion": ["Ctrl+Space"],
   "code.smartTypeCompletion": ["Ctrl+Shift+Space"],
-  "editor.inlineCompletion.trigger": ["Alt+\\"],
-  "editor.inlineCompletion.accept": ["Tab"],
-  "editor.inlineCompletion.acceptWord": ["Ctrl+Right"],
-  "editor.inlineCompletion.dismiss": ["Escape"],
-  "editor.inlineCompletion.next": ["Alt+]"],
-  "editor.inlineCompletion.previous": ["Alt+["],
   "code.parameterInfo": ["Ctrl+P"],
   "code.quickDocumentation": ["Ctrl+Q"],
   "code.quickDefinition": ["Ctrl+Shift+I"],
@@ -223,23 +217,9 @@ export const intellijWindows: Record<string, string[]> = {
   "editor.toggleColumnSelection": ["Alt+Shift+Insert"],
 
   // Refactor
-  "refactor.thisMenu": ["Ctrl+Alt+Shift+T"],
   "refactor.rename": ["Shift+F6"],
-  "refactor.changeSignature": ["Ctrl+F6"],
-  "refactor.extractVariable": ["Ctrl+Alt+V"],
-  "refactor.extractMethod": ["Ctrl+Alt+M"],
-  "refactor.extractConstant": ["Ctrl+Alt+C"],
-  "refactor.extractField": ["Ctrl+Alt+F"],
-  "refactor.extractParameter": ["Ctrl+Alt+P"],
   // Git.CreateNewBranch shares Inline's key (see intellij-macos).
   "vcs.newBranch": ["Ctrl+Alt+N"],
-  "refactor.inline": ["Ctrl+Alt+N"],
-  "refactor.move": ["F6"],
-  "refactor.safeDelete": ["Alt+Delete"],
-  "refactor.extractInterface": [],
-  "refactor.extractTypeAlias": [],
-  "refactor.pullMembersUp": [],
-  "refactor.pushMembersDown": [],
 
   // File / editor tabs
   "file.saveAs": ["Ctrl+Shift+S"],
@@ -436,8 +416,6 @@ export const intellijWindows: Record<string, string[]> = {
   "code.copyAsPlainText": [],
   "code.copyAsRichText": [],
   "code.expressionTypeInfo": ["Ctrl+Shift+P"],
-  "code.implementMethods": ["Ctrl+I"],
-  "code.overrideMethods": ["Ctrl+O"],
   "markdown.preview.increaseFontSize": ["Ctrl+="],
   "markdown.preview.decreaseFontSize": ["Ctrl+-"],
   "image.zoomIn": ["Ctrl+="],
@@ -458,9 +436,6 @@ export const intellijWindows: Record<string, string[]> = {
   // Terminal (keyWhen: terminalFocus); after VCS Update / Go to Test so it wins there.
   "terminal.new": ["Ctrl+Shift+T"],
   "terminal.runHighlightedCommand": ["Ctrl+Enter"],
-  // Last: later bindings win, so Alt+Insert is Generate in editors with Generate actions (keyWhen)
-  // and New elsewhere (the project view, other editors: the New popup for the file).
-  "code.generate": ["Alt+Insert"],
   // Find in Files popup (findPopupOpen): after the editor's Find Next, Jump to Source and
   // selection keys, so these win while the popup is open.
   "find.popup.nextResult": ["F3", "Ctrl+L"],

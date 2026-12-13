@@ -4,8 +4,8 @@
  * indentation carries one background strip per guide (one line decoration per
  * visible line, no extra DOM); a strip sits at the same offset on every line,
  * so a guide stays straight across lines of different depth. Blank lines take
- * the smaller level of their neighbours and code lens rows the level of the
- * line they annotate (`guideVars`), so guides stay continuous. With rainbow
+ * the smaller level of their neighbours (`guideVars`), so guides stay
+ * continuous. With rainbow
  * guides each depth gets its own image, coloured from `--syn-rainbow-*`. The
  * guide the caret is on takes the selected colour (`caretGuide`). A column is
  * the editor font's space width (`--openidea-space`, measured), not `ch`: in a
@@ -14,7 +14,7 @@
  * With rainbow brackets on too, a rainbow guide whose block opens with a bracket left
  * open at the end of the opening line (`foo(`, `} else {`) takes that bracket's colour
  * (`--syn-bracket-*`), so a guide and its delimiters agree; blocks without one (Python,
- * YAML) keep the depth colour. Code lens rows above a line repeat that line's guides.
+ * YAML) keep the depth colour.
  *
  * Rainbow indent guides › Fill indent levels (`rainbowGuidesFill`) draws each guide as a
  * faint stripe one indent step wide (the fill variants of the same tokens), and fills the
@@ -54,7 +54,7 @@ export const rainbowGuidesFill = Facet.define<boolean, boolean>({ combine: (valu
  * levels) each guide is a stripe as wide as one indent step (`sizes`), the step
  * before the first guide is filled too (column 0 up to the first indent), and
  * the images are the faint fill variants of the same tokens.
- * `.cm-openidea-guides` lines and code lens rows turn them into backgrounds (theme.ts).
+ * `.cm-openidea-guides` lines turn them into backgrounds (theme.ts).
  */
 export function guideVars(
   levels: number,
@@ -288,12 +288,7 @@ interface BracketCache {
   depths: (number | undefined)[][];
 }
 
-function build(
-  view: EditorView,
-  scanner: BracketScanner | null,
-  brackets: BracketCache[],
-  lineVars: Map<number, { images: string; positions: string; sizes?: string }>,
-): DecorationSet {
+function build(view: EditorView, scanner: BracketScanner | null, brackets: BracketCache[]): DecorationSet {
   const state = view.state;
   const step = Math.max(1, getIndentUnit(state));
   const rainbow = state.facet(rainbowGuides);
@@ -304,7 +299,6 @@ function build(
   const b = new RangeSetBuilder<Decoration>();
   const tree = syntaxTree(state);
   const previous = brackets.splice(0);
-  lineVars.clear();
   for (const { from, to } of view.visibleRanges) {
     const first = state.doc.lineAt(from).number;
     const last = state.doc.lineAt(to).number;
@@ -337,10 +331,7 @@ function build(
           depths?.[line.number - first] ?? [],
           fill,
         );
-        if (deco) {
-          b.add(line.from, line.from, deco.deco);
-          lineVars.set(line.from, deco.vars);
-        }
+        if (deco) b.add(line.from, line.from, deco.deco);
       }
       pos = line.to + 1;
     }
@@ -354,46 +345,11 @@ export const indentGuides: Extension = [
     class {
       decorations: DecorationSet;
       private brackets: BracketCache[] = [];
-      /** Guide variables of each decorated line, by its start: code lens rows above it repeat them. */
-      private lineVars = new Map<number, { images: string; positions: string; sizes?: string }>();
       private scanner: BracketScanner | null;
       constructor(readonly view: EditorView) {
         const scanner = bracketScanner(view);
         this.scanner = scanner;
-        this.decorations = build(view, scanner, this.brackets, this.lineVars);
-        this.syncLenses();
-      }
-      /** Gives code lens rows the guides of the line they annotate, once they are in the DOM. */
-      syncLenses() {
-        this.view.requestMeasure({
-          key: this.lineVars,
-          read: (view) =>
-            Array.from(view.contentDOM.querySelectorAll<HTMLElement>(".cm-openidea-lens"), (el) => {
-              const pos = view.posAtDOM(el);
-              return { el, vars: this.lineVars.get(view.state.doc.lineAt(pos).from) };
-            }),
-          write: (rows) => {
-            for (const { el, vars } of rows) {
-              if (vars) {
-                el.style.setProperty("--openidea-guide-images", vars.images);
-                el.style.setProperty("--openidea-guide-positions", vars.positions);
-                if (vars.sizes) el.style.setProperty("--openidea-guide-sizes", vars.sizes);
-                else el.style.removeProperty("--openidea-guide-sizes");
-              } else {
-                el.style.removeProperty("--openidea-guide-images");
-                el.style.removeProperty("--openidea-guide-positions");
-                el.style.removeProperty("--openidea-guide-sizes");
-              }
-            }
-          },
-        });
-      }
-      destroy() {
-        for (const el of this.view.contentDOM.querySelectorAll<HTMLElement>(".cm-openidea-lens")) {
-          el.style.removeProperty("--openidea-guide-images");
-          el.style.removeProperty("--openidea-guide-positions");
-          el.style.removeProperty("--openidea-guide-sizes");
-        }
+        this.decorations = build(view, scanner, this.brackets);
       }
       update(u: ViewUpdate) {
         const scanner = bracketScanner(u.view);
@@ -413,15 +369,11 @@ export const indentGuides: Extension = [
           u.startState.facet(rainbowGuidesFill) !== fill ||
           (rainbow && scanner && syntaxTree(u.startState) !== syntaxTree(u.state))
         )
-          this.decorations = build(u.view, scanner, this.brackets, this.lineVars);
-        // Lens rows change with transactions (new lenses) and scrolling (new rows rendered).
-        if (u.transactions.length || u.viewportChanged) this.syncLenses();
+          this.decorations = build(u.view, scanner, this.brackets);
       }
     },
     { decorations: (v) => v.decorations },
   ),
-  // Lets code lens rows draw the guides too, only while guides are on.
-  EditorView.contentAttributes.of({ class: "cm-openidea-guidesOn" }),
 ];
 
 /** Indent guides coloured by depth; shares the plugin with `indentGuides`, so toggling only redraws. */
