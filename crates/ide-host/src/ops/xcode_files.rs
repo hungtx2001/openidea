@@ -133,7 +133,8 @@ pub async fn xcode_file_sync(
     host.blocking(move || Ok(file_sync(&root, &created, &removed))).await
 }
 
-ide_command::domain!(xcode_files: xcode_file_sync);
+ide_command::domain!(xcode_files: xcode_file_sync
+);
 
 #[cfg(test)]
 mod tests {

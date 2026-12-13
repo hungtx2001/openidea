@@ -29,18 +29,16 @@ one at a time. Paste the command and its result line (`test result: ok. 412 pass
 
 Easy to miss:
 
-| You touched                                                     | Also run                                                                             |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Any `.ts`/`.tsx`, including tests                               | `pnpm typecheck`                                                                     |
-| A feature's UI                                                  | every spec under `e2e/` whose name contains the feature                              |
-| New regex in frontend code                                      | `pnpm vitest run src/platform/webkitCompatibility.test.ts`                           |
-| Text catalog keys                                               | `pnpm vitest run src/platform/locales/textCatalog.test.ts src/platform/i18n.test.ts` |
-| `tokens.css`                                                    | `pnpm gen:theme-docs`, then the full `pnpm test`                                     |
-| Moved or removed exports                                        | `pnpm knip`                                                                          |
-| A `pub fn` signature                                            | `cargo test -p <crate>` (all targets), or workspace clippy                           |
-| A new crate dependency, or imports in files the smoke runs load | `pnpm vitest run scripts/smoke-paths.test.ts`                                        |
-| IPC types                                                       | `pnpm gen:bindings`, commit `src/bindings.ts`                                        |
-| `wit/` or the plugin SDK                                        | `plugins/build.sh`, commit the rebuilt `dist/`                                       |
+| You touched                       | Also run                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| Any `.ts`/`.tsx`, including tests | `pnpm typecheck`                                                                     |
+| A feature's UI                    | every spec under `e2e/` whose name contains the feature                              |
+| New regex in frontend code        | `pnpm vitest run src/platform/webkitCompatibility.test.ts`                           |
+| Text catalog keys                 | `pnpm vitest run src/platform/locales/textCatalog.test.ts src/platform/i18n.test.ts` |
+| `tokens.css`                      | `pnpm gen:theme-docs`, then the full `pnpm test`                                     |
+| Moved or removed exports          | `pnpm knip`                                                                          |
+| A `pub fn` signature              | `cargo test -p <crate>` (all targets), or workspace clippy                           |
+| IPC types                         | `pnpm gen:bindings`, commit `src/bindings.ts`                                        |
 
 ## 3. Evidence
 
@@ -54,12 +52,10 @@ after review changes that affect it.
 | Interaction: multi-step, drag and drop, keyboard, focus, animation | A short recording (GIF/MP4), or numbered screenshots of each step                                                                                                                                                |
 | Keyboard shortcut or action                                        | Where it appears (Find Action, menu, keymap settings) and that it doesn't clash in the default keymaps                                                                                                           |
 | Code intelligence / language support                               | Which `fixtures/` project, `cargo test -p ide-host --test language_smoke -- --ignored --exact <language>` output; for Java, `pnpm eval --only <id>` numbers before/after                                         |
-| Run / debug                                                        | `pnpm smoke smoke/run.test.ts -t <language>` or `smoke/debug.test.ts`, plus a screenshot of the Run/Debug tool window                                                                                            |
+| Run                                                                | `pnpm smoke smoke/run.test.ts -t <language>`, plus a screenshot of the Run tool window                                                                                                                           |
 | Performance                                                        | Before/after numbers on the same machine and build type (`pnpm perf`, `pnpm perf:rust`, or the exact measurement), and evidence the results are identical: a fast path must return the same results or fall back |
 | Windows / Linux only                                               | The platform's CI job, and a screenshot or log from a real machine. Say plainly if you couldn't run it on that platform                                                                                          |
 | Backend / IPC                                                      | Test output; logs for behaviour tests can't reach                                                                                                                                                                |
-| Remote development / containers / WSL                              | The flow against a real `openidea-server` host or container, with a screenshot or log                                                                                                                            |
-| Plugin API / `wit/`                                                | A sample plugin exercising the change, and the rebuilt `dist/`                                                                                                                                                   |
 | Settings / persisted data / migrations                             | Start from data written by the previous release and show it still loads and behaves the same                                                                                                                     |
 | Security fix                                                       | A test for the attack case. Describe the class of problem only; follow `SECURITY.md` for anything not yet public                                                                                                 |
 | Copy, docs, pure refactor                                          | The commands run, and "No visible change" / "no behaviour change" stated                                                                                                                                         |

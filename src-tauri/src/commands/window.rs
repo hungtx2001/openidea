@@ -7,7 +7,6 @@ use ide_command::desktop_command;
 use ide_core::{IdeError, IdeResult, RequestId};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::ipc::Channel;
@@ -190,22 +189,6 @@ pub fn window_start_dictation(window: WebviewWindow) -> IdeResult<()> {
 #[specta::specta]
 pub fn window_toggle_zoom(window: WebviewWindow) -> IdeResult<bool> {
     crate::window_zoom::toggle(&window)
-}
-
-/// Flash (`true`) or stop flashing (`false`) this window's taskbar button, like IDEA when a
-/// breakpoint is hit while the window is in the background (macOS bounces the dock icon,
-/// Linux sets the urgency hint). A focused window is never flashed: the user is already
-/// looking at it, and re-flashing it would steal attention for nothing.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub fn window_flash_taskbar(window: WebviewWindow, flash: bool) -> IdeResult<()> {
-    if flash && window.is_focused().unwrap_or(false) {
-        return Ok(());
-    }
-    window
-        .request_user_attention(flash.then_some(tauri::UserAttentionType::Critical))
-        .map_err(|e| IdeError::internal(e.to_string()))
 }
 
 /// Appearance › Smooth scrolling for this window's web view (Linux only)
@@ -841,100 +824,8 @@ pub async fn app_install_update(
     result
 }
 
-/// Release notes of `version` from the update manifest (`latest.json`), read
-/// through the configured source: the `notes` text under `"en"` plus any
-/// `notes.<lang>` translations keyed by their base language code, so the page
-/// can show the UI's language and fall back to English. An install records the
-/// notes it saw, so this is only for an update installed outside the app.
-/// `Ok(None)` when the manifest covers another version or carries no notes.
-/// Reads only the public manifest, like the update check: the page usually opens
-/// in a window without a project.
-#[desktop_command(trust = always)]
-#[tauri::command]
-#[specta::specta]
-pub async fn app_release_notes(
-    app: AppHandle,
-    version: String,
-    source: UpdateSource,
-) -> IdeResult<Option<BTreeMap<String, String>>> {
-    let endpoints = update_endpoints(&app, source);
-    let client = ide_http::client::shared()?;
-    for endpoint in endpoints {
-        // A hanging endpoint must not leave the page on "Fetching release notes…".
-        let fetched = tokio::time::timeout(std::time::Duration::from_secs(15), async {
-            let Ok(response) = client.get(&endpoint).send().await else {
-                return None;
-            };
-            if !response.status().is_success() {
-                return None;
-            }
-            response.text().await.ok()
-        })
-        .await;
-        let Ok(Some(text)) = fetched else { continue };
-        if let Some(notes) = notes_for(&text, &version) {
-            return Ok(Some(notes));
-        }
-    }
-    Ok(None)
-}
-
-/// The notes of `version` in a manifest, when that is the entry it lists: the
-/// `notes` text as English and each `notes.<lang>` entry under its base language
-/// code (`notes.zh-CN` → `zh`), the way the UI's locales are keyed.
-fn notes_for(manifest: &str, version: &str) -> Option<BTreeMap<String, String>> {
-    let value: serde_json::Value = serde_json::from_str(manifest).ok()?;
-    if value.get("version")?.as_str()? != version {
-        return None;
-    }
-    let mut notes = BTreeMap::new();
-    let entry =
-        |text: &serde_json::Value| text.as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_string);
-    if let Some(text) = value.get("notes").and_then(entry) {
-        notes.insert("en".to_owned(), text);
-    }
-    for (key, text) in value.as_object().into_iter().flatten() {
-        let Some(tag) = key.strip_prefix("notes.").and_then(|tag| tag.split(['-', '_']).next()) else {
-            continue;
-        };
-        if tag.is_empty() {
-            continue;
-        }
-        if let Some(text) = entry(text) {
-            notes.insert(tag.to_ascii_lowercase(), text);
-        }
-    }
-    (!notes.is_empty()).then_some(notes)
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn release_notes_come_from_the_manifest_of_that_version() {
-        let manifest = serde_json::json!({
-            "version": "0.1.40",
-            "notes": "## What's new\n\n- dev containers",
-            "notes.zh": "## 新变化\n\n- 开发容器",
-            "notes.ko-KR": "## 새 소식",
-            "notes.pl": "  ",
-            "pub_date": "2026-11-01T00:00:00Z",
-        })
-        .to_string();
-        assert_eq!(
-            notes_for(&manifest, "0.1.40"),
-            Some(BTreeMap::from([
-                ("en".to_owned(), "## What's new\n\n- dev containers".to_owned()),
-                ("zh".to_owned(), "## 新变化\n\n- 开发容器".to_owned()),
-                ("ko".to_owned(), "## 새 소식".to_owned()),
-            ]))
-        );
-        // Another version, empty notes, or not JSON: nothing to show.
-        assert_eq!(notes_for(&manifest, "0.1.41"), None);
-        assert_eq!(notes_for(r#"{ "version": "0.1.40", "notes": "  " }"#, "0.1.40"), None);
-        assert_eq!(notes_for(r#"{ "version": "0.1.40" }"#, "0.1.40"), None);
-        assert_eq!(notes_for("not json", "0.1.40"), None);
-    }
-
     #[test]
     fn menu_configuration_follows_the_active_window_or_its_settings_parent() {
         for (source, target, allowed) in [
@@ -1116,7 +1007,6 @@ ide_command::desktop_domain!(
     app_install_update,
     app_log_location,
     app_quit,
-    app_release_notes,
     app_update_announcement,
     app_update_status,
     app_update_window_ready,
@@ -1129,7 +1019,6 @@ ide_command::desktop_domain!(
     window_complete_launch,
     window_cycle,
     window_end_prompt,
-    window_flash_taskbar,
     window_is_fullscreen,
     window_new,
     window_open_clone,

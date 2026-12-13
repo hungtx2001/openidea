@@ -808,7 +808,6 @@ pub fn run_list(host: &Host) -> Vec<RunInfo> {
 
 /// Reattaches to a running process `id` on this host, returning its buffered output
 /// and configuration while streaming subsequent chunks to `on_output`.
-#[command(trust = always)]
 pub async fn run_attach(host: &Host, window: &str, id: RunId, on_output: Channel<OutputChunk>) -> IdeResult<RunAttach> {
     host.processes.reattach(
         id,
@@ -1160,10 +1159,8 @@ mod ownership_tests {
     }
 }
 
-ide_command::domain!(
-    run:
+ide_command::domain!(    run:
     run_apply_settings,
-    run_attach,
     run_close_stdin,
     run_configs,
     run_list,

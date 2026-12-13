@@ -195,7 +195,6 @@ pub async fn doc_highlights(host: &Host, window: &str, doc: DocId) -> IdeResult<
 }
 
 /// Python class facts for the inheritance inspections: tree-sitter, no language server.
-#[command(trust = always)]
 pub async fn doc_python_facts(host: &Host, window: &str, doc: DocId) -> IdeResult<ide_language::PythonFacts> {
     // Base names as written, a method's parameters, decorator semantics and its body shape.
     let project = host.project(window)?;
@@ -240,7 +239,6 @@ pub async fn doc_selection_ranges(host: &Host, window: &str, doc: DocId, offset:
     .await
 }
 
-#[command(trust = always)]
 pub async fn history_list(host: &Host, window: &str, path: PathBuf) -> IdeResult<Vec<HistoryEntry>> {
     let project = host.project(window)?;
     blocking(move || project.history.list(&path)).await
@@ -252,15 +250,13 @@ pub async fn history_content(host: &Host, window: &str, id: String) -> IdeResult
     blocking(move || project.history.content(&id)).await
 }
 
-ide_command::domain!(
-    doc_commands:
+ide_command::domain!(    doc_commands:
     doc_flutter_outline,
     doc_folding,
     doc_highlights,
     doc_language,
     doc_open_virtual,
     doc_outline,
-    doc_python_facts,
     doc_rearrange,
     doc_remember_encoding,
     doc_selection_ranges,
@@ -268,5 +264,4 @@ ide_command::domain!(
     doc_set_encoding,
     doc_set_line_ending,
     history_content,
-    history_list,
 );

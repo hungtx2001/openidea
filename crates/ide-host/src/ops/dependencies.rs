@@ -1,6 +1,5 @@
 //! Repository version lookups for manifest inspections and completion.
 use crate::Host;
-use ide_command::command;
 use ide_core::{CancellationToken, DocId, IdeError, IdeResult, RequestId};
 use ide_workspace::dependencies::{
     DependencyVersionSource, DependencyVersions, PythonRequirements, UnsatisfiedRequirement, cargo, go, maven, npm,
@@ -200,7 +199,6 @@ fn go_source(project: &crate::Project, config_dir: &Path, path: &Path) -> IdeRes
     Ok(GoModules { root, env })
 }
 
-#[command(trust = trusted)]
 pub async fn dependency_versions(
     host: &Host,
     window: &str,
@@ -264,7 +262,6 @@ pub async fn dependency_versions(
 
 /// The requirements of a `requirements*.txt` / `pyproject.toml` the project's interpreter
 /// doesn't satisfy; `None` for other files, or with no local interpreter to ask.
-#[command(trust = trusted)]
 pub async fn python_requirements(
     host: &Host,
     window: &str,
@@ -313,7 +310,6 @@ pub async fn python_requirements(
 }
 
 /// A project on pypi.org by its exact name; `None` when PyPI has no such project.
-#[command(trust = outside_restricted)]
 pub async fn pypi_package(
     host: &Host,
     window: &str,
@@ -346,7 +342,6 @@ pub async fn pypi_package(
 
 /// PyPI project names containing `query`, best match first, 51 at most (50 are shown). Answers from a cached copy of
 /// PyPI's name list, which the first search downloads and a search a day later refreshes.
-#[command(trust = outside_restricted)]
 pub async fn pypi_search(host: &Host, window: &str, query: String, request: RequestId) -> IdeResult<Vec<String>> {
     if host.configured_registries_only() {
         return Ok(Vec::new());
@@ -500,4 +495,5 @@ mod tests {
     }
 }
 
-ide_command::domain!(dependencies: dependency_versions, python_requirements, pypi_package, pypi_search);
+ide_command::domain!(dependencies:
+);

@@ -308,8 +308,8 @@
   flex: 1;
 }
 .testRow .testStatus {
-  width: var(--oi-tree-icon-size, 16px);
-  height: var(--oi-tree-icon-size, 16px);
+  width: 16px;
+  height: 16px;
 }
 .testName {
   flex: 1;

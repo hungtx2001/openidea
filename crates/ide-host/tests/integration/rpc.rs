@@ -73,54 +73,16 @@ async fn serves_projects_files_documents_search_and_runs() {
     assert_eq!(opened["name"], "demo");
     assert_eq!(opened["trusted"], false);
     invoke(&peer, "index_status", json!({})).await.unwrap();
-    let metrics = invoke(&peer, "host_metrics", json!({ "includeProcesses": true })).await.unwrap();
-    assert!(metrics["cpuCores"].as_u64().unwrap() >= 1);
-    assert_eq!(metrics["processes"][0]["label"], "Backend");
     assert_eq!(invoke(&peer, "lsp_servers", json!({})).await.unwrap(), json!([]));
     invoke(&peer, "lsp_resend_diagnostics", json!({})).await.unwrap();
     let files = invoke(&peer, "find_files", json!({"query": "main", "limit": 10})).await.unwrap();
     assert!(files.is_array());
-    for (command, args) in [
-        ("build_sync", json!({})),
-        ("run_start", json!({})),
-        ("sdk_locate_tools", json!({})),
-        ("debug_start", json!({})),
-        ("host_end_process", json!({ "pid": 1 })),
-    ] {
+    for (command, args) in [("run_start", json!({})), ("sdk_locate_tools", json!({}))] {
         let error = invoke(&peer, command, args).await.unwrap_err();
         assert!(error.message.contains("Restricted Mode"), "{command}: {error:?}");
     }
     let call = Invoke { window: "unknown".into(), cmd: "coverage_collect".into(), args: json!({}) };
     assert!(peer.request::<_, Value>("invoke", call, None).await.is_err());
-    // Manual workspace edits remain available in Restricted Mode, like doc/fs
-    // editing. They do not ask a language server to execute project commands.
-    let manual = project.join("src/manual.txt");
-    std::fs::write(&manual, "old").unwrap();
-    let edit = json!({ "files": [{ "kind": "edit", "path": manual, "edits": [{
-        "range": { "start": { "line": 0, "col": 0 }, "end": { "line": 0, "col": 3 } },
-        "new_text": "new"
-    }] }] });
-    let edit = invoke(&peer, "prepare_workspace_edit", json!({ "edit": edit })).await.unwrap();
-    assert_eq!(edit["preconditions"].as_array().unwrap().len(), 1);
-    invoke(&peer, "apply_workspace_edit", json!({ "edit": edit })).await.unwrap();
-    until("workspace edit history", || {
-        client.events.lock().iter().any(|event| matches!(event.event, ide_core::IdeEvent::WorkspaceEditApplied { .. }))
-    })
-    .await;
-    let undo_id = client
-        .events
-        .lock()
-        .iter()
-        .find_map(|event| match &event.event {
-            ide_core::IdeEvent::WorkspaceEditApplied { id, .. } => Some(*id),
-            _ => None,
-        })
-        .unwrap();
-    assert_eq!(std::fs::read_to_string(&manual).unwrap(), "new");
-    invoke(&peer, "undo_workspace_edit", json!({ "id": undo_id })).await.unwrap();
-    assert_eq!(std::fs::read_to_string(&manual).unwrap(), "old");
-    invoke(&peer, "redo_workspace_edit", json!({ "id": undo_id })).await.unwrap();
-    assert_eq!(std::fs::read_to_string(&manual).unwrap(), "new");
     assert_eq!(invoke(&peer, "project_current", json!({})).await.unwrap()["trusted"], false);
     for command in ["lsp_execute_command", "lsp_apply_code_action"] {
         let error = invoke(&peer, command, json!({})).await.unwrap_err();
@@ -146,24 +108,9 @@ async fn serves_projects_files_documents_search_and_runs() {
     let rows = invoke(&peer, "fs_compare_directories", compare_args(520)).await.unwrap();
     assert_eq!(rows[0]["status"], "different");
     assert!(client.channels.lock().iter().any(|c| c.id == 520 && c.data["compared"] == 1));
-    let copy_args =
-        |overwrite| json!({"sourceRoot": left, "destinationRoot": right, "path": "中文.bin", "overwrite": overwrite});
-    let error = invoke(&peer, "fs_copy_merge", copy_args(false)).await.unwrap_err();
-    assert_eq!(error.kind, ide_core::error::ErrorKind::AlreadyExists);
-    invoke(&peer, "fs_copy_merge", copy_args(true)).await.unwrap();
-    let rows = invoke(&peer, "fs_compare_directories", compare_args(521)).await.unwrap();
-    assert_eq!(rows[0]["status"], "equal");
     invoke(&peer, "cancel_request", json!({"id": 522})).await.unwrap();
     let error = invoke(&peer, "fs_compare_directories", compare_args(522)).await.unwrap_err();
     assert_eq!(error.kind, ide_core::error::ErrorKind::Cancelled);
-    let error = invoke(
-        &peer,
-        "fs_copy_merge",
-        json!({"sourceRoot": left, "destinationRoot": right, "path": "../escape", "overwrite": true}),
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(error.kind, ide_core::error::ErrorKind::InvalidInput);
 
     // JVM icons use the same read-only protocol as local windows.
     let java = project.join("src/Foo.java");
@@ -210,16 +157,6 @@ async fn serves_projects_files_documents_search_and_runs() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "print('needle')\r\nprint('more')\r\n");
     invoke(&peer, "vcs_init", json!({ "dir": project })).await.unwrap();
     until("git repository", || project.join(".git").is_dir()).await;
-
-    // A Docker run configuration's environment comes from the host its command runs on.
-    let env =
-        invoke(&peer, "docker_run_env", json!({ "endpoint": { "kind": "socket", "path": "/run/user/1/docker.sock" } }))
-            .await
-            .unwrap();
-    assert_eq!(env["DOCKER_HOST"], "unix:///run/user/1/docker.sock");
-    // Services › Docker commands are served by the project host too.
-    assert!(Dispatcher::standard().commands().contains(&"docker_snapshot"));
-    assert_eq!(invoke(&peer, "docker_settings", json!({})).await.unwrap()["connections"], json!([]));
 
     // Real project-host ignore writes travel through the remote command dispatcher.
     assert!(Dispatcher::standard().commands().contains(&"vcs_add_to_ignore"));

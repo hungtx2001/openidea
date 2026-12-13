@@ -958,7 +958,6 @@ fn use_snapshot_on(
 }
 
 /// Incremental build of the jdtls workspace serving `module` (e.g. before HotSwap).
-#[command(trust = trusted)]
 pub async fn java_build_workspace(
     host: &Host,
     window: &str,
@@ -1767,7 +1766,6 @@ mod tests {
 /// as Java source (`package com.acme; public final class Api { public static final String BASE = "/api"; }`), read from
 /// the first library jar of the project that has it; `None` when none does. Lets source
 /// scans (Spring mapping paths) resolve constants a dependency declares.
-#[command(trust = trusted)]
 pub async fn java_library_constants(host: &Host, window: &str, class_name: String) -> IdeResult<Option<String>> {
     host.require_trust(window)?;
     let project = host.project(window)?;
@@ -1887,4 +1885,5 @@ fn java_string_literal(s: &str) -> String {
     out
 }
 
-ide_command::domain!(java: java_build_workspace, java_junit_runner, java_library_constants, java_resolve_launch);
+ide_command::domain!(java:  java_junit_runner,  java_resolve_launch
+);

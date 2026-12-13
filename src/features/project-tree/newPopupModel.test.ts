@@ -33,7 +33,7 @@ beforeEach(() => {
         keywords: ["new", "css", "scss", "less"],
         run: () => undefined,
       },
-      { id: "http.newRequest", title: "New HTTP Request", run: () => undefined },
+      { id: "test.newConfig", title: "New Config File", keywords: ["new", "config"], run: () => undefined },
     ]),
     registerMenuGroup({
       id: "test.templates",
@@ -45,11 +45,11 @@ beforeEach(() => {
       ],
     }),
     registerMenuGroup({
-      id: "test.http",
+      id: "test.config",
       menus: ["new"],
       order: 20,
       items: (_menu, { paths: [directory] }) =>
-        directory ? [{ kind: "action", action: "http.newRequest", arg: { directory }, label: "HTTP Request" }] : [],
+        directory ? [{ kind: "action", action: "test.newConfig", arg: { directory }, label: "Config File" }] : [],
     }),
   ];
 });
@@ -71,20 +71,20 @@ describe("New popup", () => {
       "Python File",
       "Stylesheet",
       "-",
-      "HTTP Request",
+      "Config File",
     ]);
   });
 
   it("passes the target directory to contributed kinds", () => {
-    const http = newMenuItems(`${ROOT}/api`).find((i) => i.kind === "action" && i.action === "http.newRequest");
-    expect(http).toMatchObject({ arg: { directory: `${ROOT}/api` } });
+    const config = newMenuItems(`${ROOT}/api`).find((i) => i.kind === "action" && i.action === "test.newConfig");
+    expect(config).toMatchObject({ arg: { directory: `${ROOT}/api` } });
   });
 
   it("filters by label, then by keyword, without separators", () => {
     const items = newMenuItems(ROOT);
     expect(labels(items, "py")).toEqual(["Python File"]);
     expect(labels(items, "css")).toEqual(["Stylesheet"]);
-    expect(labels(items, "http")).toEqual(["HTTP Request"]);
+    expect(labels(items, "config")).toEqual(["Config File"]);
     expect(labels(items, "zzz")).toEqual([]);
     expect(newPopupRows(items, "py")[0]!.matches).toEqual([0, 1]);
   });

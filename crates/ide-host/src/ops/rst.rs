@@ -71,7 +71,8 @@ fn render(python: &Path, path: &Path, text: &str, cancel: Option<&CancellationTo
     Err(IdeError::internal(last.trim().to_owned()))
 }
 
-ide_command::domain!(rst: rst_preview);
+ide_command::domain!(rst: rst_preview
+);
 
 #[cfg(test)]
 mod tests {

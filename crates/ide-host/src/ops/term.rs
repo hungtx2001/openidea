@@ -186,8 +186,7 @@ mod tests {
     }
 }
 
-ide_command::domain!(
-    term:
+ide_command::domain!(    term:
     term_attach,
     term_available_shells,
     term_default_shell,

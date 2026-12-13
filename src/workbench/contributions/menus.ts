@@ -1,4 +1,4 @@
-import type { BuildTool } from "@/bindings";
+import type { BuildTool } from "@/platform/ipc";
 import { getContext } from "@/platform/context";
 import { argKeys, contextFor, getAction, isActionVisible } from "@/platform/actions";
 import type { MenuItem } from "@/ui/Menu";
@@ -72,7 +72,7 @@ export function projectViewRoots(map: ReadonlyMap<string, ProjectViewRootContrib
 // a feature can stop (features/run: run sessions).
 // `selectIn` is the Select In chooser (⌥F1): targets for a file besides the project view.
 // `new` is the New popup / New › submenu (IDEA's NewGroup): file kinds a feature creates
-// in `paths[0]`, the target directory (http-client: HTTP Request).
+// in `paths[0]`, the target directory.
 // `copyPath` is the Copy Path/Reference… chooser: more things to copy for a file (features/vcs: its
 // link on the Git remote), each item's `preview` the copied text.
 

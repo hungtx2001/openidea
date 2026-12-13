@@ -70,7 +70,6 @@ pub async fn sdk_detect(host: &Host, window: &str, kind: SdkKind) -> IdeResult<V
 
 /// The .NET SDK `dotnet` resolves in the project, the installed ones and the `global.json` that
 /// applies. Runs `dotnet` in the project folder, where `global.json` may name SDK folders inside it.
-#[command(trust = outside_restricted)]
 pub async fn sdk_dotnet_status(host: &Host, window: &str) -> IdeResult<DotnetStatus> {
     host.require_trust_if_project(window)?;
     let root = host.project(window)?.root.clone();
@@ -78,7 +77,6 @@ pub async fn sdk_dotnet_status(host: &Host, window: &str) -> IdeResult<DotnetSta
 }
 
 /// Writes `sdk.version` to the project's `global.json`, creating the file if needed.
-#[command(trust = outside_restricted)]
 pub async fn sdk_dotnet_pin(host: &Host, window: &str, version: String) -> IdeResult<()> {
     host.require_trust_if_project(window)?;
     let root = host.project(window)?.root.clone();
@@ -89,14 +87,12 @@ pub async fn sdk_dotnet_pin(host: &Host, window: &str, version: String) -> IdeRe
 }
 
 /// Manage User Secrets: the `secrets.json` of a `UserSecretsId`, created with `{}` when missing.
-#[command(trust = trusted)]
 pub async fn sdk_dotnet_user_secrets(host: &Host, window: &str, id: String) -> IdeResult<ide_core::IpcPath> {
     host.require_trust(window)?;
     blocking(move || ide_sdk::dotnet::user_secrets(&id).map(Into::into).map_err(IdeError::invalid)).await
 }
 
 /// The Python interpreters of the recently opened projects, each with its project.
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_project_interpreters(host: &Host, window: &str) -> IdeResult<Vec<ProjectInterpreter>> {
     // Newest first. The open project is skipped: `sdk_detect` lists its own.
     host.require_trust_if_project(window)?;
@@ -151,7 +147,6 @@ pub async fn sdk_python_interpreter(host: &Host, window: &str, path: PathBuf) ->
 }
 
 /// `sys.path` of the interpreter `python`, for All Interpreters › Show Paths.
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_sys_path(
     host: &Host,
     window: &str,
@@ -180,7 +175,6 @@ pub async fn sdk_python_sys_path(
 
 /// For each folder added to an interpreter's paths, why it stays off the import path
 /// (`None`: it is used). The folders may not be saved yet.
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_user_path_problems(
     host: &Host,
     window: &str,
@@ -242,7 +236,6 @@ pub fn sdk_php_effective(host: &Host, window: &str) -> IdeResult<Option<ide_core
 
 /// The version of the PHP interpreter `php` and of the Xdebug it loads, run in `cwd` (default: the
 /// project root). Also from Settings on the Welcome screen.
-#[command(trust = outside_restricted)]
 pub async fn sdk_php_xdebug(
     host: &Host,
     window: &str,
@@ -269,7 +262,6 @@ pub struct PhpLanguageLevels {
 }
 
 /// The PHP language level of the project `path` belongs to: the effective one and Auto's.
-#[command(trust = trusted)]
 pub async fn sdk_php_language_level(host: &Host, window: &str, path: PathBuf) -> IdeResult<PhpLanguageLevels> {
     let project = host.project(window)?;
     let (project_root, project_settings) = (project.root.clone(), project.settings.effective());
@@ -414,7 +406,6 @@ pub async fn sdk_locate_tools(
 }
 
 /// The environments the window's project defines for Hatch, `default` first (hatch must be on PATH).
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_hatch_envs(host: &Host, window: &str, request: RequestId) -> IdeResult<Vec<String>> {
     host.require_trust_if_project(window)?;
     let root = host.project(window)?.root.clone();
@@ -428,7 +419,6 @@ pub async fn sdk_python_hatch_envs(host: &Host, window: &str, request: RequestId
 /// With Pipenv, `install_packages` also installs the packages declared in the project's `Pipfile`.
 /// With venv / uv, `system_site_packages` lets the environment see the base interpreter's packages.
 #[allow(clippy::too_many_arguments)]
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_create_venv(
     host: &Host,
     window: &str,
@@ -452,7 +442,6 @@ pub async fn sdk_python_create_venv(
     result
 }
 
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_packages(
     host: &Host,
     window: &str,
@@ -468,7 +457,6 @@ pub async fn sdk_python_packages(
 }
 
 /// A package index other than PyPI that installing from `python` uses; `None` for PyPI.
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_package_index(
     host: &Host,
     window: &str,
@@ -486,7 +474,6 @@ pub async fn sdk_python_package_index(
 /// Installs (`uninstall = false`, in editable mode with `editable`) or removes a package; output
 /// streams through `on_output`.
 #[allow(clippy::too_many_arguments)]
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_pip(
     host: &Host,
     window: &str,
@@ -526,7 +513,6 @@ pub async fn sdk_python_pip(
 }
 
 /// Installs the lines of a requirements file (options and requirements); output streams through `on_output`.
-#[command(trust = outside_restricted)]
 pub async fn sdk_python_install_requirements(
     host: &Host,
     window: &str,
@@ -559,7 +545,6 @@ pub async fn sdk_jdk_at(path: String) -> IdeResult<Option<Sdk>> {
 /// `flutter --version --machine` of the Flutter SDK at `path`, or of the `flutter` on the
 /// search path when `path` is empty; `None` when there is no Flutter SDK. Also from Settings on
 /// the Welcome screen, as the SDK list.
-#[command(trust = outside_restricted)]
 pub async fn sdk_flutter_at(
     host: &Host,
     window: &str,
@@ -809,29 +794,13 @@ mod tests {
     }
 }
 
-ide_command::domain!(
-    sdk:
+ide_command::domain!(    sdk:
     sdk_detect,
-    sdk_dotnet_pin,
-    sdk_dotnet_status,
-    sdk_dotnet_user_secrets,
-    sdk_flutter_at,
     sdk_jdk_at,
     sdk_locate_tools,
     sdk_php_composer_install,
     sdk_php_effective,
-    sdk_php_language_level,
-    sdk_php_xdebug,
     sdk_project_libraries,
-    sdk_python_create_venv,
     sdk_python_effective,
-    sdk_python_hatch_envs,
     sdk_python_interpreter,
-    sdk_python_packages,
-    sdk_python_package_index,
-    sdk_python_pip,
-    sdk_python_install_requirements,
-    sdk_python_project_interpreters,
-    sdk_python_sys_path,
-    sdk_python_user_path_problems,
 );

@@ -106,7 +106,6 @@ pub struct Host {
     /// The IDE's Java build: resident javac processes shared by every window's launches.
     pub(crate) java_build: Arc<ide_build::jbuild::JavaBuildService>,
     pub(crate) java_build_coordinator: Arc<ide_lsp::JavaBuildCoordinator>,
-    pub(crate) metrics_sampler: Mutex<ops::host_metrics::HostMetricsSampler>,
     /// What child processes get beyond this process's environment (Reload Environment).
     pub environment: environment::Environment,
     /// The HTTP proxy's saved password (see `proxy.rs`).
@@ -232,7 +231,6 @@ impl Host {
             rebase_editors: Default::default(),
             java_build: Default::default(),
             java_build_coordinator: Arc::default(),
-            metrics_sampler: Default::default(),
             languages,
             syntax,
             config_dir,

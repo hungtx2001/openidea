@@ -242,7 +242,8 @@ fn check_worktree_away_from_project(
     Ok(())
 }
 
-ide_command::domain!(vcs: vcs_status, vcs_status_paths, vcs_ignored_files);
+ide_command::domain!(vcs: vcs_status, vcs_status_paths, vcs_ignored_files
+);
 
 #[cfg(test)]
 mod tests {

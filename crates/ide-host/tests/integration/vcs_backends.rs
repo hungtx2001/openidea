@@ -363,10 +363,6 @@ async fn a_working_copy_answers_the_shared_vcs_commands() {
         branches.iter().map(|b| (b.name.as_str(), b.current)).collect::<Vec<_>>(),
         [("trunk", true), ("branches/x", false)]
     );
-    let outcome = vcs::vcs_checkout(&host, "main", None, "branches/x".into(), false, None, None).await.unwrap();
-    assert_eq!(outcome, ide_vcs::CheckoutOutcome::Done);
-    assert_eq!(vcs::vcs_branch_info(&host, "main", None).await.unwrap().head.as_deref(), Some("branches/x"));
-    assert!(vcs::vcs_checkout(&host, "main", None, "branches/y".into(), true, None, None).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

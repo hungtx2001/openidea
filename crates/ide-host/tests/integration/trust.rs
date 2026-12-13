@@ -42,22 +42,6 @@ async fn a_commands_trust_class_decides_where_it_runs() {
     assert!(ide_host::ops::sdk::sdk_dotnet_status(&host, "main").await.is_err());
     assert!(ide_host::ops::sdk::sdk_dotnet_pin(&host, "main", "10.0.100".into()).await.is_err());
     assert!(ide_host::ops::sdk::sdk_dotnet_user_secrets(&host, "main", "id".into()).await.is_err());
-    // These requests validate the vendor before any network access, independently of project trust.
-    let error = ide_host::ops::tools::jdk_download_releases(&host, "unknown-vendor".into(), ide_core::RequestId(901))
-        .await
-        .unwrap_err();
-    assert_eq!(error.kind, ide_core::error::ErrorKind::InvalidInput);
-    let error = ide_host::ops::tools::jdk_download(
-        &host,
-        "unknown-vendor".into(),
-        25,
-        None,
-        ide_core::RequestId(902),
-        ide_host::ops::Channel::new(|_| {}),
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(error.kind, ide_core::error::ErrorKind::InvalidInput);
     host.shutdown().await;
 }
 

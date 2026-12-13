@@ -330,7 +330,6 @@ fn apply_source_encodings(project: &Project, model: &BuildModel) {
 /// the `<localRepository>` of the user settings file (the configured one, else
 /// `~/.m2/settings.xml`), then of the Maven home's global `conf/settings.xml`, then
 /// `~/.m2/repository`. Reads files only; `home` may name `bin` or the `mvn` executable.
-#[command(trust = always)]
 pub async fn maven_local_repository(
     host: &Host,
     window: &str,
@@ -400,7 +399,6 @@ pub async fn cmake_profiles(host: &Host, window: &str) -> IdeResult<CMakeProfile
 
 /// Settings › CMake › Cache variables: the `CMakeCache.txt` of `build_dir` (relative to the
 /// project, or absolute), empty while that directory is not configured. Reading runs nothing.
-#[command(trust = always)]
 pub async fn cmake_cache(
     host: &Host,
     window: &str,
@@ -478,7 +476,6 @@ async fn check_tool(path: Option<std::path::PathBuf>) -> ToolCheck {
 
 /// Settings › Toolchains: which executable each tool of `toolchain` resolves to, and its version.
 /// Only `--version` runs; the settings are IDE-wide, so no project needs to be trusted.
-#[command(trust = always)]
 pub async fn toolchain_check(toolchain: ide_core::settings::Toolchain) -> IdeResult<ToolchainCheck> {
     let tools = ide_run::cmake_toolchain::tools(&toolchain);
     let chosen = |key: &str| -> Option<std::path::PathBuf> {
@@ -532,7 +529,6 @@ pub async fn toolchain_check(toolchain: ide_core::settings::Toolchain) -> IdeRes
 }
 
 /// Settings › Toolchains: toolchains for the MinGW / MSYS2 and Visual Studio installs found (Windows).
-#[command(trust = always)]
 pub async fn toolchains_detect() -> IdeResult<Vec<ide_core::settings::Toolchain>> {
     blocking(|| {
         let mut found: Vec<_> = ide_run::cmake_toolchain::detect_mingw()
@@ -627,13 +623,11 @@ async fn set_gradle_projects(host: &Host, window: &str, paths: Vec<String>, link
     .await
 }
 
-#[command(trust = trusted)]
 pub async fn gradle_link_projects(host: &Host, window: &str, paths: Vec<String>) -> IdeResult<BuildModel> {
     // Links independent builds without changing their Gradle scripts.
     set_gradle_projects(host, window, paths, true).await
 }
 
-#[command(trust = trusted)]
 pub async fn gradle_unlink_projects(host: &Host, window: &str, paths: Vec<String>) -> IdeResult<BuildModel> {
     // Stops importing the selected independent builds; files and saved run configurations stay intact.
     set_gradle_projects(host, window, paths, false).await
@@ -672,7 +666,6 @@ fn cached_maven_sources(
 /// background, reporting progress on `on_progress`; cancellable with `cancel_request(request)`.
 /// Returns the refreshed model; a failed build is reported in its `syncError`.
 #[allow(clippy::too_many_arguments)]
-#[command(trust = trusted)]
 pub async fn build_sync(
     host: &Host,
     window: &str,
@@ -833,7 +826,6 @@ pub async fn build_sync(
 /// window's Reload), reporting progress on `on_progress`; cancellable with
 /// `cancel_request(request)`. The evaluated projects and their roots are cached; they
 /// overlay the statically detected folders, and Project Structure marks still win.
-#[command(trust = trusted)]
 pub async fn sbt_sync(
     host: &Host,
     window: &str,
@@ -1003,7 +995,6 @@ fn declaring_pom(
 
 /// The `.toml` of a version catalog the build imports as `group:artifact:version`, once a
 /// build has downloaded it.
-#[command(trust = trusted)]
 pub async fn gradle_published_catalog(
     host: &Host,
     window: &str,
@@ -1018,7 +1009,6 @@ pub async fn gradle_published_catalog(
 }
 
 /// The resolved dependency tree of a Gradle project for one configuration (Dependency Analyzer).
-#[command(trust = trusted)]
 pub async fn gradle_dependencies(
     host: &Host,
     window: &str,
@@ -1067,7 +1057,6 @@ pub async fn gradle_dependencies(
 }
 
 /// Where the direct dependency `dependency` of the Maven module `pom` is declared.
-#[command(trust = trusted)]
 pub async fn maven_dependency_declaration(
     host: &Host,
     window: &str,
@@ -1087,7 +1076,6 @@ pub async fn maven_dependency_declaration(
 /// `${property}` at the caret, the parent POM, or the dependency / plugin's own POM
 /// (a project module first, then the local repository). A dependency without a
 /// resolvable artifact POM falls back to its management entry.
-#[command(trust = trusted)]
 pub async fn maven_goto_declaration(host: &Host, window: &str, pom: String, pos: Pos) -> IdeResult<Option<PomGoto>> {
     // `pom` is project-relative, or absolute for a parent POM opened from the local repository.
     // The parent chain reaches into the local repository when a parent is not in the project;
@@ -1110,7 +1098,6 @@ pub async fn maven_goto_declaration(host: &Host, window: &str, pom: String, pos:
 /// Gutter targets of the unversioned dependencies and plugins in a Maven POM:
 /// the management declarations that actually supply their versions, including
 /// parent POMs and imported BOMs. Cancel with `cancel_request(request)`.
-#[command(trust = trusted)]
 pub async fn maven_managed_declarations(
     host: &Host,
     window: &str,
@@ -1149,7 +1136,6 @@ const CENTRAL_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Completion of the `<dependency>` coordinate the caret (`offset`, UTF-16) sits
 /// in the value of in the POM `doc`, from the local repository and Maven Central.
-#[command(trust = trusted)]
 pub async fn maven_dependency_completion(
     host: &Host,
     window: &str,
@@ -1234,7 +1220,6 @@ pub async fn maven_dependency_completion(
 /// Adds an `<exclusion>` of `exclusion` to the declaration of the direct dependency
 /// `dependency` of the Maven module `pom`, through the open document when there is one
 /// (saved). Returns the declaration; nothing changes when it already excludes it.
-#[command(trust = trusted)]
 pub async fn maven_exclude_dependency(
     host: &Host,
     window: &str,
@@ -2438,8 +2423,7 @@ mod maven_completion_tests {
     }
 }
 
-ide_command::domain!(
-    build:
+ide_command::domain!(    build:
     build_compile_file,
     build_dotnet_command,
     build_dotnet_ef,
@@ -2447,23 +2431,8 @@ ide_command::domain!(
     build_dotnet_publish,
     build_model,
     build_run,
-    build_sync,
-    cmake_cache,
     cmake_profiles,
     cmake_reset_cache,
-    gradle_dependencies,
-    gradle_link_projects,
-    gradle_published_catalog,
-    gradle_unlink_projects,
-    maven_dependency_completion,
-    maven_dependency_declaration,
-    maven_exclude_dependency,
-    maven_goto_declaration,
-    maven_local_repository,
-    maven_managed_declarations,
-    sbt_sync,
-    toolchain_check,
-    toolchains_detect,
 );
 
 #[cfg(test)]

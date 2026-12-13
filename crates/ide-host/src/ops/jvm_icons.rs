@@ -135,4 +135,5 @@ mod tests {
     }
 }
 
-ide_command::domain!(jvm_icons: jvm_file_presentations);
+ide_command::domain!(jvm_icons: jvm_file_presentations
+);

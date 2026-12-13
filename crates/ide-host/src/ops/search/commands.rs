@@ -156,4 +156,5 @@ pub fn search_validate(query: SearchQuery, replacement: Option<String>) -> IdeRe
     replacement.map_or(Ok(()), |r| ide_search::validate_replacement(&query, &r))
 }
 
-ide_command::domain!(search_commands: replace_in_files, replace_preview, search_validate);
+ide_command::domain!(search_commands: replace_in_files, replace_preview, search_validate
+);

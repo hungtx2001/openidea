@@ -123,7 +123,6 @@ pub async fn doc_autosave(host: &Host, window: &str, doc: DocId) -> IdeResult<bo
     Ok(saved)
 }
 
-#[command(trust = always)]
 pub async fn doc_save_all(host: &Host, window: &str) -> IdeResult<()> {
     let project = host.project(window)?;
     host.blocking(move || {
@@ -159,8 +158,7 @@ pub use commands::*;
 #[cfg(test)]
 mod tests;
 
-ide_command::domain!(
-    doc:
+ide_command::domain!(    doc:
     doc_close,
     doc_copy_as,
     doc_edit,
@@ -169,7 +167,6 @@ ide_command::domain!(
     doc_reload_from_disk,
     doc_save,
     doc_autosave,
-    doc_save_all,
     doc_save_as,
     doc_snapshot,
     doc_sync_from_disk,

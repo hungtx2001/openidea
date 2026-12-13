@@ -49,4 +49,5 @@ pub async fn xcode_delete_derived_data(
     Ok(deleted.iter().map(|d| d.to_string_lossy().into_owned()).collect())
 }
 
-ide_command::domain!(xcode_clean: xcode_derived_data, xcode_delete_derived_data);
+ide_command::domain!(xcode_clean: xcode_derived_data, xcode_delete_derived_data
+);

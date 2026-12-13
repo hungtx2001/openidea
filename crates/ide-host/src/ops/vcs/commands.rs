@@ -1408,7 +1408,6 @@ pub async fn vcs_unstage(host: &Host, window: &str, paths: Vec<PathBuf>) -> IdeR
     blocking(move || per_backend(&project, &paths, None, |r, paths| r.unstage(paths))).await
 }
 
-#[command(trust = trusted)]
 pub async fn vcs_stage_patch(host: &Host, window: &str, patch: String) -> IdeResult<()> {
     host.require_trust(window)?;
     let project = host.project(window)?;
@@ -1940,7 +1939,6 @@ pub async fn vcs_default_push_target(
 }
 
 /// Chooses the source branch and configured destination for a single Git Log commit.
-#[command(trust = always)]
 pub async fn vcs_commit_push_target(
     host: &Host,
     window: &str,
@@ -3572,7 +3570,6 @@ pub async fn vcs_backend_changelist_create(
     .await
 }
 
-#[command(trust = trusted)]
 pub async fn vcs_backend_changelist_edit(
     host: &Host,
     window: &str,
@@ -3591,7 +3588,6 @@ pub async fn vcs_backend_changelist_edit(
     .await
 }
 
-#[command(trust = trusted)]
 pub async fn vcs_backend_changelist_delete(
     host: &Host,
     window: &str,
@@ -3701,8 +3697,7 @@ pub async fn vcs_read_patch(host: &Host, window: &str, path: PathBuf) -> IdeResu
     .await
 }
 
-ide_command::domain!(
-    vcs_commands:
+ide_command::domain!(    vcs_commands:
     vcs_add_to_ignore,
     vcs_add_worktree,
     vcs_apply_patch,
@@ -3718,8 +3713,6 @@ ide_command::domain!(
     vcs_branches,
     vcs_backend_changelists,
     vcs_backend_changelist_create,
-    vcs_backend_changelist_edit,
-    vcs_backend_changelist_delete,
     vcs_backend_changelist_move,
     vcs_changelists_load,
     vcs_changelists_save,
@@ -3805,7 +3798,6 @@ ide_command::domain!(
     vcs_has_commit,
     vcs_remote,
     vcs_default_push_target,
-    vcs_commit_push_target,
     vcs_project_update_plan,
     vcs_push_target_choices,
     vcs_inspect_push,
@@ -3835,7 +3827,6 @@ ide_command::domain!(
     vcs_staged_text,
     vcs_save_staged_text,
     vcs_stage_hunks,
-    vcs_stage_patch,
     vcs_stash_apply,
     vcs_stash_drop,
     vcs_stash_clear,

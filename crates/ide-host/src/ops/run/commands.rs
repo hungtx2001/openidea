@@ -72,7 +72,6 @@ fn application_cache(project: &crate::project::Project, id: &str) -> std::path::
     project.cache_dir.join("application-update").join(format!("{:x}", hash.finish()))
 }
 
-#[command(trust = trusted)]
 pub async fn run_application_build(
     host: &Host,
     window: &str,
@@ -116,7 +115,6 @@ pub async fn run_application_build(
     .map_err(|e| IdeError::internal(e.to_string()))?
 }
 
-#[command(trust = trusted)]
 pub async fn run_application_publish(
     host: &Host,
     window: &str,
@@ -231,10 +229,7 @@ pub async fn run_test_reports(
         .map_err(|e| IdeError::internal(e.to_string()))
 }
 
-ide_command::domain!(
-    run_commands:
-    run_application_build,
-    run_application_publish,
+ide_command::domain!(    run_commands:
     run_dotnet_discover_tests,
     run_dotnet_resolve,
     run_xcode_test_results,

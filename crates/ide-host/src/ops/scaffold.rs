@@ -102,8 +102,7 @@ pub async fn scaffold_create(
     Ok(dir.into())
 }
 
-ide_command::domain!(
-    scaffold:
+ide_command::domain!(    scaffold:
     scaffold_catalog,
     scaffold_create,
     scaffold_free_name,

@@ -12,8 +12,6 @@ use crate::Host;
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult, TaskId};
 use ide_run::xcode_index::{self, XcodeIndexBuild};
-use serde::Serialize;
-use specta::Type;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -69,49 +67,11 @@ fn exclude_from_git(root: &Path, name: &str) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// An Xcode project without a BSP config, at the project root.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct XcodeBspSetup {
-    /// The `.xcworkspace` (preferred) or `.xcodeproj` the config is generated for.
-    pub container: String,
-    /// The generator found on `PATH`; `None`: neither is installed.
-    pub tool: Option<String>,
-}
-
 /// `name` is an Xcode bundle directly in the root, not a path or an option.
 fn is_container_name(name: &str) -> bool {
     !name.starts_with(['-', '.'])
         && !name.contains(['/', '\\'])
         && (name.ends_with(".xcworkspace") || name.ends_with(".xcodeproj"))
-}
-
-/// The `.xcworkspace` (else `.xcodeproj`) at `root` when `root` has no BSP config.
-fn unconfigured_container(root: &Path) -> Option<String> {
-    if root.join("buildServer.json").exists() || root.join(".bsp").is_dir() {
-        return None;
-    }
-    let mut names: Vec<String> = std::fs::read_dir(root)
-        .ok()?
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    let find = |ext: &str| names.iter().find(|n| n.ends_with(ext)).cloned();
-    find(".xcworkspace").or_else(|| find(".xcodeproj"))
-}
-
-/// What the project root needs for code insight in its Xcode project; `None` when it has no
-/// Xcode project, or already has a BSP config.
-#[command(trust = trusted)]
-pub fn xcode_bsp_setup(host: &Host, window: &str) -> IdeResult<Option<XcodeBspSetup>> {
-    let root = host.project(window)?.root.clone();
-    let Some(container) = unconfigured_container(&root) else { return Ok(None) };
-    let search = ide_core::tool_path::search_path_in(&root);
-    let tool =
-        TOOLS.iter().find(|t| ide_core::tool_path::find_command(t, &search, &root).is_some()).map(|t| t.to_string());
-    Ok(Some(XcodeBspSetup { container, tool }))
 }
 
 /// Writes the BSP config at the project root with `tool`, adds it to `.git/info/exclude`
@@ -265,7 +225,8 @@ fn index_build(
     result
 }
 
-ide_command::domain!(xcode_bsp: xcode_bsp_setup, xcode_bsp_generate, xcode_index_build);
+ide_command::domain!(xcode_bsp: xcode_bsp_generate, xcode_index_build
+);
 
 #[cfg(test)]
 mod tests {
@@ -278,22 +239,6 @@ mod tests {
         let sink: ide_core::SharedSink = std::sync::Arc::new(ide_core::NullSink);
         let result = index_build(tmp.path(), &tmp.path().join("DerivedData"), &sink, &CancellationToken::new());
         assert_eq!(result.unwrap(), XcodeIndexBuild::NotNeeded);
-    }
-
-    #[test]
-    fn prefers_the_workspace_and_skips_configured_roots() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path();
-        assert_eq!(unconfigured_container(root), None);
-        std::fs::create_dir(root.join("App.xcodeproj")).unwrap();
-        assert_eq!(unconfigured_container(root).as_deref(), Some("App.xcodeproj"));
-        std::fs::create_dir(root.join("App.xcworkspace")).unwrap();
-        assert_eq!(unconfigured_container(root).as_deref(), Some("App.xcworkspace"));
-        std::fs::create_dir(root.join(".bsp")).unwrap();
-        assert_eq!(unconfigured_container(root), None);
-        std::fs::remove_dir(root.join(".bsp")).unwrap();
-        std::fs::write(root.join("buildServer.json"), "{}").unwrap();
-        assert_eq!(unconfigured_container(root), None);
     }
 
     #[test]

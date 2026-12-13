@@ -160,7 +160,6 @@ pub async fn find_symbols(
 }
 
 /// Index symbols named exactly one of `names` inside `within` (an agent task's folder).
-#[command(trust = always)]
 pub async fn find_symbols_named(
     host: &Host,
     window: &str,
@@ -499,7 +498,6 @@ fn real_project_path(path: &Path, root: &Path) -> Option<PathBuf> {
 }
 
 /// The file whose folder a path typed in `doc` resolves against.
-#[command(trust = always)]
 pub async fn nav_document_file(host: &Host, window: &str, doc: DocId) -> IdeResult<Option<IpcPath>> {
     let project = host.project(window)?;
     blocking(move || Ok(project.documents.snapshot(doc).ok().map(|snap| snap.path))).await
@@ -595,7 +593,6 @@ pub async fn nav_python_stubs(host: &Host, window: &str, doc: DocId) -> IdeResul
 /// pytest fixtures at `pos` of a Python document: the definition pytest uses for the fixture
 /// named there (a test's parameter, a `usefixtures` / `getfixturevalue` string), and the
 /// fixtures visible where a fixture name goes, for completion.
-#[command(trust = always)]
 pub async fn nav_pytest_fixtures(host: &Host, window: &str, doc: DocId, pos: Pos) -> IdeResult<PytestFixtureAt> {
     let project = host.project(window)?;
     let syntax = host.syntax();
@@ -648,7 +645,6 @@ pub async fn nav_python_library_imports(
 /// Find Usages of the pytest fixture at `pos` (its definition, or a place asking for it): every
 /// test and fixture parameter, `usefixtures` and `getfixturevalue` string that gets it.
 /// None when `pos` names no fixture. Cancellable.
-#[command(trust = always)]
 pub async fn nav_pytest_fixture_usages(
     host: &Host,
     window: &str,
@@ -673,7 +669,6 @@ pub async fn nav_pytest_fixture_usages(
 
 /// The pytest fixture at `pos` (its definition, a place asking for it, or a read of such a
 /// parameter in a function body), without searching the project: what Rename renames.
-#[command(trust = always)]
 pub async fn nav_pytest_fixture_target(
     host: &Host,
     window: &str,
@@ -695,7 +690,6 @@ pub async fn nav_pytest_fixture_target(
 /// Rename of the pytest fixture at `pos`: its definition, every place that gets it and the
 /// reads of those parameters in their functions; or the parameter or fixture the new name
 /// would clash with. Cancellable.
-#[command(trust = always)]
 pub async fn nav_pytest_fixture_rename(
     host: &Host,
     window: &str,
@@ -722,27 +716,20 @@ pub async fn nav_pytest_fixture_rename(
     result
 }
 
-ide_command::domain!(
-    nav:
+ide_command::domain!(    nav:
     find_dirs,
     find_files,
     find_files_named,
     find_symbols,
-    find_symbols_named,
     fs_real_project_path,
     fs_resolve_reference,
     index_file_extensions,
     index_status,
     index_set_paused,
     mark_recent,
-    nav_document_file,
     nav_index_definitions,
     nav_inheritance,
     nav_inheritance_of,
-    nav_pytest_fixture_rename,
-    nav_pytest_fixture_target,
-    nav_pytest_fixture_usages,
-    nav_pytest_fixtures,
     nav_python_library_imports,
     nav_python_stubs,
     nav_resolve_module,

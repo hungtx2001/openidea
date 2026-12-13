@@ -155,8 +155,7 @@ pub async fn syntax_structural_ranges(
     on_doc(host, window, doc, request, move |s, snap, c| s.structural_ranges(snap, pos, c)).await
 }
 
-ide_command::domain!(
-    syntax:
+ide_command::domain!(    syntax:
     syntax_errors,
     syntax_expression_at,
     syntax_identifiers,

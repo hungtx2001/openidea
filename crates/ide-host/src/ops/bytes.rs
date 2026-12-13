@@ -28,4 +28,5 @@ pub async fn fs_read_image(host: &Host, path: PathBuf) -> IdeResult<String> {
     blocking(move || ide_vfs::read_data_url(&path, &opened)).await
 }
 
-ide_command::domain!(bytes: fs_probe, fs_read_image, fs_read_range);
+ide_command::domain!(bytes: fs_probe, fs_read_image, fs_read_range
+);

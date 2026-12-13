@@ -209,4 +209,5 @@ mod tests {
 pub mod commands;
 pub use commands::*;
 
-ide_command::domain!(search: search_start);
+ide_command::domain!(search: search_start
+);

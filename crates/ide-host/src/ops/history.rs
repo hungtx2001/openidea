@@ -52,7 +52,8 @@ pub async fn history_restore(host: &Host, window: &str, path: PathBuf, id: Strin
     .await
 }
 
-ide_command::domain!(history: history_list_dir, history_put_label, history_restore);
+ide_command::domain!(history: history_list_dir, history_put_label, history_restore
+);
 
 #[cfg(test)]
 mod tests {

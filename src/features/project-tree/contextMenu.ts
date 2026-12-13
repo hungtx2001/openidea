@@ -127,7 +127,7 @@ function showProjectView() {
   }
 }
 
-/** File kinds contributed to the `new` menu group (templates, HTTP Request, Scratch File…). */
+/** File kinds contributed to the `new` menu group. */
 function contributedNewItems(parent: string | null): MenuItem[] {
   const owner = parent ? projectFolder(useProject.getState().project, parent) : null;
   const projectType =

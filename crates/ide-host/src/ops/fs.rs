@@ -37,7 +37,6 @@ fn reject_parent_traversal(path: &Path) -> Option<PathBuf> {
 /// Resolves symlinks for a path inside the window's project roots and returns its canonical path.
 /// Rejects relative paths, `..` parent traversal, and paths outside those roots before touching
 /// the filesystem, and rejects symlink targets that canonicalize outside those roots.
-#[command(trust = always)]
 pub async fn fs_canonicalize(host: &Host, window: &str, path: PathBuf) -> IdeResult<ide_core::IpcPath> {
     let project = host.project(window)?;
     host.blocking(move || {
@@ -128,7 +127,6 @@ fn copy_entry(
     })
 }
 
-#[command(trust = always)]
 pub async fn fs_copy_merge(
     host: &Host,
     window: &str,
@@ -560,12 +558,9 @@ mod tests {
     }
 }
 
-ide_command::domain!(
-    fs:
-    fs_canonicalize,
+ide_command::domain!(    fs:
     fs_compare_directories,
     fs_copy,
-    fs_copy_merge,
     fs_create_dir,
     fs_create_file,
     fs_create_file_bytes,

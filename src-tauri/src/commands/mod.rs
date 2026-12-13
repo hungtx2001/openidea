@@ -15,8 +15,6 @@ pub mod file_dialog;
 pub mod fonts;
 pub mod fs;
 pub mod hotkeys;
-pub mod lsp;
-pub mod nav;
 pub mod notification;
 pub mod vcs;
 pub mod window;
@@ -183,8 +181,6 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop fonts;
         desktop fs;
         desktop hotkeys;
-        desktop lsp;
-        desktop nav;
         desktop notification;
         desktop vcs;
         desktop window;

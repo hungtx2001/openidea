@@ -15,6 +15,9 @@ import type { InvokeArgs } from "@tauri-apps/api/core";
 export { commands };
 export type * from "@/bindings";
 
+/** Project build system used by the before-launch provider. */
+export type BuildTool = "maven" | "gradle";
+
 export class IpcError extends Error {
   readonly kind: IdeError["kind"];
   readonly data: IdeError["data"];

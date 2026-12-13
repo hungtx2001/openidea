@@ -18,10 +18,8 @@ tokio-tungstenite.workspace = true
 ide-text.workspace = true
 similar = { version = "2.7", default-features = false }
 ide-vfs.workspace = true
-regex-syntax.workspace = true
 ide-workspace.workspace = true
 ide-language.workspace = true
-blake3.workspace = true
 ide-index.workspace = true
 ide-syntax.workspace = true
 ide-search.workspace = true
@@ -47,7 +45,6 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 toml.workspace = true
 specta.workspace = true
-specta-typescript.workspace = true
 bytes = "1"
 flate2.workspace = true
 http-body-util = "0.1"
@@ -55,7 +52,6 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 tokio = { workspace = true, features = ["io-std", "net", "signal"] }
 tracing.workspace = true
-url = "2"
 tracing-subscriber.workspace = true
 parking_lot.workspace = true
 notify.workspace = true

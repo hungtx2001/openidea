@@ -124,7 +124,6 @@ pub async fn lsp_signature_help(host: &Host, window: &str, doc: DocId, pos: Pos)
 }
 
 /// The Flutter Property Editor's arguments of the call at `pos`.
-#[command(trust = trusted)]
 pub async fn lsp_editable_arguments(
     host: &Host,
     window: &str,
@@ -136,7 +135,6 @@ pub async fn lsp_editable_arguments(
 
 /// Sets an argument of the call at `pos`; the edit reaches the document as the server's
 /// `workspace/applyEdit`, undoable like any other.
-#[command(trust = trusted)]
 pub async fn lsp_edit_argument(
     host: &Host,
     window: &str,
@@ -1138,7 +1136,6 @@ async fn resolve_action(host: &Host, window: &str, doc: DocId, action: CodeActio
 }
 
 /// Cancellable code actions with the kinds the servers advertise (Refactor This, refactoring availability).
-#[command(trust = trusted)]
 pub async fn lsp_code_action_query(
     host: &Host,
     window: &str,
@@ -1243,7 +1240,6 @@ fn json_strings(values: Vec<serde_json::Value>) -> Vec<String> {
     values.iter().map(serde_json::Value::to_string).collect()
 }
 
-#[command(trust = trusted)]
 pub async fn lsp_java_move_destinations(
     host: &Host,
     window: &str,
@@ -1262,7 +1258,6 @@ pub async fn lsp_java_move_destinations(
     result.map(json_strings)
 }
 
-#[command(trust = trusted)]
 pub async fn lsp_java_source_types(
     host: &Host,
     window: &str,
@@ -1279,7 +1274,6 @@ pub async fn lsp_java_source_types(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[command(trust = trusted)]
 pub async fn lsp_java_move(
     host: &Host,
     window: &str,
@@ -1305,7 +1299,6 @@ pub async fn lsp_java_move(
     .await
 }
 
-#[command(trust = trusted)]
 pub async fn lsp_extract_interface_info(
     host: &Host,
     window: &str,
@@ -1322,7 +1315,6 @@ pub async fn lsp_extract_interface_info(
 }
 
 #[allow(clippy::too_many_arguments)]
-#[command(trust = trusted)]
 pub async fn lsp_extract_interface(
     host: &Host,
     window: &str,
@@ -1474,7 +1466,6 @@ pub async fn lsp_snapshot_diagnostics(
     result
 }
 
-#[command(trust = trusted)]
 pub async fn lsp_snapshot_completion(
     host: &Host,
     window: &str,
@@ -1521,13 +1512,11 @@ pub async fn lsp_document_links(host: &Host, window: &str, doc: DocId) -> IdeRes
 }
 
 /// Colors in a document from its language servers (Tailwind classes, CSS values…).
-#[command(trust = trusted)]
 pub async fn lsp_document_colors(host: &Host, window: &str, doc: DocId) -> IdeResult<Vec<DocumentColor>> {
     host.project(window)?.lsp.document_colors(doc).await
 }
 
 /// How the server that reported `color` writes it with new components.
-#[command(trust = trusted)]
 pub async fn lsp_color_presentations(
     host: &Host,
     window: &str,
@@ -1553,7 +1542,6 @@ pub async fn lsp_type_hierarchy(
     result
 }
 
-#[command(trust = trusted)]
 pub async fn lsp_prepare_type_hierarchy(
     host: &Host,
     window: &str,
@@ -1575,7 +1563,6 @@ pub fn lsp_document_servers(host: &Host, window: &str, doc: DocId) -> IdeResult<
 
 /// Answers a server's `window/showMessageRequest` question (`null`: dismissed). It runs where the
 /// language server runs: the question waits in that process.
-#[command(trust = trusted)]
 pub fn lsp_message_request_answer(id: u32, choice: Option<String>) -> IdeResult<()> {
     ide_lsp::answer_message_request(id, choice);
     Ok(())
@@ -1664,7 +1651,6 @@ fn record_before_multi_file_edit(project: &crate::Project, edit: &WorkspaceEdit)
     }
 }
 
-#[command(trust = always)]
 pub async fn prepare_workspace_edit(host: &Host, window: &str, mut edit: WorkspaceEdit) -> IdeResult<WorkspaceEdit> {
     let project = host.project(window)?;
     blocking(move || {
@@ -1942,29 +1928,20 @@ mod revision_tests {
     }
 }
 
-ide_command::domain!(
-    lsp:
+ide_command::domain!(    lsp:
     apply_workspace_edit,
     lsp_apply_code_action,
     lsp_can_download_sources,
-    lsp_code_action_query,
     lsp_code_actions,
-    lsp_color_presentations,
     lsp_completion,
-    lsp_document_colors,
     lsp_document_highlights,
-    lsp_edit_argument,
-    lsp_editable_arguments,
     lsp_document_links,
     lsp_execute_code_action,
     lsp_execute_command,
-    lsp_extract_interface,
-    lsp_extract_interface_info,
     lsp_format,
     lsp_format_text,
     ruff_fix,
     ruff_fix_text,
-    lsp_snapshot_completion,
     lsp_snapshot_diagnostics,
     lsp_source_action_text,
     lsp_goto,
@@ -1981,14 +1958,9 @@ ide_command::domain!(
     lsp_open_typescript_file,
     lsp_move_to_file_targets,
     lsp_implementations,
-    lsp_java_move,
-    lsp_java_move_destinations,
-    lsp_java_source_types,
     lsp_library_source_origin,
     lsp_library_sources,
-    lsp_message_request_answer,
     lsp_prepare_rename,
-    lsp_prepare_type_hierarchy,
     lsp_references,
     lsp_rename,
     lsp_resend_diagnostics,
@@ -2006,7 +1978,6 @@ ide_command::domain!(
     lsp_type_hierarchy,
     lsp_virtual_document,
     lsp_workspace_symbols,
-    prepare_workspace_edit,
     redo_workspace_edit,
     undo_workspace_edit,
 );

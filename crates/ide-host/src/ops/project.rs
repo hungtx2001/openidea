@@ -592,8 +592,7 @@ pub async fn workspace_attach(host: &Arc<Host>, window: &str, path: PathBuf) -> 
     host.blocking(move || attach_workspace(&h, &window, &path)).await
 }
 
-ide_command::domain!(
-    project:
+ide_command::domain!(    project:
     active_tasks,
     cancel_request,
     cancel_task,

@@ -11,7 +11,6 @@ use ide_host::catalogue::Mode;
 const OFF_MAIN_THREAD: &[&str] = &[
     "project_workspace_members",
     "project_workspace_member_set",
-    "history_list",
     "history_content",
     "find_files",
     "find_dirs",
@@ -27,11 +26,6 @@ const OFF_MAIN_THREAD: &[&str] = &[
     "run_save_templates",
     "run_import_sources",
     "run_import_configs",
-    "run_env_files",
-    "spring_route_sources",
-    "python_route_sources",
-    "php_route_sources",
-    "aspnet_route_sources",
 ];
 
 #[test]

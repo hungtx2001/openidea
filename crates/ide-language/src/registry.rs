@@ -50,7 +50,6 @@ const BUILTIN: &[(&str, &str)] = &[
     ("helm-template", include_str!("../../../languages/helm-template.toml")),
     ("hlsl", include_str!("../../../languages/hlsl.toml")),
     ("html", include_str!("../../../languages/html.toml")),
-    ("http", include_str!("../../../languages/http.toml")),
     ("ignore", include_str!("../../../languages/ignore.toml")),
     ("ini", include_str!("../../../languages/ini.toml")),
     ("java", include_str!("../../../languages/java.toml")),

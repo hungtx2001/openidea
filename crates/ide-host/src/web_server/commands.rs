@@ -202,7 +202,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
     dispatcher.add("app_check_update", TrustClass::Always, |_| async move {
         Err::<Value, _>(IdeError::unavailable("Software updates are managed externally in web server mode"))
     });
-    dispatcher.add("app_release_notes", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_quit", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_cancel_quit", TrustClass::Always, |_| async move { Ok(Value::Null) });
     dispatcher.add("app_restart", TrustClass::Always, |_| async move { Ok(Value::Null) });
@@ -404,12 +403,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
     });
 
     dispatcher.add("caches_schedule_invalidation", TrustClass::Always, |_| async move { Ok(Value::Null) });
-
-    dispatcher.add("lsp_restart_named", TrustClass::Trusted, |c| async move {
-        let name: String = c.arg("name")?;
-        crate::ops::lsp::lsp_restart_named(&c.host, &name).await?;
-        Ok(Value::Null)
-    });
 
     // The project-host workspace commands, plus recording the project in this shell's recents.
     let s = shell.clone();
