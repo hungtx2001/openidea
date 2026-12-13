@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands } from "@/platform/ipc";
-import { dragOut } from "@/platform/dragOut";
 import { useProject } from "@/platform/project";
-import { handleFileDrop, registerFileDropHandler, type FileDropDeps } from "./fileDrop";
+import { handleFileDrop, type FileDropDeps } from "./fileDrop";
 
 function deps(dirs: string[] = []) {
   const calls: string[] = [];
@@ -35,29 +33,6 @@ describe("files dropped from the OS", () => {
   afterEach(() => {
     useProject.setState({ project: null } as never);
     document.body.innerHTML = "";
-  });
-
-  it("ignores its own files dragged out of the window and dropped back on it", async () => {
-    let end!: () => void;
-    vi.spyOn(commands, "windowDragFiles").mockReturnValue(
-      new Promise((resolve) => (end = () => resolve({ status: "ok", data: false }))),
-    );
-    const handler = vi.fn(() => true);
-    const unregister = registerFileDropHandler(handler);
-    const { d, calls } = deps();
-    try {
-      const drag = dragOut(["/p/a.ts"]);
-      await handleFileDrop(["/p/a.ts"], 1, 1, d);
-      end();
-      await drag;
-      expect(handler).not.toHaveBeenCalled();
-      expect(calls).toEqual([]);
-      await handleFileDrop(["/p/a.ts"], 1, 1, d);
-      expect(handler).toHaveBeenCalledOnce();
-    } finally {
-      unregister();
-      vi.restoreAllMocks();
-    }
   });
 
   it("opens each dropped file in its own tab, focusing the last; works for files outside the project", async () => {

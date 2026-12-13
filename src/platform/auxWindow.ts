@@ -1,7 +1,6 @@
 /**
- * Auxiliary windows: Settings, comparison, deployment and dialog windows (New Project, Get from VCS,
- * Remote Development) that belong
- * to a project window (their parent) and share its project. Labels name the
+ * Auxiliary windows: Settings, comparison and dialog windows (New Project, Get from VCS)
+ * that belong to a project window (their parent) and share its project. Labels name the
  * kind and the parent (`settings-main`, `comparison-project-2-3`), mirroring
  * `windows::auxiliary` in src-tauri/src/windows.rs.
  */

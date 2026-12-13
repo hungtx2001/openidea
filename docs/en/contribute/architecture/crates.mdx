@@ -34,40 +34,29 @@ Each crate's `lib.rs` opens with a module doc comment describing its contract; r
 | `ide-lsp`      | Language server manager: lazy start per server and workspace root, document sync, feature requests mapped to IDE types, merging results of several servers for one language. Includes the JDT LS integration.     |
 | `ide-index`    | Background project index of files and symbols, persisted in redb and fuzzy-queried with nucleo. Queries answer from what is indexed so far; `IdeEvent::IndexState` reports completion.                            |
 | `ide-search`   | Find / Replace in Files on ripgrep's engine crates.                                                                                                                                                               |
-| `ide-spell`    | Spell checking of comments, strings and declared names: bundled Hunspell en_US / en_GB, programming terms, user dictionaries.                                                                                     |
 
 ## Run and build
 
 | Crate          | Responsibility                                                                                                                                                                                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ide-run`      | Run configurations: detection, persistence, process lifecycle and output streaming.                                                                                                                                                                                |
-| `ide-build`    | Maven and Gradle tool-window models (POM parsing, Gradle task lists, background sync) and Build Project for Maven, Gradle, Cargo, Go and TypeScript.                                                                                                               |
+| `ide-build`    | Build Project for Maven, Gradle, Cargo, Go and TypeScript.                                                                                                                                                                                                         |
 | `ide-sdk`      | SDKs and toolchains: interpreter discovery (Python, Node.js, Rust, Go, TypeScript), virtualenvs, pip, applying the selected toolchain to language servers, runs and terminals. Embeds the JDT LS extension bundles `java-usages` and `kotlin-bridge` from `java/`. |
 | `ide-tools`    | Installer for language servers: registry, detection, download/extract into the managed tools directory, never needing `sudo`. Embeds the patched Lombok agent for JDT LS.                                                                                          |
 | `ide-terminal` | Integrated terminal sessions over a native PTY (rendered by xterm.js in the UI).                                                                                                                                                                                   |
 
 ## Tools and integrations
 
-| Crate        | Responsibility                                                  |
-| ------------ | --------------------------------------------------------------- |
-| `ide-vcs`    | Git: gitoxide for fast reads, the git CLI for writes.           |
-| `ide-github` | GitHub pull requests through the `gh` CLI.                      |
-| `ide-docker` | Docker run targets and dev containers through the `docker` CLI. |
+| Crate     | Responsibility                                        |
+| --------- | ----------------------------------------------------- |
+| `ide-vcs` | Git: gitoxide for fast reads, the git CLI for writes. |
 
-## Remote
-
-| Crate        | Responsibility                                                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ide-ssh`    | SSH for every remote feature: configurations and `~/.ssh/config` hosts, host-key trust, authentication, remote commands, SFTP, port forwarding, askpass for `ssh` / `git`.                              |
-| `ide-remote` | Run targets (SSH, Docker, Compose). Not remote development itself.                                                                                                                                      |
-| `ide-host`   | The IDE backend without a UI toolkit: projects per window, terminals, processes, settings, trust and the `ops/` command implementations. Also builds the `openidea-server` binary (remote development). |
-
-## Desktop and OS
+## Backend and desktop
 
 | Crate                            | Responsibility                                                                                                                                     |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ide-host`                       | The IDE backend without a UI toolkit: projects per window, terminals, processes, settings, trust and the `ops/` command implementations.           |
 | `ide-cli`                        | The `openidea` command: argument parsing, the request it sends to a running app over a local socket, installing it on `PATH`.                      |
 | `ide-clipboard`                  | The OS clipboard's file list (Windows `CF_HDROP`, macOS `NSPasteboard` file URLs) for copying files between the Project view and the file manager. |
-| `ide-drag-out`                   | OS file drags out of a window (GTK, OLE, AppKit), so files dragged from the Project view to another app are copied there.                          |
 | `ide-fonts`                      | Installed font families for the font pickers, via CoreText, DirectWrite or fontconfig.                                                             |
-| `src-tauri` (package `openidea`) | The desktop shell: `AppState`, Tauri commands, the event sink, windows, menus and the remote-development client. Glue only.                        |
+| `src-tauri` (package `openidea`) | The desktop shell: `AppState`, Tauri commands, the event sink, windows and menus. Glue only.                                                       |

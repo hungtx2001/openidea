@@ -242,11 +242,7 @@ const SAMPLES: Record<string, CodeSample> = {
         ["   ", "text"],
         ["legacyCall", "unused"],
       ],
-      [
-        ["typo", "typo"],
-        ["   ", "text"],
-        ["deprecatedCall", "deprecated"],
-      ],
+      [["deprecatedCall", "deprecated"]],
       [
         ["bad\u203dchar", "invalid"],
         ["   \u00b7   ", "whitespaces"],

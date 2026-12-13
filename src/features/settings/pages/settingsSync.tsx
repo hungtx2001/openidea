@@ -183,7 +183,7 @@ export const SETTINGS_SYNC_PAGE: PageSpec = {
           kind: "toggle",
           key: "settingsSync.editor",
           label: "Editor",
-          hint: "Fonts, color schemes, code style, inspections and spelling.",
+          hint: "Fonts, color schemes, code style and inspections.",
         },
         { kind: "toggle", key: "settingsSync.keymaps", label: "Keymaps" },
         { kind: "toggle", key: "settingsSync.templates", label: "Live, file and postfix templates" },

@@ -3,19 +3,18 @@ title: "Rust or UI?"
 description: "Which work belongs in the Rust backend and which in the frontend, how to decide for a new feature, and examples from the codebase."
 ---
 
-The short rule: **the frontend presents and interacts; Rust owns data, I/O and anything that must also work on a remote machine.** The frontend never touches the disk, starts a process or opens a network connection itself; it asks the backend through typed commands.
+The short rule: **the frontend presents and interacts; Rust owns data and I/O.** The frontend never touches the disk, starts a process or opens a network connection itself; it asks the backend through typed commands.
 
 ## What belongs in Rust
 
 | Kind of work                        | Why                                                                            | Examples                                                                                                                                                                               |
 | ----------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File system access                  | One place for encodings, watching, ignore rules and remote projects.           | `ide-vfs` ("The UI never touches the disk directly"): listing, loading/saving with encoding detection, watching.                                                                       |
+| File system access                  | One place for encodings, watching and ignore rules.                            | `ide-vfs` ("The UI never touches the disk directly"): listing, loading/saving with encoding detection, watching.                                                                       |
 | The authoritative copy of documents | Language servers, refactorings and search need the same text the editor shows. | `ide-text` keeps a rope per open document. The UI sends CodeMirror change sets tagged with their base version; a stale one is rejected with `ErrorKind::OutOfSync` and the UI resyncs. |
 | Processes and protocols             | Child processes, pipes and JSON-RPC framing need a real OS.                    | `ide-lsp`, `ide-jsonrpc`, `ide-run`, `ide-terminal` (PTY).                                                                                                                             |
-| Project-wide work                   | Walking thousands of files must not block a UI thread.                         | `ide-index` (files and symbols, persisted in redb), `ide-search` (ripgrep engine crates), `ide-spell`.                                                                                 |
-| VCS and external tools              | Behaviour has to match the command line.                                       | `ide-vcs`: gitoxide for reads, the `git` CLI for writes so hooks, credentials and signing behave as usual. `ide-docker`, `ide-android`, `ide-github` drive their CLIs.                 |
+| Project-wide work                   | Walking thousands of files must not block a UI thread.                         | `ide-index` (files and symbols, persisted in redb), `ide-search` (ripgrep engine crates).                                                                                              |
+| VCS and external tools              | Behaviour has to match the command line.                                       | `ide-vcs`: gitoxide for reads, the `git` CLI for writes so hooks, credentials and signing behave as usual.                                                                             |
 | Security decisions                  | The UI can be bypassed; the backend can't.                                     | Project trust is checked for every command in the invoke handler.                                                                                                                      |
-| Anything a remote window needs      | The remote server has no webview.                                              | The implementation lives in `ide-host::ops` so `openidea-server` runs the same code.                                                                                                   |
 
 Work in Rust also follows the threading rules: long work never blocks the UI thread or a Tauri command thread. Use `spawn_blocking` or rayon and honour the request's `CancellationToken`.
 
@@ -25,10 +24,10 @@ Work in Rust also follows the threading rules: long work never blocks the UI thr
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rendering, layout, focus           | Workbench, tool windows, popups, trees (`src/workbench/`, `src/ui/`).                                                                                                              |
 | Input and commands                 | The action registry, keymaps and the keyboard dispatcher, `when` clauses over context keys (`src/platform/`).                                                                      |
-| Editor state and editing behaviour | CodeMirror 6 views and state, CodeMirror language modes for highlighting, Emmet expansion (`src/features/templates/emmet`), merge views.                                           |
+| Editor state and editing behaviour | CodeMirror 6 views and state, CodeMirror language modes for highlighting, and merge views.                                                                                         |
 | Presentation of backend results    | Merging and ranking for display: Search Everywhere merges the IDE's own symbol index with language-server workspace symbols (`mergeSymbols` in `src/features/search/everywhere/`). |
 | Rendering formats                  | Markdown and Mermaid rendering in viewers.                                                                                                                                         |
-| Client preferences                 | Keymap, appearance, editor fonts and colour scheme stay on the client even in a remote window (`src/platform/clientSettings.ts`).                                                  |
+| Client preferences                 | Keymap, appearance, editor fonts and colour scheme (`src/platform/clientSettings.ts`).                                                                                             |
 
 ## Splitting one feature across both
 
@@ -39,7 +38,6 @@ Many features have a cheap, I/O-heavy half in Rust and a light, data-shaping hal
 Put it in Rust if any of these is true:
 
 - it reads or writes files, starts a process, or talks to the network;
-- it must work in a remote window (the project and its tools are on the other machine);
 - it scans more than the open documents, or can take more than a frame;
 - it enforces a security property (trust, permissions, validation of untrusted input);
 - another backend crate needs the result.

@@ -31,7 +31,7 @@ cargo test -p ide-host --test project_smoke -- --ignored --exact gradle_sync
 
 ## 运行冒烟测试
 
-这套是 Vitest 套件（`pnpm smoke`，配置在 `smoke/vitest.config.ts`），驱动**前端自己的模块**——run store 和测试结果上报——连接真实的后端。`smoke/server.ts` 启动 `openidea-server --stdio`，`smoke/desktop.ts` 提供一个进程内的 Tauri 运行时，其命令经由远程开发同样的路由发给该服务端。
+这套是 Vitest 套件（`pnpm smoke`，配置在 `smoke/vitest.config.ts`），驱动**前端自己的模块**——run store 和测试结果上报——连接真实的后端。`smoke/server.ts` 启动 `openidea-server --stdio`，`smoke/desktop.ts` 提供一个进程内的 Tauri 运行时，其命令发给该服务端。
 
 先构建服务端，再运行某一种语言：
 
@@ -48,7 +48,7 @@ pnpm smoke smoke/run.test.ts -t '^rust$'
 
 ## CI 中
 
-`.github/workflows/language-smoke.yml` 为每种语言（typescript、python、rust、go、java、kotlin、php、c、cpp）各跑一个任务。触发条件是推送到 `main`，以及改动了 `crates/`、`languages/`、`fixtures/`、`Cargo.toml`/`Cargo.lock`、`src/features/run/`、`src/features/debugger/`、`src/platform/`、`smoke/`、`package.json`/`pnpm-lock.yaml` 或该工作流本身的 PR。每个任务依次运行语言冒烟测试、相关的项目冒烟测试，然后是运行和调试冒烟测试。
+`.github/workflows/language-smoke.yml` 为每种语言（typescript、python、rust、go、java、kotlin、php、c、cpp）各跑一个任务。触发条件是推送到 `main`，以及改动了 `crates/`、`languages/`、`fixtures/`、`Cargo.toml`/`Cargo.lock`、`src/features/run/`、`src/platform/`、`smoke/`、`package.json`/`pnpm-lock.yaml` 或该工作流本身的 PR。每个任务依次运行语言冒烟测试、相关的项目冒烟测试，然后是运行冒烟测试。
 
 服务器版本固定在工作流的 `env` 里，避免某个服务器发版导致无关的 PR 失败；升级要有意为之：
 

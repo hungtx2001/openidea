@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Terminal } from "@xterm/xterm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerRunAnythingProvider } from "@/workbench/contributions";
+import { registerCommandProvider } from "@/workbench/contributions";
 import { recognised, runRecognised, typedCommand, type PromptEnd } from "./smartCommands";
 
 vi.mock("@/platform/workflowSettings", () => ({
@@ -90,12 +90,10 @@ describe("typedCommand", () => {
 });
 
 describe("recognised commands", () => {
-  it("asks Run Anything providers, leaving shell syntax to the shell", async () => {
+  it("asks command providers, leaving shell syntax to the shell", async () => {
     const execute = vi.fn(() => true);
-    const dispose = registerRunAnythingProvider({
+    const dispose = registerCommandProvider({
       id: "test",
-      group: "Test",
-      items: () => [],
       accepts: (line, terminal) => line.startsWith("pytest") && terminal?.cwd === "/p",
       execute,
     });

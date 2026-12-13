@@ -413,7 +413,6 @@
   "menu.view.quickSwitchScheme": "Hızlı Şema Değiştir…",
   "menu.editor.resetFontSize": "Yazı Tipi Boyutunu Sıfırla",
   "menu.editor.resetFontSizeAll": "Tüm Düzenleyicilerde Yazı Tipi Boyutunu Sıfırla",
-  "menu.runAnything.show": "Her Şeyi Çalıştır…",
   "menu.localHistory.putLabel": "Etiket Ekle…",
   "menu.toolWindowLayouts": "Araç Penceresi Düzenleri",
   "menu.layout.saveCurrent": "Geçerli Düzendeki Değişiklikleri Kaydet",

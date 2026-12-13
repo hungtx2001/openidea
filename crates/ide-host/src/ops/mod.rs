@@ -29,7 +29,7 @@ pub mod scaffold;
 pub mod sdk;
 pub mod search;
 pub mod settings_sync;
-pub mod spell;
+
 pub mod syntax;
 pub mod term;
 pub mod tools;
@@ -92,7 +92,7 @@ ide_command::domains!(
     sdk: crate::ops::sdk,
     search: crate::ops::search,
     search_commands: crate::ops::search::commands,
-    spell: crate::ops::spell,
+
     syntax: crate::ops::syntax,
     term: crate::ops::term,
     tools: crate::ops::tools,

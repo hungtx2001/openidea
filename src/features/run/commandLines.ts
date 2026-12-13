@@ -1,6 +1,6 @@
 /**
- * Command lines that run with a run configuration rather than the shell, from Run Anything and
- * the terminal's Run Highlighted Command: `pytest …` / `python -m pytest …` with the project's
+ * Command lines that run with a run configuration rather than the shell, from the terminal's
+ * Run Highlighted Command: `pytest …` / `python -m pytest …` with the project's
  * pytest setup (results in the test tree), `python -m <module> …` / `python <file>.py …` on the
  * project's interpreter (a terminal's active environment first), and `npm|pnpm|yarn|bun run
  * <script> …` for a script of the package the folder belongs to.
@@ -11,7 +11,7 @@ import type { RunConfig } from "@/platform/ipc";
 import { isAbsolutePath } from "@/platform/paths";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-import type { RunAnythingProvider, TerminalCommandContext } from "@/workbench/contributions";
+import type { CommandProvider, TerminalCommandContext } from "@/workbench/contributions";
 import { allClosest, implicitPythonTests, projectPython, PYTHON_KINDS } from "./context";
 import { SHELL_SYNTAX } from "./packageBins";
 import { systemPython } from "./pythonTypes";
@@ -143,11 +143,9 @@ const configFor = (line: string, terminal?: TerminalCommandContext) =>
     usePlatform.getState().os === "windows",
   );
 
-export const commandLinesRunAnything: RunAnythingProvider = {
+export const commandLinesProvider: CommandProvider = {
   id: "run.commandLines",
-  group: "Commands",
   order: 22,
-  items: () => [],
   accepts: (line, terminal) => !!configFor(line, terminal),
   execute(line, terminal) {
     const config = configFor(line, terminal);

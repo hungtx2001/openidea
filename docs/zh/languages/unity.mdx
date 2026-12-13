@@ -124,4 +124,3 @@ Unity 按名字调用 `Awake`、`Start`、`Update`、`OnCollisionEnter`、`OnVal
 - 测试覆盖的是用测试项目复现的 Visual Studio Editor 包生成的项目（含 Microsoft.Unity.Analyzers）；Unity 的源生成器和 Rider Editor 包生成的文件不在覆盖范围内。
 - 除上述分析器外没有 Unity 专用的检查，也没有专用的运行配置。
 - ShaderLab（`.shader`）和 HLSL（`.hlsl`、`.cginc`、`.compute`）文件只提供语法高亮、注释和缩进；没有接入语言服务器，因此没有补全、跳转和错误检查。
-- 从 Unity 打开文件只支持本地项目，不支持 WSL 中的项目。

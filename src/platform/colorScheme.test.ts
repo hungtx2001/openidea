@@ -688,10 +688,9 @@ describe("color schemes", () => {
     expect(css).toContain("--fg-deprecated-effect: underline var(--fg-deprecated)");
   });
 
-  it("lists typo and deprecated symbol under Errors and Warnings", () => {
+  it("lists deprecated symbol under Errors and Warnings", () => {
     const ids = ATTRIBUTES.filter((a) => a.path.join("/") === "General/Errors and Warnings").map((a) => a.id);
-    expect(ids).toEqual(["error", "warning", "weakWarning", "typo", "unused", "deprecated", "invalid"]);
-    expect(resolvedAttribute("dark", "typo")).toMatchObject({ effect: "wave" });
+    expect(ids).toEqual(["error", "warning", "weakWarning", "unused", "deprecated", "invalid"]);
     expect(resolvedAttribute("dark", "deprecated")).toMatchObject({ effect: "strikeout", effectColor: "#8c8f95" });
     expect(resolvedAttribute("dark", "deprecated").foreground).toBeUndefined();
     expect(resolvedAttribute("dark", "error")).toMatchObject({ effect: "wave", bold: false, italic: false });

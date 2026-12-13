@@ -191,7 +191,6 @@ describe("t / locales", () => {
     await setLocale("zh-TW");
     const rearrange = "Nothing to rearrange: members are in order, or moving them could change the class";
     expect(txTemplate(rearrange)).toBe(rearrange);
-    expect(txTemplate("Nothing to put in a gist")).toBe("Nothing to put in a gist");
     // Also when a `tx` tag has built the same text.
     expect(tx`${txPart("Amend commit")} failed`).toBe("Amend commit失敗");
     expect(txTemplate("Amend commit failed")).toBe("Amend commit failed");
@@ -296,6 +295,7 @@ describe("catalogs", () => {
   const SAME_AS_ENGLISH = new Set([
     // The feature name, as the agents call it.
     "Swarm",
+    "Dracula",
     "SCREAMING_SNAKE_CASE",
     "camelCase",
     // Microsoft's product name, the .NET project menu's EF Core submenu.

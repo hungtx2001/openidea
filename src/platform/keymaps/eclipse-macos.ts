@@ -78,7 +78,6 @@ export const eclipseMacos: Record<string, string[]> = {
   "find.highlightUsages": [],
   "code.implementMethods": [],
   "refactor.inline": ["Meta+Alt+I"],
-  "code.insertLiveTemplate": [],
   "refactor.extractConstant": [],
   "refactor.extractVariable": ["Meta+Alt+L"],
   "navigate.lastEditLocation": ["Ctrl+Q"],
@@ -119,7 +118,6 @@ export const eclipseMacos: Record<string, string[]> = {
   "usages.rerun": [],
   "run.run": ["Meta+Shift+F11"],
   "code.showIntentions": ["Meta+1"],
-  "code.surroundWith": ["Meta+Alt+Z"],
   // ⌥⌘Z is Surround With here, not the table editor's Revert.
   "file.reloadFromDisk": [],
   "project.reloadFromDisk": [],

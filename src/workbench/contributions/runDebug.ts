@@ -136,24 +136,9 @@ export function runConfigTypes(map = useRunConfigTypes.getState().types): RunCon
 }
 
 // ---------------------------------------------------------------------------
-// Run Anything (⌃⌃) providers: features offer entries for the typed text
-// (run configurations, `mvn …` / `gradle …` command lines) and may take over
-// running a whole command line; anything else runs as a shell command.
-
-export interface RunAnythingItem {
-  /** Optional section within the provider; the shared `recent` id merges command histories. */
-  group?: { id: string; label: string };
-  /** Stable within the provider. */
-  key: string;
-  label: string;
-  detail?: string;
-  icon?: string;
-  /** Text put in the field when the item is completed with Tab (default: label). */
-  completion?: string;
-  /** Whether Enter adds the label to command history (default: true; false for actions such as opening a project). */
-  addToHistory?: boolean;
-  run(): void | Promise<void>;
-}
+// Command providers: features recognize command lines typed in a terminal or in
+// Markdown (`pytest`, `npm run dev`, a run configuration's name) and run them
+// with the IDE; anything else stays with the shell.
 
 /**
  * Where a terminal command line was typed: its shell's folder, `PATH` and Python environment
@@ -165,14 +150,10 @@ export interface TerminalCommandContext {
   env: Readonly<Record<string, string>>;
 }
 
-export interface RunAnythingProvider {
+export interface CommandProvider {
   id: string;
-  /** Group heading, e.g. "Run Configurations". */
-  group: string;
   /** Lower first. */
   order?: number;
-  /** Matching entries for the field's text (cheap, synchronous). */
-  items(query: string): RunAnythingItem[];
   /**
    * Runs `line` when it belongs to this provider (`mvn clean`); false leaves it to the next one.
    * `terminal` is given for a line typed in the terminal: it runs as the shell would run it there.
@@ -185,27 +166,20 @@ export interface RunAnythingProvider {
    * terminal's line from its folder declines it.
    */
   accepts?(line: string, terminal?: TerminalCommandContext): boolean;
-  /**
-   * For providers whose entries arrive later (a plugin's answer): `listener` is called when
-   * `items` would return something new, so the open popup asks again. Returns the unsubscribe.
-   */
-  subscribe?(listener: () => void): () => void;
 }
 
-const runAnythingProviders = new Map<string, RunAnythingProvider>();
+const commandProviders = new Map<string, CommandProvider>();
 
-export function registerRunAnythingProvider(p: RunAnythingProvider): () => void {
-  runAnythingProviders.set(p.id, p);
+export function registerCommandProvider(p: CommandProvider): () => void {
+  commandProviders.set(p.id, p);
   return () => {
-    if (runAnythingProviders.get(p.id) === p) runAnythingProviders.delete(p.id);
+    if (commandProviders.get(p.id) === p) commandProviders.delete(p.id);
   };
 }
 
 /** Registered providers in order. */
-export function runAnythingProviderList(): RunAnythingProvider[] {
-  return [...runAnythingProviders.values()].sort(
-    (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id),
-  );
+export function commandProviderList(): CommandProvider[] {
+  return [...commandProviders.values()].sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.id.localeCompare(b.id));
 }
 
 export interface BuildCompletedEvent {

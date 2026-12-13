@@ -417,7 +417,6 @@
   "menu.view.quickSwitchScheme": "Быстрое переключение схемы…",
   "menu.editor.resetFontSize": "Сбросить размер шрифта",
   "menu.editor.resetFontSizeAll": "Сбросить размер шрифта во всех редакторах",
-  "menu.runAnything.show": "Запустить что угодно…",
   "menu.localHistory.putLabel": "Поставить метку…",
   "menu.toolWindowLayouts": "Макеты окон инструментов",
   "menu.layout.saveCurrent": "Сохранить изменения в текущем макете",

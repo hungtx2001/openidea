@@ -32,8 +32,6 @@ test("records double-modifier gestures in the shortcut filter and assignment dia
   await page.keyboard.press("Control");
   await expect(first).toHaveText("⌃⌃");
   await expect(secondToggle).toBeDisabled();
-  await expect(dialog.getByText("Run Anything…", { exact: true })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Run Anything", exact: true })).toHaveCount(0);
   await expect(ok).toBeEnabled();
 
   await page.keyboard.press("Alt");

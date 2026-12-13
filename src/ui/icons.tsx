@@ -487,7 +487,6 @@ const ICONS = {
   "build-project": "build/build",
   "build-rebuild": "build/rebuild",
   "skip-tests": "run/showIgnored",
-  "run-anything": "general/runAnything",
   library: "nodes/library",
   // VCS
   commit: "vcs/commit",

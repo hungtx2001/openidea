@@ -107,7 +107,7 @@ describe("list popup", () => {
       items: [
         {
           id: "fix",
-          label: "Typo: Change to…",
+          label: "Change identifier…",
           run: fix,
           submenu: [
             { label: "Edit inspection profile setting", run: vi.fn() },
@@ -117,9 +117,9 @@ describe("list popup", () => {
       ],
     });
     render(<LspPopups />);
-    expect(screen.getByRole("button", { name: "Typo: Change to… options" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change identifier… options" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowRight" });
-    const menu = screen.getByRole("menu", { name: "Typo: Change to…" });
+    const menu = screen.getByRole("menu", { name: "Change identifier…" });
     expect([...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual([
       "Edit inspection profile setting",
       "Disable inspection",

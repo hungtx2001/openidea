@@ -23,7 +23,6 @@ import {
   applyProfile,
   diagnosticInspection,
   inspectionProfile,
-  isTypoStyled,
   noteDiagnosticCodes,
   subscribeInspectionProfile,
   type InspectionRef,
@@ -157,11 +156,7 @@ export function toLintDiagnostics(
       if (to < line.to) to++;
       else if (from > line.from) from--;
     }
-    const classes = [
-      d.unnecessary && "cm-lsp-unnecessary",
-      d.deprecated && "cm-lsp-deprecated",
-      isTypoStyled(d) && "cm-lsp-typo",
-    ].filter(Boolean);
+    const classes = [d.unnecessary && "cm-lsp-unnecessary", d.deprecated && "cm-lsp-deprecated"].filter(Boolean);
     return {
       from,
       to,
@@ -195,7 +190,7 @@ export function diagnosticMarks(diags: readonly LintDiagnostic[]): ProblemMark[]
   const out: ProblemMark[] = [];
   for (const d of diags) {
     const color = MARK_COLOR[d.severity];
-    if (!color || d.markClass?.includes("cm-lsp-unnecessary") || d.markClass?.includes("cm-lsp-typo")) continue;
+    if (!color || d.markClass?.includes("cm-lsp-unnecessary")) continue;
     out.push({
       from: d.from,
       to: d.to,
@@ -320,7 +315,7 @@ const diagnosticsSync = ViewPlugin.fromClass(
 );
 
 // Effects follow the IDEA schemes: errors wavy red; warnings wavy yellow (dark) or
-// a yellow background (light, via --editor-warning-*); weak warnings dotted; typos wavy green.
+// a yellow background (light, via --editor-warning-*); weak warnings dotted.
 // WebKit drops a `text-decoration` with a style or colour; `-webkit-text-decoration`, set after
 // it, takes the whole value there.
 const errorEffect = {
@@ -357,15 +352,6 @@ const lintTheme = EditorView.theme({
   ".cm-lintRange-warning": warningEffect,
   ".cm-lintRange-info": infoEffect,
   ".cm-lintRange-hint": { textDecoration: "none" },
-  // Typo level: IDEA's green wavy underline.
-  ".cm-lintRange.cm-lsp-typo": {
-    textDecoration: "var(--wave-typo-effect, underline wavy var(--wave-typo, var(--success)))",
-    WebkitTextDecoration: "var(--wave-typo-effect, underline wavy var(--wave-typo, var(--success)))",
-    fontWeight: "var(--wave-typo-bold, inherit)",
-    fontStyle: "var(--wave-typo-italic, inherit)",
-    textDecorationSkipInk: "none",
-    textUnderlineOffset: "3px",
-  },
   ".cm-lintRange.cm-lsp-unnecessary": {
     textDecoration: "none",
     background: "none",
@@ -382,11 +368,11 @@ const lintTheme = EditorView.theme({
     fontStyle: "var(--fg-deprecated-italic, inherit)",
   },
   // An error or warning on the same range (merged into one mark) keeps its underline.
-  ".cm-lintRange-error.cm-lsp-typo, .cm-lintRange-error.cm-lsp-unnecessary": {
+  ".cm-lintRange-error.cm-lsp-unnecessary": {
     textDecoration: "var(--editor-error-decoration, underline wavy var(--danger))",
     WebkitTextDecoration: "var(--editor-error-decoration, underline wavy var(--danger))",
   },
-  ".cm-lintRange-warning.cm-lsp-typo, .cm-lintRange-warning.cm-lsp-unnecessary": {
+  ".cm-lintRange-warning.cm-lsp-unnecessary": {
     textDecoration: "var(--editor-warning-decoration, underline wavy var(--warning))",
     WebkitTextDecoration: "var(--editor-warning-decoration, underline wavy var(--warning))",
   },

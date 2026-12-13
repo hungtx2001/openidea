@@ -1026,7 +1026,7 @@ describe("rename wiring", () => {
     expect(cmd.applyWorkspaceEdit).not.toHaveBeenCalled();
   });
 
-  describe("Typo: Rename to (issue #42)", () => {
+  describe("Rename name part (issue #42)", () => {
     it("renames the whole name through the server, references included", async () => {
       cmd.lspPrepareRename.mockReturnValueOnce(ok(r(0, 0, 12)));
       const edits = [r(0, 0, 12), r(1, 6, 18)].map((range) => ({ range, new_text: "message_count" }));

@@ -1,22 +1,22 @@
 ---
 title: "Version control"
-description: "Commit, branch, merge, rebase, stash and review history with the built-in Git integration, and work in Subversion working copies."
+description: "Commit, branch, merge, rebase, stash and review history with the built-in Git integration."
 ---
 
-OpenIDEA has built-in Git support, and works in [Subversion](#subversion) working copies with the same windows and shortcuts. The rest of this page describes Git unless it says otherwise.
+OpenIDEA has built-in Git support.
 
 It reads repository state (status, diffs, blame, log) in-process, and runs the `git` executable for everything that changes the repository, so hooks, credentials, signing and your Git config behave as on the command line. You need Git installed. OpenIDEA finds it through `OPENIDEA_GIT`, then `PATH`, then the usual install locations; set an explicit path in **Settings › Version Control › Git › Path to Git executable** and click **Test** to check it.
 
 ## Where to find things
 
-| Place                                                             | What it has                                                                                                                                              |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Git** main menu                                                 | Commit, push, pull, fetch, merge, rebase, branches, tags, reset, worktrees, log, patches, stash and shelf, current-file actions, GitHub, remotes, clone. |
-| **Commit** tool window (left)                                     | Local changes, changelists, commit message, Shelf and Stash tabs.                                                                                        |
-| **Git** tool window (bottom)                                      | **Log**, history tabs, **Console** (the Git commands the IDE ran), **Worktrees**.                                                                        |
-| Branch widget (title bar)                                         | The current branch; click it for the branches popup.                                                                                                     |
-| **VCS Operations…** popup                                         | The most common Git actions in one list.                                                                                                                 |
-| **Git** submenu in the Project view, editor and tab context menus | Actions for the selected files.                                                                                                                          |
+| Place                                                             | What it has                                                                                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Git** main menu                                                 | Commit, push, pull, fetch, merge, rebase, branches, tags, reset, worktrees, log, patches, stash and shelf, current-file actions, remotes, clone. |
+| **Commit** tool window (left)                                     | Local changes, changelists, commit message, Shelf and Stash tabs.                                                                                |
+| **Git** tool window (bottom)                                      | **Log**, history tabs, **Console** (the Git commands the IDE ran), **Worktrees**.                                                                |
+| Branch widget (title bar)                                         | The current branch; click it for the branches popup.                                                                                             |
+| **VCS Operations…** popup                                         | The most common Git actions in one list.                                                                                                         |
+| **Git** submenu in the Project view, editor and tab context menus | Actions for the selected files.                                                                                                                  |
 
 | Action                         | macOS           | Windows/Linux                |
 | ------------------------------ | --------------- | ---------------------------- |
@@ -39,7 +39,7 @@ It reads repository state (status, diffs, blame, log) in-process, and runs the `
 
 ## Get a repository
 
-- **Git › Clone…** opens **Clone Repository**. Enter a **URL:** and **Directory:**, and optionally check **Shallow clone with a history truncated to** N commits. The **GitHub** source in the sidebar lists your GitHub repositories (see [GitHub](/en/guide/github)).
+- **Git › Clone…** opens **Clone Repository**. Enter a **URL:** and **Directory:**, and optionally check **Shallow clone with a history truncated to** N commits.
 - Cloning includes nested submodules by default. To clone the main repository by itself, turn off **Recursively clone submodules** in **Settings › Version Control › Git**.
 - In a shallow clone, use **Fetch Full History** in the **Git** menu or the **Log** tab to download the missing commits.
 - When creating a project, check **Create Git repository** in the New Project dialog.
@@ -197,7 +197,7 @@ The **Log** tab of the Git tool window shows the commit graph.
 - **Filters**: text or hash (with regex and match case), branch, user, date and paths; **Recent Filters** brings back earlier ones.
 - **Go to Hash/Branch/Tag** (`⌘F` / `Ctrl+F` in the log).
 - **Graph Options**: sort by date, topologically or incoming first; first parent only; no merges.
-- **View Options**: reference display, details pane, and columns (**Author**, **Date**, **Hash**, **Signature**, **GitHub Commit Checks**).
+- **View Options**: reference display, details pane, and columns (**Author**, **Date**, **Hash**, **Signature**).
 - **View Options › Highlight › Not Cherry-Picked Commits**: choose a source branch or use the log's current branch filter. The log dims commits already present on the checked-out branch and keeps pending commits easy to spot. In **Compare with**, each pane compares its branch with the other branch.
 - The branches pane on the left filters the log by branch and has branch actions. Select several local branches and choose **Update Selected** to fast-forward each to its tracked branch, fetching each remote once; one notification lists the branches that were updated and those that could not be fast-forwarded or have no tracked branch.
 - With several repositories, the branches pane lists each branch once; a branch that only some repositories have shows their names after it in grey, and its actions run in those repositories. **Group by Repository** in the pane's toolbar shows one subtree per repository instead.
@@ -279,49 +279,10 @@ Retention is set in the **Local History** section of **Settings › Appearance &
 | **Commit**             | Non-modal commit interface, clearing the message after commit, message inspections (blank line after subject, subject and body length, right margin), default commit checks.                                                                      |
 | **Confirmation**       | What to do when files are created or deleted, **Show options before Update**, confirm before dropping commits, highlight modified folders in the Project view, history row limit.                                                                 |
 | **Directory Mappings** | Add and remove Git repository mappings and exclude auto-detected repositories from Git integration. Unreachable mapped repositories are marked unavailable while other repositories keep working.                                                 |
-| **Issue Navigation**   | Regex patterns that turn issue IDs in commit messages into links (presets for JIRA, YouTrack and GitHub).                                                                                                                                         |
+| **Issue Navigation**   | Regex patterns that turn issue IDs in commit messages into links (presets for JIRA and YouTrack).                                                                                                                                                 |
 | **Log**                | Reference and time display, visible columns.                                                                                                                                                                                                      |
 | **Shelf**              | Remove applied files from the shelf.                                                                                                                                                                                                              |
 | **Git**                | Git executable, inline blame, commit warnings, sign-off default, push options and protected branches, update method (merge or rebase), incoming-commit checks, saved passwords, combining stash and shelf, branch operations on all repositories. |
-| **GitHub**             | See [GitHub](/en/guide/github).                                                                                                                                                                                                                   |
-| **Subversion**         | svn executable, interactive mode, custom configuration directory. See [Subversion](#subversion).                                                                                                                                                  |
-
-## Subversion
-
-A project inside a Subversion working copy uses the same Commit tool window, log, annotate, diff viewer, branch widget and shortcuts as a Git project. What only Git has (push, pull, fetch, stash, rebase, cherry-pick, tags, worktrees, remotes, submodules, amend) is hidden for it.
-
-OpenIDEA runs your installed `svn` (1.8 or later), so its configuration and saved logins are the ones the command line uses. Working copies are found in trusted projects only. Opening a folder inside a checkout works on that folder, not the whole checkout.
-
-A new folder is listed under **Unversioned Files** with every file in it, as IntelliJ lists it, leaving out what `global-ignores` and `svn:global-ignores` cover and other checkouts inside it. Ticking some of those files and committing adds their folders with them. A new folder holding more than 20,000 files stays one row.
-
-| Git                         | In a Subversion working copy                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Commit (`⌘K` / `Ctrl+K`)    | Commits the checked files to the server. There is no staging area and no **Commit and Push**. Unversioned files you check are added.   |
-| Update Project (`⌘T`)       | `svn update`. Conflicts open the conflicts dialog.                                                                                     |
-| Branch widget               | Shows `trunk`, `branches/x` or `tags/x`. The popup lists them; clicking one switches the working copy (`svn switch`).                  |
-| **New Branch…**             | **Create Branch or Tag**: copies the current line on the server to `branches/<name>` (or `tags/<name>` as typed), then switches to it. |
-| Log, annotate, file history | The same views, read with `svn log` and `svn blame`. Revisions are numbers.                                                            |
-| Rollback, **Add to VCS**    | `svn revert`, `svn add`. Files you create, delete, move or rename in the IDE are added, deleted and moved in Subversion too.           |
-| Changelists                 | The Commit window's lists are `svn changelist`s: lists made on the command line show up, and moving files in the IDE moves them there. |
-| Shelf                       | Not available: shelves are Git patches. In a project with Git repositories too, files of Git repositories can still be shelved.        |
-
-**Conflicts** use the same conflicts dialog and three-way merge editor. Applying a merge result marks the file resolved (`svn resolve --accept working`); **Accept Yours** and **Accept Theirs** take one side whole. Property conflicts show both values, and tree conflicts show what happened (for example "local file edit, incoming file delete upon update") with **Mark Resolved**, **Accept Deletion** and **Show Incoming Change**.
-
-The **Subversion** submenu (in the **Git** main menu and the file context menus) has what only Subversion has: **Cleanup**, **Lock…** and **Unlock**, **Relocate…** and **Properties…**. A file with `svn:needs-lock` is locked when you start editing it.
-
-**Merge From…** (the link in **Subversion Working Copies Information**, and the **Subversion** submenu) merges another branch into the working copy as IntelliJ's Quick Merge does. Choose trunk or a branch from the **Select Branch** popup (`branches…` and `tags…` open their lists; **Configure Branches…** sets where they are), then choose how to pick revisions: **Merge All** (every revision `svn:mergeinfo` does not list as merged), **Quick Manual Select** (the latest 100 revisions of the branch, merged ones marked, **Load +100** and **Load +500** for older ones) or **Select With Pre-Filter** (only the revisions not merged yet, all ticked). A working copy of a folder merges from the same folder of the branch. If local changes touch what the merge changes, you can shelve them, inspect the files, merge anyway or cancel. The merge lands in your local changes, and the **Commit Changes** dialog opens with `Merged from <branch>` and each merged revision's message and number as the commit message; conflicts open the conflicts dialog instead.
-
-To get a project, choose **Subversion** under **Version control** in **File › Project from Version Control…** and enter the URL to check out.
-
-**Settings › Version Control › Subversion** has:
-
-- **Path to Subversion executable**: found on `PATH` or in the usual install locations when empty. **Test** shows its version.
-- **Enable interactive mode** (on by default; not available on Windows, where svn asks on a console the IDE cannot show, so svn there always runs non-interactive): svn runs as in a terminal, and its questions (user name, password, the passphrase of a client certificate, whether to trust a server certificate) open dialogs. With it off, svn never asks; when a login is rejected, OpenIDEA asks for a user name and password once and retries. `svn+ssh://` passphrases use the same prompt as Git over SSH.
-- **Use custom configuration directory**: passes `--config-dir` to every svn command instead of `~/.subversion`.
-
-Directory externals and checkouts nested in the project are working copies of their own, listed with their changes like nested Git repositories. In a project with Git repositories and Subversion working copies, a file's or a commit's menu offers the actions of its own system, and the Commit window shows Git's options (Amend, Commit and Push, author, sign-off, hooks) for checked Git files. With the staging area on, Git files are staged as usual and a working copy's files keep their checkboxes under Changes: neither changes how the other commits.
-
-Not available for Subversion yet: History for Selection, committing only part of a file's changes, merging branches from the IDE, and the shelf.
 
 ## Not supported
 

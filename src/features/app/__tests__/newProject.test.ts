@@ -25,7 +25,6 @@ describe("Manage IDE Settings › Export Settings…", () => {
       "openidea.toolWindowLayouts.v1": "{}",
       "openidea.projectTree.options": '{"singleClickOpen":true}',
       "openidea.projectTree.expanded:/p": "[]",
-      "openidea.runAnything.history.v1:/p": "[]",
     };
     const keys = Object.keys(data);
     const storage = {

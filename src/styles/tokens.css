@@ -236,7 +236,7 @@ html[data-os="windows"] {
   --fg-fold-marker: #6f737a;
   --fg-whitespace: #6f737a;
   --fg-unused: #6f737a;
-  --wave-typo: #59a869;
+
   --fg-deprecated: #8c8f95;
   --bg-identifier-under-caret: #373b39;
   --bg-identifier-under-caret-write: #402f33;
@@ -762,7 +762,7 @@ html[data-os="windows"] {
   --fg-fold-marker: #8b8e94;
   --fg-whitespace: #b5b7bd;
   --fg-unused: #8c8c8c;
-  --wave-typo: #3d9950;
+
   --fg-deprecated: #6c707e;
   --bg-identifier-under-caret: #edebfc;
   --bg-identifier-under-caret-write: #fce8f4;
@@ -1072,7 +1072,7 @@ html[data-os="windows"] {
   --fg-fold-marker: #9fa2a9;
   --fg-whitespace: #8b8e95;
   --fg-unused: #8b8e95;
-  --wave-typo: #6cbb7d;
+
   --fg-deprecated: #b6b8be;
   --bg-identifier-under-caret: #3f4a44;
   --bg-identifier-under-caret-write: #553840;
@@ -1294,7 +1294,7 @@ html[data-os="windows"] {
   --fg-fold-marker: var(--palette-muted);
   --fg-whitespace: var(--palette-muted);
   --fg-unused: var(--palette-muted);
-  --wave-typo: var(--palette-green);
+
   --fg-deprecated: var(--palette-muted);
   --fg-inlay: var(--palette-muted);
   --fg-weak-warning: var(--palette-muted);
@@ -1794,7 +1794,7 @@ html[data-os="windows"] {
   --wave-error: #e57132;
   --editor-error-decoration: underline wavy #e57132;
   --editor-warning-background: #454122;
-  --wave-typo: #4b734f;
+
   --bg-identifier-under-caret: #32394c;
   --bg-identifier-under-caret-write: #253873;
   --bg-search-result: #404861;

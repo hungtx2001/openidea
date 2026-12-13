@@ -355,7 +355,6 @@
   "menu.view.quickSwitchScheme": "Changement rapide de schéma…",
   "menu.editor.resetFontSize": "Réinitialiser la taille de police",
   "menu.editor.resetFontSizeAll": "Réinitialiser la taille de police dans tous les éditeurs",
-  "menu.runAnything.show": "Exécuter n'importe quoi…",
   "menu.localHistory.putLabel": "Poser une étiquette…",
   "menu.toolWindowLayouts": "Dispositions des fenêtres d'outils",
   "menu.layout.save": "Enregistrer la disposition actuelle sous…",

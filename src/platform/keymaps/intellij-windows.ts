@@ -120,10 +120,6 @@ export const intellijWindows: Record<string, string[]> = {
   "code.moveElementLeft": ["Ctrl+Alt+Shift+Left"],
   "code.moveElementRight": ["Ctrl+Alt+Shift+Right"],
   "code.completeStatement": ["Ctrl+Shift+Enter"],
-  "code.surroundWith": ["Ctrl+Alt+T"],
-  "code.insertLiveTemplate": ["Ctrl+J"],
-  "code.surroundWithLiveTemplate": ["Ctrl+Alt+J"],
-  "code.saveAsLiveTemplate": [],
   "code.fold": ["Ctrl+-"],
   "code.unfold": ["Ctrl+="],
   "code.foldAll": ["Ctrl+Shift+-"],
@@ -391,8 +387,7 @@ export const intellijWindows: Record<string, string[]> = {
   "vcs.annotate": [],
   "vcs.localHistory": [],
   "localHistory.recentChanges": ["Alt+Shift+C"],
-  // Run Anything (⌃⌃) and View › Quick Switch Scheme… (⌃`)
-  "runAnything.show": ["Ctrl Ctrl"],
+  // View › Quick Switch Scheme… (⌃`)
   "view.quickSwitchScheme": ["Ctrl+`"],
   "vcs.changelist.move": ["Alt+Shift+M"],
   "vcs.shelveSilently": ["Ctrl+Shift+H"],

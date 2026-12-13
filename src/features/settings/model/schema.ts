@@ -123,8 +123,6 @@ export interface ValidSettings extends WorkflowSettings {
   languages: LanguagesValid;
   projectStructure: ProjectStructureValid;
   inspections: InspectionSettingsValid;
-  /** Editor › Natural Languages › Spelling. */
-  spelling: SpellingValid;
   /** Executables chosen for language servers / debug adapters, by command. */
   tools: Record<string, { path: string }>;
   /** Settings › Language Servers, by server name (as the backend sends them). */
@@ -134,26 +132,8 @@ export interface ValidSettings extends WorkflowSettings {
 /** One `languageServers.<name>` entry; every field optional, like in settings.toml. */
 export type LanguageServerEntry = Partial<LanguageServerSettings>;
 
-export interface SpellingValid {
-  ideWords: string[];
-  projectWords: string[];
-  customDictionaries: string[];
-  /** Where "Save '…' to dictionary" writes; empty means project (application without a project). */
-  defaultDictionary: string;
-}
-
 const stringList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
-
-function validateSpelling(raw: unknown): SpellingValid {
-  const r = obj(raw);
-  return {
-    ideWords: stringList(r.ideWords),
-    projectWords: stringList(r.projectWords),
-    customDictionaries: stringList(r.customDictionaries),
-    defaultDictionary: typeof r.defaultDictionary === "string" ? r.defaultDictionary : "",
-  };
-}
 
 export { ACCENT_PRESETS } from "@/workbench/theme";
 
@@ -222,7 +202,6 @@ export const DEFAULT_SETTINGS: ValidSettings = {
   languages: DEFAULT_LANGUAGES,
   projectStructure: DEFAULT_PROJECT_STRUCTURE,
   inspections: DEFAULT_INSPECTIONS,
-  spelling: { ideWords: [], projectWords: [], customDictionaries: [], defaultDictionary: "" },
   tools: {},
   languageServers: {},
   ...DEFAULT_WORKFLOW,
@@ -339,7 +318,6 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
     languages: validateLanguages(root.languages),
     projectStructure: validateProjectStructure(root.projectStructure),
     inspections: validateInspections(root.inspections),
-    spelling: validateSpelling(root.spelling),
     tools: Object.fromEntries(
       Object.entries(obj(root.tools)).flatMap(([cmd, t]) => {
         const path = obj(t).path;

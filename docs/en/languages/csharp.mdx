@@ -1,9 +1,9 @@
 ---
 title: "C# and .NET"
-description: "C# with the Roslyn language server or csharp-ls, Razor views, pages and components, F# with FsAutoComplete, solutions and projects in the Project view, builds, NuGet packages and tests."
+description: "C# with the Roslyn language server or csharp-ls, Razor views, pages and components, F# with FsAutoComplete, solutions and projects in the Project view, builds and tests."
 ---
 
-OpenIDEA supports C# (`.cs`, `.csx`) through Microsoft's [Roslyn language server](https://github.com/dotnet/roslyn) or [csharp-ls](https://github.com/razzmatazz/csharp-language-server), Razor (`.cshtml`, `.razor`) through the same Roslyn server, and F# (`.fs`, `.fsi`, `.fsx`) through [FsAutoComplete](https://github.com/ionide/FsAutoComplete). All of them are installed as .NET tools. Builds, NuGet packages and tests go through the `dotnet` CLI. For other languages, see the [support matrix](/en/languages/index).
+OpenIDEA supports C# (`.cs`, `.csx`) through Microsoft's [Roslyn language server](https://github.com/dotnet/roslyn) or [csharp-ls](https://github.com/razzmatazz/csharp-language-server), Razor (`.cshtml`, `.razor`) through the same Roslyn server, and F# (`.fs`, `.fsi`, `.fsx`) through [FsAutoComplete](https://github.com/ionide/FsAutoComplete). All of them are installed as .NET tools. Builds and tests go through the `dotnet` CLI. For other languages, see the [support matrix](/en/languages/index).
 
 ## Language server
 
@@ -34,16 +34,15 @@ You need the [.NET SDK](https://dotnet.microsoft.com/download) with `dotnet` on 
 
 When no server is installed, opening a C# or F# file shows a "Roslyn (C#) is not installed" (or FsAutoComplete) notification with **Install**. If your SDK is older than .NET 10, the install says so and suggests csharp-ls instead. You can also install the tools from **Settings › Languages & Frameworks › Language Servers**.
 
-| Tool           | How it is installed                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Roslyn (C#)    | `dotnet tool install --prerelease --tool-path` into the IDE's tools folder; nuget.org has only prerelease builds of it    |
-| csharp-ls      | `dotnet tool install --tool-path` into the IDE's tools folder (not a global tool)                                         |
-| FsAutoComplete | `dotnet tool install --tool-path` into the IDE's tools folder                                                             |
-| netcoredbg     | Downloaded from the `Samsung/netcoredbg` GitHub releases. Prebuilt for macOS arm64, Linux x64 and arm64, and Windows x64. |
+| Tool           | How it is installed                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Roslyn (C#)    | `dotnet tool install --prerelease --tool-path` into the IDE's tools folder; nuget.org has only prerelease builds of it |
+| csharp-ls      | `dotnet tool install --tool-path` into the IDE's tools folder (not a global tool)                                      |
+| FsAutoComplete | `dotnet tool install --tool-path` into the IDE's tools folder                                                          |
 
 Before it installs csharp-ls or FsAutoComplete, the IDE compares the newest SDK in `dotnet --list-sdks` with the .NET version the tool's latest release on nuget.org targets. When the SDK is older, it installs the newest release that runs on it, or tells you which SDK to install.
 
-A `roslyn-language-server`, `csharp-ls`, `fsautocomplete` or `netcoredbg` already on your `PATH` (for example a global `dotnet tool install --global csharp-ls`) is used as is.
+A `roslyn-language-server`, `csharp-ls` or `fsautocomplete` already on your `PATH` (for example a global `dotnet tool install --global csharp-ls`) is used as is.
 
 ### SDK and global.json
 
@@ -85,7 +84,7 @@ To format or check a whole solution or C# / VB project with `dotnet format`, rig
 
 The **Project** tool window lists the .NET solutions and projects it finds, without a manual reload. Each solution is a `Solution '<name>'` node with its projects under it, and a project that is in no solution is a node of its own, above the project folder. Only solution and project files directly in a content root are listed this way; .NET code in subfolders stays in its folders. While the workspace is being scanned, or when the scan failed, a **.NET** node above the project folder shows that in grey text.
 
-Right-click a solution (`.sln`, `.slnx`) or a project (`.csproj`, `.fsproj`, `.vbproj`) to **Build .NET Project**, **Restore .NET Project** or **Clean .NET Project**. The same actions are in **Find Action…** (`⌘⇧A` / `Ctrl+Shift+A`) and act on the file selected in the Project view, else the project of the active editor's file, else the first solution. They run in the **Build** tool window, with progress in the status bar, errors in the tree and a notification when they finish; **Stop Build** stops them. **Reload .NET Workspace** scans the folder again, and **Cancel .NET Operation** stops a running workspace scan or NuGet operation.
+Right-click a solution (`.sln`, `.slnx`) or a project (`.csproj`, `.fsproj`, `.vbproj`) to **Build .NET Project**, **Restore .NET Project** or **Clean .NET Project**. The same actions are in **Find Action…** (`⌘⇧A` / `Ctrl+Shift+A`) and act on the file selected in the Project view, else the project of the active editor's file, else the first solution. They run in the **Build** tool window, with progress in the status bar, errors in the tree and a notification when they finish; **Stop Build** stops them. **Reload .NET Workspace** scans the folder again, and **Cancel .NET Operation** stops a running workspace scan.
 
 Project evaluation uses MSBuild, so the target frameworks, output paths and packages come from what MSBuild computes, including imported properties. Builds use the `Debug` configuration.
 
@@ -94,15 +93,6 @@ Project evaluation uses MSBuild, so the target frameworks, output paths and pack
 Opening a `.dll` or `.exe` that is a .NET assembly (from the Project view or **File › Open**) shows its types instead of the hex view: namespaces, then types with their nested types, then each type's fields, constructors, methods, properties and events. A framework facade such as `System.Runtime.dll` lists the types it forwards, with the assembly they live in; opening one opens that assembly when it is in the same folder. Native libraries still open in the hex view.
 
 `Enter` or a double click on a type or member opens it decompiled to read-only C#, like a library type reached with Go to Definition. **Show IL** in the context menu opens its IL instead. Both come from [ILSpy](https://github.com/icsharpcode/ILSpy)'s `ilspycmd`, a .NET tool (it needs the .NET 10 SDK): the first time, the view offers to install it, and it is listed under **Settings › Languages & Frameworks › Language Servers**. Decompiled files are kept per assembly version, and a decompile in progress can be cancelled from the status bar.
-
-## NuGet packages
-
-The **NuGet Packages** tool window (bottom) manages the packages of one .NET project, chosen in its **.NET project** list. It stays under the tool window stripe's "…" menu until you first open it; **Refresh NuGet Packages** in **Find Action…** opens it and loads the packages.
-
-- The installed packages are listed, with transitive ones marked **Transitive**.
-- **Search** looks in your package sources (`dotnet package search`). **Install / Update** adds the chosen **Version** (`dotnet add package`), and **Versions** lists the versions of one package.
-- **Remove** removes a direct package (`dotnet remove package`).
-- The **Output** section shows the command output.
 
 ## Run
 
@@ -125,7 +115,6 @@ With Aspire 17, `dotnet run` hands the AppHost to the Aspire CLI. It downloads t
 
 - The dashboard's resources, logs and traces stay in the browser; there is no Aspire tool window.
 - A single-file AppHost (`apphost.cs`, without a project file) gets no run configuration.
-- In a remote window the dashboard listens on the remote host: [forward its port](/en/guide/remote/ssh#forward-ports) before opening it.
 
 ## Publish
 
@@ -136,7 +125,7 @@ Right-click a project file in the Project view and choose **Publish .NET Project
 
 Only folder publishing is offered. Profiles that publish to Azure, IIS (MSDeploy), FTP or a container are not listed.
 
-You can also right-click a project file (`.csproj`, `.fsproj` or `.vbproj`) in the Project view and choose **Run '\<name\>'** or **Debug '\<name\>'**. That creates a temporary `dotnet run --project <path> --no-launch-profile` configuration, which you can edit or save like any other. Solutions only offer Build, Restore and Clean.
+You can also right-click a project file (`.csproj`, `.fsproj` or `.vbproj`) in the Project view and choose **Run '\<name\>'**. That creates a temporary `dotnet run --project <path> --no-launch-profile` configuration, which you can edit or save like any other. Solutions only offer Build, Restore and Clean.
 
 `Properties/launchSettings.json` and `global.json` get key completion and validation from their [SchemaStore](https://www.schemastore.org) schemas, through the JSON language server.
 
@@ -159,7 +148,7 @@ Projects that reference `Microsoft.NET.Test.Sdk`, MSTest, NUnit or xUnit, or set
 - In the editor, test methods marked `[Fact]`, `[Theory]`, `[Test]`, `[TestCase]`, `[TestCaseSource]`, `[TestMethod]` or `[DataTestMethod]` get gutter run icons.
 - **Discover .NET Tests** lists the tests (`dotnet test --list-tests`), and **Run .NET Tests** runs them. Both are in **Find Action…** and use the same project as the build actions above.
 
-Results appear in the test tree of the Run tool window. The IDE asks VSTest for a TRX report and reads it. Projects on Microsoft.Testing.Platform need the `Microsoft.Testing.Extensions.TrxReport` package for that; **Install TRX reporting** adds it in the version matching the project's testing platform.
+Results appear in the test tree of the Run tool window. The IDE asks VSTest for a TRX report and reads it. Projects on Microsoft.Testing.Platform need the `Microsoft.Testing.Extensions.TrxReport` package for that.
 
 See [Testing](/en/guide/testing) for the test tree and rerunning failed tests.
 

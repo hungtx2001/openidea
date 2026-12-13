@@ -119,10 +119,6 @@ export const intellijMacos: Record<string, string[]> = {
   "code.moveElementLeft": ["Meta+Alt+Shift+Left"],
   "code.moveElementRight": ["Meta+Alt+Shift+Right"],
   "code.completeStatement": ["Meta+Shift+Enter"],
-  "code.surroundWith": ["Meta+Alt+T"],
-  "code.insertLiveTemplate": ["Meta+J"],
-  "code.surroundWithLiveTemplate": ["Meta+Alt+J"],
-  "code.saveAsLiveTemplate": [],
   "code.fold": ["Meta+-"],
   "code.unfold": ["Meta+="],
   "code.foldAll": ["Meta+Shift+-"],
@@ -392,8 +388,7 @@ export const intellijMacos: Record<string, string[]> = {
   "vcs.annotate": [],
   "vcs.localHistory": [],
   "localHistory.recentChanges": ["Alt+Shift+C"],
-  // Run Anything (⌃⌃) and View › Quick Switch Scheme… (⌃`)
-  "runAnything.show": ["Ctrl Ctrl"],
+  // View › Quick Switch Scheme… (⌃`)
   "view.quickSwitchScheme": ["Ctrl+`"],
   // Commit tool window (change lists) and Git log; keyWhen limits them to those tool windows.
   "vcs.changelist.move": ["Meta+Shift+M"],

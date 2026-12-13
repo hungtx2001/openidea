@@ -1,5 +1,5 @@
 /**
- * Run Anything completion for `npx` / `pnpm exec` / `bunx` / `yarn` lines: the
+ * Recognises `npx` / `pnpm exec` / `bunx` / `yarn` command lines: the
  * executables installed in `node_modules/.bin` (the current file's package
  * first, its direct dependencies' before the rest), run through the package
  * manager in the package folder like npm script entries. Reads the disk only.
@@ -9,7 +9,7 @@ import { formatArgs, parseArgs } from "@/platform/commandLine";
 import { call, commands, onIdeEvent, type FileEntry, type RunConfig } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-import { maybeEditorService, type RunAnythingItem, type RunAnythingProvider } from "@/workbench/contributions";
+import { maybeEditorService, type CommandProvider } from "@/workbench/contributions";
 import { useRun } from "./store";
 
 interface Runner {
@@ -192,7 +192,7 @@ export function runnableBins(runner: Runner, pkg: PackageBins): PackageBins["bin
 export function execConfig(runner: Runner, name: string, args: readonly string[], pkg: PackageBins): RunConfig {
   const line = `${runner.prefix} ${formatArgs([name, ...args])}`;
   return {
-    id: `runAnything:exec:${pkg.dir}:${line}`,
+    id: `run.exec:${pkg.dir}:${line}`,
     name: pkg.dir ? `${pkg.label}: ${line}` : line,
     kind: "npm",
     command: runner.command,
@@ -204,36 +204,10 @@ export function execConfig(runner: Runner, name: string, args: readonly string[]
   };
 }
 
-/** Items for `query`: the current package's executables first, prefix matches first within a package. */
-export function execItems(query: string, packages: readonly PackageBins[]): RunAnythingItem[] {
-  const parsed = parseExecLine(query);
-  if (!parsed || parsed.rest) return [];
-  const { runner, name: typed } = parsed;
-  const word = typed.toLowerCase();
-  return packages.flatMap((pkg) =>
-    runnableBins(runner, pkg)
-      .filter((b) => b.name.toLowerCase().includes(word))
-      .sort((a, b) => Number(!a.name.toLowerCase().startsWith(word)) - Number(!b.name.toLowerCase().startsWith(word)))
-      .map((b): RunAnythingItem => {
-        const label = `${runner.prefix} ${b.name}`;
-        const detail = [b.from !== b.name && b.from, packages.length > 1 && pkg.label].filter(Boolean).join(" · ");
-        return {
-          key: `${pkg.dir}:${b.name}`,
-          label,
-          detail: detail || undefined,
-          icon: "file-npm",
-          completion: `${label} `,
-          run: () => void executeAction("run.runConfig", execConfig(runner, b.name, [], pkg)),
-        };
-      }),
-  );
-}
-
 /** Characters a shell expands or interprets; quotes and backslashes are split by `parseArgs`. */
 export const SHELL_SYNTAX = /[|&;<>$`*?~{}()[\]%!#\n]/;
 
 let cache: { key: string; promise: Promise<PackageBins[]>; value?: PackageBins[] } | null = null;
-const listeners = new Set<() => void>();
 
 function packages(): Promise<PackageBins[]> {
   const root = useProject.getState().project?.root ?? "";
@@ -247,7 +221,6 @@ function packages(): Promise<PackageBins[]> {
     cache = entry;
     void entry.promise.then((value) => {
       entry.value = value;
-      if (cache === entry) listeners.forEach((l) => l());
     });
   }
   return cache.promise;
@@ -273,15 +246,9 @@ export function packageRunning(
   return owner && has(owner) ? owner : undefined;
 }
 
-export const packageBinsRunAnything: RunAnythingProvider = {
+export const packageBinsProvider: CommandProvider = {
   id: "run.packageBins",
-  group: "Package Executables",
   order: 15,
-  items(query) {
-    if (!parseExecLine(query)) return [];
-    void packages();
-    return execItems(query, cache?.value ?? []);
-  },
   accepts(line, terminal) {
     const parsed = parseExecLine(line);
     if (!parsed?.name || SHELL_SYNTAX.test(line)) return false;
@@ -299,10 +266,6 @@ export const packageBinsRunAnything: RunAnythingProvider = {
     const config = execConfig(parsed.runner, parsed.name, args, pkg);
     await executeAction("run.runConfig", terminal ? { ...config, cwd: terminal.cwd } : config);
     return true;
-  },
-  subscribe(onChange) {
-    listeners.add(onChange);
-    return () => listeners.delete(onChange);
   },
 };
 

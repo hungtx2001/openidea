@@ -45,16 +45,16 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 ## Settings pages
 
-| Group                        | Pages                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Appearance & Behavior        | Appearance; System Settings (Language and Region, Date Formats, HTTP Proxy, Updates); Notifications                                                                                                                                                                                                                                                     |
-| Keymap                       | Keymap                                                                                                                                                                                                                                                                                                                                                  |
-| Editor                       | General (Auto Import, Appearance, Breadcrumbs, Code Completion, Code Folding, Editor Tabs, Gutter Icons, Inline Completion, Postfix Completion, Rich-Text Copy, Smart Keys, Sticky Lines); Code Editing; Font; Color Scheme; Code Style; Natural Languages (Spelling); File and Code Templates; File Encodings; Live Templates; File Types; Inlay Hints |
-| Version Control              | Commit; Confirmation; Directory Mappings; Issue Navigation; Log; Shelf; Git; GitHub                                                                                                                                                                                                                                                                     |
-| Build, Execution, Deployment | CMake; Gradle; Maven; Console; Run Targets                                                                                                                                                                                                                                                                                                              |
-| Languages & Frameworks       | Language Servers; Go (Build Tags, Go Modules); Java; Markdown; Node.js; PHP; Python Interpreter; Prettier; oxfmt; Biome; dprint; Ruff; Black formatter; Ruby; Rust; TypeScript                                                                                                                                                                          |
-| Tools                        | Terminal; Actions on Save; External Tools; SSH Configurations                                                                                                                                                                                                                                                                                           |
-| Security                     | Project Trust                                                                                                                                                                                                                                                                                                                                           |
+| Group                        | Pages                                                                                                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Appearance & Behavior        | Appearance; System Settings (Language and Region, Date Formats, HTTP Proxy, Updates); Notifications                                                                                                                                                          |
+| Keymap                       | Keymap                                                                                                                                                                                                                                                       |
+| Editor                       | General (Auto Import, Appearance, Breadcrumbs, Code Completion, Code Folding, Editor Tabs, Gutter Icons, Inline Completion, Rich-Text Copy, Smart Keys, Sticky Lines); Code Editing; Font; Color Scheme; Code Style; File Encodings; File Types; Inlay Hints |
+| Version Control              | Commit; Confirmation; Directory Mappings; Issue Navigation; Log; Shelf; Git                                                                                                                                                                                  |
+| Build, Execution, Deployment | CMake; Gradle; Maven; Console                                                                                                                                                                                                                                |
+| Languages & Frameworks       | Language Servers; Go (Build Tags, Go Modules); Java; Markdown; Node.js; PHP; Python Interpreter; Prettier; oxfmt; Biome; dprint; Ruff; Black formatter; Ruby; Rust; TypeScript                                                                               |
+| Tools                        | Terminal; Actions on Save; External Tools                                                                                                                                                                                                                    |
+| Security                     | Project Trust                                                                                                                                                                                                                                                |
 
 ## Common keys
 
@@ -70,23 +70,23 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 Settings › Appearance & Behavior › System Settings, unless noted.
 
-| Key                          | Default        | Description                                                                                                                                                                            |
-| ---------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reopenLastProject`          | `true`         | **Reopen projects on startup**.                                                                                                                                                        |
-| `openProjectIn`              | `"ask"`        | Where **Open…** puts a project while another is open: `ask`, `new` (new window), `same` (current window) or `tab` (merge every opened project as a tab in an existing project window). |
-| `closeRemoteWindow`          | `"ask"`        | What closing a remote development window does with its backend: `ask`, `keep` (keep it running) or `stop`. Set by **Don't ask again** in that dialog, or in **Remote Development**.    |
-| `defaultProjectDirectory`    | `""`           | Starting folder of the Open and Clone dialogs; empty uses the OS default.                                                                                                              |
-| `saveOnIdle` / `idleSeconds` | `false` / `15` | **Save files if the IDE is idle for** the given number of seconds.                                                                                                                     |
-| `confirmExit`                | `true`         | **Confirm before exiting the IDE**.                                                                                                                                                    |
-| `closeWithoutWelcome`        | `false`        | **Close the window instead of showing the Welcome screen**.                                                                                                                            |
-| `closeTabsWithWindow`        | `false`        | **Close all editor tabs when the window closes**.                                                                                                                                      |
-| `powerSaveMode`              | `false`        | **File › Power Save Mode**: no automatic popups or background highlighting.                                                                                                            |
-| `autoCheckUpdates`           | `true`         | **Check for updates automatically** (Updates page).                                                                                                                                    |
-| `updateSource`               | `"auto"`       | **Update source**: `auto`, `github` or `cnb`.                                                                                                                                          |
-| `dateFormat.overrideSystem`  | `false`        | **Override system date and time format** (Date Formats page).                                                                                                                          |
-| `dateFormat.pattern`         | `"dd.MM.yyyy"` | Date pattern with `dd`, `MM`, `MMM`, `yy`, `yyyy`.                                                                                                                                     |
-| `dateFormat.use24Hour`       | `true`         | 24-hour time.                                                                                                                                                                          |
-| `dateFormat.pretty`          | `true`         | "Today", "Yesterday", "5 min ago" (in lists with time, in the annotate gutter as the day alone).                                                                                       |
+| Key                 | Default | Description                                                                                                                                                                            |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reopenLastProject` | `true`  | **Reopen projects on startup**.                                                                                                                                                        |
+| `openProjectIn`     | `"ask"` | Where **Open…** puts a project while another is open: `ask`, `new` (new window), `same` (current window) or `tab` (merge every opened project as a tab in an existing project window). |
+
+| `defaultProjectDirectory` | `""` | Starting folder of the Open and Clone dialogs; empty uses the OS default. |
+| `saveOnIdle` / `idleSeconds` | `false` / `15` | **Save files if the IDE is idle for** the given number of seconds. |
+| `confirmExit` | `true` | **Confirm before exiting the IDE**. |
+| `closeWithoutWelcome` | `false` | **Close the window instead of showing the Welcome screen**. |
+| `closeTabsWithWindow` | `false` | **Close all editor tabs when the window closes**. |
+| `powerSaveMode` | `false` | **File › Power Save Mode**: no automatic popups or background highlighting. |
+| `autoCheckUpdates` | `true` | **Check for updates automatically** (Updates page). |
+| `updateSource` | `"auto"` | **Update source**: `auto`, `github` or `cnb`. |
+| `dateFormat.overrideSystem` | `false` | **Override system date and time format** (Date Formats page). |
+| `dateFormat.pattern` | `"dd.MM.yyyy"` | Date pattern with `dd`, `MM`, `MMM`, `yy`, `yyyy`. |
+| `dateFormat.use24Hour` | `true` | 24-hour time. |
+| `dateFormat.pretty` | `true` | "Today", "Yesterday", "5 min ago" (in lists with time, in the annotate gutter as the day alone). |
 
 ### `[appearance]`
 
@@ -205,18 +205,17 @@ Settings › Appearance & Behavior › System Settings › HTTP Proxy. Used by t
 
 ### Other sections
 
-| Key                              | Description                                                                                                                       |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `[actionsOnSave]`                | `optimizeImports`, `rearrange`, `cleanup` (Tools › Actions on Save).                                                              |
-| `[languages]`                    | Interpreters, SDKs and options per language, e.g. `[languages.java]`, `[languages.python]`, `[languages.go]`.                     |
-| `[languages.ruff]`               | Ruff `path`, `configurationDirectory`, `languages`, `prefer`, formatting `runOnSave`, and safe-fix `fixOnSave` (default `false`). |
-| `[vcs.commit]`                   | Before-commit checks and modifications, including `fixOnCommit` for Ruff safe lint fixes (default `false`).                       |
-| `[languageServers]`              | Per language server, by name: launch and protocol options, or a server defined here.                                              |
-| `[tools]`                        | Language servers at a location you chose, by command name.                                                                        |
-| `[vcs]`, `[console]`, `[run]`    | Version Control, Console and Run pages.                                                                                           |
-| `[spelling]`                     | Editor › Natural Languages › Spelling.                                                                                            |
-| `[ssh]`, `runTargets`, `[cmake]` | SSH Configurations, Run Targets, CMake.                                                                                           |
-| `[projectStructure]`             | Source, test, resource and excluded folders, and excluded files (Project Structure).                                              |
-| `externalTools`                  | Tools › External Tools entries.                                                                                                   |
+| Key                           | Description                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `[actionsOnSave]`             | `optimizeImports`, `rearrange`, `cleanup` (Tools › Actions on Save).                                                              |
+| `[languages]`                 | Interpreters, SDKs and options per language, e.g. `[languages.java]`, `[languages.python]`, `[languages.go]`.                     |
+| `[languages.ruff]`            | Ruff `path`, `configurationDirectory`, `languages`, `prefer`, formatting `runOnSave`, and safe-fix `fixOnSave` (default `false`). |
+| `[vcs.commit]`                | Before-commit checks and modifications, including `fixOnCommit` for Ruff safe lint fixes (default `false`).                       |
+| `[languageServers]`           | Per language server, by name: launch and protocol options, or a server defined here.                                              |
+| `[tools]`                     | Language servers at a location you chose, by command name.                                                                        |
+| `[vcs]`, `[console]`, `[run]` | Version Control, Console and Run pages.                                                                                           |
+| `[cmake]`                     | CMake.                                                                                                                            |
+| `[projectStructure]`          | Source, test, resource and excluded folders, and excluded files (Project Structure).                                              |
+| `externalTools`               | Tools › External Tools entries.                                                                                                   |
 
 The complete list of keys and their defaults is in the source: [`crates/ide-core/src/settings.rs`](https://github.com/l0ng-ai/openidea/blob/main/crates/ide-core/src/settings.rs) and the other `*_settings.rs` files next to it.

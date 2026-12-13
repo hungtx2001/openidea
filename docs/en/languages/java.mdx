@@ -46,7 +46,7 @@ When you open a Java or Kotlin file and its server is missing, a notification of
 | java-analyzer                 | GitHub release of `l0ng-ai/java-analyzer`                   |
 | kmp-lsp                       | GitHub release of `Hessesian/kmp-lsp`                       |
 
-A `jdtls` already on your `PATH` (Homebrew, Scoop or a release archive) is used too. OpenIDEA starts it on the JVM directly instead of through its Python launcher script, so Python is not required. When you start a debug session without java-debug, the IDE offers to install it and restarts jdtls with the bundle.
+A `jdtls` already on your `PATH` (Homebrew, Scoop or a release archive) is used too. OpenIDEA starts it on the JVM directly instead of through its Python launcher script, so Python is not required.
 
 Groovy has no installer: build [groovy-language-server](https://github.com/GroovyLanguageServer/groovy-language-server) yourself and put it on `PATH` as `groovy-language-server`, or set its executable in **Language Servers**.
 
@@ -56,7 +56,7 @@ OpenIDEA looks for installed JDKs in `JAVA_HOME`, the `java` on `PATH`, `/Librar
 
 Two JDK settings live in **Settings › Languages & Frameworks › Java**:
 
-- **Project JDK › SDK**: compiles and runs the project. It is the default runtime of jdtls, the JDK for Run/Debug, and `JAVA_HOME` for Maven and Gradle. **Auto** picks, per module, an installed JDK matching the Java version the module targets.
+- **Project JDK › SDK**: compiles and runs the project. It is the default runtime of jdtls, the JDK for runs, and `JAVA_HOME` for Maven and Gradle. **Auto** picks, per module, an installed JDK matching the Java version the module targets.
 - **Language Server › JDK**: runs jdtls only, so a project on Java 8 or 17 can still use a current jdtls. **Auto** uses the project JDK when it is new enough, else the first installed JDK that is. If none is, Eclipse Temurin is downloaded automatically into a separate language-server runtime folder.
 
 jdtls needs JDK 21 or newer, and some jdtls releases need a newer one. OpenIDEA reads the requirement from the installed jdtls. Every detected JDK is also registered with jdtls as a runtime (`JavaSE-17`, `JavaSE-21`…), so a module that targets Java 17 compiles against JDK 17, not against the JDK jdtls runs on.
@@ -85,12 +85,12 @@ When the project uses Lombok (in its build file, an inherited parent POM or Grad
 
 ## Build tools
 
-jdtls imports Maven and Gradle projects (including the Gradle wrapper) automatically. A folder without a build file is opened as a plain Java project, and jars under `lib/` are added to its classpath. OpenIDEA also shows **Maven** and **Gradle** tool windows for running goals and tasks, reloading, profiles and dependency analysis. Their settings are in **Settings › Build, Execution, Deployment › Maven** and **Gradle**:
+jdtls imports Maven and Gradle projects (including the Gradle wrapper) automatically. A folder without a build file is opened as a plain Java project, and jars under `lib/` are added to its classpath. Their settings are in **Settings › Build, Execution, Deployment › Maven** and **Gradle**:
 
-- Maven: **Delegate IDE build/run actions to Maven** (builds with Maven's `javac` instead of jdtls), **JRE**, **Maven home path** (default: the project's `mvnw`, else `mvn` on `PATH`), **User settings file**, **Toolchains file**, **Local repository**, **Active profiles**, **Thread count** and **Use Maven Daemon (mvnd)**. The profiles you choose in the Maven tool window are passed to jdtls too, so the editor sees the same profile-specific dependencies.
+- Maven: **Delegate IDE build/run actions to Maven** (builds with Maven's `javac` instead of jdtls), **JRE**, **Maven home path** (default: the project's `mvnw`, else `mvn` on `PATH`), **User settings file**, **Toolchains file**, **Local repository**, **Active profiles**, **Thread count** and **Use Maven Daemon (mvnd)**.
 - Gradle: **Build and run using** (Gradle or OpenIDEA), **Gradle JVM**, **Distribution** (wrapper or local installation), **Gradle home** and **Gradle user home**.
 
-The IDE passes its proxy settings to jdtls, so dependency resolution works behind a proxy. See [Build tools](/en/guide/build-tools) for the tool windows.
+The IDE passes its proxy settings to jdtls, so dependency resolution works behind a proxy.
 
 The IDE's own Java build (without Maven delegation) is incremental even in modules with annotation processors: when javac names the originating source of a generated source (JDK 18+), the generated files are recompiled together with that source. A processor that writes output without naming an originating source (an aggregating processor) makes that module rebuild from scratch, as others do after a compiler option or classpath change. Spring Boot's configuration processor is the exception: it merges its metadata with the previous build's, so its modules stay incremental.
 
@@ -105,7 +105,6 @@ In a Maven project with Kotlin sources, OpenIDEA builds the Kotlin code in the b
 | `main` method                     | **Application** configuration on the module's runtime or test classpath. Java 25 instance `main` methods are recognized.         |
 | `@SpringBootApplication` class    | **Spring Boot** configuration, with active profiles and update actions                                                           |
 | Executable jar                    | **JAR Application** configuration                                                                                                |
-| WAR                               | **Tomcat Server** configuration on a local Tomcat installation (the IDE never writes into it)                                    |
 | JUnit 4, JUnit 5 and TestNG tests | Maven (Surefire `-Dtest=…`) or Gradle (`--tests …`) test configurations; JUnit 5 in a Maven module runs on jdtls' test classpath |
 
 Gutter icons on main methods, test classes and test methods create these configurations, and Maven and Gradle run configurations are detected from the build files. For Gradle, **Build and run using** decides whether an Application runs as a Gradle `JavaExec` task (the default) or is launched by OpenIDEA on the classpath reported by jdtls.
@@ -127,10 +126,6 @@ See [Run configurations](/en/guide/run) and [Testing](/en/guide/testing).
 - **Thymeleaf templates**: `.html` files in a project with `src/main/resources/templates` highlight `th:*` and `data-th-*` values as Thymeleaf expressions and complete the attribute names after `th:`. Go to Declaration on a fragment expression (`~{fragments/nav :: menu}`, or the bare form in `th:replace` / `th:insert`) opens the template or its `th:fragment`; on a message key (`#{home.title}`) it lists the key in each `messages*.properties` of the bundles set by `spring.messages.basename`. A fragment expression that names a fragment the template does not define (no `th:fragment`, `th:ref` or element of that name; an `id` of that name is tolerated too) is underlined as a warning, and so is a missing template in a single-module project; not when `application.properties` / `.yml` sets `spring.thymeleaf.prefix` or `suffix`, or for a `~{…} ?: …` fallback.
 - **Spring Web endpoints**: request mappings in Java and Kotlin controllers get a gutter icon. Search Everywhere matches request paths in its **All** tab.
 - **Facets** in **Project Structure** (`⌘;` / `Ctrl+Alt+Shift+S`) record the frameworks a module uses (Web, Spring, JPA). A Web facet also adds its `WEB-INF/lib/*.jar` to the jdtls classpath.
-
-### MyBatis
-
-Navigation between MyBatis mapper interfaces and their XML statements is not part of the IDE itself; a plugin can provide it.
 
 ## Limitations
 

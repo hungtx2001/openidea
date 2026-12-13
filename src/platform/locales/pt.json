@@ -354,7 +354,6 @@
   "menu.view.quickSwitchScheme": "Troca rápida de esquema…",
   "menu.editor.resetFontSize": "Redefinir tamanho da fonte",
   "menu.editor.resetFontSizeAll": "Redefinir tamanho da fonte em todos os editores",
-  "menu.runAnything.show": "Executar qualquer coisa…",
   "menu.localHistory.putLabel": "Inserir rótulo…",
   "menu.toolWindowLayouts": "Layouts de janelas de ferramentas",
   "menu.layout.save": "Salvar layout atual como…",

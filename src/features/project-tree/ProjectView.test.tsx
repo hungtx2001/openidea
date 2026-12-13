@@ -21,7 +21,7 @@ import { setRefactorBackendForTests } from "./fileRefactor";
 import { ProjectView, formatFileDetails } from "./ProjectView";
 import styles from "./ProjectView.module.css";
 import { beginNew, beginRename, canPaste, dropPaths } from "./operations";
-import { initProjectTree, revealPath, selectModel, setSelection, setViewOption, useProjectTree } from "./store";
+import { initProjectTree, revealPath, selectModel, setViewOption, useProjectTree } from "./store";
 import type { OutlineItem } from "@/bindings";
 import { _emitEditorEvent, useEditorRegistry } from "@/editor/api";
 import { LspPopups } from "@/editor/lsp/Popups";
@@ -44,15 +44,6 @@ vi.mock("@/bindings", async (orig) => {
   const real = await orig<typeof import("@/bindings")>();
   return { ...real, commands: { ...real.commands, ...ipc } };
 });
-const dragOut = vi.hoisted(() => ({
-  canDragOut: vi.fn(() => false),
-  canDragOutRemote: vi.fn(() => false),
-  dragOut: vi.fn(async (_paths: readonly string[]) => true),
-  dragOutRemote: vi.fn(async () => true),
-  isDraggingOut: vi.fn(() => false),
-}));
-vi.mock("@/platform/dragOut", () => dragOut);
-
 const ok = <T,>(data: T) => ({ status: "ok" as const, data });
 const item = (name: string, kind: OutlineItem["kind"], line: number, children: OutlineItem[] = []): OutlineItem => {
   const r = { start: { line, col: 0 }, end: { line, col: 1 } };
@@ -964,23 +955,7 @@ describe("ProjectView", () => {
         scrollLeft: 0,
         scrollTop: 0,
       });
-      // Outside the window a root is still not a file set to hand to another app: copying a
-      // whole project out on a drag is not something a drop on a terminal asks for.
-      dragOut.canDragOut.mockReturnValue(true);
-      fireEvent(
-        row("lib").querySelector("[data-project-path]")!,
-        new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
-      );
-      act(
-        () =>
-          void window.dispatchEvent(
-            new MouseEvent("pointermove", { buttons: 1, clientX: window.innerWidth + 5, clientY: 0 }),
-          ),
-      );
-      expect(dragOut.dragOut).not.toHaveBeenCalled();
-      act(() => void window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
     } finally {
-      dragOut.canDragOut.mockReturnValue(false);
       unregister();
       outside.remove();
     }
@@ -1026,54 +1001,6 @@ describe("ProjectView", () => {
     act(() => void window.dispatchEvent(new MouseEvent("pointermove", { buttons: 1, clientX: 40, clientY: 10 })));
     expect(target.className).not.toContain(styles.dropTarget);
     act(() => void window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 40, clientY: 10 })));
-  });
-
-  it("hands the selected files to an OS drag once the pointer leaves the window", async () => {
-    const { row, rows } = setup();
-    await waitFor(() => expect(rows()).toContain("README.md"));
-    document.elementFromPoint = () => null;
-    const model = selectModel(useProjectTree.getState());
-    const keys = [`${ROOT}/README.md`, `${ROOT}/src`].map((p) => model.keyOfPath.get(p)!);
-    act(() => setSelection(new Set(keys), keys[0]!));
-    const ghost = () => screen.queryByText("2 items");
-    const press = () =>
-      fireEvent(
-        row("README.md").querySelector("[data-project-path]")!,
-        new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
-      );
-    const move = (x: number) =>
-      act(() => {
-        window.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, buttons: 1, clientX: x, clientY: 10 }));
-      });
-    const release = () => act(() => void window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
-    try {
-      // Where files can't leave (a remote project, the browser), the drag stays in the window.
-      press();
-      move(40);
-      move(-5);
-      expect(ghost()).not.toBeNull();
-      release();
-      expect(dragOut.dragOut).not.toHaveBeenCalled();
-
-      dragOut.canDragOut.mockReturnValue(true);
-      press();
-      move(40);
-      expect(ghost()).not.toBeNull();
-      expect(dragOut.dragOut).not.toHaveBeenCalled();
-      move(window.innerWidth + 5);
-      expect(dragOut.dragOut).toHaveBeenCalledExactlyOnceWith([`${ROOT}/README.md`, `${ROOT}/src`]);
-      // The OS drag owns the pointer now: the in-window drag is over.
-      expect(ghost()).toBeNull();
-      move(-5);
-      release();
-      expect(dragOut.dragOut).toHaveBeenCalledOnce();
-      release();
-    } finally {
-      dragOut.canDragOut.mockReturnValue(false);
-      dragOut.canDragOutRemote.mockReturnValue(false);
-      dragOut.dragOut.mockClear();
-      dragOut.dragOutRemote.mockClear();
-    }
   });
 
   it("cancels a new file when its name field loses focus", async () => {

@@ -3,7 +3,7 @@ title: "Run configurations"
 description: "Create, edit and launch run configurations, run code from the gutter, and read the output in the Run tool window."
 ---
 
-A run configuration describes how to start something: a command line, a main class, a test suite, an npm script, a Docker container. OpenIDEA keeps three kinds:
+A run configuration describes how to start something: a command line, a main class, a test suite, an npm script. OpenIDEA keeps three kinds:
 
 - **Detected** configurations, read from the project's build files every time they change.
 - **User** configurations you create or save in **Run Configurations**.
@@ -59,21 +59,18 @@ After a test run, the gutter icon turns green or red to show the last result of 
 
 ## Launch a configuration
 
-| Action                                       | macOS     | Windows / Linux  |
-| -------------------------------------------- | --------- | ---------------- |
-| **Run** (selected configuration)             | `⌃R`      | `Shift+F10`      |
-| **Run Context Configuration**                | `⌃⇧R`     | `Ctrl+Shift+F10` |
-| **Run…** (choose a configuration and run it) | `⌃⌥R`     | `Alt+Shift+F10`  |
-| **Edit Configurations…**                     | `⌃⌥⇧R`    | —                |
-| **Stop**                                     | `⌘F2`     | `Ctrl+F2`        |
-| **Rerun** (in the Run tool window)           | `⌘R`      | `Ctrl+F5`        |
-| **Run Anything…**                            | `⌃` twice | `Ctrl` twice     |
+| Action                                       | macOS  | Windows / Linux  |
+| -------------------------------------------- | ------ | ---------------- |
+| **Run** (selected configuration)             | `⌃R`   | `Shift+F10`      |
+| **Run Context Configuration**                | `⌃⇧R`  | `Ctrl+Shift+F10` |
+| **Run…** (choose a configuration and run it) | `⌃⌥R`  | `Alt+Shift+F10`  |
+| **Edit Configurations…**                     | `⌃⌥⇧R` | —                |
+| **Stop**                                     | `⌘F2`  | `Ctrl+F2`        |
+| **Rerun** (in the Run tool window)           | `⌘R`   | `Ctrl+F5`        |
 
 The first entry, **Current File**, runs whatever the active editor holds.
 
 **Stop** stops the process of the focused Run tab. Elsewhere it stops the only running process, or lists them with **Stop All** when several run. Press Stop again to kill a process that does not exit.
-
-**Run Anything…** runs a shell command in the project directory, a run configuration or a build tool goal. Lines that start with `mvn` or `gradle` get goal and task completion. Type `open` to choose a recent project; it focuses the project's window when already open, otherwise it opens as the **Open project in** setting says.
 
 ## Edit configurations
 
@@ -87,28 +84,27 @@ Open **Run › Edit Configurations…** (also in the run widget menu). The **Run
 
 ### Configuration types
 
-| Type                                                    | Runs                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Shell Script**                                        | A script file, script text or a command line                                   |
-| **Program**                                             | An executable with arguments                                                   |
-| **npm**                                                 | A `package.json` script with npm, pnpm, yarn or bun                            |
-| **Gradle** / **Maven**                                  | Gradle tasks or Maven goals, optionally through the wrapper                    |
-| **Application** / **JAR Application** / **Spring Boot** | A Java main class, an executable JAR, a Spring Boot application                |
-| **Python**                                              | A Python script or `-m` module                                                 |
-| **pytest** / **Django tests**                           | pytest tests, `manage.py test`                                                 |
-| **Flask server** / **FastAPI**                          | `flask run`, `uvicorn module:app`                                              |
-| **Celery**                                              | A Celery worker (with Beat), or one task sent with `celery call`               |
-| **Ruby** / **Rake** / **RSpec**                         | A Ruby script, a Rake task, RSpec examples                                     |
-| **PHPUnit**                                             | PHPUnit tests                                                                  |
-| **Go Build** / **Go Test**                              | A Go application, Go tests                                                     |
-| **.NET Project** / **dotnet test**                      | A .NET project with a launch profile, .NET tests                               |
-| **Godot**                                               | A Godot project's main scene or a chosen scene                                 |
-| **Dockerfile** / **Docker Image** / **Docker Compose**  | A container built from a Dockerfile or started from an image, Compose services |
-| **Compound**                                            | Several configurations together                                                |
+| Type                                                    | Runs                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Shell Script**                                        | A script file, script text or a command line                     |
+| **Program**                                             | An executable with arguments                                     |
+| **npm**                                                 | A `package.json` script with npm, pnpm, yarn or bun              |
+| **Gradle** / **Maven**                                  | Gradle tasks or Maven goals, optionally through the wrapper      |
+| **Application** / **JAR Application** / **Spring Boot** | A Java main class, an executable JAR, a Spring Boot application  |
+| **Python**                                              | A Python script or `-m` module                                   |
+| **pytest** / **Django tests**                           | pytest tests, `manage.py test`                                   |
+| **Flask server** / **FastAPI**                          | `flask run`, `uvicorn module:app`                                |
+| **Celery**                                              | A Celery worker (with Beat), or one task sent with `celery call` |
+| **Ruby** / **Rake** / **RSpec**                         | A Ruby script, a Rake task, RSpec examples                       |
+| **PHPUnit**                                             | PHPUnit tests                                                    |
+| **Go Build** / **Go Test**                              | A Go application, Go tests                                       |
+| **.NET Project** / **dotnet test**                      | A .NET project with a launch profile, .NET tests                 |
+| **Godot**                                               | A Godot project's main scene or a chosen scene                   |
+| **Compound**                                            | Several configurations together                                  |
 
 ### Common fields
 
-- **Run on**: the local machine, or an SSH host defined in **Settings › Build, Execution, Deployment › Run Targets**. See [SSH](/en/guide/remote/ssh).
+- **Run on**: the local machine.
 - **Working directory**: relative to the project root; empty means the project root. It may use the path macros `$PROJECT_DIR$`, `$ContentRoot$`, `$MODULE_DIR$`, `$MODULE_WORKING_DIR$` and `$USER_HOME$`, expanded when the configuration starts, so a shared configuration works on every machine.
 - **Environment variables**: `VAR=value` pairs separated by `;`. The list button opens the **Environment Variables** dialog, where **Include system environment variables** can be turned off.
 
@@ -167,8 +163,8 @@ Each launch opens a tab in the **Run** tool window (bottom). The toolbar has **R
 
 Two actions in Find Action (also linked from the dialog) import existing configurations:
 
-- **Import Run Configurations from .vscode/launch.json**: Python and Node.js launches and attaches, Dart launches (Flutter apps as Flutter configurations), plus compounds. Fixed variables such as `${workspaceFolder}` and `${env:NAME}` are replaced; entries that use `${file}`, `${input:…}` or `${command:…}` are skipped.
-- **Import Run Configurations from JetBrains (.run, .idea)**: reads `.run/*.run.xml`, `.idea/runConfigurations/*.xml` and `.idea/workspace.xml`, in the project and in the IDEA projects up to two folders below it (a folder of repositories, each with its own `.run`), where `$PROJECT_DIR$` is that project's folder. Python, Django, pytest, npm, Jest, Vitest, Node.js, Shell Script, Application, JAR Application, Spring Boot, Go, Flutter and compound configurations are converted; other types are skipped. An entry that runs the same command as an existing configuration, such as the detected `flutter run`, is skipped.
+- **Import Run Configurations from .vscode/launch.json**: Python and Node.js launches and attaches, plus compounds. Fixed variables such as `${workspaceFolder}` and `${env:NAME}` are replaced; entries that use `${file}`, `${input:…}` or `${command:…}` are skipped.
+- **Import Run Configurations from JetBrains (.run, .idea)**: reads `.run/*.run.xml`, `.idea/runConfigurations/*.xml` and `.idea/workspace.xml`, in the project and in the IDEA projects up to two folders below it (a folder of repositories, each with its own `.run`), where `$PROJECT_DIR$` is that project's folder. Python, Django, pytest, npm, Jest, Vitest, Node.js, Shell Script, Application, JAR Application, Spring Boot, Go and compound configurations are converted; other types are skipped.
 
 A notification says how many were imported and why others were left out.
 

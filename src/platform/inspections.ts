@@ -11,7 +11,7 @@
 import type { Diagnostic, Severity } from "@/bindings";
 import { useProject } from "./project";
 
-export type InspectionLevel = "error" | "warning" | "weakWarning" | "serverProblem" | "typo" | "none";
+export type InspectionLevel = "error" | "warning" | "weakWarning" | "serverProblem" | "none";
 /** `default`, `project`, `ide:<key>` or `project:<key>`. */
 export type ProfileId = string;
 export type ProfileLevel = "ide" | "project";
@@ -54,7 +54,6 @@ export const INSPECTION_LEVELS: readonly { value: InspectionLevel; label: string
   { value: "warning", label: "Warning", severity: "warning" },
   { value: "weakWarning", label: "Weak Warning", severity: "info" },
   { value: "serverProblem", label: "Server Problem", severity: "warning" },
-  { value: "typo", label: "Typo", severity: "info" },
   { value: "none", label: "No highlighting", severity: "hint" },
 ];
 
@@ -227,10 +226,6 @@ export interface BuiltinInspection {
 /** Turned on, the Java language server's compiler reports it (`ide-sdk` `SERIAL_VERSION_INSPECTION`). */
 export const JAVA_SERIAL_VERSION_INSPECTION = "java:missing-serial-version";
 
-/** Producer key of the Typo inspection's diagnostics. */
-export const SPELLING_PRODUCER = "spelling";
-export const SPELLING_INSPECTION = "builtin:spelling";
-
 /** Syntax errors of the built-in parser, for files no language server checks. */
 export const SYNTAX_ERRORS_PRODUCER = "syntax";
 
@@ -249,13 +244,6 @@ export const CONFLICT_MARKERS_INSPECTION = "builtin:merge-conflict-markers";
 /** Gherkin steps no step definition of the project matches. */
 export const CUCUMBER_UNDEFINED_STEP_PRODUCER = "cucumber-undefined-step";
 export const CUCUMBER_UNDEFINED_STEP_INSPECTION = "builtin:cucumber-undefined-step";
-
-/** IDEA's Typo options: which parts of source files are checked (plain text always is). */
-export const SPELLING_OPTIONS = {
-  code: "processCode",
-  literals: "processLiterals",
-  comments: "processComments",
-} as const;
 
 /** Checks the IDE runs itself (not a language server). */
 export const BUILTIN_INSPECTIONS: readonly BuiltinInspection[] = [
@@ -356,20 +344,6 @@ export const BUILTIN_INSPECTIONS: readonly BuiltinInspection[] = [
       "Reports steps of a .feature file that no step definition of the project matches (Cucumber expressions and regular expressions, in JavaScript, TypeScript, Java and Kotlin files). Projects without step definitions in those files are not checked. Alt+Enter creates the definition.",
     defaultLevel: "warning",
   },
-  {
-    id: SPELLING_INSPECTION,
-    producer: SPELLING_PRODUCER,
-    name: "Typo",
-    group: "Proofreading",
-    description:
-      "Reports misspelt words in comments, string literals and the names declarations introduce (camelCase and snake_case parts checked separately), and in plain text and Markdown. Agent nouns of known words (checkpointer) and, in names, two known words run together (filepath) are accepted. Words can be saved to the project or application dictionary (Editor › Natural Languages › Spelling). Correcting a name renames the symbol and its references.",
-    defaultLevel: "typo",
-    options: [
-      { key: SPELLING_OPTIONS.code, label: "Process code", default: true },
-      { key: SPELLING_OPTIONS.literals, label: "Process literals", default: true },
-      { key: SPELLING_OPTIONS.comments, label: "Process comments", default: true },
-    ],
-  },
 ];
 
 const BUILTIN_BY_PRODUCER = new Map(BUILTIN_INSPECTIONS.map((b) => [b.producer, b]));
@@ -417,13 +391,6 @@ export function producerOf(d: Diagnostic, fallback?: string): string {
   return d.server ?? fallback ?? d.source ?? "";
 }
 
-/** Set on diagnostics shown at the Typo level (rendered as a typo, not a weak warning). */
-export interface TypoStyled {
-  typo?: boolean;
-}
-
-export const isTypoStyled = (d: object): boolean => (d as TypoStyled).typo === true;
-
 /**
  * `items` of `producer` under `profile`: disabled inspections dropped, severity
  * overrides applied (a code's own override wins over its server's, which wins
@@ -449,10 +416,7 @@ export function applyProfile<D extends Diagnostic>(
     }
     const level = code?.severity ?? own?.severity ?? fallback;
     const severity = level ? levelSeverity(level) : d.severity;
-    if (level === "typo") {
-      changed = true;
-      out.push({ ...d, severity, typo: true });
-    } else if (severity !== d.severity) {
+    if (severity !== d.severity) {
       changed = true;
       out.push({ ...d, severity });
     } else {

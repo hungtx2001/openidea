@@ -53,17 +53,16 @@ OpenIDEA 不内置语言服务器。打开文件时，如果缺少 IDE 可以安
 
 IDE 安装工具从不需要 `sudo`。工具装在本地数据目录下 IDE 自己的工具文件夹里（见 [数据目录与日志](/zh/reference/data-directories)），按工具选用合适的安装方式：
 
-| 方式                   | 适用于                                                                                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm                    | 基于 Node 的服务器，如 vtsls、Pyright、Intelephense，以及 Vue、Svelte、Astro、MDX、Angular、CSS、Sass、HTML、JSON、YAML、Bash、Dockerfile 的服务器。需要 Node.js。                    |
-| pip 安装到私有虚拟环境 | basedpyright、ty、pyrefly、Ruff（有 `uv` 时用 `uv`）。                                                                                                                                |
-| pip 安装到私有目录     | debugpy。                                                                                                                                                                             |
-| `go install`           | gopls、Delve、sqls。需要 Go。                                                                                                                                                         |
-| `rustup component add` | rust-analyzer（不可用时改为从 Open VSX 下载）。                                                                                                                                       |
-| `gem install`          | Solargraph 装到独立的 gem 目录；Ruby LSP 装到项目使用的 Ruby 中。                                                                                                                     |
-| `dotnet tool install`  | Roslyn（C#）、csharp-ls、FsAutoComplete。需要 .NET SDK。                                                                                                                              |
-| 下载发布包             | clangd、CodeLLDB、vscode-js-debug、JDT LS、java-debug、Kotlin LSP、Lua、Marksman、Taplo、ZLS、terraform-ls 等，来源包括 GitHub、Open VSX、Maven Central、Eclipse 下载站和 HashiCorp。 |
-| 内置                   | JDT LS 使用的 Lombok agent 随应用一起提供。                                                                                                                                           |
+| 方式                   | 适用于                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| npm                    | 基于 Node 的服务器，如 vtsls、Pyright、Intelephense，以及 Vue、Svelte、Astro、MDX、Angular、CSS、Sass、HTML、JSON、YAML、Bash、Dockerfile 的服务器。需要 Node.js。 |
+| pip 安装到私有虚拟环境 | basedpyright、ty、pyrefly、Ruff（有 `uv` 时用 `uv`）。                                                                                                             |
+| `go install`           | gopls、sqls。需要 Go。                                                                                                                                             |
+| `rustup component add` | rust-analyzer（不可用时改为从 Open VSX 下载）。                                                                                                                    |
+| `gem install`          | Solargraph 装到独立的 gem 目录；Ruby LSP 装到项目使用的 Ruby 中。                                                                                                  |
+| `dotnet tool install`  | Roslyn（C#）、csharp-ls、FsAutoComplete。需要 .NET SDK。                                                                                                           |
+| 下载发布包             | clangd、JDT LS、Kotlin LSP、Lua、Marksman、Taplo、ZLS、terraform-ls 等，来源包括 GitHub、Open VSX、Maven Central、Eclipse 下载站和 HashiCorp。                     |
+| 内置                   | JDT LS 使用的 Lombok agent 随应用一起提供。                                                                                                                        |
 
 查找服务器时，IDE 先看设置中指定的可执行文件，再看自己的工具文件夹，最后看 `PATH`。IDE 无法安装的服务器（例如随 Swift 工具链提供的 sourcekit-lsp，或 Godot 编辑器自带的服务器）会显示安装提示。
 
@@ -209,7 +208,7 @@ IDE 安装工具从不需要 `sudo`。工具装在本地数据目录下 IDE 自�
 | Ruby                    | `Gemfile`、`Rakefile`、`*.gemspec`、`config.ru`                           | Rails server、Rake 任务、RSpec、Minitest                                |
 | C / C++                 | `CMakeLists.txt`                                                          | CMake 目标                                                              |
 | C#                      | `.sln`、`.slnx`、`.csproj`                                                | .NET Project、`dotnet test`                                             |
-| Scala                   | `build.sbt`                                                               | `sbt run`、`sbt test`；各项目的任务在 **sbt** 工具窗口中                |
+| Scala                   | `build.sbt`                                                               | `sbt run`、`sbt test`                                                   |
 | GDScript                | `project.godot`                                                           | Godot                                                                   |
 | 任意                    | `justfile`、`Makefile`                                                    | just 配方、Make 目标                                                    |
 

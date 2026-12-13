@@ -11,7 +11,7 @@ OpenIDEA 通过 Swift 工具链自带的语言服务器 [sourcekit-lsp](https://
 
 ## 安装
 
-IDE 不安装 Swift 相关工具。安装一个工具链即可，其中包含 `swift`、`sourcekit-lsp` 和 `lldb-dap`：
+IDE 不安装 Swift 相关工具。安装一个工具链即可，其中包含 `swift` 和 `sourcekit-lsp`：
 
 - **macOS**：安装 Xcode，或只安装命令行工具（`xcode-select --install`）。iOS、macOS 应用等 Apple 平台项目需要完整的 Xcode。
 - **Linux 和 Windows**：从 [swift.org](https://www.swift.org/install) 安装工具链。
@@ -28,13 +28,13 @@ IDE 不安装 Swift 相关工具。安装一个工具链即可，其中包含 `s
   | 选项                  | 作用                                                                                           |
   | --------------------- | ---------------------------------------------------------------------------------------------- |
   | **产品名称**          | 项目、目标和 scheme 的名称。可用字母、数字、空格、连字符和下划线。                             |
-  | **团队**              | `DEVELOPMENT_TEAM`，10 个字符的团队 ID。留空则签名为仅在本机运行，模拟器和 Mac 上运行已足够。  |
+  | **团队**              | `DEVELOPMENT_TEAM`，10 个字符的团队 ID。留空则签名为仅在本机运行。                             |
   | **组织标识符**        | Bundle Identifier 的前缀，例如 `com.example`。IDE 会填入上次使用的值。                         |
   | **Bundle Identifier** | 只读：组织标识符加产品名称，产品名称中 Bundle Identifier 不允许的字符替换为 `-`。              |
   | **界面**、**语言**    | SwiftUI 和 Swift。                                                                             |
   | **测试系统**          | 单元测试目标用 **Swift Testing** 或 **XCTest**（应用另有一个 XCTest UI 测试目标），或 **无**。 |
 
-  模板有 **应用**（SwiftUI 应用：`<名称>App.swift`、`ContentView.swift`，以及含 AppIcon 和 AccentColor 的 `Assets.xcassets`；多平台应用是同时面向 iOS 和 macOS 的一个目标）和 **框架**（Swift 框架）。项目需要 Xcode 16 或更高版本：其中的文件夹都是同步文件夹，之后在 IDE 中添加的文件会自动属于对应目标，无需编辑 `project.pbxproj`（见 [Xcode 项目中的新文件](#xcode-项目中的新文件)）。项目带有以产品名称命名的共享 scheme，因此打开新项目时 scheme 和模拟器已经选好，可以直接 **运行** 和运行测试（见 [Xcode scheme](#xcode-scheme)）。
+  模板有 **应用**（SwiftUI 应用：`<名称>App.swift`、`ContentView.swift`，以及含 AppIcon 和 AccentColor 的 `Assets.xcassets`；多平台应用是同时面向 iOS 和 macOS 的一个目标）和 **框架**（Swift 框架）。项目需要 Xcode 16 或更高版本：其中的文件夹都是同步文件夹，之后在 IDE 中添加的文件会自动属于对应目标，无需编辑 `project.pbxproj`（见 [Xcode 项目中的新文件](#xcode-项目中的新文件)）。项目带有以产品名称命名的共享 scheme，因此打开新项目时 scheme 已经选好，可以直接 **运行** 和运行测试（见 [Xcode scheme](#xcode-scheme)）。
 
 ## 语言服务器
 
@@ -102,7 +102,7 @@ sourcekit-lsp 读不了 `.xcodeproj` 和 `.xcworkspace`。没有构建服务器�
 xcode = "/Applications/Xcode-beta.app"
 ```
 
-IDE 在项目中启动的所有进程都会以 `DEVELOPER_DIR` 得到它：sourcekit-lsp、`xcodebuild`（运行、测试、Clean Build Folder）、`simctl`、lldb-dap、覆盖率报告和新开的终端。它也会覆盖 `.envrc` 中的 `DEVELOPER_DIR`。修改后会重启 sourcekit-lsp。留空则使用 `xcode-select` 选择的 Xcode。
+IDE 在项目中启动的所有进程都会以 `DEVELOPER_DIR` 得到它：sourcekit-lsp、`xcodebuild`（运行、测试、Clean Build Folder）、`simctl` 和新开的终端。它也会覆盖 `.envrc` 中的 `DEVELOPER_DIR`。修改后会重启 sourcekit-lsp。留空则使用 `xcode-select` 选择的 Xcode。
 
 ## 格式化
 
@@ -133,17 +133,14 @@ IDE 在项目中启动的所有进程都会以 `DEVELOPER_DIR` 得到它：sourc
 
 项目根目录下 `.xcodeproj` 或 `.xcworkspace` 的每个 scheme 都会生成一个 **Xcode App** 运行配置，带上 scheme 的启动参数和环境变量。运行时先用 `xcodebuild` 构建 scheme，然后：
 
-- **iOS App** 安装到工具栏选中的模拟器上启动，或者装到配置的 **模拟器** 字段固定的模拟器上。
-- **macOS App** 用 `-destination 'platform=macOS'` 构建，然后直接运行 App 的可执行文件（`<App>.app/Contents/MacOS/<App>`）：输出显示在运行控制台里，**停止** 会退出 App。不会启动模拟器。
-- **同时支持两者的 App** 在模拟器上运行。把 **模拟器** 设为 `macos` 就改在 Mac 上运行。
+- **macOS App** 用 `-destination 'platform=macOS'` 构建，然后直接运行 App 的可执行文件（`<App>.app/Contents/MacOS/<App>`）：输出显示在运行控制台里，**停止** 会退出 App。
 
-和 Xcode 一样，运行控制台只显示 App 的输出，不显示构建输出。`xcodebuild` 的输出写进构建日志，构建结束后控制台给出它的链接（`Build log: …`）；构建失败时，控制台还会列出错误行。错误和警告照常进入 **问题** 工具窗口。模拟器的 `Class … is implemented in both` 警告和 `simctl` 的 `<bundle id>: <pid>` 行不显示。
+和 Xcode 一样，运行控制台只显示 App 的输出，不显示构建输出。`xcodebuild` 的输出写进构建日志，构建结束后控制台给出它的链接（`Build log: …`）；构建失败时，控制台还会列出错误行。错误和警告照常进入 **问题** 工具窗口。
 
 ## 限制
 
-- 还不能调试 `swift test`。
 - Xcode 项目需要你自己生成 `buildServer.json`（见 [Xcode 项目](#xcode-项目)）。
 - **Expand Macro** 不起作用：sourcekit-lsp 会在新文档中显示展开结果，而 IDE 目前还不会打开它。
 - 没有 SwiftUI 预览、Interface Builder、资源目录编辑器和模拟器集成，这些请使用 Xcode。
-- sourcekit-lsp 和 lldb-dap 不由 IDE 安装。
+- sourcekit-lsp 不由 IDE 安装。
 - SwiftLint 的结果没有快速修复，请自己运行 `swiftlint --fix`。

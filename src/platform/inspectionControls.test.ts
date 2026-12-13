@@ -23,7 +23,7 @@ const {
   setInspectionOption,
   setInspectionSeverity,
 } = await import("./inspectionControls");
-const { diagnosticInspection, inspectionOption, SPELLING_INSPECTION } = await import("./inspections");
+const { diagnosticInspection, inspectionOption } = await import("./inspections");
 const { useProject } = await import("./project");
 // The workbench's input dialog; the rule row only needs its answer.
 provideRulePrompt(promptInput);
@@ -41,7 +41,6 @@ const written = () => {
 
 describe("inspection controls", () => {
   it("names the inspection a diagnostic belongs to", () => {
-    expect(diagnosticInspection("spelling", { code: null })).toEqual({ id: SPELLING_INSPECTION, name: "Typo" });
     expect(diagnosticInspection("ruff", { code: "F401" })).toEqual({ id: "lsp:ruff:F401", name: "ruff F401" });
     expect(diagnosticInspection("pyright", { code: null })).toEqual({ id: "lsp:pyright", name: "pyright" });
     expect(diagnosticInspection("", { code: null })).toBeNull();
@@ -59,11 +58,11 @@ describe("inspection controls", () => {
       project: null,
       settings: { inspections: { default: { x: { severity: "error" } } } } as never,
     });
-    await disableInspection(SPELLING_INSPECTION);
+    await disableInspection("builtin:merge-conflict-markers");
     expect(written()).toEqual({
       scope: "global",
       key: "inspections.default",
-      value: { x: { severity: "error" }, [SPELLING_INSPECTION]: { enabled: false } },
+      value: { x: { severity: "error" }, "builtin:merge-conflict-markers": { enabled: false } },
     });
 
     useProject.setState({
@@ -83,11 +82,16 @@ describe("inspection controls", () => {
         inspections: { profile: "ide:strict", ideProfiles: { strict: { name: "Strict", overrides: {} } } },
       } as never,
     });
-    await setInspectionOption(SPELLING_INSPECTION, "processCode", false);
+    await setInspectionOption("builtin:merge-conflict-markers", "processCode", false);
     expect(written()).toEqual({
       scope: "global",
       key: "inspections.ideProfiles",
-      value: { strict: { name: "Strict", overrides: { [SPELLING_INSPECTION]: { options: { processCode: false } } } } },
+      value: {
+        strict: {
+          name: "Strict",
+          overrides: { "builtin:merge-conflict-markers": { options: { processCode: false } } },
+        },
+      },
     });
   });
 
@@ -96,11 +100,11 @@ describe("inspection controls", () => {
   });
 
   it("reads options with their defaults", () => {
-    expect(inspectionOption({}, SPELLING_INSPECTION, "processCode")).toBe(true);
+    expect(inspectionOption({}, "builtin:merge-conflict-markers", "processCode")).toBe(true);
     expect(
       inspectionOption(
-        { [SPELLING_INSPECTION]: { options: { processCode: false } } },
-        SPELLING_INSPECTION,
+        { "builtin:merge-conflict-markers": { options: { processCode: false } } },
+        "builtin:merge-conflict-markers",
         "processCode",
       ),
     ).toBe(false);
@@ -136,10 +140,10 @@ describe("inspection controls", () => {
   });
 
   it("offers no rule list for an inspection that reports no codes", () => {
-    const typo = { id: SPELLING_INSPECTION, name: "Typo" };
+    const inspection = { id: "builtin:merge-conflict-markers", name: "Unresolved merge conflict markers" };
     const labels = (items: ControlItem[]) => items.flatMap((i) => ("label" in i ? [i.label] : []));
-    expect(labels(intentionControls(typo))).not.toContain("Add rule…");
-    expect(labels(problemControls(typo))).not.toContain("Suppressed rules");
+    expect(labels(intentionControls(inspection))).not.toContain("Add rule…");
+    expect(labels(problemControls(inspection))).not.toContain("Suppressed rules");
     expect(labels(problemControls({ id: "lsp:ruff:F401", name: "ruff F401" }))).toContain("Suppressed rules");
   });
 

@@ -26,7 +26,6 @@ import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
 import { formatDateTime } from "@/platform/dateFormat";
 import { tx, useTxTemplate } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
-import { canDragOut, dragOut, isDraggingOut } from "@/platform/dragOut";
 import { nativeDropPoint } from "@/platform/nativeDrop";
 import { rootFor, validateProjectStructure, type RootFolder } from "@/platform/languageSettings";
 import { useDetectedRoots, useEffectiveRoots, useProjectRoots } from "@/platform/projectRoots";
@@ -49,7 +48,6 @@ import {
   Popup,
   beginDrag,
   dragSession,
-  isOutsideWindow,
   Tree,
   acquirePopup,
   fileIconName,
@@ -896,8 +894,6 @@ export function ProjectView() {
     // The rows the drag started on, roots included: they name the drag and fill its payload.
     let nodes: ProjectNode[] = [];
     let paths: string[] = [];
-    // What an OS drag out of the window carries: groups ("library sources") have no folder.
-    let outNodes: ProjectNode[] = [];
     // Files and folders can be dropped on the agent composer as references; an
     // editor opens only files, so folders carry the trailing slash `findDirs`
     // uses and the editor leaves them out.
@@ -968,9 +964,8 @@ export function ProjectView() {
         nodes = keys.map((k) => m.byKey.get(k)).filter((n): n is ProjectNode => !!n && !n.placeholder);
         // A project root is a folder to a target outside the tree (the terminal, an editor, an
         // agent composer), and PyCharm drags it the same way; moving one inside the tree is not a
-        // move we make, so it stays out of what an in-tree drop moves and out of an OS drag.
+        // move we make, so it stays out of what an in-tree drop moves.
         paths = nodes.filter((n) => !n.root).map((n) => n.path);
-        outNodes = nodes.filter((n) => !n.group && !n.root);
         if (!nodes.length) return cleanup();
         files = dragSession({
           type: FILES_DRAG,
@@ -981,16 +976,6 @@ export function ProjectView() {
         if (!overflowLocked) {
           overflowLocked = true;
           setOverflowX("hidden");
-        }
-      }
-      // Leaving the window hands the files to an OS drag: the app they land on copies them.
-      const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-      if (outNodes.length && isOutsideWindow(viewport, ev.clientX, ev.clientY)) {
-        if (canDragOut()) {
-          const out = outNodes.map((n) => n.path);
-          cleanup();
-          void dragOut(out);
-          return;
         }
       }
       if (!pointer) scroller?.addEventListener("scroll", keep, { passive: true });
@@ -1060,7 +1045,6 @@ export function ProjectView() {
     void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
       getCurrentWebview()
         .onDragDropEvent((event) => {
-          if (isDraggingOut()) return;
           const p = event.payload;
           if (p.type === "leave") {
             setBlankDrop(false);

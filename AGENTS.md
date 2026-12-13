@@ -20,7 +20,8 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
 - `src/ui/` — design-system primitives. `src/features/<name>/` — one feature each,
   exporting `activate()` registered in `src/features/index.ts`.
 - `languages/<id>.toml` — language definitions (detection, comments, LSP).
-- `crates/ide-host` — the `openidea-server` binary for remote development.
+- `crates/ide-host` — the IDE backend without a UI toolkit; also builds the `openidea-server`
+  binary used by smoke and eval tests.
 - `java/` — JDT LS extension bundles (`java-usages`, `kotlin-bridge`) and the patched
   Lombok agent, embedded into the app by `ide-sdk` / `ide-tools`.
 - `e2e/` — Playwright UI tests (`pnpm e2e`). `evals/` — code-intelligence evals (`pnpm eval`).
@@ -33,7 +34,7 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
 - IPC coordinates: 0-based lines, **UTF-16** columns/offsets everywhere (`ide-core::text`).
 - Every command returns `IdeResult<T>`; convert internal errors at the crate edge.
 - Declare a command once, on its implementation: `#[command(trust = …)]` in `ide-host::ops`
-  plus its module's `domain!` list (Tauri adapter, server handler and bindings are derived);
+  plus its module's `domain!` list (the Tauri adapter and bindings are derived);
   desktop-only commands use `#[desktop_command(trust = …)]` and `desktop_domain!`.
 - Streaming → `tauri::ipc::Channel<T>`; cancellable → UI-allocated `RequestId` +
   `cancel_request`. Backend → UI notifications → `IdeEvent` via `EventSink`.
@@ -94,7 +95,6 @@ Every PR carries evidence a reviewer can accept without re-running everything, i
 | Performance                                     | Before/after numbers on the same machine (`pnpm perf`, `pnpm perf:rust` or a stated measurement), plus proof the results are unchanged |
 | Windows / Linux only                            | The platform's CI job, and a screenshot or log from a real machine                                                                     |
 | Backend / IPC                                   | Test output; regenerated `src/bindings.ts` when types changed                                                                          |
-| Remote development                              | The flow against a real `openidea-server` host                                                                                         |
 | Settings / persisted data                       | Behaviour when starting from data written by the previous version                                                                      |
 | Copy, docs, refactor                            | The commands run; "No visible change" when nothing users see changed                                                                   |
 
@@ -116,10 +116,8 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
   this worktree's running MCP bridges and actual ports.
 - `pnpm build` — typecheck + bundle frontend.
 - `pnpm dogfood:local [--build-only]` (or `mise run dogfood:local`) — build and locally install the grey-icon dogfood desktop app sharing release settings and data.
-- `pnpm dogfood:remote <remote_name> [--restart | --no-restart] [--clean]` (or `mise run dogfood:remote <remote_name>`) — sync backend sources to a host from **Tools › SSH Configurations**, build `openidea-server`, and stage it for Remote Development.
 - `pnpm dogfood:servers [all | x86_64 | aarch64]` (or `mise run dogfood:servers ...`) — cross-build and locally stage Linux `openidea-server` binaries with Zig.
-- `pnpm dogfood:all [all | x86_64 | aarch64] [--build-only]` (or `mise run dogfood:all ...`) — run `dogfood:local` and `dogfood:servers` in parallel, without requiring an SSH host;
-  `dogfood:all <remote_name> [--restart | --no-restart]` runs `dogfood:local` and `dogfood:remote <remote_name>` in parallel instead.
+- `pnpm dogfood:all [all | x86_64 | aarch64] [--build-only]` (or `mise run dogfood:all ...`) — run `dogfood:local` and `dogfood:servers` in parallel.
 - `cargo nextest run --workspace` (or `cargo test`), `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all`.
 - `cargo test -p ide-host --test language_smoke -- --ignored --exact <language>` — code intelligence
   on `fixtures/` with that language's real server installed (CI: `Language smoke`, pinned versions).

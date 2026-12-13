@@ -1,8 +1,7 @@
 //! Settings › Editor › Inspections: inspection profiles. `Default` and the
 //! user's IDE-level copies live in the IDE (global) settings, `Project Default`
 //! and project-level copies in the project's; the project picks which one is in
-//! effect. The UI applies the profile to diagnostics. Also Editor › Natural
-//! Languages › Spelling (the Typo inspection's dictionaries).
+//! effect. The UI applies the profile to diagnostics.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -61,23 +60,6 @@ pub struct CustomInspectionProfile {
     pub overrides: BTreeMap<String, InspectionOverride>,
 }
 
-/// Editor › Natural Languages › Spelling.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(default, rename_all = "camelCase")]
-pub struct SpellingSettings {
-    /// Application-level dictionary: accepted words (IDE settings).
-    pub ide_words: Vec<String>,
-    /// Project-level dictionary: accepted words (project settings).
-    pub project_words: Vec<String>,
-    /// Custom dictionaries: plain word lists or Hunspell `.dic` files.
-    pub custom_dictionaries: Vec<String>,
-    /// Where "Save '…' to dictionary" writes: `project`, `application`, or a
-    /// `spelling.customDictionaries` entry verbatim; empty (the default) is
-    /// project when one is open, application otherwise.
-    #[specta(optional)]
-    pub default_dictionary: Option<String>,
-}
-
 /// Changes to one inspection; absent fields keep the inspection's defaults.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
@@ -86,8 +68,7 @@ pub struct InspectionOverride {
     pub enabled: Option<bool>,
     #[specta(optional)]
     pub severity: Option<InspectionLevel>,
-    /// The inspection's own options (Typo: `processCode`, `processLiterals`,
-    /// `processComments`); absent ones keep their defaults.
+    /// The inspection's own options; absent ones keep their defaults.
     #[specta(optional)]
     pub options: Option<BTreeMap<String, bool>>,
 }
@@ -100,7 +81,6 @@ pub enum InspectionLevel {
     Warning,
     WeakWarning,
     ServerProblem,
-    Typo,
     /// Reported (Problems, Inspect Code) but not highlighted in the editor.
     None,
 }
@@ -127,9 +107,7 @@ mod tests {
         assert_eq!(s.ide_profiles["strict"].name, "Strict");
         assert_eq!(s.ide_profiles["strict"].overrides["lsp:ruff"].severity, Some(InspectionLevel::Error));
         assert!(serde_json::from_str::<InspectionSettings>(r#"{"default":{"x":{"severity":"loud"}}}"#).is_err());
-        let s: InspectionSettings =
-            serde_json::from_str(r#"{"default":{"builtin:spelling":{"options":{"processCode":false}}}}"#).unwrap();
-        assert!(!s.default["builtin:spelling"].options.as_ref().unwrap()["processCode"]);
+
         let back: InspectionSettings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
     }

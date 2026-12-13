@@ -45,16 +45,16 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 ## 设置页
 
-| 分组             | 页面                                                                                                                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 外观与行为       | 外观；系统设置（语言和地区、日期格式、HTTP 代理、更新）；通知                                                                                                                                                                                  |
-| 按键映射         | 按键映射                                                                                                                                                                                                                                       |
-| 编辑器           | 常规（自动导入、外观、痕迹导航、代码补全、代码折叠、编辑器标签页、装订区域图标、内联补全、后缀补全、富文本复制、智能键、粘滞行）；代码编辑；字体；配色方案；代码样式；自然语言（拼写）；文件和代码模板；文件编码；实时模板；文件类型；嵌入提示 |
-| 版本控制         | 提交；确认；目录映射；问题导航；日志；搁置；Git；GitHub                                                                                                                                                                                        |
-| 构建、执行、部署 | CMake；Gradle；Maven；控制台；运行目标                                                                                                                                                                                                         |
-| 语言和框架       | 语言服务器；Go（构建标签、Go 模块）；Java；Markdown；Node.js；PHP；Python 解释器；Prettier；oxfmt；Biome；dprint；Ruff；Black 格式化工具；Ruby；Rust；TypeScript                                                                               |
-| 工具             | 终端；保存时操作；外部工具；SSH 配置                                                                                                                                                                                                           |
-| 安全             | 项目信任                                                                                                                                                                                                                                       |
+| 分组             | 页面                                                                                                                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 外观与行为       | 外观；系统设置（语言和地区、日期格式、HTTP 代理、更新）；通知                                                                                                                            |
+| 按键映射         | 按键映射                                                                                                                                                                                 |
+| 编辑器           | 常规（自动导入、外观、痕迹导航、代码补全、代码折叠、编辑器标签页、装订区域图标、内联补全、富文本复制、智能键、粘滞行）；代码编辑；字体；配色方案；代码样式；文件编码；文件类型；嵌入提示 |
+| 版本控制         | 提交；确认；目录映射；问题导航；日志；搁置；Git                                                                                                                                          |
+| 构建、执行、部署 | CMake；Gradle；Maven；控制台                                                                                                                                                             |
+| 语言和框架       | 语言服务器；Go（构建标签、Go 模块）；Java；Markdown；Node.js；PHP；Python 解释器；Prettier；oxfmt；Biome；dprint；Ruff；Black 格式化工具；Ruby；Rust；TypeScript                         |
+| 工具             | 终端；保存时操作；外部工具                                                                                                                                                               |
+| 安全             | 项目信任                                                                                                                                                                                 |
 
 ## 常用配置键
 
@@ -70,23 +70,23 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 除特别说明外，对应 设置 › 外观与行为 › 系统设置。
 
-| 键                           | 默认值         | 说明                                                                                                                                                       |
-| ---------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reopenLastProject`          | `true`         | **启动时重新打开项目**。                                                                                                                                   |
-| `openProjectIn`              | `"ask"`        | 已有项目打开时，**打开…** 把新项目放在哪里：`ask`（询问）、`new`（新窗口）、`same`（当前窗口）或 `tab`（始终将打开的项目作为标签页合并到已有项目窗口中）。 |
-| `closeRemoteWindow`          | `"ask"`        | 关闭远程开发窗口时如何处理后端：`ask`（询问）、`keep`（保持运行）或 `stop`（停止）。可在该对话框中勾选 **不再询问**，或在 **远程开发** 中设置。            |
-| `defaultProjectDirectory`    | `""`           | 打开和克隆对话框的初始文件夹；为空时使用系统默认位置。                                                                                                     |
-| `saveOnIdle` / `idleSeconds` | `false` / `15` | **IDE 空闲以下时长时保存文件**，单位为秒。                                                                                                                 |
-| `confirmExit`                | `true`         | **退出 IDE 前确认**。                                                                                                                                      |
-| `closeWithoutWelcome`        | `false`        | **关闭窗口，而不是显示欢迎屏幕**。                                                                                                                         |
-| `closeTabsWithWindow`        | `false`        | **关闭窗口时关闭所有编辑器标签页**。                                                                                                                       |
-| `powerSaveMode`              | `false`        | **文件 › 省电模式**：不自动弹出提示，也不做后台高亮。                                                                                                      |
-| `autoCheckUpdates`           | `true`         | **自动检查更新**（更新页）。                                                                                                                               |
-| `updateSource`               | `"auto"`       | **更新源**：`auto`、`github` 或 `cnb`。                                                                                                                    |
-| `dateFormat.overrideSystem`  | `false`        | **覆盖系统日期和时间格式**（日期格式页）。                                                                                                                 |
-| `dateFormat.pattern`         | `"dd.MM.yyyy"` | 日期格式，可用 `dd`、`MM`、`MMM`、`yy`、`yyyy`。                                                                                                           |
-| `dateFormat.use24Hour`       | `true`         | 使用 24 小时制。                                                                                                                                           |
-| `dateFormat.pretty`          | `true`         | 显示“今天”“昨天”“5 分钟前”这类相对时间（列表中带时间，注解装订区域仅显示日期）。                                                                           |
+| 键                  | 默认值  | 说明                                                                                                                                                       |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reopenLastProject` | `true`  | **启动时重新打开项目**。                                                                                                                                   |
+| `openProjectIn`     | `"ask"` | 已有项目打开时，**打开…** 把新项目放在哪里：`ask`（询问）、`new`（新窗口）、`same`（当前窗口）或 `tab`（始终将打开的项目作为标签页合并到已有项目窗口中）。 |
+
+| `defaultProjectDirectory` | `""` | 打开和克隆对话框的初始文件夹；为空时使用系统默认位置。 |
+| `saveOnIdle` / `idleSeconds` | `false` / `15` | **IDE 空闲以下时长时保存文件**，单位为秒。 |
+| `confirmExit` | `true` | **退出 IDE 前确认**。 |
+| `closeWithoutWelcome` | `false` | **关闭窗口，而不是显示欢迎屏幕**。 |
+| `closeTabsWithWindow` | `false` | **关闭窗口时关闭所有编辑器标签页**。 |
+| `powerSaveMode` | `false` | **文件 › 省电模式**：不自动弹出提示，也不做后台高亮。 |
+| `autoCheckUpdates` | `true` | **自动检查更新**（更新页）。 |
+| `updateSource` | `"auto"` | **更新源**：`auto`、`github` 或 `cnb`。 |
+| `dateFormat.overrideSystem` | `false` | **覆盖系统日期和时间格式**（日期格式页）。 |
+| `dateFormat.pattern` | `"dd.MM.yyyy"` | 日期格式，可用 `dd`、`MM`、`MMM`、`yy`、`yyyy`。 |
+| `dateFormat.use24Hour` | `true` | 使用 24 小时制。 |
+| `dateFormat.pretty` | `true` | 显示“今天”“昨天”“5 分钟前”这类相对时间（列表中带时间，注解装订区域仅显示日期）。 |
 
 ### `[appearance]`
 
@@ -205,18 +205,17 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 
 ### 其他配置节
 
-| 键                               | 说明                                                                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `[actionsOnSave]`                | `optimizeImports`、`rearrange`、`cleanup`（工具 › 保存时操作）。                                                                |
-| `[languages]`                    | 各语言的解释器、SDK 和选项，例如 `[languages.java]`、`[languages.python]`、`[languages.go]`。                                   |
-| `[languages.ruff]`               | Ruff 的 `path`、`configurationDirectory`、`languages`、`prefer`、格式化 `runOnSave`，以及安全修复 `fixOnSave`（默认 `false`）。 |
-| `[vcs.commit]`                   | 提交前检查和修改，包括用于 Ruff 安全 lint 修复的 `fixOnCommit`（默认 `false`）。                                                |
-| `[languageServers]`              | 按名称配置各语言服务器的启动和协议选项，或在这里定义新的服务器。                                                                |
-| `[tools]`                        | 放在自定义位置的语言服务器，按命令名配置。                                                                                      |
-| `[vcs]`、`[console]`、`[run]`    | 版本控制、控制台和运行页面。                                                                                                    |
-| `[spelling]`                     | 编辑器 › 自然语言 › 拼写。                                                                                                      |
-| `[ssh]`、`runTargets`、`[cmake]` | SSH 配置、运行目标、CMake。                                                                                                     |
-| `[projectStructure]`             | 源代码、测试、资源和排除文件夹，以及排除的文件（项目结构）。                                                                    |
-| `externalTools`                  | 工具 › 外部工具中的条目。                                                                                                       |
+| 键                            | 说明                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `[actionsOnSave]`             | `optimizeImports`、`rearrange`、`cleanup`（工具 › 保存时操作）。                                                                |
+| `[languages]`                 | 各语言的解释器、SDK 和选项，例如 `[languages.java]`、`[languages.python]`、`[languages.go]`。                                   |
+| `[languages.ruff]`            | Ruff 的 `path`、`configurationDirectory`、`languages`、`prefer`、格式化 `runOnSave`，以及安全修复 `fixOnSave`（默认 `false`）。 |
+| `[vcs.commit]`                | 提交前检查和修改，包括用于 Ruff 安全 lint 修复的 `fixOnCommit`（默认 `false`）。                                                |
+| `[languageServers]`           | 按名称配置各语言服务器的启动和协议选项，或在这里定义新的服务器。                                                                |
+| `[tools]`                     | 放在自定义位置的语言服务器，按命令名配置。                                                                                      |
+| `[vcs]`、`[console]`、`[run]` | 版本控制、控制台和运行页面。                                                                                                    |
+| `[cmake]`                     | CMake。                                                                                                                         |
+| `[projectStructure]`          | 源代码、测试、资源和排除文件夹，以及排除的文件（项目结构）。                                                                    |
+| `externalTools`               | 工具 › 外部工具中的条目。                                                                                                       |
 
 完整的配置键和默认值见源码：[`crates/ide-core/src/settings.rs`](https://github.com/l0ng-ai/openidea/blob/main/crates/ide-core/src/settings.rs) 及同目录下的其他 `*_settings.rs` 文件。

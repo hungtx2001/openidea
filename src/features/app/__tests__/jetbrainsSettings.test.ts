@@ -55,7 +55,7 @@ const webstorm = {
     }),
     "inspection/Default.xml":
       '<profile version="1.0"><option name="myName" value="Default" />' +
-      '<inspection_tool class="SpellCheckingInspection" enabled="false" level="TYPO" enabled_by_default="false" />' +
+      '<inspection_tool class="PyPackageRequirementsInspection" enabled="false" level="WARNING" enabled_by_default="false" />' +
       '<inspection_tool class="JSUnusedLocalSymbols" enabled="false" level="WARNING" enabled_by_default="false" />' +
       "</profile>",
   },
@@ -83,7 +83,7 @@ describe("planJetBrainsImport", () => {
       "editor.softWrap": false,
       "console.softWrap": true,
       "general.confirmExit": false,
-      "inspections.default": { "builtin:spelling": { enabled: false, severity: "typo" } },
+      "inspections.default": { "builtin:python-requirements": { enabled: false, severity: "warning" } },
     });
     expect(plan.rows).toContainEqual({
       label: "Color Scheme",
@@ -94,7 +94,7 @@ describe("planJetBrainsImport", () => {
       label: "Remove trailing spaces on:",
       value: "All lines",
     });
-    expect(plan.rows).toContainEqual({ label: "Inspection profile", value: "Default (inspections: 1)" });
+
     expect(plan.unmappedInspections).toEqual(["JSUnusedLocalSymbols"]);
     expect(plan.skipped).toEqual(["Code Style options other than Tabs and Indents"]);
     expect(plan.invalid).toEqual([]);

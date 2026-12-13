@@ -7,9 +7,8 @@ import {
   clearPackageBinsCache,
   declaredBins,
   execConfig,
-  execItems,
   loadPackages,
-  packageBinsRunAnything,
+  packageBinsProvider,
   parseExecLine,
   watchPackageBinsChanges,
 } from "./packageBins";
@@ -109,20 +108,6 @@ describe("package executables", () => {
     dispose();
   });
 
-  it("offers Yarn 2+ only the package's direct dependencies' executables", async () => {
-    FILES["/p/.yarnrc.yml"] = "nodeLinker: node-modules";
-    try {
-      const packages = await loadPackages("/p", "/p/packages/web/src/main.ts", [webConfig]);
-      expect(execItems("yarn", packages).map((i) => [i.label, i.detail])).toEqual([
-        ["yarn cli", "@prisma/cli · web"],
-        ["yarn eslint", "mono"],
-      ]);
-      expect(execItems("npx", packages)).toHaveLength(7);
-    } finally {
-      delete FILES["/p/.yarnrc.yml"];
-    }
-  });
-
   it("keeps a member folder that starts with a dot", async () => {
     FILES["/p/.storybook/package.json"] = { name: "sb" };
     try {
@@ -131,27 +116,6 @@ describe("package executables", () => {
     } finally {
       delete FILES["/p/.storybook/package.json"];
     }
-  });
-
-  it("filters by the typed name and completes with a trailing space", async () => {
-    const packages = await loadPackages("/p", "/p/packages/web/src/main.ts", [webConfig]);
-    expect(execItems("npx", packages).map((i) => i.label)).toEqual([
-      "npx cli",
-      "npx eslint",
-      "npx tsc",
-      "npx vite",
-      "npx eslint",
-      "npx cli",
-      "npx tsc",
-    ]);
-    const items = execItems("pnpm exec es", packages);
-    expect(items.map((i) => [i.label, i.detail, i.completion])).toEqual([
-      ["pnpm exec eslint", "web", "pnpm exec eslint "],
-      ["pnpm exec eslint", "mono", "pnpm exec eslint "],
-    ]);
-    expect(execItems("npx c", packages)[0]).toMatchObject({ label: "npx cli", detail: "@prisma/cli · web" });
-    expect(execItems("npx eslint --fix", packages)).toEqual([]);
-    expect(execItems("npm run", packages)).toEqual([]);
   });
 
   it("runs through the package manager in the package folder", () => {
@@ -176,19 +140,13 @@ describe("package executables", () => {
     useRun.setState({ configs: [webConfig] });
     provideEditorService({ activePath: () => "/p/packages/web/src/main.ts" } as unknown as EditorService);
     const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
-    const changed = vi.fn();
-    const unwatch = packageBinsRunAnything.subscribe!(changed);
-    expect(packageBinsRunAnything.items("npx")).toEqual([]);
-    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-    expect(packageBinsRunAnything.items("npx v").map((i) => i.label)).toEqual(["npx vite"]);
-
-    expect(await packageBinsRunAnything.execute!("npx vite --port '5 1'")).toBe(true);
+    expect(await packageBinsProvider.execute!("npx vite --port '5 1'")).toBe(true);
     expect(run).toHaveBeenLastCalledWith(
       "run.runConfig",
       expect.objectContaining({ command: "npx", args: ["vite", "--port", "5 1"], cwd: "packages/web" }),
     );
-    expect(await packageBinsRunAnything.execute!("npx create-vite app")).toBe(false);
-    expect(await packageBinsRunAnything.execute!("yarn install")).toBe(false);
+    expect(await packageBinsProvider.execute!("npx create-vite app")).toBe(false);
+    expect(await packageBinsProvider.execute!("yarn install")).toBe(false);
     const shellLines = [
       "npx eslint . && echo done",
       "npx tsc src/*.ts",
@@ -198,10 +156,9 @@ describe("package executables", () => {
       "npx vite %PORT%",
       "npx vite $PORT",
     ];
-    expect(await Promise.all(shellLines.map((l) => packageBinsRunAnything.execute!(l)))).toEqual(
+    expect(await Promise.all(shellLines.map((l) => packageBinsProvider.execute!(l)))).toEqual(
       shellLines.map(() => false),
     );
     expect(run).toHaveBeenCalledTimes(1);
-    unwatch();
   });
 });

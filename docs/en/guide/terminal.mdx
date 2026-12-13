@@ -3,7 +3,7 @@ title: "Terminal"
 description: "Use the built-in terminal: tabs, splits, shells, links, find, and terminal settings."
 ---
 
-The **Terminal** tool window runs your shell in the IDE. Each tab is a real pseudo-terminal session, rendered with xterm.js. In a remote project the shell runs on the remote machine.
+The **Terminal** tool window runs your shell in the IDE. Each tab is a real pseudo-terminal session, rendered with xterm.js.
 
 ## Open the terminal
 
@@ -17,7 +17,7 @@ Showing an empty Terminal window opens a tab in the start directory (the project
 ## Tabs and splits
 
 - **+** (**New Tab**) opens a tab with the default shell.
-- The **▾** button (**More Terminal Options**) has **New Terminal Tab**, **New Predefined Session** (one entry per installed shell, plus **SSH Session…**), **Split Right**, **Split Down** and **Settings**.
+- The **▾** button (**More Terminal Options**) has **New Terminal Tab**, **New Predefined Session** (one entry per installed shell), **Split Right**, **Split Down** and **Settings**.
 - Right-click a tab for **Rename Session…**, **Move to Editor**, **Close Tab**, **Close All Tabs**, **Close Other Tabs**, **Split Right**, **Split and Move Right**, **Split Down**, **Split and Move Down** and **Unsplit**. Double-clicking a tab also renames it.
 - Drag tabs to reorder them, drop a tab on the edge of another group to split, or drag a tab into an editor group (or its edge) to keep the session running as an editor tab. A terminal moved to the editor can return via **Move to Terminal** or by dragging its editor tab onto a Terminal tab strip, pane edge, or the **Terminal** stripe button.
 
@@ -27,7 +27,7 @@ When a session's process exits, the terminal prints the exit code; press `Enter`
 
 ### Across restarts
 
-OpenIDEA remembers each project's terminal tabs: their directory, custom names, the shell used and the split layout (up to 32 tabs). For local projects, a restart starts a **new** session in each tab's directory without restoring scrollback or running commands. In a remote project, closing and reopening the window reattaches to the running PTY sessions on `openidea-server` along with their recent scrollback and active commands.
+OpenIDEA remembers each project's terminal tabs: their directory, custom names, the shell used and the split layout (up to 32 tabs). A restart starts a **new** session in each tab's directory without restoring scrollback or running commands.
 
 ## Keys in the terminal
 
@@ -102,7 +102,3 @@ With **Shell integration** on, zsh, bash and fish report the current directory a
 | **Use editor font**                             | on           | Off: set **Font**, **Size** (6–72), **Line height**, **Fallback font** and **Column width**.                                                |
 
 Changes apply to open sessions right away. Colours follow the IDE theme.
-
-## Related
-
-- **Tools › Start SSH Session…** opens an SSH connection from a saved SSH configuration in a terminal tab. See [SSH](/en/guide/remote/ssh).

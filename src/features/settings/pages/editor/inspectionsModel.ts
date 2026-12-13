@@ -229,11 +229,6 @@ export const INSPECTION_KEYWORDS = [
   "copy profile",
   "rename profile",
   "delete profile",
-  "spelling",
-  "proofreading",
-  "process code",
-  "process literals",
-  "process comments",
   ...BUILTIN_INSPECTIONS.map((b) => b.name),
   ...INSPECTION_LEVELS.map((l) => l.label),
 ];

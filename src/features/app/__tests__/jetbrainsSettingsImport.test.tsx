@@ -113,7 +113,7 @@ it("offers an imported inspection profile for the open project", async () => {
       files: {
         "inspection/Strict.xml":
           '<profile version="1.0"><option name="myName" value="Strict" />' +
-          '<inspection_tool class="SpellCheckingInspection" enabled="false" level="TYPO" enabled_by_default="false" />' +
+          '<inspection_tool class="PyPackageRequirementsInspection" enabled="false" level="WARNING" enabled_by_default="false" />' +
           "</profile>",
       },
     },

@@ -365,7 +365,6 @@ pub fn register(dispatcher: &mut Dispatcher, shell: Arc<WebShellState>) {
         ("window_toggle_fullscreen", Always),
         ("window_toggle_zoom", Always),
         ("window_start_drag", Always),
-        ("window_drag_files", Always),
         ("file_dialog_needs_gtk", Always),
         ("clipboard_has_files", Always),
         ("clipboard_has_image", Always),

@@ -16,7 +16,7 @@ import { _resetTerminalHomeForTests } from "./home";
 import { openFileLink, resolveStartCwd, TerminalSession } from "./session";
 import { usePlatform } from "@/platform/platformInfo";
 import { useRemote } from "@/platform/remote";
-import { registerRunAnythingProvider } from "@/workbench/contributions";
+import { registerCommandProvider } from "@/workbench/contributions";
 
 const ipc = vi.hoisted(() => ({
   call: vi.fn(async (v: unknown) => v),
@@ -150,10 +150,8 @@ describe("Run Highlighted Command", () => {
 
   it("clears the shell's line, then runs the command with the terminal's folder and environment", async () => {
     const execute = vi.fn(() => true);
-    const dispose = registerRunAnythingProvider({
+    const dispose = registerCommandProvider({
       id: "smart-test",
-      group: "Test",
-      items: () => [],
       accepts: (line) => line === "pytest -q",
       execute,
     });
@@ -177,10 +175,8 @@ describe("Run Highlighted Command", () => {
 
   it("runs nothing when the shell keeps the line, and leaves other commands alone", async () => {
     const execute = vi.fn(() => true);
-    const dispose = registerRunAnythingProvider({
+    const dispose = registerCommandProvider({
       id: "smart-test",
-      group: "Test",
-      items: () => [],
       accepts: (line) => line === "pytest -q",
       execute,
     });
@@ -200,10 +196,8 @@ describe("Run Highlighted Command", () => {
   });
 
   it("keeps the typed command when the buffer is cleared at the prompt", async () => {
-    const dispose = registerRunAnythingProvider({
+    const dispose = registerCommandProvider({
       id: "smart-test",
-      group: "Test",
-      items: () => [],
       accepts: () => true,
       execute: () => true,
     });

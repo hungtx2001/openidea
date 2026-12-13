@@ -609,7 +609,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
             act("run.stop", "Stop"),
             SEP,
             act("run.chooseConfig", "Run…"),
-            act("runAnything.show", "Run Anything…"),
             act("run.editConfigs", "Edit Configurations…"),
         ],
     ));

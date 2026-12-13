@@ -6,7 +6,6 @@ import {
   applyProfileMixed,
   copyProfileName,
   effectiveProfileId,
-  isTypoStyled,
   listProfiles,
   newProfileKey,
   overridesOf,
@@ -35,12 +34,12 @@ describe("inspection profiles", () => {
     expect(
       validateInspections({
         profile: "project",
-        default: { "lsp:ruff": { enabled: false, severity: "loud" }, empty: {}, x: { severity: "typo" } },
+        default: { "lsp:ruff": { enabled: false, severity: "loud" }, empty: {}, x: { severity: "weakWarning" } },
         project: 3,
       }),
     ).toEqual({
       profile: "project",
-      default: { "lsp:ruff": { enabled: false }, x: { severity: "typo" } },
+      default: { "lsp:ruff": { enabled: false }, x: { severity: "weakWarning" } },
       project: {},
       ideProfiles: {},
       projectProfiles: {},
@@ -98,19 +97,6 @@ describe("inspection profiles", () => {
     useProject.setState({ settings: JSON.parse(JSON.stringify(settings)) });
     off();
     expect(calls.length).toBe(2);
-  });
-
-  it("gives the Typo inspection its default level and marks typo-level diagnostics", () => {
-    const typo = { ...diag(null, "info"), source: "Spelling" };
-    const [shown] = applyProfile({}, "spelling", [typo]);
-    expect(shown!.severity).toBe("info");
-    expect(isTypoStyled(shown!)).toBe(true);
-    const [asError] = applyProfile({ "builtin:spelling": { severity: "error" } }, "spelling", [typo]);
-    expect(asError!.severity).toBe("error");
-    expect(isTypoStyled(asError!)).toBe(false);
-    expect(applyProfile({ "builtin:spelling": { enabled: false } }, "spelling", [typo])).toEqual([]);
-    // Any inspection can be shown at the Typo level.
-    expect(isTypoStyled(applyProfile({ "lsp:ruff": { severity: "typo" } }, "ruff", [diag("x")])[0]!)).toBe(true);
   });
 
   it("shows PHPStan results as warnings, each identifier turned off or re-graded on its own", () => {

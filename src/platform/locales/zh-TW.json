@@ -414,7 +414,6 @@
   "menu.view.quickSwitchScheme": "快速切換方案…",
   "menu.editor.resetFontSize": "重設字型大小",
   "menu.editor.resetFontSizeAll": "重設所有編輯器中的字型大小",
-  "menu.runAnything.show": "執行任何內容…",
   "menu.localHistory.putLabel": "新增標籤…",
   "menu.toolWindowLayouts": "工具視窗布局",
   "menu.layout.saveCurrent": "儲存對目前佈局的更改",

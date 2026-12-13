@@ -17,10 +17,10 @@ import {
   notifications,
   provideRunConfigurationChecks,
   provideRunOutput,
+  registerCommandProvider,
   registerMenuGroup,
   registerMenuSlotItem,
   registerOverlay,
-  registerRunAnythingProvider,
   registerRunConfigType,
   registerRunningProcessesProvider,
   registerTitleItem,
@@ -54,9 +54,9 @@ import { registerRunTabActions } from "./runTabs";
 import { invalidateGoModules } from "./goModules";
 import { invalidatePythonPackages } from "./pythonPackages";
 import { RunWidget } from "./RunWidget";
-import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
-import { runConfigsRunAnything } from "./runAnything";
-import { commandLinesRunAnything } from "./commandLines";
+import { packageBinsProvider, watchPackageBinsChanges } from "./packageBins";
+import { runConfigsProvider } from "./runConfigsProvider";
+import { commandLinesProvider } from "./commandLines";
 import { selectedBuildTarget } from "./buildTarget";
 import { configurationChecks } from "./configurationChecks";
 import { runBeforeLaunch } from "./beforeLaunch";
@@ -425,9 +425,9 @@ export function activate(): () => void {
       priority: 0,
       component: RunWidget,
     }),
-    registerRunAnythingProvider(runConfigsRunAnything),
-    registerRunAnythingProvider(packageBinsRunAnything),
-    registerRunAnythingProvider(commandLinesRunAnything),
+    registerCommandProvider(runConfigsProvider),
+    registerCommandProvider(packageBinsProvider),
+    registerCommandProvider(commandLinesProvider),
     watchPackageBinsChanges(),
     registerBuiltinTypes(),
     registerRunConfigType(junitType),

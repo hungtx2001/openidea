@@ -9,8 +9,6 @@ import {
   CUCUMBER_UNDEFINED_STEP_INSPECTION,
   JAVA_SERIAL_VERSION_INSPECTION,
   PYTHON_REQUIREMENTS_INSPECTION,
-  SPELLING_INSPECTION,
-  SPELLING_OPTIONS,
   newProfileKey,
   validateInspections,
   type CustomProfiles,
@@ -20,7 +18,6 @@ import {
 
 /** JetBrains inspection short name → OpenIDEA inspection id. */
 const BY_SHORT_NAME = new Map<string, string>([
-  ["SpellCheckingInspection", SPELLING_INSPECTION],
   ["PyPackageRequirementsInspection", PYTHON_REQUIREMENTS_INSPECTION],
   ["SerializableHasSerialVersionUIDField", JAVA_SERIAL_VERSION_INSPECTION],
   ["CucumberUndefinedStep", CUCUMBER_UNDEFINED_STEP_INSPECTION],
@@ -37,13 +34,10 @@ const LEVELS: Record<string, InspectionLevel> = {
   WARNING: "warning",
   "WEAK WARNING": "weakWarning",
   "SERVER PROBLEM": "serverProblem",
-  TYPO: "typo",
   INFORMATION: "none",
   INFO: "none",
   "TEXT ATTRIBUTES": "none",
 };
-
-const SPELLING_KEYS = new Set<string>(Object.values(SPELLING_OPTIONS));
 
 export interface JetBrainsInspectionsImport {
   /** Writes to the global layer: `inspections.default` and/or `inspections.ideProfiles`. */
@@ -99,11 +93,6 @@ function parseTool(tool: Element, out: Record<string, InspectionOverride>, unmap
   const entry: InspectionOverride = {};
   if (enabled !== undefined) entry.enabled = enabled;
   if (severity) entry.severity = severity;
-  if (id === SPELLING_INSPECTION) {
-    const flags = options.filter((o) => SPELLING_KEYS.has(attr(o, "name") ?? "") && attr(o, "value") !== undefined);
-    if (flags.length)
-      entry.options = Object.fromEntries(flags.map((o) => [attr(o, "name"), attr(o, "value") === "true"]));
-  }
   if (!Object.keys(entry).length) return false;
   out[id] = entry;
   return true;

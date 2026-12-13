@@ -1234,22 +1234,6 @@ export const commands = {
 	settingsSyncTestConnection: () => typedError<null, IdeError>(__TAURI_INVOKE("settings_sync_test_connection")),
 	/**  When a balloon is shown and OpenIDEA is unfocused, mirror it to the OS. */
 	showSystemNotification: (title: string, body: string) => typedError<null, IdeError>(__TAURI_INVOKE("show_system_notification", { title, body })),
-	/**
-	 *  Misspelt words in the comments, string literals and declared names of
-	 *  `doc` that `scope` includes (all of its text for prose). Cancel with
-	 *  `cancel_request(request)`.
-	 */
-	spellCheck: (doc: DocId, scope: SpellScope, request: RequestId) => typedError<Typo[], IdeError>(__TAURI_INVOKE("spell_check", { doc, scope, request })),
-	/**
-	 *  Appends `word` to the custom dictionary `dictionary` (a
-	 *  `spelling.customDictionaries` entry: `~/…` from home, relative from the
-	 *  project root) and reports which file was written, creating it when missing.
-	 *  A Hunspell `.dic` with a `.aff` beside it keeps its word count line current;
-	 *  the speller picks the change up through its own mtime cache.
-	 */
-	spellSaveToDictionary: (dictionary: string, word: string) => typedError<string, IdeError>(__TAURI_INVOKE("spell_save_to_dictionary", { dictionary, word })),
-	/**  Replacements for a misspelt `word`, best first (Typo › Change to…). */
-	spellSuggest: (word: string) => typedError<string[], IdeError>(__TAURI_INVOKE("spell_suggest", { word })),
 	/**  Spring Web mapping sources for the request-path index of Search Everywhere. */
 	springRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("spring_route_sources")),
 	/**  `ERROR` / `MISSING` nodes (e.g. a missing `;`) in document order. */
@@ -1700,12 +1684,6 @@ export const commands = {
 	windowCompleteLaunch: () => typedError<null, IdeError>(__TAURI_INVOKE("window_complete_launch")),
 	/**  Focuses the next / previous window (⌘` / ⇧⌘`). */
 	windowCycle: (forward: boolean) => __TAURI_INVOKE<void>("window_cycle", { forward }),
-	/**
-	 *  Drags `paths` (local files and folders) out of `window` while the primary mouse button is
-	 *  still down, so the app they are dropped on copies them (#2867). Resolves when the drag ends,
-	 *  with whether a target took the files.
-	 */
-	windowDragFiles: (paths: string[]) => typedError<boolean, IdeError>(__TAURI_INVOKE("window_drag_files", { paths })),
 	/**  Releases the interactive prompt turn held by this window. */
 	windowEndPrompt: () => __TAURI_INVOKE<void>("window_end_prompt"),
 	/**
@@ -5685,7 +5663,7 @@ export type InlineCompletionSettings = {
 };
 
 /**  IDEA's highlighting levels. */
-export type InspectionLevel = "error" | "warning" | "weakWarning" | "serverProblem" | "typo" | 
+export type InspectionLevel = "error" | "warning" | "weakWarning" | "serverProblem" | 
 /**  Reported (Problems, Inspect Code) but not highlighted in the editor. */
 "none";
 
@@ -5693,10 +5671,7 @@ export type InspectionLevel = "error" | "warning" | "weakWarning" | "serverProbl
 export type InspectionOverride = {
 	enabled?: boolean | null,
 	severity?: InspectionLevel | null,
-	/**
-	 *  The inspection's own options (Typo: `processCode`, `processLiterals`,
-	 *  `processComments`); absent ones keep their defaults.
-	 */
+	/**  The inspection's own options; absent ones keep their defaults. */
 	options?: { [key in string]: boolean } | null,
 };
 
@@ -8651,7 +8626,7 @@ export type SettingsSyncSettings = {
 	/**  Sync on startup and after the settings change, besides Sync Now. */
 	auto?: boolean,
 	appearance?: boolean,
-	/**  Editor settings, color schemes, code style, inspections and spelling. */
+	/**  Editor settings, color schemes, code style and inspections. */
 	editor?: boolean,
 	keymaps?: boolean,
 	/**  Every other setting that is not machine-specific. */
@@ -8731,8 +8706,6 @@ export type Settings_Deserialize = {
 	toolDownloads?: ToolDownloadSettings,
 	/**  Editor › Inspections profiles. */
 	inspections?: InspectionSettings,
-	/**  Editor › Natural Languages › Spelling. */
-	spelling?: SpellingSettings,
 	cmake?: CMakeSettings_Deserialize,
 	/**  Build, Execution, Deployment › Toolchains; the first is the default. */
 	toolchains?: Toolchain[],
@@ -8796,8 +8769,6 @@ export type Settings_Serialize = {
 	toolDownloads: ToolDownloadSettings,
 	/**  Editor › Inspections profiles. */
 	inspections: InspectionSettings,
-	/**  Editor › Natural Languages › Spelling. */
-	spelling: SpellingSettings,
 	cmake: CMakeSettings_Serialize,
 	/**  Build, Execution, Deployment › Toolchains; the first is the default. */
 	toolchains: Toolchain[],
@@ -8942,32 +8913,6 @@ export type SourceFolder = {
 	 *  `None` for a folder the user marked.
 	 */
 	detectedFrom: string | null,
-};
-
-/**
- *  The Typo inspection's options (IDEA's "Process code / literals / comments");
- *  plain text and Markdown are always checked.
- */
-export type SpellScope = {
-	code?: boolean,
-	literals?: boolean,
-	comments?: boolean,
-};
-
-/**  Editor › Natural Languages › Spelling. */
-export type SpellingSettings = {
-	/**  Application-level dictionary: accepted words (IDE settings). */
-	ideWords?: string[],
-	/**  Project-level dictionary: accepted words (project settings). */
-	projectWords?: string[],
-	/**  Custom dictionaries: plain word lists or Hunspell `.dic` files. */
-	customDictionaries?: string[],
-	/**
-	 *  Where "Save '…' to dictionary" writes: `project`, `application`, or a
-	 *  `spelling.customDictionaries` entry verbatim; empty (the default) is
-	 *  project when one is open, application otherwise.
-	 */
-	defaultDictionary?: string | null,
 };
 
 export type SpringAopAdviceKind = "before" | "after" | "afterReturning" | "afterThrowing" | "around";
@@ -9616,20 +9561,6 @@ export type TypeScriptSettings_Serialize = {
 	 */
 	watchProblems: boolean,
 };
-
-/**  A misspelt word. */
-export type Typo = {
-	/**  UTF-16 range of the word. */
-	range: Range,
-	word: string,
-	context: TypoContext,
-};
-
-/**
- *  What a typo is part of: correcting one in `Code` (a declared name) must
- *  rename the symbol; the others may replace the word in place.
- */
-export type TypoContext = "code" | "literal" | "comment" | "prose";
 
 /**  What [`FileMoves::undo`] did. */
 export type UndoOutcome = {

@@ -5,11 +5,11 @@ description: "The communication contract: typed commands returning IdeResult, ge
 
 The frontend and the backend talk over Tauri IPC, with three mechanisms:
 
-| Mechanism                              | Direction                              | Use it for                                                                             |
-| -------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| **Command**                            | UI → Rust, one reply                   | Every request. Returns `IdeResult<T>`.                                                 |
-| **Channel** (`tauri::ipc::Channel<T>`) | Rust → UI, many values for one request | Streaming results: search hits, process output, terminal bytes, progress.              |
-| **Event** (`IdeEvent` via `EventSink`) | Rust → UI, unsolicited                 | Notifications: files changed on disk, diagnostics, index state, debug session stopped. |
+| Mechanism                              | Direction                              | Use it for                                                                |
+| -------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
+| **Command**                            | UI → Rust, one reply                   | Every request. Returns `IdeResult<T>`.                                    |
+| **Channel** (`tauri::ipc::Channel<T>`) | Rust → UI, many values for one request | Streaming results: search hits, process output, terminal bytes, progress. |
+| **Event** (`IdeEvent` via `EventSink`) | Rust → UI, unsolicited                 | Notifications: files changed on disk, diagnostics, index state.           |
 
 All three are typed end to end: Rust types derive `specta::Type`, and tauri-specta generates `src/bindings.ts`.
 
@@ -27,7 +27,7 @@ pub async fn fs_probe(path: PathBuf) -> IdeResult<FileProbe> {
 ide_command::domain!(bytes: fs_probe, fs_read_image, fs_read_range);
 ```
 
-From that declaration `src-tauri` derives the Tauri adapter and its bindings entry, and `openidea-server` derives its JSON-RPC handler, so a remote window runs the command on its server. The fn's name is the command's name, its `///` lines are the bindings' docs, and its parameters other than `&Host` and `window: &str` are the arguments, keyed by their camelCase names. To add one:
+From that declaration `src-tauri` derives the Tauri adapter and its bindings entry. The fn's name is the command's name, its `///` lines are the bindings' docs, and its parameters other than `&Host` and `window: &str` are the arguments, keyed by their camelCase names. To add one:
 
 1. Write the fn with `#[command(trust = …)]` in its `ide_host::ops` module.
 2. Add its name to that module's `ide_command::domain!` list, which orders it in the bindings. A new module also goes into `ide_command::domains!` in `crates/ide-host/src/ops/mod.rs`.
@@ -50,7 +50,7 @@ A missing list entry, or a list entry without a declaration, fails to compile. T
 - project-scoped commands resolve the project from the calling window;
 - streaming results use a `Channel<T>` argument; cancellable requests take a UI-allocated `RequestId` and are cancelled via `cancel_request`.
 
-Before any command runs, the invoke handler in `src-tauri/src/lib.rs` checks its trust class against the window's project and, for a remote window, routes a project-host command to the server.
+Before any command runs, the invoke handler in `src-tauri/src/lib.rs` checks its trust class against the window's project.
 
 ### Calling a command
 
@@ -79,7 +79,7 @@ pub struct IdeError {
 }
 ```
 
-`ErrorKind` is one of `notFound`, `alreadyExists`, `permissionDenied`, `invalidInput`, `outOfSync` (document version mismatch; the UI must resync the full text), `cancelled`, `timedOut`, `unavailable` (a required tool such as a language server, git or a debugger is missing), `io`, `protocol`, `internal`.
+`ErrorKind` is one of `notFound`, `alreadyExists`, `permissionDenied`, `invalidInput`, `outOfSync` (document version mismatch; the UI must resync the full text), `cancelled`, `timedOut`, `unavailable` (a required tool such as a language server or git is missing), `io`, `protocol`, `internal`.
 
 Crates keep rich internal errors and **convert at their public edge**; the UI switches on `kind` and shows `message`. Don't leak `anyhow` or crate-specific errors through a command.
 
@@ -200,10 +200,6 @@ onIdeEvent("projectTrustChanged", (e) => {
 ## Threads
 
 Long work never blocks the UI thread or a Tauri command thread. Make the command `async` and move CPU-bound or blocking work onto `spawn_blocking` or rayon; honour the `CancellationToken`. Synchronous commands run on the main thread, so keep them trivial.
-
-## Remote windows
-
-You don't write anything special for remote development. In a remote window, `src/platform/remote.ts` routes the project-host commands through `remote_invoke`; each `Channel` argument is replaced by `{ "$channel": id }` and its values come back tagged with the id. Events arrive as `event` notifications and are re-emitted locally. A command declared with `#[command]` in `ide-host::ops` already has its server handler. See [Remote development](/en/contribute/architecture/remote).
 
 ## Checklist: adding a command
 

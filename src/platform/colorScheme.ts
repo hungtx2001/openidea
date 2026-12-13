@@ -171,14 +171,6 @@ const BASE_ATTRIBUTES: readonly AttributeDef[] = [
   },
   { id: "weakWarning", name: "Weak warning", path: ["General", "Errors and Warnings"], fg: "--fg-weak-warning" },
   {
-    id: "typo",
-    name: "Typo",
-    path: ["General", "Errors and Warnings"],
-    effect: "--wave-typo",
-    defaultEffect: "wave",
-    fontStyle: true,
-  },
-  {
     id: "unused",
     name: "Unused symbol",
     path: ["General", "Errors and Warnings"],

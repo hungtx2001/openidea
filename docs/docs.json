@@ -51,25 +51,15 @@
               },
               {
                 "group": "Editing",
-                "pages": [
-                  "en/guide/editor",
-                  "en/guide/code-intelligence",
-                  "en/guide/refactoring",
-                  "en/guide/search",
-                  "en/guide/templates"
-                ]
+                "pages": ["en/guide/editor", "en/guide/code-intelligence", "en/guide/refactoring", "en/guide/search"]
               },
               {
                 "group": "Run and test",
-                "pages": ["en/guide/run", "en/guide/build-tools", "en/guide/testing"]
+                "pages": ["en/guide/run", "en/guide/testing"]
               },
               {
                 "group": "Tools",
-                "pages": ["en/guide/vcs", "en/guide/github", "en/guide/terminal"]
-              },
-              {
-                "group": "Remote development",
-                "pages": ["en/guide/remote/ssh", "en/guide/remote/server", "en/guide/remote/containers"]
+                "pages": ["en/guide/vcs", "en/guide/terminal"]
               },
               {
                 "group": "Customize",
@@ -137,8 +127,7 @@
                   "en/contribute/architecture/ipc",
                   "en/contribute/architecture/crates",
                   "en/contribute/architecture/frontend",
-                  "en/contribute/architecture/code-intelligence",
-                  "en/contribute/architecture/remote"
+                  "en/contribute/architecture/code-intelligence"
                 ]
               },
               {
@@ -198,25 +187,15 @@
               },
               {
                 "group": "编辑",
-                "pages": [
-                  "zh/guide/editor",
-                  "zh/guide/code-intelligence",
-                  "zh/guide/refactoring",
-                  "zh/guide/search",
-                  "zh/guide/templates"
-                ]
+                "pages": ["zh/guide/editor", "zh/guide/code-intelligence", "zh/guide/refactoring", "zh/guide/search"]
               },
               {
                 "group": "运行与测试",
-                "pages": ["zh/guide/run", "zh/guide/build-tools", "zh/guide/testing"]
+                "pages": ["zh/guide/run", "zh/guide/testing"]
               },
               {
                 "group": "工具",
-                "pages": ["zh/guide/vcs", "zh/guide/github", "zh/guide/terminal"]
-              },
-              {
-                "group": "远程开发",
-                "pages": ["zh/guide/remote/ssh", "zh/guide/remote/server", "zh/guide/remote/containers"]
+                "pages": ["zh/guide/vcs", "zh/guide/terminal"]
               },
               {
                 "group": "定制",
@@ -284,8 +263,7 @@
                   "zh/contribute/architecture/ipc",
                   "zh/contribute/architecture/crates",
                   "zh/contribute/architecture/frontend",
-                  "zh/contribute/architecture/code-intelligence",
-                  "zh/contribute/architecture/remote"
+                  "zh/contribute/architecture/code-intelligence"
                 ]
               },
               {

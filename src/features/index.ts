@@ -14,7 +14,6 @@ import { activate as codeInsight } from "./code-insight";
 import { activate as vcs } from "./vcs";
 import { activate as terminal } from "./terminal";
 import { activate as run } from "./run";
-import { activate as runAnything } from "./run-anything";
 import { activate as build } from "./build";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
@@ -34,7 +33,6 @@ const features: Array<[string, Activate]> = [
   ["vcs", vcs],
   ["terminal", terminal],
   ["run", run],
-  ["run-anything", runAnything],
   ["build", build],
   ["settings", settings],
   ["viewers", viewers],

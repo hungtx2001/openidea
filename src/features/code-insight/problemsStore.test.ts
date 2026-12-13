@@ -193,15 +193,15 @@ describe("local inspections (issue #42)", () => {
     clearProblems();
     const off = installProblemsEvents();
     try {
-      setFileDiagnostics("/p/a.py", "spelling", [
-        { ...d(0, "info"), message: "Typo: In word 'mesage'", source: "Spelling" },
+      setFileDiagnostics("/p/a.py", "file-references", [
+        { ...d(0, "info"), message: "Cannot resolve 'missing'", source: "File references" },
       ]);
-      const [typo] = fileDiagnostics(useProblems.getState().map, "/p/a.py");
-      expect(typo).toMatchObject({ message: "Typo: In word 'mesage'", typo: true });
-      const producer = producerFor(useProblems.getState().map, "/p/a.py", typo!);
-      expect(producer).toBe("spelling");
-      expect(diagnosticInspection(producer!, typo!)?.id).toBe("builtin:spelling");
-      setFileDiagnostics("/p/a.py", "spelling", []);
+      const [unresolved] = fileDiagnostics(useProblems.getState().map, "/p/a.py");
+      expect(unresolved).toMatchObject({ message: "Cannot resolve 'missing'" });
+      const producer = producerFor(useProblems.getState().map, "/p/a.py", unresolved!);
+      expect(producer).toBe("file-references");
+      expect(diagnosticInspection(producer!, unresolved!)?.id).toBe("builtin:file-references");
+      setFileDiagnostics("/p/a.py", "file-references", []);
       expect(useProblems.getState().map.size).toBe(0);
     } finally {
       off();

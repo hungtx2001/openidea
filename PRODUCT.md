@@ -24,7 +24,7 @@ OpenIDEA brings the IntelliJ IDEA way of working to a native app with a Rust cor
 ## Operating Context
 
 - Long sessions in one desktop window: the editor in the middle, tool windows docked around it, and keyboard-first navigation (Search Everywhere, Find Action, Go to Class/File/Symbol).
-- Local projects, and remote development over SSH or in dev containers through the `openidea-server` backend.
+- Local projects.
 - Built-in themes: Islands Light (the default), Islands Dark, High Contrast, Solarized Light and Solarized Dark, with an option to follow the OS's light or dark mode. Users can import IntelliJ themes and `.icls` colour schemes.
 
 ## Capabilities and Constraints

@@ -1,6 +1,6 @@
 ---
 title: "Search and navigation"
-description: "Search Everywhere, Go to File, Class and Symbol, Find and Replace in Files, recent files and locations, bookmarks and Run Anything."
+description: "Search Everywhere, Go to File, Class and Symbol, Find and Replace in Files, recent files and locations, and bookmarks."
 ---
 
 ## Search Everywhere
@@ -41,7 +41,7 @@ Classes and symbols come from the IDE's own index (available as soon as a file i
 - **Recent Files** lists recently opened files and the tool windows; type to filter.
 - **Recent Locations** shows the places you visited or edited with a few lines of code around each. Press the shortcut again (or check **Show changed only**) to see only edited places.
 - **Switcher** works like an application switcher: hold `⌃` / `Ctrl`, press `⇥` / `Tab` to move through open files and tool windows, and release to switch.
-- **Back** / **Forward** walks your navigation history across editor locations, split panes, and non-file editor tabs (such as diffs, agent chats, and terminal tabs), skipping entries for deleted tasks or closed terminal sessions.
+- **Back** / **Forward** walks your navigation history across editor locations, split panes, and non-file editor tabs (such as diffs and terminal tabs), skipping entries for closed terminal sessions.
 - **Select In…** reveals the current file in the Project view or another tool window.
 
 ## Find and replace in a file
@@ -91,18 +91,3 @@ The search uses ripgrep's engine. It skips folders that `.gitignore` excludes, `
 | Go to numbered bookmark 0–9       | `⌃0`–`⌃9`   | `Ctrl+0`–`Ctrl+9`             |
 
 A bookmark marks a line, a file or a folder (from the Project view or an editor tab context menu: **Add Bookmark**). A line bookmark can have a mnemonic, a digit or a letter, shown in the gutter. **Show Bookmarks** opens a popup with a preview; the **Bookmarks** tool window organizes bookmarks into lists and lets you add descriptions. **Edit › Bookmarks** has **Next Bookmark** and **Previous Bookmark** too.
-
-## Run Anything
-
-| Action            | macOS | Windows / Linux |
-| ----------------- | ----- | --------------- |
-| **Run Anything…** | `⌃⌃`  | `Ctrl Ctrl`     |
-
-Press `Ctrl` twice to open Run Anything, a command line for the project:
-
-- Type a shell command and press `↵` / `Enter` to run it in the project directory. Its output appears in the **Run** tool window.
-- Matching run configurations and build tool goals (for example Maven and Gradle tasks) are listed as you type; `⇥` / `Tab` completes.
-- With an empty line it shows your recent commands; **Clear History** empties the list.
-- Type `open` to list recent projects; keep typing to filter them. Choosing one focuses its window when it is already open, otherwise it opens as the **Open project in** setting says.
-
-Run Anything is also in **Run › Run Anything…**. See [Run configurations](/en/guide/run) for the configurations it lists.

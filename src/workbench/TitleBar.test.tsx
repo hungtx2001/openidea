@@ -19,14 +19,11 @@ afterEach(() => {
 });
 
 describe("title bar gear menu", () => {
-  it("lists Run Anything, Project Structure, Settings, Plugins, quick switches, toolbar customization and Check for Updates", () => {
+  it("lists Project Structure, Settings, quick switches, toolbar customization and Check for Updates", () => {
     const items = gearMenuItems("dark", "intellij-macos", ["Mine"]);
     expect(items.map((i) => ("action" in i ? i.action : "label" in i ? i.label : i.kind))).toEqual([
-      "runAnything.show",
-      "separator",
       "file.projectStructure",
       "file.settings",
-      "plugins.settings",
       "separator",
       "Theme",
       "Keymap",
@@ -37,13 +34,13 @@ describe("title bar gear menu", () => {
       "app.checkForUpdates",
     ]);
     type Sub = { submenu: Array<{ label?: string; checked?: boolean; action?: string }> };
-    const theme = (items[6] as Sub).submenu;
+    const theme = (items[3] as Sub).submenu;
     expect(theme.filter((i) => i.checked).map((i) => i.label)).toEqual(["Islands Dark"]);
-    const keymap = (items[7] as Sub).submenu;
+    const keymap = (items[4] as Sub).submenu;
     expect(keymap.map((i) => i.label)).toContain("Mine");
     expect(keymap.filter((i) => i.checked).map((i) => i.label)).toEqual(["macOS"]);
     // View Mode only switches the existing modes.
-    expect((items[8] as Sub).submenu.map((i) => i.action)).toEqual([
+    expect((items[5] as Sub).submenu.map((i) => i.action)).toEqual([
       "editor.toggleZen",
       "view.toggleZenMode",
       "window.toggleFullScreen",

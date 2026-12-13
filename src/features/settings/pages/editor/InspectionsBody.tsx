@@ -509,7 +509,7 @@ function Details({
   );
 }
 
-/** The inspection's own options (Typo: Process code / literals / comments). */
+/** The inspection's own options. */
 function InspectionOptions({
   id,
   overrides,

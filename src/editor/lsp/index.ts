@@ -44,7 +44,6 @@ import { lspTheme } from "./theme";
 import { inspectionWidgetExtension } from "./inspectionWidget";
 import { unresolvedReferences } from "./fileReferences";
 import { syntaxErrorsExtension } from "./syntaxErrors";
-import { spellingExtension } from "./spelling";
 import { DocumentationWindow, LspPopups, UsagesStatus } from "./Popups";
 import { MemberChooserDialog } from "./MemberChooserDialog";
 import { DOCUMENTATION_WINDOW } from "./docs";
@@ -96,7 +95,6 @@ export function lspExtensions(ctx: EditorDocContext): Extension[] {
     importsOnPasteExtension(),
     unresolvedReferences(),
     syntaxErrorsExtension(),
-    spellingExtension(),
   ];
 }
 

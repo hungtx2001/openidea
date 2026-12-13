@@ -1,7 +1,7 @@
 /**
  * Run icons in Markdown files, like IDEA's Markdown command runner: ▶ on a shell
  * code block's opening fence runs the block in a new terminal tab, and ▶ on a
- * line of any code block runs it when a Run Anything provider recognizes the
+ * line of any code block runs it when a command provider recognizes the
  * command (`mvn test`, `./gradlew build`, a run configuration's name).
  */
 import type { Extension } from "@codemirror/state";
@@ -11,7 +11,7 @@ import { tx } from "@/platform/i18n";
 import { markdownCommandSettings } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
 import type { MenuItem } from "@/ui";
-import { runAnythingProviderList } from "@/workbench/contributions";
+import { commandProviderList } from "@/workbench/contributions";
 import { entryGutter, type ScriptEntry } from "./npmGutter";
 
 const SHELL = new Set(["sh", "bash", "zsh", "shell", "shellscript", "shell-script", "console"]);
@@ -72,13 +72,13 @@ export function markdownCommands(text: string, accepts: (line: string) => boolea
   return out;
 }
 
-/** Whether a Run Anything provider runs `line` as a command it recognizes. */
+/** Whether a command provider runs `line` as a command it recognizes. */
 function accepted(line: string): boolean {
-  return runAnythingProviderList().some((p) => !!p.accepts?.(line));
+  return commandProviderList().some((p) => !!p.accepts?.(line));
 }
 
 async function runLine(line: string) {
-  for (const p of runAnythingProviderList()) if (p.accepts?.(line) && p.execute && (await p.execute(line))) return;
+  for (const p of commandProviderList()) if (p.accepts?.(line) && p.execute && (await p.execute(line))) return;
 }
 
 const parentDir = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0)) || "/";

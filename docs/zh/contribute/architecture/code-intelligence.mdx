@@ -9,7 +9,7 @@ OpenIDEA 的语言功能有三个来源，分层组织：任何时候都有可�
 | --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | **语言服务器（LSP）** | `ide-lsp`、`ide-jsonrpc`、`ide-tools`（安装器） | 语义功能：补全、跳转到定义、查找用法、悬停、诊断与快速修复、重命名、格式化、inlay hint、语义 token 等。 |
 | **IDE 自己的索引**    | `ide-index`                                     | 整个项目的文件和符号：Go to File / Class / Symbol 与 Search Everywhere，服务器就绪前也能用。            |
-| **tree-sitter 语法**  | `ide-language`、`ide-syntax`、`ide-spell`       | 大纲、折叠、对没有编辑器模式的语言做高亮、结构化兜底和拼写检查。                                        |
+| **tree-sitter 语法**  | `ide-language`、`ide-syntax`                    | 大纲、折叠、对没有编辑器模式的语言做高亮和结构化兜底。                                                  |
 
 编辑器本身还有 CodeMirror 语言模式（语言定义中的 `ui-mode`），在后端返回之前就能立即高亮。
 
@@ -62,7 +62,7 @@ install-hint = "rustup component add rust-analyzer"
 
 结构服务是**兜底**：只有在语言服务器不可用、未就绪或出错时，或者重构在无法解析的代码上返回空结果时，功能才会用它。它的回答纯粹基于语法，只声明确定的事情——不确定的情况会被标记出来（`certain: false`、`exact: false`、候选列表），而不是去猜。
 
-`ide-analysis`（Locate Duplicates、结构化搜索与替换）和 `ide-spell`（标识符、注释和字符串）也基于这些语法树工作。
+`ide-analysis`（Locate Duplicates、结构化搜索与替换）也基于这些语法树工作。
 
 ## 结果如何合并
 

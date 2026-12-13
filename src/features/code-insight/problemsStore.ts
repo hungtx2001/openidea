@@ -263,7 +263,7 @@ export function clearProblems() {
 
 export function installProblemsEvents(): () => void {
   const off = onIdeEvent("diagnostics", (e) => applyDiagnosticsEvent(e.path, e.source, e.items));
-  // Typo, file references, SQL: inspections the editor runs itself.
+  // File references, SQL: inspections the editor runs itself.
   const offLocal = onLocalDiagnostics(applyDiagnosticsEvent);
   const offProfile = subscribeInspectionProfile(() =>
     useProblems.setState((s) => {

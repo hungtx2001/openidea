@@ -194,6 +194,8 @@ fn try_merge(merged: &mut Json, layer: Json) -> Result<(), String> {
     // Migrate the legacy boolean every layer carries it, before it can clobber
     // the three-state key coming from a lower-priority layer.
     let layer = normalize_navigation_bar(layer);
+    // A highlighting level that no longer exists must not reject the layer.
+    let layer = normalize_inspection_levels(layer);
     let mut candidate = merged.clone();
     deep_merge(&mut candidate, layer);
     serde_json::from_value::<Settings>(candidate.clone()).map_err(|e| e.to_string())?;
@@ -226,6 +228,39 @@ fn json_to_toml(value: &Json) -> IdeResult<toml_edit::Value> {
             t.into()
         }
     })
+}
+
+/// `typo` was the removed spell-checking inspection's level. Drop it from the
+/// stored overrides, keeping the rest of the override and of the layer.
+fn normalize_inspection_levels(mut layer: Json) -> Json {
+    let Some(inspections) = layer.get_mut("inspections").and_then(Json::as_object_mut) else {
+        return layer;
+    };
+    for key in ["default", "project"] {
+        if let Some(overrides) = inspections.get_mut(key).and_then(Json::as_object_mut) {
+            strip_typo_severity(overrides);
+        }
+    }
+    for key in ["ideProfiles", "projectProfiles"] {
+        let Some(profiles) = inspections.get_mut(key).and_then(Json::as_object_mut) else {
+            continue;
+        };
+        for profile in profiles.values_mut() {
+            if let Some(overrides) = profile.get_mut("overrides").and_then(Json::as_object_mut) {
+                strip_typo_severity(overrides);
+            }
+        }
+    }
+    layer
+}
+
+fn strip_typo_severity(overrides: &mut serde_json::Map<String, Json>) {
+    for entry in overrides.values_mut() {
+        let Some(override_) = entry.as_object_mut() else { continue };
+        if override_.get("severity").is_some_and(|level| level.as_str() == Some("typo")) {
+            override_.remove("severity");
+        }
+    }
 }
 
 /// Sets (or removes, for `None`) a dotted key in a TOML document. A new
@@ -1309,6 +1344,22 @@ mod tests {
     }
 
     #[test]
+    fn a_removed_typo_level_keeps_the_rest_of_the_layer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg = tmp.path().join("cfg");
+        std::fs::create_dir_all(&cfg).unwrap();
+        std::fs::write(
+            cfg.join("settings.toml"),
+            "[editor]\nfontSize = 15\n\n[inspections.default.\"lsp:ruff\"]\nseverity = \"typo\"\nenabled = false\n",
+        )
+        .unwrap();
+        let s = SettingsStore::load(&cfg, None).effective();
+        assert_eq!(s.editor.font_size, 15.0);
+        assert_eq!(s.inspections.default["lsp:ruff"].enabled, Some(false));
+        assert_eq!(s.inspections.default["lsp:ruff"].severity, None);
+    }
+
+    #[test]
     fn inspection_profiles_live_in_their_layers() {
         let tmp = tempfile::tempdir().unwrap();
         let cfg = tmp.path().join("cfg");
@@ -1316,11 +1367,13 @@ mod tests {
         std::fs::create_dir_all(&cfg).unwrap();
         let store = SettingsStore::load(&cfg, Some(&proj));
         store.set(SettingsScope::Global, "inspections.default", json!({"lsp:ruff:F401": {"enabled": false}})).unwrap();
-        store.set(SettingsScope::Project, "inspections.project", json!({"lsp:ruff": {"severity": "typo"}})).unwrap();
+        store
+            .set(SettingsScope::Project, "inspections.project", json!({"lsp:ruff": {"severity": "weakWarning"}}))
+            .unwrap();
         let s = store.set(SettingsScope::Project, "inspections.profile", json!("project")).unwrap();
         assert_eq!(s.inspections.profile, "project");
         assert_eq!(s.inspections.default["lsp:ruff:F401"].enabled, Some(false));
-        assert_eq!(s.inspections.project["lsp:ruff"].severity, Some(ide_core::settings::InspectionLevel::Typo));
+        assert_eq!(s.inspections.project["lsp:ruff"].severity, Some(ide_core::settings::InspectionLevel::WeakWarning));
         assert!(store.set(SettingsScope::Project, "inspections.project", json!({"x": {"severity": "loud"}})).is_err());
         let global = std::fs::read_to_string(cfg.join("settings.toml")).unwrap();
         assert!(!global.contains("profile"), "{global}");

@@ -28,9 +28,8 @@ ide-workspace = { path = "crates/ide-workspace" }
 ide-sdk = { path = "crates/ide-sdk" }
 ide-build = { path = "crates/ide-build" }
 ide-http = { path = "crates/ide-http" }
-ide-spell = { path = "crates/ide-spell" }
+
 ide-clipboard = { path = "crates/ide-clipboard" }
-ide-drag-out = { path = "crates/ide-drag-out" }
 ide-fonts = { path = "crates/ide-fonts" }
 ide-host = { path = "crates/ide-host" }
 ide-command = { path = "crates/ide-command" }

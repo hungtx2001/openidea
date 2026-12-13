@@ -35,7 +35,7 @@ pnpm perf -- --only typing --profile --unminified   # CPU profile 和耗时最�
 
 UI 构建和每次尝试都有独立于渲染器动画帧的五分钟墙钟期限。浏览器启动限时 30 秒，上下文及 HTTP 清理限时五秒，必要时有界强制终止浏览器。独立管理的 Playwright 浏览器服务增加一次本地 WebSocket 命令跳转，页面内计时基准不变。
 
-场景（`perf/scenarios.ts`）：`typing`、`typingLarge`、`typingAngular`、`completion`、`consoleOutput`、`terminalTui`、`keyRepeat`、`scroll`、`gitLog`、`gitLogScrollbar`、`resizePanels`、`startup`、`tabs`、`agentTabs`、`popups`、`toolWindows`、`projectTree`、`leaks`。除 `--unminified` 外，每次运行都会检查包体积（`bundle.initialJsKb`、`bundle.initialCssKb`）。
+场景（`perf/scenarios.ts`）：`typing`、`typingLarge`、`typingAngular`、`completion`、`consoleOutput`、`terminalTui`、`keyRepeat`、`scroll`、`gitLog`、`gitLogScrollbar`、`resizePanels`、`startup`、`tabs`、`popups`、`toolWindows`、`projectTree`、`leaks`。除 `--unminified` 外，每次运行都会检查包体积（`bundle.initialJsKb`、`bundle.initialCssKb`）。
 
 延迟是从输入到显示结果的第一帧开始的时间，因此约 16.7 ms 就表示“下一帧”。
 

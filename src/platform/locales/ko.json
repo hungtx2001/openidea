@@ -363,7 +363,6 @@
   "menu.view.quickSwitchScheme": "구성표 빠른 전환…",
   "menu.editor.resetFontSize": "글꼴 크기 초기화",
   "menu.editor.resetFontSizeAll": "모든 편집기의 글꼴 크기 초기화",
-  "menu.runAnything.show": "무엇이든 실행…",
   "menu.localHistory.putLabel": "레이블 지정…",
   "menu.toolWindowLayouts": "도구 창 레이아웃",
   "menu.layout.save": "현재 레이아웃을 다른 이름으로 저장…",

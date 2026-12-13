@@ -18,8 +18,8 @@ cargo nextest run -p ide-text              # one crate
 cargo nextest run -p ide-host --test integration vcs_flow::   # one integration test module
 ```
 
-- Unit tests sit next to the code (`#[cfg(test)]` modules or a `tests.rs`); integration tests in `crates/<crate>/tests/`. `ide-host` has the most: opening projects, trust, VCS flows, run configurations and the remote protocol.
-- Tests that need real external tools (language servers, Docker, build tools) are `#[ignore]`d with a reason and run explicitly with `-- --ignored`.
+- Unit tests sit next to the code (`#[cfg(test)]` modules or a `tests.rs`); integration tests in `crates/<crate>/tests/`. `ide-host` has the most: opening projects, trust, VCS flows, run configurations and the RPC protocol.
+- Tests that need real external tools (language servers, build tools) are `#[ignore]`d with a reason and run explicitly with `-- --ignored`.
 - Use `NullSink` when a crate wants an `EventSink` and the test doesn't care about events.
 - CI runs the suite on macOS, Ubuntu 22.04 and Windows with `--no-fail-fast`. Test fixtures write LF files, so CI sets `git config --global core.autocrlf false`; do the same on Windows if fixture comparisons fail.
 - The CI test run also regenerates `src/bindings.ts` (the `export_bindings` test) and fails if it differs from the committed file.

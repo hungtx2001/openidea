@@ -441,7 +441,6 @@
   "menu.view.quickSwitchScheme": "Quick Switch Scheme…",
   "menu.editor.resetFontSize": "Reset Font Size",
   "menu.editor.resetFontSizeAll": "Reset Font Size in All Editors",
-  "menu.runAnything.show": "Run Anything…",
   "menu.localHistory.putLabel": "Put Label…",
   "menu.toolWindowLayouts": "Tool Window Layouts",
   "menu.layout.saveCurrent": "Save Changes in Current Layout",

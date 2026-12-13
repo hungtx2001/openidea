@@ -55,26 +55,7 @@ Ruff 只为位于 Ruff 配置之下的文件启动：`ruff.toml`、`.ruff.toml`�
 
 ### 解释器路径
 
-**设置 › 语言和框架 › Python › 所有解释器 › 显示所选解释器的路径** 列出该解释器的 `sys.path`，并可以把项目之外的文件夹（例如共享库的检出目录）添加进去。添加的文件夹按解释器保存在 IDE 设置中，因此对使用该解释器的每个项目生效。basedpyright 和 Pyright 通过 `extraPaths` 获得这些文件夹，运行和测试通过 `PYTHONPATH` 获得，它们也会显示在 **External Libraries** 下。运行时它们会先于解释器自带的条目被搜索。已不存在的文件夹会标记为缺失并被跳过；`PYTHONPATH` 无法容纳的文件夹（不是绝对路径，或名称中含有分隔符）同样会被跳过。位于项目内的文件夹不会列在 External Libraries 下，其中的文件仍可编辑。解释器自带的条目不能删除，Docker 或 Compose 运行目标没有可编辑的路径。
-
-### 以 Docker 或 Compose 运行目标作为解释器
-
-如果项目的依赖只安装在镜像里，可以把 Docker 或 Docker Compose [运行目标](/zh/guide/remote/containers#docker-和-docker-compose-运行目标)选为解释器：解释器列表和状态栏项会把这些目标列在本地解释器旁边。
-
-- **编辑器。** IDE 在新容器中运行一次目标的 Python（跳过镜像的入口点和服务的依赖），然后用 `docker cp` 把其 `sys.path` 中标准库和项目以外的目录（例如 `site-packages`）复制到缓存。basedpyright 和 Pyright 以 `extraPaths` 的形式获得这些副本，解释器则是 IDE 创建的空虚拟环境，因此不会混入本地软件包。本机完全没有 Python 时，只传 `extraPaths`，并使用它们自带的标准库存根。副本显示在 **外部库** 下。安装在该虚拟环境中的存根包（例如 `django-types`）排在副本之前，因此无需修改镜像或项目即可生效。解释器为同一 Python 版本运行目标的项目共用该虚拟环境。在没有存根的 Django 项目中，Python 文件上的横幅会提供将 `django-types` 安装到其中的选项。
-- **重新构建。** 副本与镜像对应：项目打开或选择解释器时，重新构建过的镜像会得到新的副本。软件包列表上的刷新按钮会重新复制。
-- **运行。** 没有自己运行目标的 Python 运行配置会在该目标上运行。
-- **软件包。** 列表来自副本，并且只读：请修改镜像或其依赖要求，重新构建，再重新复制。不会向容器中安装任何内容。
-
-如果 `pyrightconfig.json` 或 `[tool.basedpyright]` / `[tool.pyright]` 设置了自己的 `extraPaths`，它们会取代复制的路径。解释器的 Python 版本取自空虚拟环境；本机有相同版本的 Python 时会用它来创建。
-
-### 以 WSL 中的 Python 作为解释器
-
-在装有 WSL 的 Windows 上，**添加 Python 解释器**中有 **WSL** 一项：选择**发行版**和 **Python 解释器**（列出其 `PATH` 上、`/usr/bin` 和 `/usr/local/bin` 中、pyenv 的，以及项目 `.venv` / `venv` 中的 Python；也可以输入其他路径）。点击**确定**后会添加一个使用该 Python 的 WSL [运行目标](/zh/guide/remote/ssh#在-wsl-中运行-windows-项目)，并将其设为项目解释器。
-
-- **编辑器。** IDE 在发行版中运行一次该 Python 来读取其 `sys.path`。basedpyright 和 Pyright 通过 `\\wsl.localhost\<发行版>` 直接读取这些文件夹（不复制），解释器与 Docker 目标一样是一个本地的空虚拟环境。这些文件夹显示在**外部库**下。
-- **运行。** 没有设置自己运行目标的 Python 运行配置会在该发行版中运行。
-- **软件包。** 列表只读：请在 WSL 中安装软件包，然后重新加载列表。
+**设置 › 语言和框架 › Python › 所有解释器 › 显示所选解释器的路径** 列出该解释器的 `sys.path`，并可以把项目之外的文件夹（例如共享库的检出目录）添加进去。添加的文件夹按解释器保存在 IDE 设置中，因此对使用该解释器的每个项目生效。basedpyright 和 Pyright 通过 `extraPaths` 获得这些文件夹，运行和测试通过 `PYTHONPATH` 获得，它们也会显示在 **External Libraries** 下。运行时它们会先于解释器自带的条目被搜索。已不存在的文件夹会标记为缺失并被跳过；`PYTHONPATH` 无法容纳的文件夹（不是绝对路径，或名称中含有分隔符）同样会被跳过。位于项目内的文件夹不会列在 External Libraries 下，其中的文件仍可编辑。解释器自带的条目不能删除。
 
 ### 创建环境
 
@@ -83,21 +64,11 @@ Ruff 只为位于 Ruff 配置之下的文件启动：`ruff.toml`、`.ruff.toml`�
 - **Virtualenv 环境**：用你选的基础解释器执行 `python -m venv`。
 - **uv 环境**：执行 `uv venv <location> --python <base>`（`PATH` 上需要有 uv）。
 - **Poetry 环境**：在项目中执行 `poetry env use <base>`。
-- **Pipenv 环境**：在项目中执行 `pipenv --python <base>`（`PATH` 上需要有 pipenv）。项目没有 `Pipfile` 时，Pipenv 会写入一个，有 `requirements.txt` 时从中导入。勾选 **安装 Pipfile 中的软件包** 时，随后执行 `pipenv install --dev`。项目已有的环境会被复用；如果它的 Python 版本与基础解释器不同，不做任何改动并在对话框中提示（可用 `pipenv --rm` 删除后重建）。
+- **Pipenv 环境**：在项目中执行 `pipenv --python <base>`（`PATH` 上需要有 pipenv）。项目没有 `Pipfile` 时，Pipenv 会写入一个，有 `requirements.txt` 时从中导入。项目已有的环境会被复用；如果它的 Python 版本与基础解释器不同，不做任何改动并在对话框中提示（可用 `pipenv --rm` 删除后重建）。
 - 项目包含 `hatch.toml` 或在 `pyproject.toml` 中定义了 `[tool.hatch]` 表时，可以选择 **Hatch 环境**。选定环境后，IDE 会在项目中执行 `hatch env create <环境>`。Hatch 需要在 `PATH` 上，基础解释器通过 `HATCH_PYTHON` 传入。Hatch 会复用已有环境。如果环境与基础解释器的 Python 版本不同，对话框会提示。要重新创建环境，请先用 `hatch env remove <环境>` 删除它。解释器列表将 `default` 环境显示为 `Hatch: <项目>`，其他环境显示为 `Hatch: <项目>:<环境>`，包括 `hatch env find` 返回的自定义路径中的环境。
 - **Conda 环境**：执行 `conda create -n <名称>`，环境建在 conda 的 envs 目录中，Python 版本为所选版本。
 
 也可以直接选择已有的解释器或环境目录。新解释器会成为项目解释器。
-
-### 软件包
-
-同一页面会列出所选解释器已安装的软件包，可以搜索、按名称 **安装**、**升级** 和 **卸载**。IDE 使用解释器自带的 pip；没有 pip 的环境（uv 创建的环境默认如此）改用 `uv pip`。**最新版本** 列会标出有新版本的软件包：列表加载后，IDE 用同一工具查询（`pip list --outdated` 或 `uv pip list --outdated`），因此结果来自该工具配置的索引（pip 用 pip 的配置，uv 用 uv 的配置），并且是该解释器可以安装的最新版本。如果有软件包无法访问索引，或者检查超过两分钟，页面会提示检查失败，而不是显示一份可能漏掉升级的列表。
-
-**Python 软件包** 工具窗口（**视图 | 工具窗口**，或通过查找操作打开）可以在代码旁边管理同一批软件包。它会列出已安装的软件包并标出可升级的。在搜索框中输入文本可筛选列表；名称包含该文本且尚未安装的 PyPI 项目会显示在 **PyPI** 分组下，名称完全相同的排在最前，其次是以该文本开头的名称。选中软件包可查看摘要和版本，然后 **安装**（适合该解释器的最新版本，或您选择的版本）、**升级** 或 **卸载**。该窗口管理的是运行当前文件时使用的解释器（在工作区中为其所属成员的虚拟环境），并显示其路径。PyPI 没有搜索接口，因此搜索在 PyPI 项目名称列表的本地副本上进行：第一次搜索时会把它下载到 IDE 的缓存中（约 10 MB），一天之后的搜索会刷新它；在本地副本中搜索不会发送任何内容。在列表下载完成之前，或者无法下载时，仍然可以按精确名称找到项目。只搜索 pypi.org，不会查询为 pip 配置的私有索引，但安装时仍使用 pip 的配置。按精确名称查询时，输入的文本会发送到 pypi.org；已安装软件包的名称只有在点击 **显示 PyPI 详情** 时才会发送。如果 pip 或 uv 配置了从其他索引安装，按精确名称查询和搜索结果都要等到点击 **在 PyPI 中搜索 …** 之后才会出现，因为私有软件包可能在 PyPI 上有同名的公开项目。
-
-取得 PyPI 上的软件包信息后，详情面板还会列出项目链接（PyPI 页面、主页、文档、源码等）和 PyPI 上的项目说明：Markdown 格式会渲染显示，其他格式按纯文本显示。链接在浏览器中打开。说明中的图片（徽章、截图等）来自 GitHub 等其他网站，只有点击 **加载图片** 后才会加载，这些网站也只有这时才会收到请求。
-
-工具栏中的 **+** 按钮可以从其他来源安装软件包：**从版本控制安装…** 接受仓库 URL（`git+https://…`；普通的 `https://`、`ssh://` 或 `git@host:path` URL 会按 Git 安装），**从磁盘安装…** 接受项目目录或 wheel、源码归档文件；相对路径相对于项目，只写一个名称时也按文件夹处理，不会当作 PyPI 软件包。勾选 **以可编辑模式安装 (-e)** 后，项目目录以可编辑模式安装，修改源码后无需重新安装即可生效。只有本地目录可以以可编辑模式安装：要修改仓库中的代码，请先克隆仓库，再从磁盘安装克隆的目录。
 
 页面上的其他选项：
 
@@ -147,7 +118,7 @@ Ruff 只为位于 Ruff 配置之下的文件启动：`ruff.toml`、`.ruff.toml`�
 
 ## 框架支持
 
-Django 有 `manage.py runserver` 和 `manage.py test` 运行配置、**Django 测试** 配置类型（目标、settings 模块、选项）、在左侧栏运行单个 `TestCase` 测试，以及调试器的 Django 模式。除下文的 Flask 和 FastAPI 外，其他框架按普通脚本或命令行入口运行。
+Django 有 `manage.py runserver` 和 `manage.py test` 运行配置、**Django 测试** 配置类型（目标、settings 模块、选项），以及在左侧栏运行单个 `TestCase` 测试。除下文的 Flask 和 FastAPI 外，其他框架按普通脚本或命令行入口运行。
 
 ### Flask 和 FastAPI
 
@@ -173,7 +144,7 @@ Django 项目（上层目录有 `manage.py`）中 `templates` 目录里的 HTML 
 
 ### Celery
 
-**Celery** 配置类型（**运行 › 编辑配置…**）用来运行 worker：`python -m celery -A <应用> worker`，勾选 **运行 Beat 调度器** 时同时运行 Celery Beat（`-B`）。切到 **发送任务到队列** 模式时，它用 `celery call` 向 broker 发送一个任务：填写任务所在的模块和任务名，位置参数写成 JSON 列表，关键字参数写成 JSON 对象。**参数** 加在命令末尾（`--loglevel INFO`、`-P solo`）。两种模式都用项目解释器运行，也都可以调试；开启 **调试时自动附加到子进程** 后，任务里的断点会在 worker 的子进程中命中。
+**Celery** 配置类型（**运行 › 编辑配置…**）用来运行 worker：`python -m celery -A <应用> worker`，勾选 **运行 Beat 调度器** 时同时运行 Celery Beat（`-B`）。切到 **发送任务到队列** 模式时，它用 `celery call` 向 broker 发送一个任务：填写任务所在的模块和任务名，位置参数写成 JSON 列表，关键字参数写成 JSON 对象。**参数** 加在命令末尾（`--loglevel INFO`、`-P solo`）。两种模式都用项目解释器运行。
 
 - **Celery 应用** 留空时，发送任务会把任务所在的模块当作应用（`-A proj.tasks`）。如果任务用 `@shared_task` 声明，而所在模块没有导入应用，就需要填写 **Celery 应用**（`proj`）。
 - Windows 上默认的 prefork 进程池不能用，请在 **参数** 里加上 `-P solo`。Celery 在 Windows 上也不接受 `-B`，所以不要勾选 **运行 Beat 调度器**，改为单独运行 Beat（`celery -A proj beat`）。

@@ -1393,7 +1393,6 @@ mod tests {
                 "editor.resetFontSize",
                 "diff.compareWithClipboard",
                 "view.quickSwitchScheme",
-                "runAnything.show",
                 "layout.saveCurrent",
                 "layout.restoreCurrent",
                 "layout.save",

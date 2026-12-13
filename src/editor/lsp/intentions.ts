@@ -44,9 +44,8 @@ import { featureBackoff } from "./availability";
 import { foreground } from "./foreground";
 import { iconNode } from "@/ui/iconNode";
 import { editorPrefs } from "@/platform/editorSettings";
-import { spellingIntentions } from "./spelling";
 import { inspectionsAt, type EditorDiagnostic } from "./diagnostics";
-import { SPELLING_INSPECTION, type InspectionRef } from "@/platform/inspections";
+import type { InspectionRef } from "@/platform/inspections";
 import { editInspectionSettings, intentionControls } from "@/platform/inspectionControls";
 import { runInteractiveCodeAction } from "./interactiveCommand";
 import { tx, txPart } from "@/platform/i18n";
@@ -505,14 +504,12 @@ export async function intentionPreview(
  * IDEA's → menu on inspection-derived intentions: with one inspection reporting
  * at the caret its quick fixes get its controls (Edit inspection profile
  * setting, Disable inspection); otherwise each inspection there gets a row of
- * its own. Typo fixes carry theirs already.
+ * its own.
  */
 export function withInspectionControls(view: EditorView, items: ListPopupItem[]): ListPopupItem[] {
   const doc = docOf(view);
   if (!doc) return items;
-  const inspections = inspectionsAt(doc.path, view.state.doc, view.state.selection.main.head).filter(
-    (i) => i.id !== SPELLING_INSPECTION,
-  );
+  const inspections = inspectionsAt(doc.path, view.state.doc, view.state.selection.main.head);
   if (!inspections.length) return items;
   const fixes = items.filter((i) => isFixItem(i) && !i.submenu);
   const controls = (inspection: InspectionRef) => [
@@ -555,7 +552,7 @@ export const INTENTIONS_POPUP_DELAY_MS = 100;
 export async function showIntentions(view: EditorView) {
   const state = view.state;
   // Local inspections need no language server.
-  const local: ListPopupItem[] = [...spellingIntentions(view), ...contributedIntentions(view)];
+  const local: ListPopupItem[] = contributedIntentions(view);
   const anchor: PopupPoint = caretAnchor(view, state.selection.main.head);
   const resolved = new Map<CodeAction, Promise<CodeAction>>();
   const previews = new Map<string, CodeAction>();
@@ -773,7 +770,6 @@ const bulbPlugin = ViewPlugin.fromClass(
       // As in IDEA, only the focused editor shows the bulb.
       if (!doc || doc.readOnly || !this.view.dom.isConnected || !this.view.hasFocus) return;
       const state = this.view.state;
-      const typoFix = spellingIntentions(this.view).length > 0;
       const selection = state.selection.main;
       const ownFix = contributedQuickFixes(this.view, selection.from, selection.to).length > 0;
       this.asked?.abort();
@@ -788,7 +784,7 @@ const bulbPlugin = ViewPlugin.fromClass(
           if (isUnavailable(e)) codeActionBackoff.mark(doc.doc);
         }
       }
-      const local = typoFix || ownFix || contributedIntentions(this.view).length > 0 || (await found).length > 0;
+      const local = ownFix || contributedIntentions(this.view).length > 0 || (await found).length > 0;
       if (this.view.state.doc !== state.doc || !this.view.state.selection.eq(state.selection) || !this.view.hasFocus)
         return;
       const line = state.doc.lineAt(state.selection.main.head).number;
@@ -798,7 +794,7 @@ const bulbPlugin = ViewPlugin.fromClass(
           any
             ? {
                 line,
-                quickFix: (typoFix || ownFix || actions.some(isQuickFix)) && quickFixIcon(this.view) === "bulb-fix",
+                quickFix: (ownFix || actions.some(isQuickFix)) && quickFixIcon(this.view) === "bulb-fix",
               }
             : null,
         ),

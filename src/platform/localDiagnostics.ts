@@ -1,5 +1,5 @@
 /**
- * Diagnostics computed in the UI (Typo, file references, SQL inspections), as
+ * Diagnostics computed in the UI (file references, SQL inspections), as
  * full per-(file, producer) replacements like the backend's `diagnostics`
  * event, so the Problems view sees them as well as the editor.
  */

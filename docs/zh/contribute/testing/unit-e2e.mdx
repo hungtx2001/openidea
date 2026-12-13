@@ -18,8 +18,8 @@ cargo nextest run -p ide-text              # 单个 crate
 cargo nextest run -p ide-host --test integration vcs_flow::   # 单个集成测试模块
 ```
 
-- 单元测试放在代码旁边（`#[cfg(test)]` 模块或 `tests.rs`）；集成测试放在 `crates/<crate>/tests/`。`ide-host` 的集成测试最多：打开项目、信任、VCS 流程、运行配置、插件、远程协议。
-- 需要真实外部工具（语言服务器、Docker、构建工具）的测试用 `#[ignore]` 标注并写明原因，通过 `-- --ignored` 显式运行。
+- 单元测试放在代码旁边（`#[cfg(test)]` 模块或 `tests.rs`）；集成测试放在 `crates/<crate>/tests/`。`ide-host` 的集成测试最多：打开项目、信任、VCS 流程、运行配置和 RPC 协议。
+- 需要真实外部工具（语言服务器、构建工具）的测试用 `#[ignore]` 标注并写明原因，通过 `-- --ignored` 显式运行。
 - crate 需要 `EventSink` 而测试不关心事件时，用 `NullSink`。
 - CI 在 macOS、Ubuntu 22.04 和 Windows 上用 `--no-fail-fast` 运行整套测试。测试夹具写出的是 LF 文件，所以 CI 会设置 `git config --global core.autocrlf false`；在 Windows 上如果夹具比较失败，请同样设置。
 - CI 跑测试时还会重新生成 `src/bindings.ts`（`export_bindings` 测试），与提交的文件不同就失败。

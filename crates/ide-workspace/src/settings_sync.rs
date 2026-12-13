@@ -49,7 +49,7 @@ pub fn file_name(category: &str) -> String {
 fn settings_category(top: &str) -> &'static str {
     match top {
         "appearance" | "fileColors" => "appearance",
-        "editor" | "inspections" | "spelling" | "actionsOnSave" => "editor",
+        "editor" | "inspections" | "actionsOnSave" => "editor",
         "keymap" | "keymapOverrides" | "customKeymaps" => "keymaps",
         _ => "other",
     }

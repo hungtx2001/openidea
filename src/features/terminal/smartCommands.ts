@@ -1,6 +1,6 @@
 /**
  * Run Highlighted Command (IDEA's smart command execution): shell integration marks the
- * prompt's end (OSC 133 B), so the command being typed is known. One a Run Anything provider
+ * prompt's end (OSC 133 B), so the command being typed is known. One a command provider
  * recognises (`pytest`, `npm run dev`, `gradle test`, a run configuration's name) is
  * highlighted, and ⌘↩ / Ctrl+Enter runs it with the IDE; plain Enter still runs it in the shell.
  *
@@ -10,7 +10,7 @@
  */
 import type { IBufferCell, IBufferLine, IDecoration, IDisposable, IMarker, Terminal } from "@xterm/xterm";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { runAnythingProviderList, type TerminalCommandContext } from "@/workbench/contributions";
+import { commandProviderList, type TerminalCommandContext } from "@/workbench/contributions";
 
 export const SMART_COMMAND_CLASS = "openidea-terminal-smart-command";
 
@@ -120,16 +120,16 @@ export function typedCommand(term: Terminal, prompt: PromptEnd): TypedCommand | 
   return { text: command, rows };
 }
 
-/** Whether a Run Anything provider runs `line`, typed in a terminal, as a command it recognises. */
+/** Whether a command provider runs `line`, typed in a terminal, as a command it recognises. */
 export function recognised(line: string, terminal: TerminalCommandContext): boolean {
   if (SHELL_SYNTAX.test(line)) return false;
-  return runAnythingProviderList().some((p) => !!p.execute && !!p.accepts?.(line, terminal));
+  return commandProviderList().some((p) => !!p.execute && !!p.accepts?.(line, terminal));
 }
 
 /** Runs `line` with the first provider that takes it; false when none did. */
 export async function runRecognised(line: string, terminal: TerminalCommandContext): Promise<boolean> {
   if (SHELL_SYNTAX.test(line)) return false;
-  for (const p of runAnythingProviderList())
+  for (const p of commandProviderList())
     if (p.accepts?.(line, terminal) && p.execute && (await p.execute(line, terminal))) return true;
   return false;
 }

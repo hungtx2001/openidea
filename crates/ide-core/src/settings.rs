@@ -56,8 +56,7 @@ pub struct Settings {
     pub tool_downloads: ToolDownloadSettings,
     /// Editor › Inspections profiles.
     pub inspections: InspectionSettings,
-    /// Editor › Natural Languages › Spelling.
-    pub spelling: SpellingSettings,
+
     pub cmake: CMakeSettings,
     /// Build, Execution, Deployment › Toolchains; the first is the default.
     pub toolchains: Vec<Toolchain>,
@@ -149,7 +148,7 @@ pub struct SettingsSyncSettings {
     /// Sync on startup and after the settings change, besides Sync Now.
     pub auto: bool,
     pub appearance: bool,
-    /// Editor settings, color schemes, code style, inspections and spelling.
+    /// Editor settings, color schemes, code style and inspections.
     pub editor: bool,
     pub keymaps: bool,
     /// Every other setting that is not machine-specific.
@@ -406,7 +405,7 @@ impl Default for Settings {
             language_servers: BTreeMap::new(),
             tool_downloads: ToolDownloadSettings::default(),
             inspections: InspectionSettings::default(),
-            spelling: SpellingSettings::default(),
+
             cmake: CMakeSettings::default(),
             toolchains: Vec::new(),
             scopes: Vec::new(),
