@@ -1574,7 +1574,7 @@ pub fn lsp_document_servers(host: &Host, window: &str, doc: DocId) -> IdeResult<
 }
 
 /// Answers a server's `window/showMessageRequest` question (`null`: dismissed). It runs where the
-/// language server runs: the question waits in that process, a remote project's server included.
+/// language server runs: the question waits in that process.
 #[command(trust = trusted)]
 pub fn lsp_message_request_answer(id: u32, choice: Option<String>) -> IdeResult<()> {
     ide_lsp::answer_message_request(id, choice);

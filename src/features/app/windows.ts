@@ -145,8 +145,7 @@ export async function openPaths(
 /**
  * `window_open_project`. When that may create a window, the trust question is asked here
  * first (IntelliJ IDEA asks before the project frame opens): the new window would otherwise
- * show its Welcome screen under the question. A WSL folder opens as a remote project, whose
- * window asks about the distribution's folder itself.
+ * show its Welcome screen under the question.
  */
 async function openProjectWindow(path: string, newWindow: boolean, files: readonly string[] = [], inTab = false) {
   if (newWindow) await confirmProjectTrust(path, "local");

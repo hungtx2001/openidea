@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { useEditorRegistry } from "@/editor/api";
 import { Breadcrumbs } from "@/editor/core";
 import { basename, useProject } from "@/platform/project";
-import { openingDisplayName, openingDisplayPath } from "@/platform/remote";
+import { openingDisplayName, openingDisplayPath } from "@/platform/localProject";
 import { isUntitledUri, untitledTitle } from "@/platform/virtualDocs";
 import { useT } from "@/platform/i18n";
 import { ProgressBar } from "@/ui";

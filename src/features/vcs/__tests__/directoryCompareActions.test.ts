@@ -4,15 +4,12 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   notify: vi.fn(),
   pick: vi.fn(),
-  remote: vi.fn(),
-  prompt: vi.fn(),
   openDiff: vi.fn(),
 }));
 vi.mock("../directoryCompareKind", () => ({ showDirectoryComparison: mocks.show }));
-vi.mock("../dialogs", () => ({ promptText: mocks.prompt }));
 vi.mock("../diffInput", () => ({ openDiff: mocks.openDiff, openVcsDiff: mocks.openDiff }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.pick }));
-vi.mock("@/platform/remote", () => ({ isRemoteWindow: mocks.remote }));
+
 vi.mock("@/platform/ipc", async (original) => ({
   ...(await original<typeof import("@/platform/ipc")>()),
   isTauri: () => true,
@@ -30,7 +27,6 @@ let dispose: () => void;
 beforeEach(() => {
   vi.clearAllMocks();
   dispose = registerCompareActions();
-  mocks.remote.mockReturnValue(false);
   mocks.read.mockImplementation((path: string) =>
     Promise.resolve({ status: "ok", data: path.endsWith(".txt") ? "file" : "dir" }),
   );
@@ -104,23 +100,6 @@ describe("directory compare actions", () => {
     expect(mocks.pick).toHaveBeenCalledWith(expect.objectContaining({ directory: true }));
     expect(mocks.show).toHaveBeenCalledWith("/p/left", "/p/right");
     expect(mocks.openDiff).not.toHaveBeenCalled();
-  });
-
-  it("uses remote paths and validates the selected directory via the routed filesystem", async () => {
-    mocks.remote.mockReturnValue(true);
-    mocks.prompt.mockResolvedValue({ value: "/remote/right" });
-    const unselect = provideProjectViewSelection(() => ["/remote/left"]);
-    try {
-      await getAction("diff.compareWith")!.run({ ctx: {} });
-      expect(mocks.prompt).toHaveBeenCalledWith(
-        expect.objectContaining({ label: "Directory path", initial: "/remote/left" }),
-      );
-      expect(mocks.pick).not.toHaveBeenCalled();
-      expect(mocks.read).toHaveBeenCalledWith("/remote/right");
-      expect(mocks.show).toHaveBeenCalledWith("/remote/left", "/remote/right");
-    } finally {
-      unselect();
-    }
   });
 
   it("leaves file Compare With on the existing diff flow", async () => {

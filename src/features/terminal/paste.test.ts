@@ -177,8 +177,8 @@ function imageEvent(blob: Blob, text = "") {
   return event;
 }
 
-function remoteTarget(current = () => true): TerminalPasteTarget {
-  return { id: 42 as TerminalPasteTarget["id"], supported: true, remote: true, shell: "sh", current };
+function target(shell = "sh", current = () => true): TerminalPasteTarget {
+  return { id: 42 as TerminalPasteTarget["id"], shell, current };
 }
 
 it.each(["event", "menu"])("rejects oversized %s images before reading or uploading", async (route) => {
@@ -188,7 +188,7 @@ it.each(["event", "menu"])("rejects oversized %s images before reading or upload
   const store = vi.spyOn(commands, "termStoreImage");
   const paste = vi.fn();
   const host = document.createElement("div");
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   if (route === "event") {
     const event = imageEvent(blob);
     host.dispatchEvent(event);
@@ -198,7 +198,7 @@ it.each(["event", "menu"])("rejects oversized %s images before reading or upload
       configurable: true,
       value: { readText: async () => "", read: async () => [{ types: ["image/png"], getType: async () => blob }] },
     });
-    await pasteTerminalClipboard(paste, () => remoteTarget());
+    await pasteTerminalClipboard(paste, () => target());
   }
   await vi.waitFor(() =>
     expect(notify).toHaveBeenCalledWith({
@@ -214,18 +214,18 @@ it.each(["event", "menu"])("rejects oversized %s images before reading or upload
 });
 
 it("allows images at the size limit", async () => {
-  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/remote/image.png" });
+  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/image.png" });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   host.dispatchEvent(imageEvent(image(undefined, 20 * 1024 * 1024)));
-  await vi.waitFor(() => expect(paste).toHaveBeenCalledWith("'/remote/image.png'"));
+  await vi.waitFor(() => expect(paste).toHaveBeenCalledWith("'/tmp/image.png'"));
   expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
   expect(notify).not.toHaveBeenCalled();
   remove();
 });
 
-it("claims remote image events before xterm and pastes a quoted path only after upload", async () => {
+it("claims image events before xterm and pastes a quoted path only after upload", async () => {
   let finish!: (result: { status: "ok"; data: string }) => void;
   const store = vi.spyOn(commands, "termStoreImage").mockImplementation(
     () =>
@@ -235,7 +235,7 @@ it("claims remote image events before xterm and pastes a quoted path only after 
   );
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   host.addEventListener("paste", () => paste("xterm"));
   const event = imageEvent(image());
   host.dispatchEvent(event);
@@ -249,34 +249,34 @@ it("claims remote image events before xterm and pastes a quoted path only after 
 
 it("reads an image from the explicit paste menu after text and file recovery", async () => {
   usePlatform.setState({ os: "windows" }); // the WebView menu path; macOS reads natively
-  vi.spyOn(commands, "clipboardFileList").mockResolvedValue({ status: "ok", data: ["/local/stale.png"] });
-  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/remote/image.png" });
+  vi.spyOn(commands, "clipboardFileList").mockResolvedValue({ status: "ok", data: [] });
+  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/image.png" });
   const getType = vi.fn(async () => image());
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { readText: async () => "", read: async () => [{ types: ["image/png"], getType }] },
   });
   const paste = vi.fn();
-  await pasteTerminalClipboard(paste, () => remoteTarget());
+  await pasteTerminalClipboard(paste, () => target());
   expect(getType).toHaveBeenCalledWith("image/png");
   expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
-  expect(paste).toHaveBeenCalledWith("'/remote/image.png'");
+  expect(paste).toHaveBeenCalledWith("'/tmp/image.png'");
 });
 
-it("recovers remote menu file paths when image clipboard reading is unavailable", async () => {
+it("recovers menu file paths when image clipboard reading is unavailable", async () => {
   usePlatform.setState({ os: "windows" }); // the WebView menu path; macOS reads natively
   vi.spyOn(commands, "clipboardFileList").mockResolvedValue({ status: "ok", data: ["/local/file.txt"] });
   const store = vi.spyOn(commands, "termStoreImage");
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => "" } });
   const paste = vi.fn();
-  await pasteTerminalClipboard(paste, () => remoteTarget());
-  expect(paste).toHaveBeenCalledWith("/local/file.txt");
+  await pasteTerminalClipboard(paste, () => target());
+  expect(paste).toHaveBeenCalledWith("'/local/file.txt'");
   expect(store).not.toHaveBeenCalled();
 });
 
 it("uploads a menu image even if reading clipboard text is rejected", async () => {
   usePlatform.setState({ os: "windows" }); // the WebView menu path; macOS reads natively
-  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/remote/image.png" });
+  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/image.png" });
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: {
@@ -287,24 +287,24 @@ it("uploads a menu image even if reading clipboard text is rejected", async () =
     },
   });
   const paste = vi.fn();
-  await pasteTerminalClipboard(paste, () => remoteTarget());
+  await pasteTerminalClipboard(paste, () => target());
   expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
-  expect(paste).toHaveBeenCalledWith("'/remote/image.png'");
+  expect(paste).toHaveBeenCalledWith("'/tmp/image.png'");
   expect(notify).not.toHaveBeenCalled();
 });
 
-it("uploads image events instead of recovering a local image path", async () => {
+it("recovers a copied file list on an image event instead of uploading", async () => {
   const list = vi.spyOn(commands, "clipboardFileList").mockResolvedValue({ status: "ok", data: ["/local/photo.png"] });
-  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/remote/photo.png" });
+  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/photo.png" });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   const event = imageEvent(image());
   host.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
-  await vi.waitFor(() => expect(paste).toHaveBeenCalledWith("'/remote/photo.png'"));
-  expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
-  expect(list).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(paste).toHaveBeenCalledWith("'/local/photo.png'"));
+  expect(store).not.toHaveBeenCalled();
+  expect(list).toHaveBeenCalled();
   remove();
 });
 
@@ -324,7 +324,7 @@ it("does not upload a menu image when the target changes while reading", async (
   });
   const store = vi.spyOn(commands, "termStoreImage");
   const paste = vi.fn();
-  const pending = pasteTerminalClipboard(paste, () => remoteTarget(() => valid));
+  const pending = pasteTerminalClipboard(paste, () => target("sh", () => valid));
   await vi.waitFor(() => expect(getType).toHaveBeenCalled());
   valid = false;
   finish(image());
@@ -333,11 +333,11 @@ it("does not upload a menu image when the target changes while reading", async (
   expect(paste).not.toHaveBeenCalled();
 });
 
-it.each(["read", "upload", "unsupported"])("reports image %s failure without pasting", async (failure) => {
+it.each(["read", "upload"])("reports image %s failure without pasting", async (failure) => {
   const store = vi.spyOn(commands, "termStoreImage").mockRejectedValue(new Error("upload failed"));
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => ({ ...remoteTarget(), supported: failure !== "unsupported" }));
+  const remove = installTerminalPaste(host, paste, () => target());
   host.dispatchEvent(
     imageEvent(
       image(
@@ -367,7 +367,7 @@ it.each(["read", "upload"])("ignores an image after its target is replaced durin
   );
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget(() => valid));
+  const remove = installTerminalPaste(host, paste, () => target("sh", () => valid));
   host.dispatchEvent(
     imageEvent(
       image(
@@ -385,7 +385,7 @@ it.each(["read", "upload"])("ignores an image after its target is replaced durin
   }
   valid = false;
   if (stage === "read") finishRead(new Uint8Array([1]).buffer);
-  else finishUpload({ status: "ok", data: "/remote/image.png" });
+  else finishUpload({ status: "ok", data: "/tmp/image.png" });
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
@@ -404,11 +404,11 @@ it("does not paste after the event handler is disposed during upload", async () 
   );
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   host.dispatchEvent(imageEvent(image()));
   await vi.waitFor(() => expect(store).toHaveBeenCalled());
   remove();
-  finish({ status: "ok", data: "/remote/image.png" });
+  finish({ status: "ok", data: "/tmp/image.png" });
   await Promise.resolve();
   await Promise.resolve();
   expect(paste).not.toHaveBeenCalled();
@@ -429,34 +429,24 @@ it("keeps local image-only file recovery unchanged", async () => {
   remove();
 });
 
-it("leaves local image and remote text events to existing paste handlers", () => {
+it("leaves image events that also carry text to existing paste handlers without a target", () => {
   const store = vi.spyOn(commands, "termStoreImage");
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => remoteTarget());
+  const remove = installTerminalPaste(host, paste);
   const event = imageEvent(image(), "plain");
   host.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
   expect(store).not.toHaveBeenCalled();
   remove();
-  const local = installTerminalPaste(host, paste);
-  const text = imageEvent(image(), "plain");
-  host.dispatchEvent(text);
-  expect(text.defaultPrevented).toBe(false);
-  expect(store).not.toHaveBeenCalled();
-  local();
 });
 
-function localTarget(shell = "sh", current = () => true): TerminalPasteTarget {
-  return { ...remoteTarget(current), remote: false, shell };
-}
-
-it.each(["event", "menu"])("stores raw local clipboard media through %s paste", async (route) => {
+it.each(["event", "menu"])("stores raw clipboard media through %s paste", async (route) => {
   usePlatform.setState({ os: "windows" }); // the WebView menu path; macOS reads natively
   const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/a'b c.png" });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   if (route === "event") {
     host.addEventListener("paste", () => paste("xterm"));
     const event = imageEvent(image());
@@ -467,7 +457,7 @@ it.each(["event", "menu"])("stores raw local clipboard media through %s paste", 
       configurable: true,
       value: { readText: async () => "", read: async () => [{ types: ["image/png"], getType: async () => image() }] },
     });
-    await pasteTerminalClipboard(paste, () => localTarget());
+    await pasteTerminalClipboard(paste, () => target());
   }
   await vi.waitFor(() => expect(paste).toHaveBeenCalledExactlyOnceWith("'/tmp/a'\\''b c.png'"));
   expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
@@ -483,7 +473,7 @@ it.each(["event", "menu"])(
     const store = vi.spyOn(commands, "termStoreImage");
     const host = document.createElement("div");
     const paste = vi.fn();
-    const remove = installTerminalPaste(host, paste, () => localTarget());
+    const remove = installTerminalPaste(host, paste, () => target());
     if (route === "event") host.dispatchEvent(imageEvent(image(), paths.join("\n")));
     else {
       Object.defineProperty(navigator, "clipboard", {
@@ -493,7 +483,7 @@ it.each(["event", "menu"])(
           read: async () => [{ types: ["image/png"], getType: async () => image() }],
         },
       });
-      await pasteTerminalClipboard(paste, () => localTarget());
+      await pasteTerminalClipboard(paste, () => target());
     }
     await vi.waitFor(() => expect(paste).toHaveBeenCalledExactlyOnceWith("'/a b/photo.png' '/it'\\''s here/clip.mp4'"));
     expect(store).not.toHaveBeenCalled();
@@ -505,7 +495,7 @@ it("reads file URI lists without relying on a native file-list backend", async (
   const store = vi.spyOn(commands, "termStoreImage");
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: {
@@ -542,7 +532,7 @@ it.each([
   vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: path });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget(shell));
+  const remove = installTerminalPaste(host, paste, () => target(shell));
   host.dispatchEvent(imageEvent(image()));
   await vi.waitFor(() => expect(paste).toHaveBeenCalledExactlyOnceWith(expected));
   remove();
@@ -552,7 +542,7 @@ it.each(["bash", "pwsh", "fish"])("rejects control characters in a stored path f
   vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/a\nb.png" });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget(shell));
+  const remove = installTerminalPaste(host, paste, () => target(shell));
   host.dispatchEvent(imageEvent(image()));
   await vi.waitFor(() =>
     expect(notify).toHaveBeenCalledWith({
@@ -569,7 +559,7 @@ it.each(["audio/wav", "video/mp4"])("stores raw %s clipboard data", async (type)
   const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/media" });
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget());
+  const remove = installTerminalPaste(host, paste, () => target());
   const event = imageEvent({ ...image(), type } as Blob);
   host.dispatchEvent(event);
   await vi.waitFor(() => expect(paste).toHaveBeenCalledExactlyOnceWith("'/tmp/media'"));
@@ -584,7 +574,7 @@ it("ignores local media when its terminal is replaced during file recovery", asy
   const store = vi.spyOn(commands, "termStoreImage");
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget("sh", () => current));
+  const remove = installTerminalPaste(host, paste, () => target("sh", () => current));
   host.dispatchEvent(imageEvent(image()));
   await vi.waitFor(() => expect(finish).toBeDefined());
   current = false;
@@ -600,11 +590,11 @@ it.each(["event", "menu"])("rejects cmd expansion in copied file paths through %
   const store = vi.spyOn(commands, "termStoreImage");
   const host = document.createElement("div");
   const paste = vi.fn();
-  const remove = installTerminalPaste(host, paste, () => localTarget("cmd"));
+  const remove = installTerminalPaste(host, paste, () => target("cmd"));
   if (route === "event") host.dispatchEvent(imageEvent(image()));
   else {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => "" } });
-    await pasteTerminalClipboard(paste, () => localTarget("cmd"));
+    await pasteTerminalClipboard(paste, () => target("cmd"));
   }
   await vi.waitFor(() =>
     expect(notify).toHaveBeenCalledWith({
@@ -629,7 +619,7 @@ it("recovers quoted local file paths when clipboard text permission is denied", 
     },
   });
   const paste = vi.fn();
-  await pasteTerminalClipboard(paste, () => localTarget("pwsh"));
+  await pasteTerminalClipboard(paste, () => target("pwsh"));
   expect(paste).toHaveBeenCalledExactlyOnceWith("'C:\\a b\\image.png'");
   expect(notify).not.toHaveBeenCalled();
 });
@@ -649,7 +639,7 @@ it.each([
   Object.defineProperty(document, "execCommand", { configurable: true, value: exec });
   const paste = vi.fn();
   try {
-    await pasteTerminalClipboard(paste, () => localTarget());
+    await pasteTerminalClipboard(paste, () => target());
   } finally {
     usePlatform.setState({ os: "macos" });
     Reflect.deleteProperty(document, "queryCommandSupported");
@@ -662,25 +652,24 @@ it.each([
 // WebKit on macOS shows a "Paste" callout for execCommand("paste") and navigator.clipboard reads
 // outside a paste event: a menu paste reads text, files and images through the backend.
 it.each([
-  { name: "text", text: "ls -la", files: [], png: null, target: localTarget, expected: "ls -la" },
+  { name: "text", text: "ls -la", files: [], png: null, target: target, expected: "ls -la" },
   {
     name: "Finder file",
     text: "a b.txt",
     files: ["/x/a b.txt"],
     png: null,
-    target: localTarget,
+    target: target,
     expected: "'/x/a b.txt'",
   },
-  { name: "screenshot", text: null, files: [], png: "AQI=", target: localTarget, expected: "'/tmp/shot.png'" },
-  { name: "remote screenshot", text: null, files: [], png: "AQI=", target: remoteTarget, expected: "'/tmp/shot.png'" },
-  { name: "empty clipboard", text: null, files: [], png: null, target: localTarget, expected: null },
+  { name: "screenshot", text: null, files: [], png: "AQI=", target: target, expected: "'/tmp/shot.png'" },
+  { name: "empty clipboard", text: null, files: [], png: null, target: target, expected: null },
   {
-    name: "remote file list",
+    name: "file list",
     text: "",
     files: ["/x/a b.txt"],
     png: null,
-    target: remoteTarget,
-    expected: "/x/a b.txt",
+    target: target,
+    expected: "'/x/a b.txt'",
   },
 ])("macOS menu paste of $name never asks WebKit", async ({ text, files, png, target, expected }) => {
   usePlatform.setState({ os: "macos" });
@@ -713,13 +702,13 @@ it.each([
 
 it("keeps the WebView menu paste for a browser on macOS", async () => {
   vi.unstubAllGlobals();
-  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/remote/image.png" });
+  const store = vi.spyOn(commands, "termStoreImage").mockResolvedValue({ status: "ok", data: "/tmp/image.png" });
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { readText: async () => "", read: async () => [{ types: ["image/png"], getType: async () => image() }] },
   });
   const paste = vi.fn();
-  await pasteTerminalClipboard(paste, () => remoteTarget());
+  await pasteTerminalClipboard(paste, () => target());
   expect(store).toHaveBeenCalledWith(42, "AQI=", "image/png");
-  expect(paste).toHaveBeenCalledWith("'/remote/image.png'");
+  expect(paste).toHaveBeenCalledWith("'/tmp/image.png'");
 });

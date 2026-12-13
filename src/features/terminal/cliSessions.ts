@@ -99,34 +99,6 @@ export function startCli(key: string, cwd: string, command: string, fallbackRoot
   return session;
 }
 
-/** Reattaches a restored CLI editor tab to `terminalId` if it is still running on the remote server. */
-export async function reattachCli(
-  key: string,
-  terminalId: number,
-  cwd: string,
-  fallbackRoot?: string,
-): Promise<boolean> {
-  if (sessions.has(key)) return true;
-  const session = new TerminalSession({
-    key,
-    cwd,
-    fallbackRoot,
-    attachTerminalId: terminalId,
-    onlyAttach: true,
-    onChange,
-    onFocus() {},
-    onCompletion: (_, info) => noteCliCompletion(key, info),
-  });
-  sessions.set(key, session);
-  useClis.setState((s) => ({ sessions: { ...s.sessions, [key]: session.state } }));
-  await session.start();
-  if (session.state.status !== "running") {
-    disposeCli(key, false);
-    return false;
-  }
-  return true;
-}
-
 /** Hands back tab `key`'s live session without ending its PTY (Move to Terminal). */
 export function detachCli(key: string): TerminalSession | undefined {
   const session = sessions.get(key);

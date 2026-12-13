@@ -5,8 +5,8 @@
  * no project).
  *
  * In the desktop app the wizard has its own native window (`new-project-<parent>`, see
- * `newProjectWindow.tsx`), which hands the created folder back to its project window; remote
- * windows and the browser build show it as a dialog in the page.
+ * `newProjectWindow.tsx`), which hands the created folder back to its project window; the
+ * browser build shows it as a dialog in the page.
  */
 import { Channel } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -29,7 +29,7 @@ import { useProject } from "@/platform/project";
 import { isModuleLocation } from "@/platform/projectModules";
 import { useTx, useTxTemplate } from "@/platform/i18n";
 import { logError } from "@/platform/errorLog";
-import { isRemoteWindow } from "@/platform/remote";
+
 import { windowBackgroundHex } from "@/workbench/theme";
 import { WindowDialogFrame } from "@/workbench/WindowDialogFrame";
 import {
@@ -66,7 +66,7 @@ export const NEW_PROJECT_CREATED = "openidea://new-project/created";
 
 /** File › New Project…: its own window in the desktop app, else a dialog in this page. */
 export function showNewProject() {
-  if (!isTauri() || isRemoteWindow()) return showInPage();
+  if (!isTauri()) return showInPage();
   void call(commands.windowOpenNewProject(windowBackgroundHex())).catch((e: unknown) => {
     logError("cannot open the New Project window", e);
     showInPage();

@@ -51,7 +51,7 @@ function WorkspaceDialog({ mode, onClose }: { mode: "create" | "manage"; onClose
     setAdding("");
   };
   const browse = async (target: "workspace" | "project") => {
-    // On the host this window's commands run on: a remote window browses the remote machine.
+    // On the host this window's commands run on.
     const title = tx(target === "project" ? "Add Projects" : "Workspace Location");
     const paths =
       target === "project"

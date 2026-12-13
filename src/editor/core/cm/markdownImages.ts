@@ -113,7 +113,7 @@ interface ImageOptions {
 
 type ImageSource = () => Promise<{ blob: Blob | string; name: string }>;
 
-// OS paths belong to this client even in a remote project.
+// OS paths belong to this machine.
 const fileSource =
   (path: string): ImageSource =>
   async () => ({ blob: await invokeLocal<string>("fs_read_image", { path }), name: path.replace(/^.*[\\/]/, "") });

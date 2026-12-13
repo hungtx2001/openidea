@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActions } from "@/platform/actions";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-import { useRemote } from "@/platform/remote";
+
 import { _resetTerminalHomeForTests } from "./home";
 import { findPathCandidates, findTerminalLinks } from "./links";
 import {
@@ -22,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   openFile: vi.fn(async (_path: string, _opts?: unknown) => undefined),
   revealInFileManager: vi.fn(async (_path: string) => true),
   homeDir: "/Users/alice",
-  systemEnv: vi.fn<() => Promise<Record<string, string>>>(async () => ({})),
 }));
 
 vi.mock("@/platform/ipc", () => ({
@@ -35,7 +34,6 @@ vi.mock("@/platform/ipc", () => ({
       return kind;
     }),
     findFiles: (q: string, limit: number) => mocks.findFiles(q, limit),
-    runSystemEnv: () => mocks.systemEnv(),
   },
 }));
 vi.mock("@tauri-apps/api/path", () => ({
@@ -159,7 +157,7 @@ describe("resolvePathTarget — existence & project-scope matrix", () => {
   });
 });
 
-// The reporter's list from #6246: a WSL window on Windows, project `/home/linux/projects/odin_learning`.
+// The reporter's list from #6246, rooted at `/home/linux/projects/odin_learning`.
 describe("resolvePathTarget — #6246 paths", () => {
   const root = "/home/linux/projects/odin_learning";
   const files = [
@@ -172,23 +170,18 @@ describe("resolvePathTarget — #6246 paths", () => {
     ".scratch/python-how-to-v2/spec.md",
   ];
   const dirs = ["docs", ".agents", ".agents/scripts", "how_to_blueprint", "python_how_to"];
-  const wsl = { target: { kind: "wsl", distro: "Ubuntu" }, root, host: "Ubuntu", os: "linux", commands: [] };
 
   beforeEach(() => {
     mocks.entryKinds.clear();
     mocks.findFiles.mockReset().mockResolvedValue([]);
-    mocks.systemEnv.mockReset().mockResolvedValue({ HOME: "/home/linux", PATH: "/usr/bin" });
     _resetTerminalHomeForTests();
     for (const f of files) mocks.entryKinds.set(`${root}/${f}`, "file");
     for (const d of dirs) mocks.entryKinds.set(`${root}/${d}`, "dir");
     mocks.entryKinds.set("/home/linux/projects/Pseudocode/skills/pseudocode/SKILL.md", "file");
-    mocks.entryKinds.set("/home/linux/.agents/skills/pseudocode/SKILL.md", "file");
     useProject.setState({ project: { root } as never });
-    useRemote.setState({ session: wsl as never });
   });
   afterEach(() => {
     useProject.setState({ project: null, settings: null });
-    useRemote.setState({ session: null });
     vi.clearAllMocks();
   });
 
@@ -224,12 +217,7 @@ describe("resolvePathTarget — #6246 paths", () => {
     ["../odin_learning/docs/wsl2_tooling.md", `${root}/docs/wsl2_tooling.md`],
     ["../Pseudocode/skills/pseudocode/SKILL.md", "/home/linux/projects/Pseudocode/skills/pseudocode/SKILL.md"],
     [`${root}/.agents/scripts/scope_guard.py`, `${root}/.agents/scripts/scope_guard.py`],
-    // `~` is the WSL user's home, not the Windows desktop's.
-    ["~/projects/odin_learning/docs/wsl2_tooling.md", `${root}/docs/wsl2_tooling.md`],
-    ["~/projects/odin_learning/.agents/scripts/scope_guard.py", `${root}/.agents/scripts/scope_guard.py`],
-    ["~/projects/Pseudocode/skills/pseudocode/SKILL.md", "/home/linux/projects/Pseudocode/skills/pseudocode/SKILL.md"],
-    ["~/.agents/skills/pseudocode/SKILL.md", "/home/linux/.agents/skills/pseudocode/SKILL.md"],
-  ])("resolves the file %s from the project root in a WSL window", async (raw, path) => {
+  ])("resolves the file %s from the project root", async (raw, path) => {
     expect(await resolvePathTarget(raw, root)).toEqual({ kind: "file", path });
     expect(mocks.findFiles).not.toHaveBeenCalled();
   });
@@ -238,45 +226,13 @@ describe("resolvePathTarget — #6246 paths", () => {
     ["docs/", `${root}/docs`],
     ["./docs/", `${root}/docs`],
     [".agents/scripts/", `${root}/.agents/scripts`],
-    ["~/projects/odin_learning/how_to_blueprint/", `${root}/how_to_blueprint`],
-  ])("resolves the folder %s in a WSL window", async (raw, path) => {
+  ])("resolves the folder %s", async (raw, path) => {
     expect(await resolvePathTarget(raw, root)).toEqual({ kind: "dir", path });
   });
 
-  it("never expands `~` to this desktop's home in a remote window, and asks again once the host answers", async () => {
-    mocks.entryKinds.set("/Users/alice/projects/odin_learning/docs/wsl2_tooling.md", "file");
-    mocks.systemEnv.mockRejectedValueOnce(new Error("disconnected"));
-    expect(await resolvePathTarget("~/projects/odin_learning/docs/wsl2_tooling.md", root)).toBeNull();
-    expect(await resolvePathTarget("~/projects/odin_learning/docs/wsl2_tooling.md", root)).toEqual({
-      kind: "file",
-      path: `${root}/docs/wsl2_tooling.md`,
-    });
-  });
-
-  it("keeps the local and the remote home apart when the window switches", async () => {
+  it("expands `~` to this desktop's home", async () => {
     mocks.entryKinds.set("/Users/alice/notes.md", "file");
-    mocks.entryKinds.set("/home/linux/notes.md", "file");
-    useRemote.setState({ session: null });
     expect(await resolvePathTarget("~/notes.md", "/")).toEqual({ kind: "file", path: "/Users/alice/notes.md" });
-    useRemote.setState({ session: wsl as never });
-    expect(await resolvePathTarget("~/notes.md", "/")).toEqual({ kind: "file", path: "/home/linux/notes.md" });
-    expect(mocks.systemEnv).toHaveBeenCalledTimes(1);
-  });
-
-  it("uses %USERPROFILE% for `~` on a Windows SSH host", async () => {
-    useRemote.setState({
-      session: { ...wsl, target: { kind: "ssh", config: "win" }, host: "win", os: "windows" } as never,
-    });
-    mocks.systemEnv.mockResolvedValue({ USERPROFILE: "C:\\Users\\me" });
-    mocks.entryKinds.set("C:/Users/me/projects/a.txt", "file");
-    expect(await resolvePathTarget("~\\projects\\a.txt", "C:\\p")).toEqual({
-      kind: "file",
-      path: "C:/Users/me/projects/a.txt",
-    });
-    expect(await resolvePathTarget("~/projects/a.txt", "C:\\p")).toEqual({
-      kind: "file",
-      path: "C:/Users/me/projects/a.txt",
-    });
   });
 });
 

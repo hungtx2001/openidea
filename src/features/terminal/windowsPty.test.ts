@@ -4,5 +4,8 @@ import { usePlatform } from "@/platform/platformInfo";
 
 it("uses the desktop build for a local PTY", () => {
   usePlatform.setState({ os: "windows", windowsBuildNumber: 22631 });
-  expect(windowsPtyOptions()).toEqual({ reflowCursorLine: true });
+  expect(windowsPtyOptions()).toEqual({
+    windowsPty: { backend: "conpty", buildNumber: 22631 },
+    reflowCursorLine: true,
+  });
 });

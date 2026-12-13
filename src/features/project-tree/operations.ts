@@ -53,7 +53,7 @@ import {
   useProjectTree,
 } from "./store";
 import { tx, txPart } from "@/platform/i18n";
-import { hostOs } from "@/platform/remote";
+import { hostOs } from "@/platform/localProject";
 import { usePlatform } from "@/platform/platformInfo";
 import { pathToCopy, type PathKind } from "@/platform/copyPath";
 import { projectFolder, relativePath, useProject } from "@/platform/project";

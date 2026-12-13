@@ -1,5 +1,4 @@
 import { isTauri } from "@/platform/ipc";
-import { isRemoteWindow } from "@/platform/remote";
 import type { DialogFilter, SaveDialogOptions } from "@/platform/dialog";
 import { isWebMode } from "@/platform/webBridge";
 
@@ -19,12 +18,9 @@ export interface HostPathOptions extends ChoosePathOptions {
 type HostChooser = (opts: HostPathOptions) => Promise<string[] | null>;
 let hostChooser: HostChooser | null = null;
 
-const shouldUseHostChooser = () => isRemoteWindow() || isWebMode();
+const shouldUseHostChooser = () => isWebMode();
 
-/**
- * Registers the in-app chooser that browses the remote host (the workbench's, in `inputDialogs`):
- * the desktop's own dialog would show this machine's files.
- */
+/** Registers the in-app chooser the browser build browses paths with (the workbench's, in `inputDialogs`). */
 export function registerHostPathChooser(chooser: HostChooser): () => void {
   hostChooser = chooser;
   return () => {
@@ -33,8 +29,8 @@ export function registerHostPathChooser(chooser: HostChooser): () => void {
 }
 
 /**
- * File / folder chooser for a path on the host this window's commands run on: the desktop's dialog
- * locally, the in-app chooser in a remote or web-server window. Null when cancelled or outside Tauri.
+ * File / folder chooser: the desktop's dialog locally, the in-app chooser in the browser build.
+ * Null when cancelled or outside Tauri.
  */
 export async function choosePath(opts: ChoosePathOptions, signal?: AbortSignal): Promise<string | null> {
   if (!isTauri() || signal?.aborted) return null;

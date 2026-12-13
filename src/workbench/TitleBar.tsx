@@ -5,7 +5,7 @@ import { useActions } from "@/platform/actions";
 import { isWebMode } from "@/platform/webBridge";
 import { shortcutLabel, useKeymap } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import { openingDisplayName, openingDisplayPath } from "@/platform/remote";
+import { openingDisplayName, openingDisplayPath } from "@/platform/localProject";
 import { BarButton, Icon, IconButton, Menu, type MenuItem, showContextMenu, T } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { useContributions, useWorkbenchSlots, type TitleItemContribution } from "./contributions";

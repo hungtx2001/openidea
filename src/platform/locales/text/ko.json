@@ -3275,7 +3275,6 @@
   ".NET build output is missing; run dotnet build before debugging": ".NET 빌드 출력이 없습니다. 디버그하기 전에 dotnet build를 실행하세요",
   "Cannot paste clipboard media": "클립보드 미디어를 붙여넣을 수 없습니다",
   "Cannot paste this path safely in cmd.exe. Use PowerShell or a POSIX shell.": "cmd.exe에서는 이 경로를 안전하게 붙여넣을 수 없습니다. PowerShell 또는 POSIX 셸을 사용하세요.",
-  "Remote server does not support image paste.": "원격 서버가 이미지 붙여넣기를 지원하지 않습니다.",
   "Clipboard image reading is unavailable.": "클립보드 이미지를 읽을 수 없습니다.",
   "Clipboard media is too large to paste (limit {limit} MB).": "클립보드 미디어가 너무 커서 붙여넣을 수 없습니다(제한 {limit}MB).",
   "unsupported clipboard media type": "지원되지 않는 클립보드 미디어 유형",

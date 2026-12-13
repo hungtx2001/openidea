@@ -5,23 +5,18 @@ import { chooseProjectWindow, openPolicy, projectWindowOverride } from "./projec
 import { ask } from "./messages";
 import { commands } from "@/platform/ipc";
 
-const windowOpenRemote = vi.fn();
 const windowGroupJoin = vi.fn();
 const workspaceAttach = vi.fn();
 const projectCurrent = vi.fn();
 
 vi.mock("./messages", () => ({ ask: vi.fn() }));
 vi.mock("@/platform/projectTrust", () => ({ confirmProjectTrust: vi.fn() }));
-vi.mock("@/platform/remote", async (original) => ({
-  ...(await original<typeof import("@/platform/remote")>()),
-  connectRemote: vi.fn(),
-}));
+
 vi.mock("@/platform/ipc", () => ({
   call: (p: unknown) => p,
   isTauri: () => true,
   commands: {
     settingsSet: vi.fn(async () => ({ general: { openProjectIn: "attach" } })),
-    windowOpenRemote: (...a: unknown[]) => windowOpenRemote(...a),
     windowGroupJoin: (...a: unknown[]) => windowGroupJoin(...a),
     workspaceAttach: (...a: unknown[]) => workspaceAttach(...a),
     projectCurrent: () => projectCurrent(),
@@ -29,7 +24,6 @@ vi.mock("@/platform/ipc", () => ({
 }));
 beforeEach(() => {
   vi.clearAllMocks();
-  windowOpenRemote.mockReset().mockResolvedValue({ kind: "current" });
   useProject.setState({
     project: { root: "/a", name: "A", settings: {}, trusted: true, isGit: false },
     settings: {},
@@ -62,7 +56,7 @@ it("opens a project tab by policy, or a new window when this one can't take one"
   useProject.setState({ settings: { general: { openProjectIn: "tab" } } } as never);
   expect(openPolicy()).toBe("tab");
   expect(await chooseProjectWindow("B")).toBe("tab");
-  expect(await chooseProjectWindow("remote", false)).toBe("tab");
+  expect(await chooseProjectWindow("B", false)).toBe("tab");
   useProject.setState({ project: null, lightEdit: true });
   expect(await chooseProjectWindow("B")).toBe("new");
   expect(ask).not.toHaveBeenCalled();

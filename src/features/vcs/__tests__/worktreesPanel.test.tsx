@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const { list, add, branches, move, remove, open, confirm, windowOpenRemote } = vi.hoisted(() => ({
+const { list, add, branches, move, remove, open, confirm } = vi.hoisted(() => ({
   list: vi.fn(),
   add: vi.fn(),
   branches: vi.fn(),
@@ -9,7 +9,6 @@ const { list, add, branches, move, remove, open, confirm, windowOpenRemote } = v
   remove: vi.fn(),
   open: vi.fn(),
   confirm: vi.fn(),
-  windowOpenRemote: vi.fn(),
 }));
 vi.mock("@/platform/ipc", async (original) => {
   const real = await original<typeof import("@/platform/ipc")>();
@@ -22,7 +21,6 @@ vi.mock("@/platform/ipc", async (original) => {
       vcsBranches: branches,
       vcsMoveWorktree: move,
       vcsRemoveWorktree: remove,
-      windowOpenRemote,
     },
   };
 });
@@ -253,7 +251,6 @@ it("keeps the error and selected worktree after force removal fails", async () =
 });
 
 it.each(["toolbar", "double click"])("preserves the local project open via %s", async (entry) => {
-  windowOpenRemote.mockReset();
   const run = vi.fn();
   const dispose = registerAction({ id: "file.openProjectPath", title: "Open Project Path", run });
   try {
@@ -269,7 +266,6 @@ it.each(["toolbar", "double click"])("preserves the local project open via %s", 
         ),
       ),
     );
-    expect(windowOpenRemote).not.toHaveBeenCalled();
   } finally {
     dispose();
   }

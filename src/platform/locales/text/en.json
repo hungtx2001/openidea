@@ -2052,7 +2052,7 @@
   "Expected:": "Expected:",
   "{modifier}+Click to only see \"{name}\"": "{modifier}+Click to only see \"{name}\"",
   "Unknown macro {all} in the working directory. Supported: {supported}.": "Unknown macro {all} in the working directory. Supported: {supported}.",
-  "{all} is not available in a remote project.": "{all} is not available in a remote project.",
+  "{all} is not available.": "{all} is not available.",
   "Cannot start '{name}'": "Cannot start '{name}'",
   "Module working directory": "Module working directory",
   "User home directory": "User home directory",

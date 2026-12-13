@@ -1,7 +1,7 @@
 /**
  * Get from VCS: clone a repository into a new folder and open it as a project. In the desktop app
  * the dialog has its own native window (`clone-<parent>`, see `cloneWindow.tsx`), which hands the
- * cloned folder back to its project window to open; remote windows show it in the page.
+ * cloned folder back to its project window to open; the browser build shows it in the page.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Channel } from "@tauri-apps/api/core";
@@ -11,7 +11,7 @@ import { logError } from "@/platform/errorLog";
 import { tx } from "@/platform/i18n";
 import { call, callDesktop, commands, isCancelled, isTauri, nextRequestId, onIdeEvent } from "@/platform/ipc";
 import { openProject, useProject } from "@/platform/project";
-import { isRemoteWindow } from "@/platform/remote";
+
 import { Button, Checkbox, Dialog, IconButton, Input, ProgressBar, T, showContextMenu, type DialogButton } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { windowBackgroundHex } from "@/workbench/theme";
@@ -146,10 +146,6 @@ export function showCloneDialog(initialUrl = "") {
     return;
   }
   const inPage = () => openDialog((close) => <CloneDialog onClose={close} initialUrl={initialUrl} />);
-  if (isRemoteWindow()) {
-    inPage();
-    return;
-  }
   void call(commands.windowOpenClone(initialUrl || null, windowBackgroundHex())).catch((e: unknown) => {
     logError("cannot open the Get from VCS window", e);
     inPage();

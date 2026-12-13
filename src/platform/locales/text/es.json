@@ -3236,7 +3236,6 @@
   ".NET build output is missing; run dotnet build before debugging": "Falta la salida de compilación de .NET; ejecute dotnet build antes de depurar",
   "Cannot paste clipboard media": "No se puede pegar el contenido multimedia del portapapeles",
   "Cannot paste this path safely in cmd.exe. Use PowerShell or a POSIX shell.": "No se puede pegar esta ruta de forma segura en cmd.exe. Use PowerShell o un shell POSIX.",
-  "Remote server does not support image paste.": "El servidor remoto no admite el pegado de imágenes.",
   "Clipboard image reading is unavailable.": "La lectura de imágenes del portapapeles no está disponible.",
   "Clipboard media is too large to paste (limit {limit} MB).": "El contenido multimedia del portapapeles es demasiado grande para pegarlo (límite de {limit} MB).",
   "unsupported clipboard media type": "tipo de contenido multimedia del portapapeles no admitido",

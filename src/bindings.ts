@@ -148,7 +148,7 @@ export const commands = {
 	 *  text there (#3041); WebView2 asks the user before letting the page read it.
 	 */
 	clipboardText: () => typedError<string | null, IdeError>(__TAURI_INVOKE("clipboard_text")),
-	/**  Copies image pixels to this computer's clipboard, including from remote project windows. */
+	/**  Copies image pixels to this computer's clipboard. */
 	clipboardWriteImage: (png: string) => typedError<null, IdeError>(__TAURI_INVOKE("clipboard_write_image", { png })),
 	/**  Writes text locally, without WebView user-activation requirements. */
 	clipboardWriteText: (text: string) => typedError<null, IdeError>(__TAURI_INVOKE("clipboard_write_text", { text })),
@@ -172,8 +172,7 @@ export const commands = {
 	dependencyVersions: (doc: DocId, offset: number | null, request: RequestId) => typedError<DependencyVersions[], IdeError>(__TAURI_INVOKE("dependency_versions", { doc, offset, request })),
 	/**
 	 *  Show Diff in External Tool: starts the tool set in the global settings (never a
-	 *  project's, which a cloned repository could carry) on the two sides, on this machine
-	 *  (a remote window passes the sides as text).
+	 *  project's, which a cloned repository could carry) on the two sides, on this machine.
 	 */
 	diffExternalTool: (left: ExternalDiffSide, right: ExternalDiffSide, title: string) => typedError<null, IdeError>(__TAURI_INVOKE("diff_external_tool", { left, right, title })),
 	/**
@@ -542,7 +541,7 @@ export const commands = {
 } | null, IdeError>(__TAURI_INVOKE("lsp_library_sources", { request, uri, pos, sources })),
 	/**
 	 *  Answers a server's `window/showMessageRequest` question (`null`: dismissed). It runs where the
-	 *  language server runs: the question waits in that process, a remote project's server included.
+	 *  language server runs: the question waits in that process.
 	 */
 	lspMessageRequestAnswer: (id: number, choice: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_message_request_answer", { id, choice })),
 	/**
@@ -1721,9 +1720,8 @@ export const commands = {
 	windowOpenFileInNewWindow: (project: string | null, file: string) => typedError<OpenOutcome, IdeError>(__TAURI_INVOKE("window_open_file_in_new_window", { project, file })),
 	/**
 	 *  Loose `files` opened from a window without a local project: a file inside a local project
-	 *  open in some window goes to that window, the others to the LightEdit window (this one,
-	 *  another, or a new one from a remote project window). Returns the files this window opens
-	 *  itself, in LightEdit.
+	 *  open in some window goes to that window, the others to the LightEdit window (this one or
+	 *  another). Returns the files this window opens itself, in LightEdit.
 	 */
 	windowOpenFiles: (files: string[]) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("window_open_files", { files })),
 	/**

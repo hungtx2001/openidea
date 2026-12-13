@@ -25,7 +25,7 @@ import {
 import { useProjectTree } from "./store";
 import styles from "./FileRefactor.module.css";
 import { tx } from "@/platform/i18n";
-import { hostOs } from "@/platform/remote";
+import { hostOs } from "@/platform/localProject";
 
 export type FileRefactorRequest =
   | {

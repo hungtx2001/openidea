@@ -464,8 +464,8 @@ pub async fn fs_read_texts(host: &Host, window: &str, paths: Vec<PathBuf>) -> Id
 }
 
 /// The file `window` may hand to the OS's default application: `path` itself, resolved, when it is a
-/// file inside the window's project (its folder or a content root). The window must be trusted and
-/// open locally; a remote window's files live on its own machine and are not launched here.
+/// file inside the window's project (its folder or a content root). The window must be trusted;
+/// a project that lives on a server is not launched here.
 pub fn system_open_target(host: &Host, window: &str, path: PathBuf) -> IdeResult<PathBuf> {
     host.require_trust(window)?;
     let project = host.project(window)?;

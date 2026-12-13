@@ -39,8 +39,8 @@ export function provideLeaveProjectGuard(guard: LeaveGuard): () => void {
 
 /**
  * False when the user chose to stay (another project in place, Close Project). Untitled buffers
- * follow the window only into another local project (`keepUntitled`); leaving for Welcome or a
- * remote host asks about them too.
+ * follow the window only into another local project (`keepUntitled`); leaving for Welcome asks
+ * about them too.
  */
 export function confirmLeaveProject(keepUntitled = true): Promise<boolean> {
   const s = useProject.getState();

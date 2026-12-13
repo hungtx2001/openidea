@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { jvmFrameTarget } from "./links";
 import { useBuildModel } from "@/platform/buildModel";
 import type { MavenModel, MavenProject } from "@/platform/ipc";
-import { useRemote } from "@/platform/remote";
 
 const files: Record<string, string> = {
   "/p/src/main/java/com/acme/Util.java": "package com.acme;\nclass Util {}",
@@ -94,7 +93,6 @@ describe("Django test modules without a reported file", () => {
 describe("JVM stack frame resolution", () => {
   afterEach(() => {
     symbols.list = [];
-    useRemote.setState({ session: null });
   });
 
   it("picks the file of the frame's package, not any file of that name", async () => {

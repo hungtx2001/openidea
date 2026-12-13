@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useRemote } from "@/platform/remote";
 
 const cancelTaskCommand = vi.hoisted(() => vi.fn(async (_id: number) => true));
 const indexSetPaused = vi.hoisted(() => vi.fn(async () => ({ status: "ok", data: null })));
@@ -29,7 +28,6 @@ function deferred() {
 
 afterEach(() => {
   useTasks.setState({ tasks: [], indexing: null });
-  useRemote.setState({ session: null, lost: null });
   isTauriMock.mockReturnValue(false);
   activeTasksCommand.mockResolvedValue([]);
   vi.useRealTimers();

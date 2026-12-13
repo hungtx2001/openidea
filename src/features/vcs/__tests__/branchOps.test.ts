@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   hasCommit: vi.fn(),
   chooseRevision: vi.fn(),
   executeAction: vi.fn(),
-  windowOpenRemote: vi.fn(),
 }));
 vi.mock("../dialogs", async (original) => ({
   ...(await original<typeof import("../dialogs")>()),
@@ -70,7 +69,6 @@ vi.mock("@/platform/ipc", async (original) => {
       vcsRenameBranch: mocks.rename,
       vcsCheckout: mocks.checkout,
       vcsHasCommit: mocks.hasCommit,
-      windowOpenRemote: mocks.windowOpenRemote,
     },
   };
 });
@@ -656,7 +654,6 @@ it("keeps the local open action when another worktree holds the branch", async (
   mocks.ask.mockResolvedValue({ button: "open" });
   await checkoutBranch(local("feature/wt"));
   expect(mocks.executeAction).toHaveBeenCalledExactlyOnceWith("file.openProjectPath", path);
-  expect(mocks.windowOpenRemote).not.toHaveBeenCalled();
   expect(mocks.checkout).toHaveBeenCalledTimes(1);
 });
 

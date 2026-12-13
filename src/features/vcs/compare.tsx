@@ -7,7 +7,7 @@ import { registerActions } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
 import { getContext } from "@/platform/context";
 import { call, commands, isTauri } from "@/platform/ipc";
-import { isRemoteWindow } from "@/platform/remote";
+
 import { isVirtualUri } from "@/platform/virtualDocs";
 import {
   maybeEditorService,
@@ -148,7 +148,7 @@ async function isDirectory(path: string): Promise<boolean> {
 }
 
 async function pickDirectory(near: string): Promise<string | null> {
-  if (isRemoteWindow() || !isTauri()) {
+  if (!isTauri()) {
     const picked = await promptText({ title: "Compare With", label: "Directory path", initial: near, mono: true });
     return picked?.value ?? null;
   }

@@ -1,5 +1,5 @@
-//! `openidea-server` builds for remote development: the release of this
-//! version publishes one per supported host platform (see `release-build.yml`).
+//! `openidea-server` is the headless IDE backend: the release of this version publishes
+//! one per supported host platform (see `release-build.yml`).
 
 use crate::process::Http;
 use crate::{InstallEvent, fetch_verified, sources};
@@ -76,7 +76,7 @@ pub fn fetch(
         {
             return install(&archive, &staging, &dest);
         }
-        // The binary runs on the remote host: never install it unverified.
+        // The binary may run on another machine: never install it unverified.
         let checksum_url = format!("{url}.sha256");
         let sha256 = sources::parse_checksum(&http.get_text(&checksum_url, cancel)?, &name)
             .ok_or_else(|| IdeError::unavailable(format!("no SHA-256 for {name} at {checksum_url}")))?;

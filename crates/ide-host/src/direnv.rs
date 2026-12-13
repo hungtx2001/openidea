@@ -1,7 +1,7 @@
 //! The project's direnv environment: when the project root has an `.envrc`, `direnv export
 //! json` runs there and every child started in the project gets what it exports
 //! ([`ide_core::project_env`]): terminals, runs, language servers (which wait for it), build
-//! tools and debuggers, locally and on a remote host alike. An `.envrc` with `use flake`
+//! tools and debuggers alike. An `.envrc` with `use flake`
 //! loads a Nix flake's devshell this way.
 //!
 //! `.envrc` is project code: it runs in trusted projects only, and only once the user

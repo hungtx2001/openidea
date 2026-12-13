@@ -1,9 +1,8 @@
 /**
  * `@tauri-apps/api/core` as the app imports it (a Vite alias points here):
  * the package itself, except that `invoke` asks the installed route first, so
- * a remote-development window can send commands to its server
- * (platform/remote.ts). `window.__TAURI_INTERNALS__.invoke` is read-only, so
- * this is the one place to hook.
+ * the web server can forward commands to its backend. `window.__TAURI_INTERNALS__.invoke`
+ * is read-only, so this is the one place to hook.
  */
 import {
   invoke as invokeRuntime,

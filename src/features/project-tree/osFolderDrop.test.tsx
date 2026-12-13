@@ -160,7 +160,7 @@ describe("OS folders dropped on the Project view", () => {
     expect(attach).not.toHaveBeenCalled();
   });
 
-  it("keeps the old blank-area drop where nothing can be attached (remote, LightEdit)", async () => {
+  it("keeps the old blank-area drop where nothing can be attached (LightEdit)", async () => {
     setContext("projectLocal", false);
     const { view, dragTo } = await setup();
     expect(await dragTo(view, ["/x/one"])).toBe(false);

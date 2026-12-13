@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import clsx from "clsx";
 import { useProject } from "@/platform/project";
-import { isRemoteWindow, projectLocation, useRemote } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { EDITOR_TAB_MIME, toolWindowService } from "@/workbench/contributions";
 import { ToolWindowHeader, useOwnToolWindowHeader } from "@/workbench/toolwindows/ToolWindows";
 import { usePlatform } from "@/platform/platformInfo";
@@ -47,7 +47,6 @@ import {
   tabTitle,
   topRightGroup,
   useTerminals,
-  waitForTerminalRestore,
   type GroupLayout,
   type TerminalTab,
 } from "./store";
@@ -287,7 +286,7 @@ function RenamePopup({ tab, anchor, onClose }: { tab: TerminalTab; anchor: Eleme
 export function TerminalView() {
   const layout = useTerminals((s) => s.layout);
   const root = useProject((s) => s.project?.root);
-  const remoteSession = useRemote((s) => s.session);
+
   const scope = projectLocation(root);
   const rootRef = useRef<HTMLDivElement>(null);
   const split = typeof layout !== "string";
@@ -306,17 +305,7 @@ export function TerminalView() {
       // Restore this project's tabs once the pane is actually visible. A project
       // switch while the runtime is loaded restores from the project subscription.
       syncTerminalProject(root, scope);
-      if (useTerminals.getState().tabs.length === 0) {
-        if (isRemoteWindow()) {
-          void waitForTerminalRestore().then(() => {
-            if (!alive || el.clientHeight <= 0 || useProject.getState().project?.root !== root) return;
-            if (useTerminals.getState().tabs.length === 0) newTab(root);
-            refitSessions();
-          });
-          return;
-        }
-        newTab(root);
-      }
+      if (useTerminals.getState().tabs.length === 0) newTab(root);
       // Sessions created while this window was hidden open once it actually has a box.
       refitSessions();
     };
@@ -328,7 +317,7 @@ export function TerminalView() {
       alive = false;
       ro.disconnect();
     };
-  }, [root, scope, remoteSession]);
+  }, [root, scope]);
 
   return (
     <div

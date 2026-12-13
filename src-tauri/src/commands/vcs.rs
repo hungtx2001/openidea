@@ -7,8 +7,7 @@ use ide_vcs::*;
 use tauri::State;
 
 /// Show Diff in External Tool: starts the tool set in the global settings (never a
-/// project's, which a cloned repository could carry) on the two sides, on this machine
-/// (a remote window passes the sides as text).
+/// project's, which a cloned repository could carry) on the two sides, on this machine.
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]

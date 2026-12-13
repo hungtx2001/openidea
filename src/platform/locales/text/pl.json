@@ -3205,7 +3205,6 @@
   ".NET build output is missing; run dotnet build before debugging": "Brak plików wynikowych kompilacji .NET; uruchom 'dotnet build' przed debugowaniem",
   "Cannot paste clipboard media": "Nie można wkleić mediów ze schowka",
   "Cannot paste this path safely in cmd.exe. Use PowerShell or a POSIX shell.": "Nie można bezpiecznie wkleić tej ścieżki w wierszu poleceń cmd.exe. Użyj programu PowerShell lub powłoki zgodnej z POSIX.",
-  "Remote server does not support image paste.": "Serwer zdalny nie obsługuje wklejania obrazów.",
   "Clipboard image reading is unavailable.": "Odczyt obrazu ze schowka jest niedostępny.",
   "Clipboard media is too large to paste (limit {limit} MB).": "Plik ze schowka jest zbyt duży do wklejenia (limit wynosi {limit} MB).",
   "unsupported clipboard media type": "nieobsługiwany typ danych ze schowka",

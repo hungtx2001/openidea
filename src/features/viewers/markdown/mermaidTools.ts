@@ -188,8 +188,7 @@ export async function saveDiagram(
       formats.includes("svg") && /\.svg$/i.test(path)
         ? toBase64(new TextEncoder().encode(new XMLSerializer().serializeToString(svg)))
         : await diagramPng(svg);
-    // The path comes from this machine's save dialog, so write it here even when
-    // the project lives on a remote host.
+    // The path comes from this machine's save dialog, so write it here.
     await writeDesktopBase64(path, base64);
     notifications().notify({ level: "info", title: "Diagram saved", body: path, key: "mermaid.diagram" });
   } catch (e) {

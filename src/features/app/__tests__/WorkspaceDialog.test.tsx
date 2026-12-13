@@ -8,15 +8,12 @@ import { WorkspaceDialogHost, showWorkspaceDialog } from "../WorkspaceDialog";
 import { openProjectWithPolicy } from "../windows";
 
 vi.mock("../windows", () => ({ openProjectWithPolicy: vi.fn(async () => {}) }));
-const remote = vi.hoisted(() => ({ session: null as null | { target: { kind: "ssh"; config: string } } }));
-vi.mock("@/platform/remote", () => ({ isRemoteWindow: () => !!remote.session, useRemote: { getState: () => remote } }));
-// The folder chooser of the host the window's commands run on (the remote machine in a remote window).
+// The folder chooser that the workbench dialog asks for.
 vi.mock("@/platform/choosePath", () => ({ choosePaths: vi.fn(async () => []), choosePath: vi.fn(async () => null) }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.mocked(openProjectWithPolicy).mockClear();
-  remote.session = null;
   vi.mocked(choosePaths).mockReset();
   vi.spyOn(commands, "projectTrustStatus").mockResolvedValue({
     status: "ok",

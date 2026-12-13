@@ -3215,7 +3215,6 @@
   ".NET build output is missing; run dotnet build before debugging": "A saída de build do .NET está ausente; execute dotnet build antes de depurar",
   "Cannot paste clipboard media": "Não é possível colar mídia da área de transferência",
   "Cannot paste this path safely in cmd.exe. Use PowerShell or a POSIX shell.": "Não é possível colar este caminho com segurança no cmd.exe. Use o PowerShell ou um shell POSIX.",
-  "Remote server does not support image paste.": "O servidor remoto não suporta colagem de imagens.",
   "Clipboard image reading is unavailable.": "A leitura de imagem da área de transferência não está disponível.",
   "Clipboard media is too large to paste (limit {limit} MB).": "A mídia da área de transferência é grande demais para colar (limite de {limit} MB).",
   "unsupported clipboard media type": "tipo de mídia da área de transferência não suportado",

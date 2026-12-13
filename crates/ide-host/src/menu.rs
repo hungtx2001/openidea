@@ -9,19 +9,15 @@ use std::path::Path;
 
 /// Prefix of Open Recent item ids; the rest of the id is the project path.
 pub const RECENT_PREFIX: &str = "recent:";
-/// Item id of the local-projects section header in Open Recent.
-pub const RECENT_LOCAL_ID: &str = "recent.local";
-/// Prefix of remote host section header ids in Open Recent.
-pub const RECENT_SECTION_PREFIX: &str = "recent.section:";
 /// Prefix of items the frontend lists ([`MenuConfig::dynamic`]): `dyn:<action>` or `dyn:<action>|<arg>`.
 pub const DYNAMIC_PREFIX: &str = "dyn:";
 /// Action run for an Open Recent entry (argument: the project path).
 pub const OPEN_RECENT_ACTION: &str = "file.openRecentProject";
 pub const MAX_RECENT: usize = 15;
 
-/// Whether `id` names a non-interactive Open Recent placeholder or section header.
+/// Whether `id` names the non-interactive Open Recent placeholder.
 pub fn is_recent_placeholder(id: &str) -> bool {
-    id == "recent.none" || id == RECENT_LOCAL_ID || id.starts_with(RECENT_SECTION_PREFIX)
+    id == "recent.none"
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -975,16 +971,9 @@ impl MenuConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecentSection {
-    pub id: String,
-    pub label: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentItem {
     pub path: String,
     pub label: String,
-    pub section: Option<RecentSection>,
 }
 
 /// The recent projects, newest first, labelled with `~` for the home directory.
@@ -996,11 +985,7 @@ pub fn recent_items(recent: &[ide_workspace::RecentProject], home: Option<&Path>
                 Some(rest) => format!("~/{}", rest.display()),
                 None => p.path.display().to_string(),
             };
-            RecentItem {
-                path: p.path.to_string_lossy().into_owned(),
-                label: format!("{}  —  {shown}", p.name),
-                section: None,
-            }
+            RecentItem { path: p.path.to_string_lossy().into_owned(), label: format!("{}  —  {shown}", p.name) }
         })
         .collect();
     items.truncate(MAX_RECENT);
@@ -1082,20 +1067,7 @@ pub fn model(spec: &[Entry], recent: &[RecentItem], config: &MenuConfig) -> Vec<
                 out.push(MenuNode::Placeholder { id: "recent.none".into(), label: "No Recent Projects".into() })
             }
             Entry::RecentProjects => {
-                let mut current_section: Option<&str> = None;
                 for r in recent {
-                    if let Some(sec) = &r.section
-                        && current_section != Some(sec.id.as_str())
-                    {
-                        if current_section.is_some() {
-                            out.push(MenuNode::Separator);
-                        }
-                        out.push(MenuNode::Placeholder {
-                            id: sec.id.clone(),
-                            label: config.label(&sec.id, &sec.label),
-                        });
-                        current_section = Some(sec.id.as_str());
-                    }
                     out.push(MenuNode::Action {
                         id: OPEN_RECENT_ACTION.into(),
                         label: r.label.clone(),

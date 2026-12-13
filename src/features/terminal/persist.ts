@@ -16,8 +16,6 @@ export interface StoredTab {
   group: string;
   /** Predefined shell program. A one-shot command is not replayed. */
   shell: string | null;
-  /** Backend PTY id for reattaching across persistent remote sessions. */
-  terminalId?: number | null;
 }
 
 export interface StoredTerminals {
@@ -87,8 +85,6 @@ function decodeTab(item: unknown, groups: Set<string>, fallback: string): Stored
   const group = typeof t.group === "string" && groups.has(t.group) ? t.group : fallback;
   const customName = typeof t.customName === "string" && t.customName.trim() ? t.customName.trim() : null;
   const shell = typeof t.shell === "string" && t.shell ? t.shell : null;
-  const terminalId =
-    typeof t.terminalId === "number" && Number.isInteger(t.terminalId) && t.terminalId > 0 ? t.terminalId : null;
   return {
     id: t.id,
     name: t.name.trim(),
@@ -97,7 +93,6 @@ function decodeTab(item: unknown, groups: Set<string>, fallback: string): Stored
     cwd: t.cwd,
     group,
     shell,
-    ...(terminalId !== null ? { terminalId } : {}),
   };
 }
 

@@ -40,9 +40,8 @@ pub async fn window_open_project(
 }
 
 /// Loose `files` opened from a window without a local project: a file inside a local project
-/// open in some window goes to that window, the others to the LightEdit window (this one,
-/// another, or a new one from a remote project window). Returns the files this window opens
-/// itself, in LightEdit.
+/// open in some window goes to that window, the others to the LightEdit window (this one or
+/// another). Returns the files this window opens itself, in LightEdit.
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]

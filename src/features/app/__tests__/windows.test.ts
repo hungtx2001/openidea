@@ -12,8 +12,7 @@ const windowGroupJoin = vi.fn();
 const windowGroupSelect = vi.fn();
 const windowTakeLaunch = vi.fn();
 const windowCompleteLaunch = vi.fn();
-const wslResolve = vi.fn();
-const windowOpenRemote = vi.fn();
+
 const cancelClose = vi.fn();
 const notify = vi.fn();
 const listen = vi.fn();
@@ -22,9 +21,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
 }));
 const holdSplash = vi.fn();
 vi.mock("@/platform/splash", () => ({ holdSplash: (...a: unknown[]) => holdSplash(...a) }));
-vi.mock("@/platform/remote", async (original) => ({
-  ...(await original<typeof import("@/platform/remote")>()),
-}));
+
 // The backend answers with the global settings, here: whatever the test set up.
 const lightEditOpen = vi.fn(async (_path: string) => ({ status: "ok", data: useProject.getState().settings ?? {} }));
 // Paths ending in `.txt` are files, the rest folders; `/gone` does not exist.
@@ -57,8 +54,7 @@ vi.mock("@/platform/ipc", async (orig) => {
       windowGroupSelect: (...a: unknown[]) => windowGroupSelect(...a),
       windowTakeLaunch: () => windowTakeLaunch(),
       windowCompleteLaunch: () => windowCompleteLaunch(),
-      wslResolve: (p: string) => wslResolve(p),
-      windowOpenRemote: (...a: unknown[]) => windowOpenRemote(...a),
+
       lightEditOpen: (p: string) => lightEditOpen(p),
       fsReadDir: (p: string) => fsReadDir(p),
       fsEntryKind: (p: string) => fsEntryKind(p),
@@ -124,20 +120,12 @@ beforeEach(() => {
   workspaceAttach.mockReset();
   workspaceUpdate.mockReset();
   projectCurrent.mockReset();
-  for (const f of [
-    windowOpenProject,
-    windowOpenFiles,
-    windowGroupJoin,
-    windowGroupSelect,
-    windowTakeLaunch,
-    wslResolve,
-  ])
+  for (const f of [windowOpenProject, windowOpenFiles, windowGroupJoin, windowGroupSelect, windowTakeLaunch])
     f.mockReset();
   windowGroupJoin.mockResolvedValue(ok(null));
   windowGroupSelect.mockResolvedValue(ok(null));
   windowTakeLaunch.mockResolvedValue(null);
   windowCompleteLaunch.mockReset().mockResolvedValue(ok(null));
-  wslResolve.mockResolvedValue(null);
   for (const f of [lightEditOpen, fsReadDir, openProject]) f.mockClear();
   cancelClose.mockClear();
   vi.mocked(confirmLeaveProject).mockClear();
@@ -188,14 +176,14 @@ describe("replacing a project in this window", () => {
     new IpcError({ kind: "cancelled", message: "Project opening cancelled" }),
   ])("releases the close decision after opening fails or is cancelled: %s", async (error) => {
     useProject.setState({
-      ...projectState("/remote"),
+      ...projectState("/previous"),
       settings: { general: { openProjectIn: "same" } },
     } as never);
     windowOpenProject.mockResolvedValue(ok({ kind: "current" }));
     openProject.mockRejectedValueOnce(error);
     await openProjectWithPolicy("/local");
     expect(cancelClose).toHaveBeenCalledOnce();
-    expect(useProject.getState().project?.root).toBe("/remote");
+    expect(useProject.getState().project?.root).toBe("/previous");
     await openProjectWithPolicy("/local");
     expect(useProject.getState().project?.root).toBe("/local");
   });

@@ -65,10 +65,8 @@ describe("project icon", () => {
     await expect(setProjectIcon("/work/idea", "/pics/logo.gif")).rejects.toThrow("SVG or PNG");
   });
 
-  it("has none for a remote project or one without an icon", async () => {
-    const { result } = renderHook(() => useProjectIcon("ssh://host/work/app"));
+  it("has none for a project without an icon", async () => {
     const plain = renderHook(() => useProjectIcon("/work/plain"));
     await waitFor(() => expect(plain.result.current).toBeNull());
-    expect(result.current).toBeNull();
   });
 });

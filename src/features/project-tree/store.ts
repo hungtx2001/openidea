@@ -32,7 +32,7 @@ import { useProjectRoots } from "@/platform/projectRoots";
 import { webResourceRoots } from "@/platform/projectFacets";
 import { isConfiguredLibraryDirectory } from "./addLibrary";
 import { ipcPath } from "@/platform/paths";
-import { projectLocation } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import {
   DEFAULT_TREE_OPTIONS,
   GROUP_PREFIX,

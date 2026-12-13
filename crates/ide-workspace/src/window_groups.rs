@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Selects every open project window eligible to merge with `caller`.
-/// `is_project` returns `true` for open local or remote project windows and `false` for
-/// non-project windows (welcome screen, LightEdit).
+/// `is_project` returns `true` for open project windows and `false` for non-project windows
+/// (welcome screen, LightEdit).
 pub fn merge_candidates(windows: &[String], caller: &str, is_project: impl Fn(&str) -> bool) -> Vec<String> {
     if !is_project(caller) {
         return Vec::new();

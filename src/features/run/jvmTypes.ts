@@ -6,7 +6,7 @@
  */
 import { call, commands, type RunConfig } from "@/platform/ipc";
 import { CLASSPATH, parseJavaArgs, TEST_CLASSPATH } from "@/platform/javaLaunch";
-import { hostOs } from "@/platform/remote";
+import { hostOs } from "@/platform/localProject";
 import { basename, useProject } from "@/platform/project";
 import { useBuildPresentation } from "@/platform/projectPresentation";
 import type { RunConfigTypeContribution, RunConfigTypeField } from "@/workbench/contributions";
@@ -14,7 +14,7 @@ import { formatArgs, parseArgs } from "./configs";
 import { commandName } from "./commandName";
 import { isGradleTestTask } from "./gradleModuleTests";
 
-/** Whether this window's commands run on Windows: the remote server's OS in a remote window, else the desktop's. */
+/** Whether this window's commands run on Windows. */
 export const isWindows = () => hostOs() === "windows";
 
 /** VM options / program arguments as typed; on Windows a backslash is a path separator. */

@@ -36,7 +36,6 @@ export {
   disposeAllClis,
   disposeCli,
   isCliSession,
-  reattachCli,
   startCli,
 } from "./cliSessions";
 export { CliEditor } from "./CliEditor";

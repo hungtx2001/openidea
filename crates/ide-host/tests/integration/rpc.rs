@@ -376,8 +376,8 @@ async fn renames_a_branch_with_the_clients_argument_names() {
     peer.kill();
 }
 
-/// A second window on a remote project joins the server's project, and the server tells each
-/// window what the other did.
+/// A second window on the server's project joins it, and the server tells each window what
+/// the other did.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_second_client_window_joins_the_servers_project() {
     const SECOND: &str = "second-main";

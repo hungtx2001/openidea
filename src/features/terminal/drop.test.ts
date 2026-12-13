@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
-import { isRemoteWindow } from "@/platform/remote";
+
 import { handleFileDrop } from "@/workbench/fileDrop";
 import { dragSession, FILES_DRAG } from "@/ui";
 import { droppedPathsText, installTerminalDrop } from "./drop";
 
 const notify = vi.hoisted(() => vi.fn());
-vi.mock("@/platform/remote", () => ({ isRemoteWindow: vi.fn(() => false) }));
+
 vi.mock("@/workbench/contributions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/workbench/contributions")>()),
   notifications: () => ({ notify }),
@@ -28,7 +28,6 @@ afterEach(() => {
   usePlatform.setState({ os: initialOs });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.mocked(isRemoteWindow).mockReturnValue(false);
 });
 
 describe("terminal drop", () => {
@@ -171,23 +170,7 @@ describe("terminal drop", () => {
     }
   });
 
-  it("leaves local path drops unhandled in a remote window", () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    document.elementFromPoint = () => host;
-    const paste = vi.fn();
-    const remove = installTerminalDrop(host, paste);
-    try {
-      vi.mocked(isRemoteWindow).mockReturnValue(true);
-      expect(handleFileDrop(["/local/file"], 1, 1)).toBeNull();
-      expect(paste).not.toHaveBeenCalled();
-    } finally {
-      remove();
-    }
-  });
-
-  it("pastes paths dragged from the Project view, also in a remote window", () => {
-    vi.mocked(isRemoteWindow).mockReturnValue(true);
+  it("pastes paths dragged from the Project view", () => {
     const host = document.createElement("div");
     const child = document.createElement("span");
     host.append(child);

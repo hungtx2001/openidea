@@ -9,7 +9,7 @@ import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { call, commands, onIdeEvent, type RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
-import { parseRemoteLocation, projectLocation } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import { showContextMenu, lazyComponent, lazyWhen, type MenuItem } from "@/ui";
 import {
@@ -841,9 +841,8 @@ export function activate(): () => void {
       return useProject.subscribe((s, prev) => {
         const nextLocation = projectLocation(s.project?.root);
         if (nextLocation === prevLocation && s.project?.trusted === prev.project?.trusted) return;
-        const wasRemote = !!prevLocation && parseRemoteLocation(prevLocation) !== null;
         prevLocation = nextLocation;
-        resetRuns(!wasRemote);
+        resetRuns(true);
         useStackTraces.setState({ tabs: [], dialog: null });
         if (s.project) void loadConfigs();
       });

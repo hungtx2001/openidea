@@ -24,7 +24,7 @@ export function ipcPath(p: string): string {
 /**
  * `p` (a path in the UI's `/`-separated form) as Windows writes it, for text the user pastes
  * elsewhere: `C:/a/b` becomes `C:\a\b`, `//server/share/x` becomes `\\server\share\x`. Any
- * other path (POSIX, remote) is returned as is.
+ * other path (POSIX) is returned as is.
  */
 export function nativePath(p: string): string {
   const path = p.replace(/^\/\/\?\/UNC\//i, "//").replace(/^\/\/\?\/(?=[A-Za-z]:\/)/, "");

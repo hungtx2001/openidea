@@ -44,7 +44,7 @@ import { ownTerminalInput } from "./imeInput";
 import { resolvePath, type TerminalLink } from "./links";
 import { parseShellCommand } from "@/platform/commandLine";
 import { useProject } from "@/platform/project";
-import { hostOs } from "@/platform/remote";
+import { hostOs } from "@/platform/localProject";
 import { usePlatform } from "@/platform/platformInfo";
 import { workflowSettings, type TerminalSettingsValid } from "@/platform/workflowSettings";
 import { editorPrefs } from "@/platform/editorSettings";
@@ -149,8 +149,6 @@ export interface SessionOptions {
   fallbackRoot?: string;
   /** Existing backend PTY id to reattach to before falling back to spawning a fresh shell. */
   attachTerminalId?: TerminalId | null;
-  /** Do not spawn a fresh shell if `attachTerminalId` is no longer running (CLI editor tabs). */
-  onlyAttach?: boolean;
 }
 
 /** Mouse-tracking DEC private modes (X10, normal, button, any-event, encodings). */
@@ -958,10 +956,6 @@ export class TerminalSession {
         return;
       } catch {
         if (this.disposed || generation !== this.generation) return;
-        if (this.opts.onlyAttach) {
-          this.update({ terminalId: null, status: "exited", commandRunning: false, progress: null });
-          return;
-        }
       }
     }
     try {

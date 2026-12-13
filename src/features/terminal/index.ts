@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { isRemoteWindow, parseRemoteLocation, projectLocation } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { useSystemFontStore } from "@/platform/systemFonts";
 import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import {
@@ -39,17 +39,13 @@ import { SAMPLE_TUI_END, SAMPLE_TUI_START, sampleTuiFrame } from "./sampleTui";
 import { notifyTerminalVisibility } from "./outputGate";
 import type { SessionOptions } from "./session";
 
-/**
- * Loads the terminal when project `root` has live PTYs to show: a remote daemon's, or those the
- * project's other windows opened.
- */
+/** Loads the terminal when project `root` has live PTYs to show: those its other windows opened. */
 function loadForLiveTerminals(root: string) {
   if (!isTauri()) return;
-  const remote = isRemoteWindow();
   void commands
     .termList()
     .then(async (list) => {
-      if (list.some((s) => remote || !s.shown) && useProject.getState().project?.root === root) {
+      if (list.some((s) => !s.shown) && useProject.getState().project?.root === root) {
         await loadTerminalRuntime();
       }
     })
@@ -463,15 +459,13 @@ export function activate(): () => void {
       return useProject.subscribe((s) => {
         const nextLocation = projectLocation(s.project?.root);
         if (nextLocation === prevLocation) return;
-        const wasRemote = !!prevLocation && parseRemoteLocation(prevLocation) !== null;
         prevLocation = nextLocation;
         const rt = terminalRuntime();
         if (rt) {
           if (rt.useTerminalFind.getState().open) rt.closeTerminalFind();
           rt.syncTerminalProject(s.project?.root ?? null, nextLocation);
-          // The editor drops the old project's tabs without `onClose`; their CLIs end with it locally,
-          // or detach without killing the remote daemon's PTYs.
-          rt.disposeAllClis(!wasRemote);
+          // The editor drops the old project's tabs without `onClose`; their CLIs end with it.
+          rt.disposeAllClis(true);
         } else if (s.project?.root) {
           loadForLiveTerminals(s.project.root);
         }

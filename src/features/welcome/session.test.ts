@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const openProject = vi.fn();
 const closeProject = vi.fn();
-const connectRemote = vi.fn();
-const UNC = String.raw`\\wsl.localhost\Ubuntu\home\me\app`;
 
 vi.mock("@/platform/ipc", async (orig) => {
   const real = await orig<typeof import("@/platform/ipc")>();
@@ -13,15 +11,10 @@ vi.mock("@/platform/ipc", async (orig) => {
     commands: {
       ...real.commands,
       settingsGet: async () => ({ general: { reopenLastProject: true } }),
-      wslResolve: async (p: string) =>
-        p === UNC ? { target: { kind: "wsl", distro: "Ubuntu" }, path: "/home/me/app" } : null,
     },
   };
 });
-vi.mock("@/platform/remote", async (orig) => {
-  const real = await orig<typeof import("@/platform/remote")>();
-  return { ...real, connectRemote: (t: unknown, p: string) => connectRemote(t, p) };
-});
+
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main" }) }));
 vi.mock("@/platform/project", async (orig) => {
   const real = await orig<typeof import("@/platform/project")>();
@@ -34,7 +27,6 @@ const { provideStartupLaunch, useProject } = await import("@/platform/project");
 beforeEach(() => {
   openProject.mockReset();
   closeProject.mockReset().mockResolvedValue(undefined);
-  connectRemote.mockReset();
   useProject.setState({ project: null, lightEdit: false });
   sessionStorage.clear();
   localStorage.setItem("openidea.session.openProject", "/p/last");
@@ -80,14 +72,6 @@ describe("reopenLastProject", () => {
     provideStartupLaunch(Promise.resolve());
     await reopenLastProject();
     expect(openProject).toHaveBeenCalledWith("/p/last");
-  });
-
-  it("restores a session saved as a WSL UNC folder through the distro", async () => {
-    localStorage.setItem("openidea.session.openProject", UNC);
-    provideStartupLaunch(Promise.resolve());
-    await reopenLastProject();
-    expect(connectRemote).toHaveBeenCalledWith({ kind: "wsl", distro: "Ubuntu" }, "/home/me/app");
-    expect(openProject).not.toHaveBeenCalled();
   });
 
   it("clears the remembered project while reopening and lets the user cancel", async () => {

@@ -7,7 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
 import { commands, isCancelled, isTauri, type Settings } from "@/platform/ipc";
 import { closeProject, openProject, startupLaunchHandled, useProject } from "@/platform/project";
-import { projectLocation } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { notifications } from "@/workbench/contributions";
 
 const SESSION_KEY = "openidea.session.openProject";
@@ -83,7 +83,7 @@ export function lastSessionProject(): string | null {
 let attempted = false;
 let reopenEpoch = 0;
 
-/** Cancels an in-flight startup project reopen or remote connection and returns to the Welcome screen. */
+/** Cancels an in-flight startup project reopen and returns to the Welcome screen. */
 export function cancelReopen() {
   reopenEpoch++;
   write(SESSION_KEY, null);

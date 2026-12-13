@@ -9,8 +9,6 @@ import { dialectOf, quoteForShell } from "./quote";
 
 export interface TerminalPasteTarget {
   id: TerminalId;
-  supported: boolean;
-  remote: boolean;
   shell: string;
   current: () => boolean;
 }
@@ -70,7 +68,6 @@ async function pasteMedia(media: Blob, target: TerminalPasteTarget, paste: (text
     if (media.size > MAX_MEDIA_BYTES) throw new Error(tx`Clipboard media is too large to paste (limit ${20} MB).`);
     const data = toBase64(new Uint8Array(await media.arrayBuffer()));
     if (!target.current()) return;
-    if (!target.supported) throw new Error(tx("Remote server does not support image paste."));
     const path = await call(commands.termStoreImage(target.id, data, media.type));
     if (target.current()) paste(pathsText([path], target));
   } catch (error) {
@@ -88,21 +85,19 @@ export function installTerminalPaste(host: HTMLElement, paste: (text: string) =>
       const files =
         transfer.files.length ||
         Array.from(transfer.types).some((type) => type === "Files" || type === "text/uri-list");
-      if ((!target.remote && files) || (media && !transfer.getData("text/plain"))) {
+      if (files || (media && !transfer.getData("text/plain"))) {
         event.preventDefault();
         event.stopImmediatePropagation();
         const captured = { ...target, current: () => alive && target.current() };
         void (async () => {
-          if (!captured.remote) {
-            const paths = filePaths(transfer);
-            const text = paths.length
-              ? pathsText(paths, captured)
-              : await readClipboardText(transfer, (paths) => pathsText(paths, captured));
-            if (!captured.current()) return;
-            if (text) {
-              paste(text);
-              return;
-            }
+          const paths = filePaths(transfer);
+          const text = paths.length
+            ? pathsText(paths, captured)
+            : await readClipboardText(transfer, (paths) => pathsText(paths, captured));
+          if (!captured.current()) return;
+          if (text) {
+            paste(text);
+            return;
           }
           if (media) await pasteMedia(media, captured, paste);
         })().catch((error) => pasteError(error, captured));
@@ -143,8 +138,7 @@ export async function pasteTerminalClipboard(paste: (text: string) => void, getT
     // menu with a "Paste" callout; the backend reads files, text and images without asking.
     if (target && isTauri() && usePlatform.getState().os === "macos") {
       const paths: string[] = await call(commands.clipboardFileList()).catch(() => []);
-      const text =
-        paths.length && !target.remote ? pathsText(paths, target) : await readClipboardPlainText().catch(() => "");
+      const text = paths.length ? pathsText(paths, target) : await readClipboardPlainText().catch(() => "");
       if (!target.current()) return;
       if (text) {
         paste(text);
@@ -170,9 +164,7 @@ export async function pasteTerminalClipboard(paste: (text: string) => void, getT
             (error: unknown) => ({ error }),
           )
         : null;
-    const text = target?.remote
-      ? await readClipboardPlainText().catch(() => "")
-      : await readClipboardText(undefined, target ? (paths) => pathsText(paths, target) : undefined);
+    const text = await readClipboardText(undefined, target ? (paths) => pathsText(paths, target) : undefined);
     if (target && !target.current()) return;
     if (text) {
       paste(text);
@@ -194,7 +186,7 @@ export async function pasteTerminalClipboard(paste: (text: string) => void, getT
         }
       }
     }
-    const paths = await readClipboardText(undefined, target.remote ? undefined : (paths) => pathsText(paths, target));
+    const paths = await readClipboardText(undefined, target ? (paths) => pathsText(paths, target) : undefined);
     if (!target.current()) return;
     if (paths) paste(paths);
     else if (!images) throw new Error(tx("Clipboard image reading is unavailable."));

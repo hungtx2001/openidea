@@ -463,7 +463,7 @@ export async function runRemoteRound<Op extends RemoteOp>(
         }
         // oxlint-disable-next-line no-await-in-loop -- the "before" tip must be read before the remote command changes it
         const before = isUpdate(op) ? await publishedTip(repo, op) : null;
-        // Older remote hosts return no push report. Only compare with a known upstream.
+        // Older backends return no push report. Only compare with a known upstream.
         let legacyPush: string | null = null;
         if (
           op.op === "push" ||

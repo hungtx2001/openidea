@@ -26,7 +26,7 @@ describe("working directory macros (#4755)", () => {
     const unknown = expandCwd("$PROJECT_ROOT$/web", ctx);
     expect("error" in unknown && unknown.error).toContain("$PROJECT_ROOT$");
     expect("error" in unknown && unknown.error).toContain("$PROJECT_DIR$");
-    const remote = expandCwd("$USER_HOME$", { ...ctx, home: null });
-    expect(remote).toEqual({ error: "$USER_HOME$ is not available in a remote project." });
+    const unavailable = expandCwd("$USER_HOME$", { ...ctx, home: null });
+    expect(unavailable).toEqual({ error: "$USER_HOME$ is not available." });
   });
 });

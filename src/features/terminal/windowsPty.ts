@@ -1,11 +1,9 @@
 import type { ITerminalOptions, Terminal } from "@xterm/xterm";
 import { usePlatform } from "@/platform/platformInfo";
-import { useRemote } from "@/platform/remote";
 
 export function windowsPtyOptions(): Pick<ITerminalOptions, "windowsPty" | "reflowCursorLine"> {
   const { os, windowsBuildNumber } = usePlatform.getState();
-  // Remote PTYs must not inherit the desktop's Windows build or backend.
-  if (os !== "windows" || useRemote.getState().session) return { reflowCursorLine: false };
+  if (os !== "windows") return { reflowCursorLine: false };
   return {
     windowsPty: { backend: "conpty", buildNumber: windowsBuildNumber ?? undefined },
     // Modern ConPTY can leave the prompt untouched on resize and echo input with absolute cursor moves.

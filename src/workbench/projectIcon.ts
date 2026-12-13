@@ -6,7 +6,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { call, commands } from "@/platform/ipc";
-import { parseRemoteLocation } from "@/platform/remote";
+
 import { subscribeTheme } from "@/platform/themeWatch";
 
 const FOLDERS = [".openidea", ".idea"];
@@ -62,11 +62,10 @@ async function load(root: string, darkTheme: boolean, key: string) {
 /** `root`'s icon if it has one (a data URL), else null; loads on first use. */
 export function useProjectIcon(root: string | null | undefined): string | null {
   useSyncExternalStore(subscribe, () => version);
-  const local = !!root && !parseRemoteLocation(root);
   const key = `${root}|${dark() ? "dark" : "light"}`;
-  const known = local ? icons.get(key) : null;
+  const known = root ? icons.get(key) : null;
   // Not looked up yet, or dropped by a change: (re)load it.
-  const unknown = local && !icons.has(key);
+  const unknown = !!root && !icons.has(key);
   useEffect(() => {
     if (!unknown || icons.has(key)) return;
     icons.set(key, undefined);

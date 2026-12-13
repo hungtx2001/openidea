@@ -97,7 +97,6 @@ describe("project widget while a project opens", () => {
       render(<TitleBar />);
       const button = screen.getByRole("button", { name: "new-project" });
       expect(button).toBeInTheDocument();
-      expect(button.querySelector("[data-project-widget-icon]")?.hasAttribute("data-remote-badge")).toBe(false);
     } finally {
       useProject.setState(saved);
     }

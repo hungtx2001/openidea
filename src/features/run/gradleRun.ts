@@ -91,10 +91,7 @@ export function delegatedGradleConfig(config: RunConfig, module: string, ctx: De
   });
 }
 
-/**
- * Writes an init script where Gradle reads it: on the machine that runs the build (the
- * remote host in remote development). It never changes, so once per session.
- */
+/** Writes an init script where Gradle reads it: on the machine that runs the build, once per session. */
 const scriptPaths = new Map<string, Promise<string>>();
 function writeScript(name: string, text: string): Promise<string> {
   let written = scriptPaths.get(name);

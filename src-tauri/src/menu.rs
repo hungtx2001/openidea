@@ -232,20 +232,7 @@ fn render_items(entries: &[Entry], config: &MenuConfig, recent: &[RecentItem]) -
                 text: config.label("recent.none", "No Recent Projects"),
             }),
             Entry::RecentProjects => {
-                let mut current_section: Option<&str> = None;
                 for item in recent {
-                    if let Some(sec) = &item.section
-                        && current_section != Some(sec.id.as_str())
-                    {
-                        if current_section.is_some() {
-                            out.push(RenderedItem::Separator);
-                        }
-                        out.push(RenderedItem::Placeholder {
-                            id: sec.id.clone(),
-                            text: config.label(&sec.id, &sec.label),
-                        });
-                        current_section = Some(sec.id.as_str());
-                    }
                     out.push(RenderedItem::Action {
                         id: format!("{RECENT_PREFIX}{}", item.path),
                         text: item.label.clone(),
@@ -760,7 +747,7 @@ mod tests {
     fn recent_projects_change_only_the_file_menu() {
         let entries = spec(Os::Mac);
         let config = MenuConfig::default();
-        let recent = [RecentItem { path: "/p/a".into(), label: "a  —  ~/a".into(), section: None }];
+        let recent = [RecentItem { path: "/p/a".into(), label: "a  —  ~/a".into() }];
         assert_eq!(
             changed_menus(&render_bar(&entries, &config, &[]), &render_bar(&entries, &config, &recent)),
             ["file"]
@@ -799,13 +786,9 @@ mod tests {
         let spec = spec(Os::Mac);
         assert_eq!(route(&spec, "submenu:file"), None);
         assert_eq!(route(&spec, "recent.none"), None);
-        assert_eq!(route(&spec, "recent.local"), None);
-        assert_eq!(route(&spec, "recent.section:ssh:dev@host:22"), None);
         assert_eq!(route(&spec, "nonexistent.action"), None);
         let disabled = HashSet::new();
         assert!(!item_enabled("recent.none", &disabled));
-        assert!(!item_enabled("recent.local", &disabled));
-        assert!(!item_enabled("recent.section:ssh:dev@host:22", &disabled));
     }
 
     #[test]
@@ -1088,7 +1071,7 @@ mod tests {
             "File",
             vec![Entry::Native(Native::Undo), act("file.save", "Save All"), SEP, Entry::RecentProjects],
         )];
-        let recent = [RecentItem { path: "/p/a".into(), label: "a  —  ~/a".into(), section: None }];
+        let recent = [RecentItem { path: "/p/a".into(), label: "a  —  ~/a".into() }];
         let MenuNode::Submenu { children, .. } = &model(&spec, &recent, &MenuConfig::default())[0] else {
             panic!("not a submenu")
         };

@@ -7,7 +7,6 @@
  */
 import { tx } from "@/platform/i18n";
 import { usePlatform } from "@/platform/platformInfo";
-import { isRemoteWindow } from "@/platform/remote";
 import { FILES_DRAG, registerDropTarget } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { registerFileDropHandler } from "@/workbench/fileDrop";
@@ -40,14 +39,12 @@ export function installTerminalDrop(
     }
   };
   const removeOsDrop = registerFileDropHandler((paths, x, y) => {
-    // A remote terminal can't reach this machine's files.
-    if (!paths.length || isRemoteWindow()) return false;
+    if (!paths.length) return false;
     const el = document.elementFromPoint(x, y);
     if (!el || !host.contains(el)) return false;
     pasteDropped(paths);
     return true;
   });
-  // Project view paths are the project's own, so they also hold in a remote terminal.
   const removeProjectDrop = registerDropTarget(host, {
     accepts: (type) => type === FILES_DRAG,
     over: () => {},

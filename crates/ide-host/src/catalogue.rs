@@ -13,7 +13,7 @@ pub enum TrustClass {
     Trusted,
 }
 
-/// Which backend runs a command for a remote window.
+/// Which backend runs a command when a window is a client of a server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Placement {
     Desktop,

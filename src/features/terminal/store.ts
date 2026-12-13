@@ -8,11 +8,11 @@ import { setContext } from "@/platform/context";
 import { t } from "@/platform/i18n";
 import { commands, isTauri, type TerminalSessionInfo } from "@/platform/ipc";
 import { basename } from "@/platform/project";
-import { isRemoteWindow, parseRemoteLocation, projectLocation } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { maybeEditorService, toolWindowService } from "@/workbench/contributions";
+import { toolWindowService } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
-import { CLI_KIND, cliData } from "./cli";
+
 import { completionAlert, completionPrefs, raiseCompletionNotification, type CompletionInfo } from "./completion";
 import { readStored, writeStored, type StoredTerminals } from "./persist";
 import { TerminalSession, type Dispose, type SessionOptions, type SessionSnapshot } from "./session";
@@ -728,8 +728,6 @@ export function publishFocus(focused: boolean) {
 let boundProject: string | null = null;
 /** Storage scope (`projectLocation(root)`) of the bound project. */
 let boundScope: string | null = null;
-/** Whether the bound project runs on a persistent remote server. */
-let boundRemote = false;
 /** Set while swapping projects, so closing the old tabs is not saved as the new project's layout. */
 let restoring = false;
 
@@ -737,16 +735,10 @@ function sessionCwd(key: string): string {
   return sessions.get(key)?.state.cwd ?? "";
 }
 
-function sessionTerminalId(key: string): number | null {
-  const s = sessions.get(key);
-  return s?.persistedTerminalId ?? s?.state.terminalId ?? null;
-}
-
 function capture(): StoredTerminals {
   const s = useTerminals.getState();
   const tabs = s.tabs.flatMap((t) => {
     const cwd = sessionCwd(t.session);
-    const terminalId = sessionTerminalId(t.session);
     return cwd
       ? [
           {
@@ -757,7 +749,6 @@ function capture(): StoredTerminals {
             cwd,
             group: t.group,
             shell: t.shell,
-            ...(terminalId !== null ? { terminalId } : {}),
           },
         ]
       : [];
@@ -802,8 +793,8 @@ function remapLayout(node: GroupLayout, mapGroup: (group: string) => string): Gr
   };
 }
 
-/** Opens the saved tabs in fresh sessions (or reattaches live remote PTYs). Group ids are new. */
-function restore(saved: StoredTerminals, root: string, remote: boolean) {
+/** Opens the saved tabs in fresh sessions. Group ids are new. */
+function restore(saved: StoredTerminals, root: string) {
   const groupOf = new Map<string, string>();
   const mapGroup = (group: string) => {
     let mapped = groupOf.get(group);
@@ -813,18 +804,14 @@ function restore(saved: StoredTerminals, root: string, remote: boolean) {
   const layout = remapLayout(saved.layout, mapGroup);
   const idOf = new Map<string, string>();
   const tabs: TerminalTab[] = [];
-  const toAttach: TerminalSession[] = [];
   const snapshots: Record<string, SessionSnapshot> = {};
   for (const savedTab of saved.tabs) {
-    const attachId = remote ? (savedTab.terminalId ?? null) : null;
     const session = createSession(
       savedTab.cwd,
       savedTab.shell ? { program: savedTab.shell, args: [], shell: true } : undefined,
       // A saved directory may have been deleted since the last run: start in the project root then.
       root,
-      attachId,
     );
-    if (attachId !== null) toAttach.push(session);
     const id = `t${seq}`;
     snapshots[session.key] = session.state;
     idOf.set(savedTab.id, id);
@@ -848,21 +835,14 @@ function restore(saved: StoredTerminals, root: string, remote: boolean) {
   }
   const activeTab = (saved.activeTab && idOf.get(saved.activeTab)) || tabs[0]?.id || null;
   useTerminals.setState({ tabs, layout, selected, activeTab, sessions: snapshots });
-  for (const session of toAttach) void session.start();
 }
 
-/** Terminal ids this window already shows: in a tab or in a CLI editor tab. */
+/** Terminal ids this window already shows in a tab. */
 function claimedTerminals(): Set<number> {
   const claimed = new Set<number>();
   for (const s of sessions.values()) {
     const id = s.persistedTerminalId ?? s.state.terminalId;
     if (id != null) claimed.add(id);
-  }
-  for (const tab of maybeEditorService()?.openTabs?.() ?? []) {
-    if (tab.input.kind === CLI_KIND) {
-      const tid = cliData(tab.input)?.terminalId;
-      if (tid != null) claimed.add(tid);
-    }
   }
   return claimed;
 }
@@ -888,11 +868,8 @@ function adopt(info: { id: number; title: string; cwd?: string }, root: string) 
   void session.start();
 }
 
-/**
- * Adopts the project's live PTYs no tab here shows: a remote daemon's after a reconnect, and those
- * the project's other windows opened.
- */
-async function reconcileLiveTerminals(scope: string, root: string, remote: boolean) {
+/** Adopts the project's live PTYs no tab here shows: those the project's other windows opened. */
+async function reconcileLiveTerminals(scope: string, root: string) {
   if (!isTauri()) return;
   let live: TerminalSessionInfo[];
   try {
@@ -902,20 +879,14 @@ async function reconcileLiveTerminals(scope: string, root: string, remote: boole
   }
   if (boundScope !== scope || !live.length) return;
   const claimed = claimedTerminals();
-  // A local window lists its own PTYs as shown: those it restores itself.
-  for (const info of live) if (!claimed.has(info.id) && (remote || !info.shown)) adopt(info, root);
+  // This window lists its own PTYs as shown: those it restores itself.
+  for (const info of live) if (!claimed.has(info.id) && !info.shown) adopt(info, root);
 }
 
 /** Another window of the project opened terminal `id`: show it here too. */
 export function adoptTerminal(id: number, title: string) {
   if (!boundScope || !boundProject || claimedTerminals().has(id)) return;
   adopt({ id, title }, boundProject);
-}
-
-let pendingRestore: Promise<void> | null = null;
-
-export function waitForTerminalRestore(): Promise<void> {
-  return pendingRestore ?? Promise.resolve();
 }
 
 /**
@@ -925,39 +896,28 @@ export function waitForTerminalRestore(): Promise<void> {
 export function syncTerminalProject(root: string | null, scope: string | null = projectLocation(root)) {
   if (scope === boundScope) return;
   if (boundScope) writeStored(boundScope, capture());
-  const wasRemote = boundRemote;
-  const nextRemote = !!scope && (isRemoteWindow() || parseRemoteLocation(scope) !== null);
   restoring = true;
   boundProject = root;
   boundScope = scope;
-  boundRemote = nextRemote;
-  pendingRestore = null;
   try {
-    closeAll(wasRemote ? false : "release");
+    closeAll("release");
     if (!root || !scope) return;
     const saved = readStored(scope);
-    if (saved?.tabs.length) restore(saved, root, nextRemote);
+    if (saved?.tabs.length) restore(saved, root);
   } finally {
     restoring = false;
   }
-  if (scope && root) {
-    const p = reconcileLiveTerminals(scope, root, nextRemote).finally(() => {
-      if (pendingRestore === p) pendingRestore = null;
-    });
-    pendingRestore = p;
-  }
+  if (scope && root) void reconcileLiveTerminals(scope, root);
 }
 
 /** Drops the in-memory sessions without writing the empty layout over the project that owned them. */
 export function unbindTerminals() {
   if (boundScope) writeStored(boundScope, capture());
-  const wasRemote = boundRemote;
   restoring = true;
   boundProject = null;
   boundScope = null;
-  boundRemote = false;
   try {
-    closeAll(wasRemote ? false : "release");
+    closeAll("release");
   } finally {
     restoring = false;
   }

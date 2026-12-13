@@ -213,16 +213,6 @@
   height: 32px;
   margin-top: var(--space-0-5);
   font-size: var(--fs-ui);
-  --remote-badge-ring: var(--bg-island);
-}
-.tileRemote {
-  position: relative;
-  overflow: visible;
-}
-.projectBadge .remoteCorner {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
 }
 /* A project group: one line, folds its projects. */
 .group {

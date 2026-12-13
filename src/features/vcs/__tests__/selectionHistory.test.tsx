@@ -13,7 +13,7 @@ const vcsBlockHistory = vi.fn();
 const vcsBlockHistorySummary = vi.fn();
 const vcsBlockHistoryRevisions = vi.fn();
 const vcsBlockHistoryRevisionsAt = vi.fn();
-const remoteSession = vi.fn<() => { commands: string[] } | null>(() => null);
+
 const cancelRequest = vi.fn();
 
 vi.mock("@/platform/ipc", async (importOriginal) => {
@@ -31,7 +31,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/platform/remote", () => ({ useRemote: { getState: () => ({ session: remoteSession() }) } }));
+
 vi.mock("../DiffEditor", () => ({
   DiffEditor: ({
     input,
@@ -102,7 +102,7 @@ beforeEach(() => {
   vcsBlockHistorySummary.mockReset();
   vcsBlockHistoryRevisions.mockReset();
   vcsBlockHistoryRevisionsAt.mockReset();
-  remoteSession.mockReset().mockReturnValue(null);
+
   cancelRequest.mockReset().mockReturnValue(ok(null));
 });
 

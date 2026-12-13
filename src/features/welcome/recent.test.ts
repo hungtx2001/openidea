@@ -133,23 +133,14 @@ describe("project groups", () => {
     expect(rows()).toEqual(["acme-api", "openidea-ide", "tokio", "notes"]);
   });
 
-  it("keeps ungrouped local and remote projects together in recency order", async () => {
-    const mixed = [
-      { path: "ssh://devbox/srv/acme", name: "acme-remote", openedAtMs: 50, branch: null },
-      ...projects,
-      { path: "wsl://Ubuntu/home/me/tokio", name: "tokio-wsl", openedAtMs: 10, branch: null },
-      { path: "ssh://devbox/srv/lib", name: "lib-remote", openedAtMs: 5, branch: null },
-    ];
+  it("keeps ungrouped projects in recency order", async () => {
     await createGroup("Pinned", "/Users/me/dev/acme");
-    expect(recentRows(mixed, useRecent.getState().groups, "", "/Users/me").map(formatRow)).toEqual([
+    expect(recentRows(projects, useRecent.getState().groups, "", "/Users/me").map(formatRow)).toEqual([
       "[Pinned 1]",
       "  acme-api",
-      "acme-remote",
       "openidea-ide",
       "tokio",
       "notes",
-      "tokio-wsl",
-      "lib-remote",
     ]);
   });
 });

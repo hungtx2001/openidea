@@ -29,7 +29,7 @@ vi.mock("@/platform/ipc", () => ({
 }));
 vi.mock("@/platform/context", () => ({ setContext: vi.fn() }));
 vi.mock("@/platform/project", () => ({ basename: (path: string) => path, useProject: { setState: boot.setProject } }));
-vi.mock("@/platform/remote", () => ({ restoreRemote: async () => {} }));
+
 vi.mock("@/platform/platformInfo", () => ({ usePlatform: vi.fn() }));
 vi.mock("@/ui", () => ({ Spinner: () => null, T: () => null, isPopupOpen: () => false }));
 vi.mock("@/workbench/contributions", () => ({

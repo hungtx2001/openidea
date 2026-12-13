@@ -13,7 +13,6 @@ export const CLIENT_SETTINGS_KEYS = [
   "general.closeWithoutWelcome",
   "general.closeTabsWithWindow",
   "general.openProjectIn",
-  "general.closeRemoteWindow",
   "general.updateSource",
   "general.updateChannel",
   "general.autoCheckUpdates",

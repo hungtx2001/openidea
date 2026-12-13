@@ -4,7 +4,6 @@
  */
 import { tx } from "@/platform/i18n";
 import { isTauri, type RunConfig } from "@/platform/ipc";
-import { isRemoteWindow } from "@/platform/remote";
 import { useProject } from "@/platform/project";
 import { notifications } from "@/workbench/contributions";
 
@@ -17,7 +16,7 @@ export interface CwdContext {
   root: string;
   /** The configuration's module directory, absolute or relative to `root`. */
   module?: string | null;
-  /** The user's home folder; null where it isn't known (a remote project). */
+  /** The user's home folder; null where it isn't known. */
   home: string | null;
 }
 
@@ -43,7 +42,7 @@ export function expandCwd(cwd: string, ctx: CwdContext): { cwd: string } | { err
     error ??=
       value === undefined
         ? tx`Unknown macro ${all} in the working directory. Supported: ${supported}.`
-        : tx`${all} is not available in a remote project.`;
+        : tx`${all} is not available.`;
     return all;
   });
   return error ? { error } : { cwd: out };
@@ -64,7 +63,7 @@ export async function withExpandedCwd(config: RunConfig): Promise<RunConfig> {
   const result = expandCwd(cwd, {
     root,
     module: config.module,
-    home: isRemoteWindow() ? null : await homeDir(),
+    home: await homeDir(),
   });
   if ("error" in result) throw new Error(result.error);
   return { ...config, cwd: result.cwd };

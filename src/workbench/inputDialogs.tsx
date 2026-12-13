@@ -154,7 +154,7 @@ export function pickItems(options: PickItemsOptions): Promise<string[] | null> {
   return open<string[]>((id, resolve) => ({ kind: "pick", id, options, resolve }), options.signal);
 }
 
-/** A file or folder on the host this window's commands run on, browsed in the IDE (a remote window's chooser). */
+/** A file or folder on the host this window's commands run on, browsed in the IDE. */
 function choosePathOnHost(options: HostPathOptions): Promise<string[] | null> {
   return open<string[]>((id, resolve) => ({ kind: "path", id, options, resolve }), options.signal);
 }

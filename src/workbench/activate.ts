@@ -5,7 +5,7 @@
 import { installToolWindowAvailability } from "./toolwindows/availability";
 import { openPolicy } from "./projectWindow";
 import { setContext } from "@/platform/context";
-import { isRemoteWindow, projectLocation, useRemote } from "@/platform/remote";
+import { projectLocation } from "@/platform/localProject";
 import { useProject } from "@/platform/project";
 import {
   provideNotificationService,
@@ -43,8 +43,7 @@ export function activateWorkbench(): () => void {
 
   const syncProjectContext = () => {
     const project = useProject.getState().project;
-    setContext("projectLocal", !!project && !isRemoteWindow() && !useProject.getState().lightEdit);
-    setContext("projectRemote", !!project && isRemoteWindow());
+    setContext("projectLocal", !!project && !useProject.getState().lightEdit);
     setContext("workspaceOpen", !!project?.workspace);
     setContext("projectAttached", !!project?.workspace && project.workspace.projects[0] === project.root);
     setContext("workspaceContainer", !!project?.workspace && project.workspace.projects[0] !== project.root);
@@ -71,7 +70,6 @@ export function activateWorkbench(): () => void {
 
   const disposers = [
     unsubProject,
-    useRemote.subscribe(syncProjectContext),
     registerShellActions(),
     installToolWindowActions(),
     installToolWindowLayoutsSync(),

@@ -29,7 +29,7 @@ export function cmakeConfigName(config: RunConfig, translate = tx): string {
   if (!config.name.startsWith(scope)) return config.name;
   const label = config.name.slice(scope.length);
   if (ctest) return scope + label.replace(/^CTest(?=$| \[)/, () => translate("All CTest"));
-  // Saved configurations and older remote hosts may still supply the generated "Build <target>" name.
+  // Saved configurations from older versions may still supply the generated "Build <target>" name.
   const targetArg = config.args.indexOf("--target");
   if (targetArg < 0 || !config.args[targetArg + 1]) return config.name;
   const generated = `Build ${config.args[targetArg + 1]}`;

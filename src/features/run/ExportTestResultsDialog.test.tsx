@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { commands } from "@/platform/ipc";
-import { useRemote } from "@/platform/remote";
+
 import { ExportTestResultsDialog, defaultExportName, loadExportOptions } from "./ExportTestResultsDialog";
 import { TestResults } from "./testing";
 
@@ -42,7 +42,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  useRemote.setState({ session: null });
   vi.restoreAllMocks();
 });
 

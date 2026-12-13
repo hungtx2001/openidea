@@ -24,7 +24,7 @@ pub async fn clipboard_write_text(app: AppHandle, window: WebviewWindow, text: S
     with_clipboard(app, move || ide_clipboard::set_text(&text, owner).map_err(ide_core::IdeError::from)).await
 }
 
-/// Copies image pixels to this computer's clipboard, including from remote project windows.
+/// Copies image pixels to this computer's clipboard.
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]

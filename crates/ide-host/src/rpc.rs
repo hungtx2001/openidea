@@ -223,9 +223,8 @@ impl Dispatcher {
         self
     }
 
-    /// Lets `interceptor` answer calls before their commands do: a client's window whose project
-    /// is elsewhere (a phone's window on a remote project the desktop is connected to) forwards
-    /// them there, and the place that runs them decides on trust.
+    /// Lets `interceptor` answer calls before their commands do: a client window whose project
+    /// is elsewhere forwards them there, and the place that runs them decides on trust.
     pub fn intercept(&mut self, interceptor: Interceptor) -> &mut Self {
         self.interceptor = Some(interceptor);
         self
