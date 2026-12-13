@@ -368,7 +368,6 @@ export const intellijMacos: Record<string, string[]> = {
   "find.rerun": ["Meta+R"],
   "usages.rerun": ["Meta+R"],
   "run.chooseConfig": ["Ctrl+Alt+R"],
-  "run.chooseDebugConfig": ["Ctrl+Alt+D"],
   "run.editConfigs": ["Ctrl+Alt+Shift+R"],
 
   // VCS

@@ -362,7 +362,6 @@ export const intellijWindows: Record<string, string[]> = {
   "find.rerun": ["Ctrl+F5"],
   "usages.rerun": ["Ctrl+F5"],
   "run.chooseConfig": ["Alt+Shift+F10"],
-  "run.chooseDebugConfig": ["Alt+Shift+F9"],
   "run.editConfigs": [],
 
   // VCS

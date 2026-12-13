@@ -57,7 +57,6 @@ export const vscodeMacos: Record<string, string[]> = {
   "code.moveElementLeft": [],
   "code.moveElementRight": [],
   "project.copyElement": [],
-  "run.chooseDebugConfig": [],
   "editor.nextSplitter": [],
   "editor.prevSplitter": [],
   "toolwindow.resizeLeft": [],
