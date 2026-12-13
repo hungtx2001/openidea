@@ -26,8 +26,6 @@ export const intellijMacos: Record<string, string[]> = {
   "navigate.fileStructure": ["Meta+F12"],
   "navigate.nextError": ["F2"],
   "navigate.prevError": ["Shift+F2"],
-  "navigate.callHierarchy": ["Ctrl+Alt+H"],
-  "navigate.typeHierarchy": ["Ctrl+H"],
   "navigate.toggleBookmark": ["F3"],
   "navigate.showBookmarks": ["Meta+F3"],
   "navigate.toggleBookmarkWithMnemonic": ["Alt+F3"],

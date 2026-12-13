@@ -125,8 +125,6 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
         { kind: "action", action: "navigate.relatedSymbol", label: "Related Symbol…" },
         { kind: "action", action: "navigate.gotoTest", label: "Test" },
         { kind: "separator" },
-        { kind: "action", action: "navigate.callHierarchy", label: "Call Hierarchy" },
-        { kind: "action", action: "navigate.typeHierarchy", label: "Type Hierarchy" },
       ],
     },
     { kind: "separator" },

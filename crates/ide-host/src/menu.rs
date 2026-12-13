@@ -458,8 +458,6 @@ pub fn spec(os: Os) -> Vec<Entry> {
             SEP,
             act("navigate.fileStructure", "File Structure"),
             act("navigate.showFilePath", "File Path"),
-            act("navigate.callHierarchy", "Call Hierarchy"),
-            act("navigate.typeHierarchy", "Type Hierarchy"),
             act("navigate.customRegion", "Custom Folding…"),
             SEP,
             act("navigate.nextMethod", "Next Method"),

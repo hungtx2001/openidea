@@ -27,8 +27,6 @@ export const IDEA_ACTIONS: Readonly<Record<string, string>> = {
   GotoPreviousError: "navigate.prevError",
   MethodDown: "navigate.nextMethod",
   MethodUp: "navigate.previousMethod",
-  CallHierarchy: "navigate.callHierarchy",
-  TypeHierarchy: "navigate.typeHierarchy",
   ToggleBookmark: "navigate.toggleBookmark",
   ShowBookmarks: "navigate.showBookmarks",
   SelectIn: "navigate.selectIn",

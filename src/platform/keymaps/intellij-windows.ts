@@ -27,8 +27,6 @@ export const intellijWindows: Record<string, string[]> = {
   "navigate.fileStructure": ["Ctrl+F12"],
   "navigate.nextError": ["F2"],
   "navigate.prevError": ["Shift+F2"],
-  "navigate.callHierarchy": ["Ctrl+Alt+H"],
-  "navigate.typeHierarchy": ["Ctrl+H"],
   "navigate.toggleBookmark": ["F11"],
   "navigate.showBookmarks": ["Shift+F11"],
   "navigate.toggleBookmarkWithMnemonic": ["Ctrl+F11"],

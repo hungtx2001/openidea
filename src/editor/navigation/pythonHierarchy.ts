@@ -101,11 +101,6 @@ function subclassesOf(hierarchy: PythonHierarchy): Promise<ReadonlyMap<string, C
   return map;
 }
 
-/** The declarations directly inheriting from `cls`. */
-export async function pythonSubtypes(hierarchy: PythonHierarchy, cls: ClassInheritance): Promise<ClassInheritance[]> {
-  return (await subclassesOf(hierarchy)).get(declarationKey(cls)) ?? [];
-}
-
 /** Every ancestor of `cls`, nearest first. */
 export const pythonAncestors = (hierarchy: PythonHierarchy, cls: ClassInheritance) => ancestors(hierarchy.index, cls);
 

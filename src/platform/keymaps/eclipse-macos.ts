@@ -117,7 +117,6 @@ export const eclipseMacos: Record<string, string[]> = {
   "vcs.log.toggleBookmark": [],
   "vcs.log.toggleBookmarkWithMnemonic": [],
   "vcs.log.editMessage": [],
-  "navigate.typeHierarchy": ["F4"],
   "vcs.update": [],
   "navigate.navigationBar": ["Alt+Meta+B"],
   "code.moveLineDown": [],

@@ -5,7 +5,6 @@ import { buildProblemNodes } from "./ProblemsView";
 import type { Diagnostic } from "@/bindings";
 import { mergeDiagnostics, sortProblems, type ProblemOrder, type ProblemsMap } from "./problemsStore";
 import { toggleExcludedUsages } from "./UsagesView";
-import { childId, directionLabel } from "./hierarchy";
 
 const loc = (path: string, line: number, col: number, endCol: number) => ({
   path,
@@ -146,23 +145,6 @@ describe("buildProblemNodes", () => {
       ["/c", shared],
     ]);
     expect(buildProblemNodes(twice, ["/a", "/c"], show).map((n) => n.path)).toEqual(["/a", "/c"]);
-  });
-});
-
-describe("hierarchy", () => {
-  it("labels directions and builds unique child ids", () => {
-    expect(directionLabel("call", "incoming")).toBe("Callers");
-    expect(directionLabel("type", "outgoing")).toBe("Subtypes");
-    const item = {
-      name: "f",
-      kind: "function" as const,
-      detail: null,
-      path: "/a.rs",
-      range: { start: { line: 1, col: 0 }, end: { line: 3, col: 1 } },
-      selectionRange: { start: { line: 1, col: 3 }, end: { line: 1, col: 4 } },
-      fromRanges: [],
-    };
-    expect(childId("root", item)).toBe("root//a.rs:1:3:f");
   });
 });
 

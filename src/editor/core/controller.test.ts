@@ -925,8 +925,6 @@ describe("EditorController", () => {
         "navigate.relatedSymbol",
         "navigate.gotoTest",
         "-",
-        "navigate.callHierarchy",
-        "navigate.typeHierarchy",
       ]);
     } finally {
       hideContextMenu();

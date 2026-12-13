@@ -7,7 +7,7 @@ import type { EditorService } from "./editor";
 export interface ToolWindowService {
   show(id: string, focus?: boolean): void;
   /**
-   * `removeFromStripe`: a window whose content is its tabs (Find, Run, Hierarchy…) lost its last
+   * `removeFromStripe`: a window whose content is its tabs (Find, Run…) lost its last
    * one: its stripe button goes too, until new content opens it again (IDEA).
    */
   hide(id: string, options?: { removeFromStripe?: boolean }): void;

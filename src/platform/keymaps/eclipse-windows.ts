@@ -126,7 +126,6 @@ export const eclipseWindows: Record<string, string[]> = {
   "vcs.log.toggleBookmark": ["Shift+Ctrl+F11"],
   "vcs.log.toggleBookmarkWithMnemonic": ["Shift+Alt+Ctrl+F11"],
   "navigate.toggleBookmarkWithMnemonic": ["Shift+Alt+Ctrl+F11"],
-  "navigate.typeHierarchy": ["F4"],
   "vcs.update": [],
   "navigate.navigationBar": ["Alt+Home"],
   "code.moveLineDown": [],

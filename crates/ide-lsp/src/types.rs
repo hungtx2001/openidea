@@ -408,45 +408,6 @@ pub struct Renamed {
     pub incomplete: Option<ReferencesIncomplete>,
 }
 
-/// IDEA's class-hierarchy refactorings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum HierarchyRefactoring {
-    PullUp,
-    PushDown,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct HierarchyClass {
-    /// Server-owned identity, passed back as the pull-up destination.
-    pub id: String,
-    pub name: String,
-    pub qualified_name: String,
-    pub interface: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum HierarchyMemberKind {
-    Field,
-    Method,
-    Type,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct HierarchyMember {
-    pub id: String,
-    /// `name(Params) : Type`, as the server renders it.
-    pub label: String,
-    pub kind: HierarchyMemberKind,
-    /// The member at the caret.
-    pub selected: bool,
-    /// Can be declared abstract in the destination (pull up) or kept abstract (push down).
-    pub abstractable: bool,
-}
-
 /// The exception class a caret names: a reference to it, its declaration, or a throw of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -455,23 +416,6 @@ pub struct ExceptionClassRef {
     pub qualified_name: String,
     /// The simple name (`Failure`).
     pub display_name: String,
-}
-
-/// The class at a position and what can move: pull-up destinations, or the subclasses
-/// members are pushed into.
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct HierarchyMembers {
-    pub class_name: String,
-    pub targets: Vec<HierarchyClass>,
-    pub members: Vec<HierarchyMember>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct HierarchyChoice {
-    pub id: String,
-    pub make_abstract: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -493,14 +437,6 @@ pub struct RefactoringProblem {
     #[serde(default)]
     #[specta(optional)]
     pub location: Option<Location>,
-}
-
-/// A checked refactoring: what the server found, and the edit unless a problem is fatal.
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct HierarchyRefactored {
-    pub problems: Vec<RefactoringProblem>,
-    pub edit: Option<WorkspaceEdit>,
 }
 
 /// A member Extract Interface can declare in the new interface.
@@ -559,17 +495,6 @@ pub struct ServerRefactored {
     pub problems: Vec<RefactoringProblem>,
     pub edit: Option<WorkspaceEdit>,
     pub confirmation: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CallHierarchy {
-    /// The symbol the hierarchy is for: the first item the server prepared at the position.
-    #[serde(default)]
-    #[specta(optional)]
-    pub root: Option<HierarchyItem>,
-    pub items: Vec<HierarchyItem>,
-    pub incomplete: Option<ReferencesIncomplete>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]

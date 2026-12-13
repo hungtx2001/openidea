@@ -441,7 +441,6 @@ export const commands = {
 	logFrontend: (level: LogLevel, message: string) => __TAURI_INVOKE<void>("log_frontend", { level, message }),
 	/**  Resolves (if needed), applies the edit, then runs the command of a code action. */
 	lspApplyCodeAction: (doc: DocId, action: CodeAction) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_apply_code_action", { doc, action })),
-	lspCallHierarchy: (request: RequestId, doc: DocId, pos: Pos, direction: HierarchyDirection) => typedError<CallHierarchy, IdeError>(__TAURI_INVOKE("lsp_call_hierarchy", { request, doc, pos, direction })),
 	lspCanDownloadSources: (uri: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("lsp_can_download_sources", { uri })),
 	/**  Cancellable code actions with the kinds the servers advertise (Refactor This, refactoring availability). */
 	lspCodeActionQuery: (request: RequestId, doc: DocId, range: Range, only: string[]) => typedError<CodeActionQuery, IdeError>(__TAURI_INVOKE("lsp_code_action_query", { request, doc, range, only })),
@@ -498,10 +497,6 @@ export const commands = {
 	 *  Cancel with `cancel_request(request)`.
 	 */
 	lspGotos: (request: RequestId, doc: DocId, kind: GotoKind, positions: Pos[]) => typedError<Location[][], IdeError>(__TAURI_INVOKE("lsp_gotos", { request, doc, kind, positions })),
-	/**  The class at `pos` and the members Pull Members Up / Push Members Down can move. */
-	lspHierarchyMembers: (request: RequestId, doc: DocId, pos: Pos, kind: HierarchyRefactoring) => typedError<HierarchyMembers, IdeError>(__TAURI_INVOKE("lsp_hierarchy_members", { request, doc, pos, kind })),
-	/**  Checks Pull Members Up / Push Members Down and computes the edit without applying it. */
-	lspHierarchyRefactor: (request: RequestId, doc: DocId, pos: Pos, kind: HierarchyRefactoring, target: string | null, choices: HierarchyChoice[]) => typedError<HierarchyRefactored, IdeError>(__TAURI_INVOKE("lsp_hierarchy_refactor", { request, doc, pos, kind, target, choices })),
 	lspHover: (request: RequestId, doc: DocId, pos: Pos) => typedError<{
 	contents: Markup,
 	range: Range | null,
@@ -2669,13 +2664,6 @@ export type CacheEntry = {
 	value: string,
 	help: string,
 	advanced: boolean,
-};
-
-export type CallHierarchy = {
-	/**  The symbol the hierarchy is for: the first item the server prepared at the position. */
-	root?: HierarchyItem | null,
-	items: HierarchyItem[],
-	incomplete: ReferencesIncomplete | null,
 };
 
 export type ChangeKind = "added" | "modified" | "deleted" | "renamed" | "untracked" | "ignored" | "conflicted";
@@ -5050,19 +5038,6 @@ export type HeadChange = {
 	after: string,
 };
 
-export type HierarchyChoice = {
-	id: string,
-	makeAbstract: boolean,
-};
-
-export type HierarchyClass = {
-	/**  Server-owned identity, passed back as the pull-up destination. */
-	id: string,
-	name: string,
-	qualifiedName: string,
-	interface: boolean,
-};
-
 export type HierarchyDirection = 
 /**  Callers / supertypes. */
 "incoming" | 
@@ -5087,38 +5062,6 @@ export type HierarchyItem = {
 	 */
 	fromPath?: IpcPath | null,
 };
-
-export type HierarchyMember = {
-	id: string,
-	/**  `name(Params) : Type`, as the server renders it. */
-	label: string,
-	kind: HierarchyMemberKind,
-	/**  The member at the caret. */
-	selected: boolean,
-	/**  Can be declared abstract in the destination (pull up) or kept abstract (push down). */
-	abstractable: boolean,
-};
-
-export type HierarchyMemberKind = "field" | "method" | "type";
-
-/**
- *  The class at a position and what can move: pull-up destinations, or the subclasses
- *  members are pushed into.
- */
-export type HierarchyMembers = {
-	className: string,
-	targets: HierarchyClass[],
-	members: HierarchyMember[],
-};
-
-/**  A checked refactoring: what the server found, and the edit unless a problem is fatal. */
-export type HierarchyRefactored = {
-	problems: RefactoringProblem[],
-	edit: WorkspaceEdit | null,
-};
-
-/**  IDEA's class-hierarchy refactorings. */
-export type HierarchyRefactoring = "pullUp" | "pushDown";
 
 export type Highlight = {
 	range: Range,

@@ -236,7 +236,6 @@ const ICONS = {
   // Tool windows (each one distinct)
   "toolwindow-project": "toolwindows/project",
   "toolwindow-structure": "toolwindows/structure",
-  "toolwindow-hierarchy": "toolwindows/hierarchy",
   "toolwindow-find": "toolwindows/find",
   "toolwindow-usages": "openidea/toolwindows/usages",
   "toolwindow-bookmarks": "toolwindows/bookmarks",

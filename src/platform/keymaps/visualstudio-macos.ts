@@ -90,7 +90,6 @@ export const visualStudioMacos: Record<string, string[]> = {
   "navigate.superMethod": ["Ctrl+Alt+Left", "Alt+Home"],
   "navigate.toggleBookmark": ["Meta+F2", "Meta+K K", "Meta+K Meta+K"],
   "navigate.typeDeclaration": ["Shift+Meta+F11"],
-  "navigate.typeHierarchy": ["Meta+E H", "Meta+E Meta+H"],
   "refactor.rename": ["Meta+R R", "Meta+R Meta+R"],
   "run.chooseConfig": ["Alt+Shift+Meta+R"],
   "run.rerun": ["Alt+Shift+F5"],

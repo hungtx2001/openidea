@@ -32,7 +32,6 @@ mod library_source;
 mod loading;
 mod maven_placeholder;
 mod message_requests;
-mod phoxite;
 mod pull;
 mod razor;
 mod roslyn;
@@ -4541,80 +4540,6 @@ impl LspManager {
             .collect())
     }
 
-    pub async fn call_hierarchy(
-        &self,
-        doc: DocId,
-        pos: Pos,
-        direction: HierarchyDirection,
-        cancel: CancellationToken,
-    ) -> IdeResult<CallHierarchy> {
-        let (snap, targets) = self.doc_targets(doc, "call hierarchy", |c| c.has("callHierarchyProvider")).await?;
-        let t = &targets[0];
-        let cancel = &cancel;
-        let items: Option<Vec<lsp::CallHierarchyItem>> = self
-            .call(t, "textDocument/prepareCallHierarchy", snap.pos_params(t, pos), Some(cancel), DEFAULT_TIMEOUT)
-            .await?;
-        let items = items.filter(|i| !i.is_empty()).ok_or_else(no_hierarchy_target)?;
-        let root = convert::call_item(&self.conv(t.enc()), &items[0], Vec::new());
-        let query = || async {
-            let mut out = Vec::new();
-            for item in &items {
-                let params = json!({ "item": item });
-                match direction {
-                    HierarchyDirection::Incoming => {
-                        let calls: Option<Vec<lsp::CallHierarchyIncomingCall>> =
-                            self.call(t, "callHierarchy/incomingCalls", params, Some(cancel), LONG_TIMEOUT).await?;
-                        let conv = self.conv(t.enc());
-                        for c in calls.unwrap_or_default() {
-                            let (path, _) = uri_target(c.from.uri.as_str());
-                            let ranges = c.from_ranges.iter().map(|r| conv.range(&path, *r)).collect();
-                            out.extend(convert::call_item(&conv, &c.from, ranges));
-                        }
-                    }
-                    HierarchyDirection::Outgoing => {
-                        let calls: Option<Vec<lsp::CallHierarchyOutgoingCall>> =
-                            self.call(t, "callHierarchy/outgoingCalls", params, Some(cancel), LONG_TIMEOUT).await?;
-                        let conv = self.conv(t.enc());
-                        let (src, _) = uri_target(item.uri.as_str());
-                        for c in calls.unwrap_or_default() {
-                            let ranges = c.from_ranges.iter().map(|r| conv.range(&src, *r)).collect();
-                            out.extend(
-                                convert::call_item(&conv, &c.to, ranges)
-                                    .map(|to| HierarchyItem { from_path: Some(src.clone().into()), ..to }),
-                            );
-                        }
-                    }
-                }
-            }
-            Ok(out)
-        };
-        let (out, incomplete) = match direction {
-            // Callers are references: they may sit in files outside the server's scope.
-            HierarchyDirection::Incoming => {
-                let files = |v: &Vec<HierarchyItem>| {
-                    v.iter().filter(|i| i.uri.is_none()).map(|i| i.path.to_path_buf()).collect()
-                };
-                let w = self.widened(&snap, t, pos, cancel, query, files, |_| {}).await?;
-                (w.second.unwrap_or(w.first), w.incomplete)
-            }
-            HierarchyDirection::Outgoing => (query().await?, None),
-        };
-        let mut out = out;
-        if direction == HierarchyDirection::Incoming {
-            for caller in self.go_mentions_beyond_search(&snap, t, pos, cancel, true).await.callers {
-                match out.iter_mut().find(|i| i.path == caller.path && i.range == caller.range) {
-                    Some(item) => item.from_ranges.extend(caller.from_ranges),
-                    None => out.push(caller),
-                }
-            }
-        }
-        if cancel.is_cancelled() {
-            return Err(IdeError::cancelled());
-        }
-        self.note_virtual(&t.server, out.iter().chain(&root).map(|i| i.uri.as_deref()));
-        Ok(CallHierarchy { root, items: out, incomplete })
-    }
-
     /// The type at `pos` as the server's type hierarchy names it (with its `detail`, the
     /// package for Java); `None` when there is no type there.
     pub async fn prepare_type_hierarchy(&self, doc: DocId, pos: Pos) -> IdeResult<Option<HierarchyItem>> {
@@ -5655,7 +5580,6 @@ mod send_check {
         assert_send(m.completion(doc, Pos::default(), None, CancellationToken::new()));
         assert_send(m.hover(doc, Pos::default(), CancellationToken::new()));
         assert_send(m.workspace_symbols("", CancellationToken::new()));
-        assert_send(m.call_hierarchy(doc, Pos::default(), HierarchyDirection::Incoming, CancellationToken::new()));
         assert_send(m.restart(ide_core::ServerId(1)));
         assert_send(m.shutdown_all());
         assert_send(m.semantic_tokens(doc));

@@ -4840,41 +4840,6 @@ async fn navigation_rename_format_and_decorations() {
     assert_eq!(tokens.data, vec![0, 3, 3, 0, 1, 1, 0, 3, 0, 0]);
     assert_eq!(tokens.token_types, vec!["function", "variable"]);
 
-    // Nothing to prepare at the position: NotFound, so the UI can retry at the enclosing declaration.
-    s.respond("textDocument/prepareCallHierarchy", json!(null));
-    let err =
-        h.mgr.call_hierarchy(doc, Pos::new(0, 1), HierarchyDirection::Incoming, Default::default()).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::NotFound);
-
-    let item = json!({ "name": "foo", "kind": 12, "uri": uri, "range": r(0,0,0,11), "selectionRange": r(0,3,0,6), "data": "id" });
-    s.respond("textDocument/prepareCallHierarchy", json!([item]));
-    s.respond("callHierarchy/incomingCalls", json!([{ "from": { "name": "main", "kind": 12, "uri": uri, "range": r(1,0,1,6), "selectionRange": r(1,0,1,3) }, "fromRanges": [r(1,0,1,3)] }]));
-    let hierarchy =
-        h.mgr.call_hierarchy(doc, Pos::new(0, 4), HierarchyDirection::Incoming, Default::default()).await.unwrap();
-    let root = hierarchy.root.expect("the prepared item");
-    assert_eq!((root.name.as_str(), root.selection_range), ("foo", rng(0, 3, 0, 6)));
-    assert_eq!(root.path.to_path_buf(), path);
-    let calls = hierarchy.items;
-    assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].name, "main");
-    assert_eq!(calls[0].from_ranges, vec![rng(1, 0, 1, 3)]);
-    assert_eq!(s.requested("callHierarchy/incomingCalls")[0]["item"]["data"], "id");
-
-    // Outgoing calls of each prepared item are in that item's file.
-    let other = path.with_file_name("b.mk");
-    let second =
-        json!({ "name": "foo", "kind": 12, "uri": uri_of(&other), "range": r(4,0,4,11), "selectionRange": r(4,3,4,6) });
-    s.respond("textDocument/prepareCallHierarchy", json!([item, second]));
-    s.respond("callHierarchy/outgoingCalls", json!([{ "to": { "name": "bar", "kind": 12, "uri": uri, "range": r(2,0,2,6), "selectionRange": r(2,0,2,3) }, "fromRanges": [r(0,8,0,11)] }]));
-    let callees = h
-        .mgr
-        .call_hierarchy(doc, Pos::new(0, 4), HierarchyDirection::Outgoing, Default::default())
-        .await
-        .unwrap()
-        .items;
-    let from: Vec<_> = callees.iter().map(|c| c.from_path.clone().map(|p| p.into_path_buf())).collect();
-    assert_eq!(from, [Some(path.clone()), Some(other)]);
-
     // No documentSymbolProvider → None so callers fall back to tree-sitter.
     assert_eq!(h.mgr.document_symbols(doc).await.unwrap(), None);
 }
@@ -6401,16 +6366,7 @@ async fn indexed_sources_are_not_widened_but_outside_callers_are() {
             assert!(refs.locations.iter().any(|l| l.path == caller));
             assert_eq!(refs.locations.iter().any(|l| l.path == extra), outside);
             assert_eq!(refs.incomplete, None);
-            let calls = h
-                .mgr
-                .call_hierarchy(doc, Pos::new(0, 5), HierarchyDirection::Incoming, Default::default())
-                .await
-                .unwrap();
-            assert!(calls.items.iter().any(|i| i.path == caller));
-            assert_eq!(calls.items.iter().any(|i| i.path == extra), outside);
-            assert_eq!(calls.incomplete, None);
             let rounds = if outside { 2 } else { 1 };
-            assert_eq!(s.requested("callHierarchy/incomingCalls").len(), rounds);
             if classified {
                 assert_eq!(
                     s.requested("workspace/executeCommand")
@@ -6711,32 +6667,6 @@ async fn go_searches_resolve_other_modules_that_replace_the_declarations_module(
     let mut want = vec![(decl, vec![0]), (same, vec![1]), (tools, vec![1]), (plan9, vec![1])];
     want.sort();
     assert_eq!(edited, want);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn go_incoming_calls_include_callers_beyond_the_search() {
-    let (h, s, _, same, tools, plan9) = go_modules_harness();
-    let (doc, _) = h.open("a.go", "func New() {}\n");
-    h.wait_status("gopls", ServerStatus::Ready).await;
-    eventually(|| s.docs.lock().len() == 1).await;
-
-    let calls =
-        h.mgr.call_hierarchy(doc, Pos::new(0, 5), HierarchyDirection::Incoming, Default::default()).await.unwrap();
-    let mut callers: Vec<(PathBuf, String, Vec<u32>)> = calls
-        .items
-        .iter()
-        .map(|i| (i.path.to_path_buf(), i.name.clone(), i.from_ranges.iter().map(|r| r.start.line).collect()))
-        .collect();
-    callers.sort();
-    let mut want = vec![
-        (same, "x".to_owned(), vec![1]),
-        (tools, "a".to_owned(), vec![1]),
-        (plan9.clone(), "boot".to_owned(), vec![1]),
-    ];
-    want.sort();
-    assert_eq!(callers, want);
-    let boot = calls.items.iter().find(|i| i.name == "boot").unwrap();
-    assert_eq!((boot.selection_range.start, boot.from_ranges[0].start), (Pos::new(1, 5), Pos::new(1, 14)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -7118,7 +7048,6 @@ async fn incomplete_reports(h: &Harness, doc: DocId) -> Vec<(&'static str, Optio
     vec![
         ("references", h.mgr.references_streaming(doc, at, true, true, true, cancel(), None).await.unwrap().incomplete),
         ("rename", h.mgr.rename(doc, at, "renamed".into(), cancel()).await.unwrap().incomplete),
-        ("callers", h.mgr.call_hierarchy(doc, at, HierarchyDirection::Incoming, cancel()).await.unwrap().incomplete),
     ]
 }
 
@@ -7191,7 +7120,7 @@ async fn a_large_file_the_user_has_open_is_not_reported_as_skipped() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn rename_and_callers_can_be_cancelled() {
+async fn rename_can_be_cancelled() {
     let (h, s) = scope_harness();
     h.mgr.set_candidates_hook(Box::new(|_, cancel| {
         while !cancel.is_cancelled() {
@@ -7212,9 +7141,6 @@ async fn rename_and_callers_can_be_cancelled() {
         cancel
     };
     let err = h.mgr.rename(doc, Pos::new(0, 5), "renamed".into(), cancel_later()).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
-    let err =
-        h.mgr.call_hierarchy(doc, Pos::new(0, 5), HierarchyDirection::Incoming, cancel_later()).await.unwrap_err();
     assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
 }
 
@@ -8595,93 +8521,6 @@ async fn a_failed_gradle_sync_is_surfaced_once_unless_an_incompatible_jdk_explai
     assert!(notes.iter().any(|(_, b)| b == jdk), "{notes:?}");
 }
 
-/// Pull Members Up / Push Members Down: the extension's answers, refusals and edits.
-#[tokio::test(flavor = "multi_thread")]
-async fn java_hierarchy_refactorings_use_the_extension_commands() {
-    let mut caps = incremental_caps();
-    caps["executeCommandProvider"] =
-        json!({"commands": ["openidea.java.hierarchy.members", "openidea.java.hierarchy.refactor"]});
-    let h = harness_for("java", "java", &[("jdtls", caps)], &[]);
-    let s = h.launcher.state("jdtls");
-    *s.responder.lock() = Some(Arc::new(|_, method, params| {
-        if method != "workspace/executeCommand" {
-            return None;
-        }
-        let args = params["arguments"].as_array().unwrap();
-        let uri = args[0].clone();
-        Some(match (params["command"].as_str().unwrap(), args[1].as_u64().unwrap()) {
-            (_, 9) => json!({"refused": "Type has no super types."}),
-            ("openidea.java.hierarchy.members", _) => json!({
-                "className": "Dog",
-                "targets": [{"id": "=p/src<{Animal.java[Animal", "name": "Animal", "qualifiedName": "Animal", "interface": false}],
-                "members": [{"id": "=p/src<{Dog.java[Dog~bark", "label": "bark() : String", "kind": "method", "selected": true, "abstractable": true}],
-            }),
-            _ => json!({
-                "problems": [{"severity": "warning", "message": "The visibility of field 'tail' will be changed to package."}],
-                "edit": {"changes": {uri.as_str().unwrap(): [
-                    {"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 5}}, "newText": "class"}
-                ]}},
-            }),
-        })
-    }));
-    let text =
-        format!("class Dog extends Animal {{ String bark() {{ return \"\"; }} }}{}class Lonely {{}}", "\n".repeat(9));
-    let (doc, path) = h.open("Dog.java", &text);
-    h.wait_status("jdtls", ServerStatus::Ready).await;
-    eventually(|| s.docs.lock().len() == 1).await;
-
-    let info =
-        h.mgr.hierarchy_members(doc, Pos::new(0, 35), HierarchyRefactoring::PullUp, Default::default()).await.unwrap();
-    assert_eq!(info.class_name, "Dog");
-    assert_eq!(info.targets[0].name, "Animal");
-    assert!(info.members[0].selected && info.members[0].abstractable);
-    assert_eq!(info.members[0].kind, HierarchyMemberKind::Method);
-    let sent = s.requested("workspace/executeCommand");
-    assert_eq!(sent[0]["arguments"], json!([uri_of(&path), 0, 35, "pullUp"]));
-
-    let choices = vec![HierarchyChoice { id: info.members[0].id.clone(), make_abstract: true }];
-    let done = h
-        .mgr
-        .hierarchy_refactor(
-            doc,
-            Pos::new(0, 35),
-            HierarchyRefactoring::PushDown,
-            Some(info.targets[0].id.clone()),
-            choices,
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(done.problems[0].severity, ProblemSeverity::Warning);
-    let edit = done.edit.unwrap();
-    assert!(matches!(&edit.files[..], [FileEdit::Edit { path: p, edits, .. }] if p == &path && edits.len() == 1));
-    let sent = s.requested("workspace/executeCommand");
-    assert_eq!(
-        sent[1]["arguments"],
-        json!([uri_of(&path), 0, 35, "pushDown", "=p/src<{Animal.java[Animal",
-            [{"id": "=p/src<{Dog.java[Dog~bark", "abstract": true}]])
-    );
-
-    let refused = h.mgr.hierarchy_members(doc, Pos::new(9, 0), HierarchyRefactoring::PullUp, Default::default()).await;
-    let e = refused.unwrap_err();
-    assert_eq!(e.kind, ide_core::error::ErrorKind::InvalidInput);
-    assert_eq!(e.message, "Type has no super types.");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn hierarchy_refactorings_name_the_servers_without_them() {
-    let h = harness(&[("plain", incremental_caps())]);
-    let (doc, _) = h.open("a.mk", "class A {}");
-    h.wait_status("plain", ServerStatus::Ready).await;
-    let e = h
-        .mgr
-        .hierarchy_members(doc, Pos::new(0, 6), HierarchyRefactoring::PullUp, Default::default())
-        .await
-        .unwrap_err();
-    assert_eq!(e.kind, ide_core::error::ErrorKind::Unavailable);
-    assert_eq!(e.message, "plain doesn't support Pull Members Up");
-}
-
 fn kotlin_lsp_harness() -> (Harness, Arc<MockState>) {
     let h = harness_for("kotlin", "kt", &[("kotlin-lsp", incremental_caps())], &[]);
     let s = h.launcher.state("kotlin-lsp");
@@ -9113,94 +8952,6 @@ async fn external_go_file_reuses_module_and_reopens_after_restart() {
     assert_eq!(inits.len(), 2);
     assert!(inits.iter().all(|p| p["rootUri"] == uri_of(&module)));
     h.mgr.shutdown_all().await;
-}
-
-/// A server that advertises `experimental.phoxite.refactor` gets Pull Members Up / Push
-/// Members Down as its own `phoxite/refactor/*` requests, whatever its name.
-#[tokio::test(flavor = "multi_thread")]
-async fn hierarchy_refactorings_use_phoxites_requests_when_the_server_advertises_them() {
-    let mut caps = incremental_caps();
-    caps["experimental"] = json!({ "phoxite": { "laravel": true, "refactor": true } });
-    let h = harness_for("php", "php", &[("any-name", caps)], &[]);
-    let s = h.launcher.state("any-name");
-    *s.responder.lock() = Some(Arc::new(|_, method, params| {
-        let uri = params["uri"].clone();
-        match (method, params["position"]["line"].as_u64()) {
-            ("phoxite/refactor/hierarchyMembers", Some(0)) => Some(json!({
-                "className": "Dog",
-                "targets": [{ "id": "App\\Animal", "name": "Animal", "qualifiedName": "App\\Animal", "interface": false }],
-                "members": [
-                    { "id": "method:bark", "label": "bark(): string", "kind": "method", "selected": true, "abstractable": true },
-                    { "id": "constant:LEGS", "label": "LEGS", "kind": "field", "selected": false, "abstractable": false },
-                ],
-            })),
-            ("phoxite/refactor/hierarchy", _) => Some(json!({
-                "problems": [{ "severity": "warning", "message": "bark() uses $tail, which stays in Dog" }],
-                "edit": { "changes": { uri.as_str().unwrap(): [
-                    { "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 5 } }, "newText": "<?php" }
-                ] } },
-            })),
-            _ => None,
-        }
-    }));
-    let text =
-        format!("<?php class Dog extends Animal {{ function bark(): string {{ return ''; }} }}{}", "\n".repeat(9));
-    let (doc, path) = h.open("Dog.php", &text);
-    h.wait_status("any-name", ServerStatus::Ready).await;
-    eventually(|| s.docs.lock().len() == 1).await;
-
-    let info =
-        h.mgr.hierarchy_members(doc, Pos::new(0, 40), HierarchyRefactoring::PullUp, Default::default()).await.unwrap();
-    assert_eq!((info.class_name.as_str(), info.targets[0].qualified_name.as_str()), ("Dog", "App\\Animal"));
-    assert!(info.members[0].selected && info.members[0].abstractable);
-    assert_eq!(
-        info.members.iter().map(|m| m.kind).collect::<Vec<_>>(),
-        [HierarchyMemberKind::Method, HierarchyMemberKind::Field]
-    );
-    assert_eq!(
-        s.requested("phoxite/refactor/hierarchyMembers"),
-        [json!({ "uri": uri_of(&path), "position": { "line": 0, "character": 40 }, "kind": "pullUp" })]
-    );
-
-    let choices = vec![HierarchyChoice { id: "method:bark".into(), make_abstract: true }];
-    let done = h
-        .mgr
-        .hierarchy_refactor(
-            doc,
-            Pos::new(0, 40),
-            HierarchyRefactoring::PullUp,
-            Some("App\\Animal".into()),
-            choices,
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(done.problems[0].severity, ProblemSeverity::Warning);
-    let edit = done.edit.unwrap();
-    assert!(matches!(&edit.files[..], [FileEdit::Edit { path: p, edits, .. }] if p == &path && edits.len() == 1));
-    assert_eq!(
-        s.requested("phoxite/refactor/hierarchy"),
-        [json!({
-            "uri": uri_of(&path), "position": { "line": 0, "character": 40 }, "kind": "pullUp",
-            "target": "App\\Animal", "choices": [{ "id": "method:bark", "makeAbstract": true }],
-        })]
-    );
-    assert!(s.requested("workspace/executeCommand").is_empty(), "not the JDT extension's commands");
-
-    // The server refuses a position with `RequestFailed` and a message for the user.
-    let refusal = (-32803, "'Dog' has no parent class or interface in the project".to_owned());
-    s.errors.lock().insert("phoxite/refactor/hierarchyMembers".into(), refusal);
-    let refused = h.mgr.hierarchy_members(doc, Pos::new(9, 0), HierarchyRefactoring::PullUp, Default::default()).await;
-    let e = refused.unwrap_err();
-    assert_eq!(e.kind, ide_core::error::ErrorKind::InvalidInput);
-    assert_eq!(e.message, "'Dog' has no parent class or interface in the project");
-
-    // Any other error is the server failing, not a reason to show as the user's mistake.
-    s.errors.lock().insert("phoxite/refactor/hierarchyMembers".into(), (-32603, "index out of bounds".to_owned()));
-    let failed = h.mgr.hierarchy_members(doc, Pos::new(9, 0), HierarchyRefactoring::PullUp, Default::default()).await;
-    let e = failed.unwrap_err();
-    assert_eq!(e.kind, ide_core::error::ErrorKind::Protocol);
-    assert_eq!(e.message, "any-name: index out of bounds");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -10254,175 +10005,6 @@ async fn java_attach_sources_replaces_stub_and_replays_after_restart() {
     assert_eq!(replayed.load(std::sync::atomic::Ordering::SeqCst), 1);
     let after = h.mgr.java_source_origin(&cached).await.unwrap().unwrap();
     assert!(!after.decompiled);
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn hierarchy_uses_java_analyzer_when_advertised() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["positionEncoding"] = json!("utf-8");
-    ja_caps["experimental"] = json!({
-        "java-analyzer/pullUpInfo": true,
-        "java-analyzer/pullUp": true,
-        "java-analyzer/pushDownInfo": true,
-        "java-analyzer/pushDown": true,
-    });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps), ("jdtls", incremental_caps())], |_| {});
-    let (doc, path) = h.open(
-        "Dog.java",
-        "package app;\npublic class Dog extends Animal {\n    int tail;\n    int wag() { return tail; }\n}\n",
-    );
-    for name in ["java-analyzer", "jdtls"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (ja, jdtls) = (h.launcher.state("java-analyzer"), h.launcher.state("jdtls"));
-    eventually(|| !ja.notified("textDocument/didOpen").is_empty()).await;
-    let caret = Pos::new(1, 13);
-
-    ja.respond(
-        "java-analyzer/pullUpInfo",
-        json!({
-            "className": "Dog",
-            "targets": [{
-                "id": "app.Animal", "name": "Animal", "qualifiedName": "app.Animal", "interface": false,
-            }],
-            "members": [{
-                "id": "method:wag()", "label": "wag() : int", "kind": "method", "selected": true, "abstractable": true,
-            }],
-        }),
-    );
-    let info = h.mgr.hierarchy_members(doc, caret, HierarchyRefactoring::PullUp, Default::default()).await.unwrap();
-    assert_eq!(info.class_name, "Dog");
-    assert_eq!(info.members[0].id, "method:wag()");
-    assert_eq!(
-        ja.requested("java-analyzer/pullUpInfo")[0],
-        json!({ "textDocument": { "uri": uri_of(&path) }, "position": { "line": 1, "character": 13 } })
-    );
-    assert!(jdtls.requested("workspace/executeCommand").is_empty());
-
-    ja.respond(
-        "java-analyzer/pullUp",
-        json!({
-            "edit": { "changes": {
-                uri_of(&path): [{
-                    "range": { "start": { "line": 2, "character": 0 }, "end": { "line": 2, "character": 0 } },
-                    "newText": "",
-                }],
-            } },
-            "problems": [],
-        }),
-    );
-    let res = h
-        .mgr
-        .hierarchy_refactor(
-            doc,
-            caret,
-            HierarchyRefactoring::PullUp,
-            Some("app.Animal".to_owned()),
-            vec![HierarchyChoice { id: "method:wag()".to_owned(), make_abstract: false }],
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert!(res.problems.is_empty());
-    assert!(res.edit.is_some());
-    assert_eq!(
-        ja.requested("java-analyzer/pullUp")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 1, "character": 13 },
-            "target": "app.Animal",
-            "members": [{ "id": "method:wag()", "makeAbstract": false }],
-        })
-    );
-
-    ja.respond(
-        "java-analyzer/pushDownInfo",
-        json!({
-            "className": "Animal",
-            "targets": [{
-                "id": "app.Dog", "name": "Dog", "qualifiedName": "app.Dog", "interface": false,
-            }],
-            "members": [{
-                "id": "method:wag()", "label": "wag() : int", "kind": "method", "selected": true, "abstractable": true,
-            }],
-        }),
-    );
-    let pushed = h.mgr.hierarchy_members(doc, caret, HierarchyRefactoring::PushDown, Default::default()).await.unwrap();
-    assert_eq!(pushed.class_name, "Animal");
-    assert!(jdtls.requested("workspace/executeCommand").is_empty());
-
-    ja.respond(
-        "java-analyzer/pushDown",
-        json!({
-            "edit": { "changes": {} },
-            "problems": [{ "severity": "warning", "message": "Review the subclasses" }],
-        }),
-    );
-    let res = h
-        .mgr
-        .hierarchy_refactor(
-            doc,
-            caret,
-            HierarchyRefactoring::PushDown,
-            None,
-            vec![HierarchyChoice { id: "method:wag()".to_owned(), make_abstract: false }],
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(res.problems[0].severity, ProblemSeverity::Warning);
-    assert!(res.edit.is_some());
-    assert_eq!(
-        ja.requested("java-analyzer/pushDown")[0],
-        json!({
-            "textDocument": { "uri": uri_of(&path) },
-            "position": { "line": 1, "character": 13 },
-            "target": null,
-            "members": [{ "id": "method:wag()", "makeAbstract": false }],
-        })
-    );
-
-    let cancel = CancellationToken::new();
-    cancel.cancel();
-    let err = h.mgr.hierarchy_members(doc, caret, HierarchyRefactoring::PullUp, cancel).await.unwrap_err();
-    assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
-    assert!(jdtls.requested("workspace/executeCommand").is_empty());
-    h.mgr.shutdown_all().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn hierarchy_falls_back_to_jdtls_without_both_capabilities() {
-    let mut ja_caps = incremental_caps();
-    ja_caps["experimental"] = json!({ "java-analyzer/pullUpInfo": true });
-    let mut jdtls_caps = incremental_caps();
-    jdtls_caps["executeCommandProvider"] = json!({
-        "commands": ["openidea.java.hierarchy.members", "openidea.java.hierarchy.refactor"],
-    });
-    let h = harness_configured("java", "java", &[("java-analyzer", ja_caps), ("jdtls", jdtls_caps)], |_| {});
-    let (doc, _) =
-        h.open("Dog.java", "package app;\npublic class Dog extends Animal {\n    int wag() { return 1; }\n}\n");
-    for name in ["java-analyzer", "jdtls"] {
-        h.wait_status(name, ServerStatus::Ready).await;
-    }
-    let (ja, jdtls) = (h.launcher.state("java-analyzer"), h.launcher.state("jdtls"));
-    jdtls.respond(
-        "workspace/executeCommand",
-        json!({
-            "className": "Dog",
-            "targets": [{
-                "id": "app.Animal", "name": "Animal", "qualifiedName": "app.Animal", "interface": false,
-            }],
-            "members": [{
-                "id": "method:wag()", "label": "wag() : int", "kind": "method", "selected": true, "abstractable": true,
-            }],
-        }),
-    );
-    let info =
-        h.mgr.hierarchy_members(doc, Pos::new(1, 13), HierarchyRefactoring::PullUp, Default::default()).await.unwrap();
-    assert_eq!(info.class_name, "Dog");
-    assert!(ja.requested("java-analyzer/pullUpInfo").is_empty());
-    assert_eq!(jdtls.requested("workspace/executeCommand").len(), 1);
     h.mgr.shutdown_all().await;
 }
 

@@ -101,7 +101,6 @@ export const visualStudioWindows: Record<string, string[]> = {
   "navigate.superMethod": ["Alt+Home"],
   "navigate.toggleBookmark": ["Ctrl+K K", "Ctrl+K Ctrl+K"],
   "navigate.typeDeclaration": ["Ctrl+Shift+F11"],
-  "navigate.typeHierarchy": ["Ctrl+E H", "Ctrl+E Ctrl+H"],
   "refactor.rename": ["Ctrl+R R", "Ctrl+R Ctrl+R"],
   "run.chooseConfig": ["Ctrl+Alt+Shift+R"],
   "run.rerun": ["Ctrl+Shift+F5"],

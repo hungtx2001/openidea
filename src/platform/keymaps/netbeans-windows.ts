@@ -50,7 +50,6 @@ export const netbeansWindows: Record<string, string[]> = {
   "navigate.selectIn": ["Ctrl+Shift+1", "Ctrl+Shift+2", "Ctrl+Shift+3", "Ctrl+Shift+9"],
   "navigate.showBookmarks": ["Ctrl+Shift+M"],
   "navigate.superMethod": ["Ctrl+Shift+P"],
-  "navigate.typeHierarchy": ["Alt+Shift+F12"],
   "refactor.rename": ["Ctrl+R"],
   "run.run": ["F6"],
   "run.runContext": ["Alt+Shift+F6", "Shift+F6"],

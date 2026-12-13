@@ -1026,21 +1026,6 @@ pub fn color_presentation(conv: &Conv, path: &Path, range: Range, p: lsp::ColorP
     ColorPresentation { label: p.label, edits }
 }
 
-pub fn call_item(conv: &Conv, item: &lsp::CallHierarchyItem, from_ranges: Vec<Range>) -> Option<HierarchyItem> {
-    let (path, uri) = uri_target(item.uri.as_str());
-    Some(HierarchyItem {
-        name: item.name.clone(),
-        kind: symbol_kind(item.kind),
-        detail: item.detail.clone(),
-        range: conv.range(&path, item.range),
-        selection_range: conv.range(&path, item.selection_range),
-        path: path.into(),
-        uri,
-        from_ranges,
-        from_path: None,
-    })
-}
-
 /// A `TypeHierarchyItem` from JSON; `tags` is dropped since lsp-types expects
 /// a single tag where the protocol (and jdtls) sends an array.
 pub fn type_item_from_json(value: &serde_json::Value) -> Option<lsp::TypeHierarchyItem> {

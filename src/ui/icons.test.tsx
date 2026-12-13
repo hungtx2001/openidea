@@ -29,17 +29,7 @@ describe("tool window icons", () => {
   it("gives every built-in tool window its own existing icon", () => {
     const windows = [...useContributions.getState().toolWindows.values()];
     const ids = windows.map((w) => w.id);
-    for (const id of [
-      "project",
-      "structure",
-      "bookmarks",
-      "find",
-      "usages",
-      "hierarchy",
-      "problems",
-      "commit",
-      "git",
-    ]) {
+    for (const id of ["project", "structure", "bookmarks", "find", "usages", "problems", "commit", "git"]) {
       expect(ids).toContain(id);
     }
     const icons = windows.map((w) => w.icon);

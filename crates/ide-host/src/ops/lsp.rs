@@ -1235,58 +1235,6 @@ pub async fn lsp_prepare_rename(host: &Host, window: &str, doc: DocId, pos: Pos)
     host.project(window)?.lsp.prepare_rename(doc, pos).await
 }
 
-/// The class at `pos` and the members Pull Members Up / Push Members Down can move.
-#[command(trust = trusted)]
-pub async fn lsp_hierarchy_members(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    kind: HierarchyRefactoring,
-) -> IdeResult<HierarchyMembers> {
-    let project = host.project(window)?;
-    let cancel = host.begin_request(request);
-    let result = project.lsp.hierarchy_members(doc, pos, kind, cancel).await;
-    host.end_request(request);
-    result
-}
-
-/// Checks Pull Members Up / Push Members Down and computes the edit without applying it.
-#[allow(clippy::too_many_arguments)]
-#[command(trust = trusted)]
-pub async fn lsp_hierarchy_refactor(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    kind: HierarchyRefactoring,
-    target: Option<String>,
-    choices: Vec<HierarchyChoice>,
-) -> IdeResult<HierarchyRefactored> {
-    let project = host.project(window)?;
-    let documents = project.documents.clone();
-    let version = blocking(move || documents.version(doc)).await?;
-    let cancel = host.begin_request(request);
-    let result = project.lsp.hierarchy_refactor(doc, pos, kind, target, choices, cancel).await;
-    host.end_request(request);
-    let mut refactored = result?;
-    blocking(move || {
-        if project.documents.version(doc)? != version {
-            return Err(ide_core::IdeError::new(
-                ide_core::error::ErrorKind::OutOfSync,
-                "document changed while computing the refactoring; request it again",
-            ));
-        }
-        if let Some(edit) = &mut refactored.edit {
-            project.documents.prepare_workspace_edit(edit)?;
-        }
-        Ok(refactored)
-    })
-    .await
-}
-
 fn json_argument(args: &str) -> IdeResult<serde_json::Value> {
     serde_json::from_str(args).map_err(|e| IdeError::invalid(format!("invalid refactoring arguments: {e}")))
 }
@@ -1587,22 +1535,6 @@ pub async fn lsp_color_presentations(
     color: DocumentColor,
 ) -> IdeResult<Vec<ColorPresentation>> {
     host.project(window)?.lsp.color_presentations(doc, color).await
-}
-
-#[command(trust = trusted)]
-pub async fn lsp_call_hierarchy(
-    host: &Host,
-    window: &str,
-    request: RequestId,
-    doc: DocId,
-    pos: Pos,
-    direction: HierarchyDirection,
-) -> IdeResult<CallHierarchy> {
-    let lsp = host.project(window)?.lsp.clone();
-    let cancel = host.begin_request(request);
-    let result = lsp.call_hierarchy(doc, pos, direction, cancel).await;
-    host.end_request(request);
-    result
 }
 
 #[command(trust = trusted)]
@@ -2014,7 +1946,6 @@ ide_command::domain!(
     lsp:
     apply_workspace_edit,
     lsp_apply_code_action,
-    lsp_call_hierarchy,
     lsp_can_download_sources,
     lsp_code_action_query,
     lsp_code_actions,
@@ -2039,8 +1970,6 @@ ide_command::domain!(
     lsp_goto,
     lsp_goto_implementation,
     lsp_gotos,
-    lsp_hierarchy_members,
-    lsp_hierarchy_refactor,
     lsp_hover,
     lsp_implementation_locations,
     lsp_file_references,

@@ -1,7 +1,7 @@
 /**
- * Code insight: Problems tool window, Find / Show Usages, call and
- * type hierarchies, and language server status. Editor-side LSP features live
- * in `editor/lsp`; the two talk only through actions.
+ * Code insight: Problems tool window, Find / Show Usages, and language server
+ * status. Editor-side LSP features live in `editor/lsp`; the two talk only
+ * through actions.
  */
 import { alsoInDiff } from "@/editor/lsp/lsp";
 import { registerActions } from "@/platform/actions";
@@ -28,8 +28,6 @@ import {
   showUsagesPopup,
 } from "./usages";
 import { viewContext } from "./ipc";
-import { HierarchyTabs, HierarchyView } from "./HierarchyView";
-import { resetHierarchy, showHierarchy } from "./hierarchy";
 import { installServerEvents, linterCovers } from "./servers";
 import { ServerStatus } from "./ServerStatus";
 import { installWorkspaceEditUndo } from "./workspaceUndo";
@@ -59,7 +57,6 @@ export function activate(): () => void {
       root = r;
       clearProblems();
       resetUsages();
-      resetHierarchy();
     }
   });
   const disposers = [
@@ -108,16 +105,6 @@ export function activate(): () => void {
       component: UsagesView,
       headerContent: UsagesTabs,
       headerMenu: useUsagesHeaderMenu,
-    }),
-    registerToolWindow({
-      id: "hierarchy",
-      title: "Hierarchy",
-      icon: "toolwindow-hierarchy",
-      anchor: "right",
-      stripe: "onUse",
-      order: 40,
-      component: HierarchyView,
-      headerContent: HierarchyTabs,
     }),
     registerStatusItem({
       id: "code-insight.servers",
@@ -180,20 +167,6 @@ export function activate(): () => void {
         description:
           "Shows `{ symbol, locations }` (found elsewhere, e.g. by Safe Delete) in the Find Usages tool window.",
         run: ({ arg }) => showUsageResults(arg),
-      },
-      {
-        id: "navigate.callHierarchy",
-        title: "Call Hierarchy",
-        category: "Navigate",
-        when: EDITOR_WHEN,
-        run: () => showHierarchy("call"),
-      },
-      {
-        id: "navigate.typeHierarchy",
-        title: "Type Hierarchy",
-        category: "Navigate",
-        when: EDITOR_WHEN,
-        run: () => showHierarchy("type"),
       },
     ]),
   ];

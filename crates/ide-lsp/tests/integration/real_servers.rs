@@ -300,7 +300,6 @@ async fn kmp_lsp_java_end_to_end() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "requires jdtls on PATH and a compatible JDK"]
 async fn java_searches_skip_indexed_sources_but_keep_exclusions_outside_scope() {
-    use ide_lsp::types::HierarchyDirection;
     use serde_json::json;
 
     let dir = tempfile::tempdir().unwrap();
@@ -364,10 +363,6 @@ async fn java_searches_skip_indexed_sources_but_keep_exclusions_outside_scope() 
     assert_eq!(refs.locations.len(), 1);
     assert!(refs.locations[0].path.ends_with("Caller.java"));
     assert_eq!(refs.incomplete, None, "the indexed decoy must not be transiently opened");
-    let calls = mgr.call_hierarchy(doc, at, HierarchyDirection::Incoming, Default::default()).await.unwrap();
-    assert_eq!(calls.items.len(), 1);
-    assert!(calls.items[0].path.ends_with("Caller.java"));
-    assert_eq!(calls.incomplete, None);
     mgr.shutdown_all().await;
 }
 
@@ -1701,85 +1696,6 @@ async fn tailwindcss_language_server_end_to_end() {
     })
     .await;
     tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
-}
-
-/// Pull Members Up through Phoxite's own requests: the real server moves a method to
-/// the parent class in another file.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "requires phoxite-lsp on PATH (or OPENIDEA_TEST_PHOXITE_LSP)"]
-async fn phoxite_pulls_a_member_up_end_to_end() {
-    use ide_core::FileEdit;
-    use ide_lsp::types::{HierarchyChoice, HierarchyRefactoring};
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    std::fs::create_dir(root.join("src")).unwrap();
-    std::fs::write(root.join("composer.json"), r#"{"autoload":{"psr-4":{"App\\":"src/"}}}"#).unwrap();
-    let animal = root.join("src").join("Animal.php");
-    std::fs::write(&animal, "<?php\n\nnamespace App;\n\nclass Animal\n{\n}\n").unwrap();
-    let path = root.join("src").join("Dog.php");
-    let source = "<?php\n\nnamespace App;\n\nclass Dog extends Animal\n{\n    public function bark(): string\n    {\n        return 'woof';\n    }\n}\n";
-    std::fs::write(&path, source).unwrap();
-    let mut php = LanguageRegistry::load(None).unwrap().get(&LanguageId::new("php")).unwrap();
-    php.language_servers.retain(|s| s.name == "phoxite");
-    assert_eq!(php.language_servers.len(), 1);
-    php.language_servers[0].fallback = false;
-    if let Ok(bin) = std::env::var("OPENIDEA_TEST_PHOXITE_LSP") {
-        php.language_servers[0].command = bin;
-    }
-    let (mgr, events) = manager(&root, LanguageRegistry::from_configs(vec![php]));
-    let doc = DocId::next();
-    mgr.did_open(doc, &path, &LanguageId::new("php"), 1, source);
-    retry("phoxite ready", Duration::from_secs(30), || {
-        let status = last_status(&events, "phoxite");
-        if let Some((ServerStatus::Crashed | ServerStatus::Missing | ServerStatus::Misconfigured, msg)) = &status {
-            panic!("phoxite failed: {msg:?}");
-        }
-        async move { matches!(status, Some((ServerStatus::Ready | ServerStatus::Busy, _))).then_some(()) }
-    })
-    .await;
-    // On `bark`; the parent is known once the project is indexed.
-    let at = Pos::new(6, 22);
-    let info = retry("the movable members", Duration::from_secs(60), || {
-        let mgr = mgr.clone();
-        async move { mgr.hierarchy_members(doc, at, HierarchyRefactoring::PullUp, Default::default()).await.ok() }
-    })
-    .await;
-    assert_eq!(info.class_name, "Dog");
-    assert_eq!(
-        info.targets.iter().map(|t| t.qualified_name.trim_start_matches('\\')).collect::<Vec<_>>(),
-        ["App\\Animal"]
-    );
-    let bark = info.members.iter().find(|m| m.label.starts_with("bark")).expect("bark is movable");
-    assert!(bark.selected, "{bark:?}");
-    let choices = vec![HierarchyChoice { id: bark.id.clone(), make_abstract: false }];
-    let done = mgr
-        .hierarchy_refactor(
-            doc,
-            at,
-            HierarchyRefactoring::PullUp,
-            Some(info.targets[0].id.clone()),
-            choices,
-            Default::default(),
-        )
-        .await
-        .unwrap();
-    let edit = done.edit.expect("an edit");
-    let mut edited: Vec<_> = edit
-        .files
-        .iter()
-        .filter_map(|f| match f {
-            FileEdit::Edit { path, edits, .. } if !edits.is_empty() => path.0.file_name()?.to_str().map(str::to_owned),
-            _ => None,
-        })
-        .collect();
-    edited.sort();
-    assert_eq!(edited, ["Animal.php", "Dog.php"], "the method leaves Dog and arrives in Animal");
-    // Outside any class the server refuses with `RequestFailed`: the reason reaches the user.
-    let refused = mgr.hierarchy_members(doc, Pos::new(0, 0), HierarchyRefactoring::PullUp, Default::default()).await;
-    let refused = refused.unwrap_err();
-    assert_eq!(refused.kind, ide_core::error::ErrorKind::InvalidInput, "{refused:?}");
-    assert!(!refused.message.is_empty() && !refused.message.starts_with("phoxite:"), "{refused:?}");
-    mgr.shutdown_all().await;
 }
 
 /// In a Drupal project Phoxite registers for the YAML files of its modules: it is sent a
